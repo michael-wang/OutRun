@@ -24,7 +24,7 @@ test('City loading reports ordered stages and only reaches 100 after drawing the
    const percent=Number(document.getElementById('loading-percent')?.textContent?.match(/^([0-9]+)%$/)?.[1]);
    if(!panel||panel.hidden||!Number.isFinite(percent)||status.steps.at(-1)?.percent===percent)return;
    const root=document.getElementById('city-stage')?.shadowRoot;
-   status.steps.push({percent,draws:status.draws,ready:root?.getElementById('go')?.textContent?.trim()==='START'});
+   status.steps.push({percent,draws:status.draws,ready:root?.host.getAttribute('data-race')==='ready'&&!!root.getElementById('go')?.matches('.race-ready .race-start')});
   });
   observer.observe(document,{subtree:true,characterData:true,childList:true,attributes:true,attributeFilter:['hidden','aria-busy']});
  });

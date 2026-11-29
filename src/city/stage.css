@@ -2,9 +2,8 @@
 *{box-sizing:border-box}:host{margin:0;background:#323941;color:#fff9ec;font:16px/1.5 "Segoe UI",system-ui,sans-serif}canvas{position:fixed;inset:0}#timing,#info{position:fixed;text-shadow:0 2px 6px #121a20,0 0 2px #252a2c}#timing{right:30px;top:24px;display:grid;gap:3px;text-align:right;font-variant-numeric:tabular-nums}#feedback{color:#ffe3a5}#info{bottom:24px;right:30px;font-weight:650;font-variant-numeric:tabular-nums}#panel{position:fixed;left:5%;bottom:9%;max-width:560px;padding:22px 28px;border-left:4px solid #e9ac54;background:linear-gradient(100deg,#14232bed,#17262bdc);box-shadow:0 12px 55px #18202049}#panel h1{font:italic 800 48px/1.15 "Segoe UI",system-ui;margin:4px 0 12px}#panel p{margin:0 0 16px;color:#e8ebe4}button{cursor:pointer;border:0;background:#f1bd70;color:#192428;font:700 16px system-ui;padding:9px 22px}a{color:#ffe4ae;margin-left:16px}#best{font-size:13px}button:focus-visible,a:focus-visible{outline:3px solid white}
 #phoneControls{display:none}@media(pointer:coarse){#phoneControls{position:fixed;inset:0;z-index:1;pointer-events:none;touch-action:none}#phoneControls button:not(.race-hud-action){pointer-events:auto;touch-action:none;user-select:none}#timing{top:48px;right:13px;font-size:12px}#info{right:14px;bottom:89px;font-size:12px}#panel{left:4%;bottom:6%;max-width:90%;padding:12px 15px}#panel h1{font-size:29px}#panel p{font-size:13px}:host{overscroll-behavior:none}}
 
-#phoneFullReady,#phoneFullNote{display:none}
+#phoneFullNote{display:none}
 @media(pointer:coarse){
-#phoneFullReady{display:inline-block;margin-left:7px;background:#4b6264;color:#fff9ec}
 
 #phoneFullNote:not([hidden]){display:block;position:fixed;z-index:4;top:9px;left:50%;transform:translateX(-50%);margin:0;padding:7px 12px;background:#14252a;color:#fff;text-align:center;font-size:12px;pointer-events:none}
 
@@ -15,7 +14,7 @@
 
 :host{display:block;position:fixed;inset:0;z-index:500}[hidden]{display:none!important} #city-exit{margin-left:8px}
 
-.city-pad-hint{display:block;margin:0 0 9px;color:#fff0cb}#panel button.city-selected{outline:3px solid white;outline-offset:2px;background:#ffd795}#panel button:not(.city-selected){background:#48595d;color:white}
+#panel[data-result] button.city-selected{outline:3px solid white;outline-offset:2px;background:#ffd795}#panel[data-result] button:not(.city-selected){background:#48595d;color:white}
 
 #info{background:linear-gradient(105deg,#15202bf0,#13212bdc);padding:5px 12px 6px;border-left:3px solid #efbd70;line-height:1.15;pointer-events:none;color:#fff7e6}
 .speedline{display:flex;align-items:baseline;gap:5px}.speedline strong{font:750 clamp(40px,5.3vw,68px)/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.055em}.speedline>span{font-size:12px}
@@ -38,8 +37,19 @@
 @media(pointer:coarse) and (max-width:730px){#info{bottom:calc(96px + env(safe-area-inset-bottom));--dial:82px}}
 @media(prefers-reduced-motion:reduce){#info{animation:none;transition:none}}
 
-:host([data-race="drive"]) #phoneControls,:host([data-paused-from="drive"]) #phoneControls{display:block;position:fixed;inset:0;pointer-events:none}
+:host([data-race="ready"]) #phoneControls,:host([data-race="drive"]) #phoneControls,:host([data-paused-from="drive"]) #phoneControls{display:block;position:fixed;inset:0;pointer-events:none}
 :host(:not([data-race="drive"])) .race-hud-actions{display:none}
+#city-ready-rotate{display:none}
+@media(pointer:coarse) and (orientation:portrait){
+ :host([data-race="ready"]) :is(#phoneControls,#info){display:none!important}
+ :host([data-race="ready"]) #city-ready-rotate{position:fixed;inset:0;z-index:65;display:flex;justify-content:flex-end;align-items:flex-end;padding:env(safe-area-inset-top) max(6vw,calc(env(safe-area-inset-right) + 14px)) max(8dvh,calc(env(safe-area-inset-bottom) + 28px));background:linear-gradient(0deg,#09242e99,transparent 27%,transparent 75%,#09242e44);text-shadow:0 2px 12px #082c38;pointer-events:none}
+ #city-ready-rotate hgroup{position:absolute;top:max(5dvh,env(safe-area-inset-top));left:max(7vw,env(safe-area-inset-left));color:#fff4df}
+ #city-ready-rotate h1{margin:0;font:700 clamp(25px,7vw,34px)/1.2 system-ui;letter-spacing:.12em}
+ #city-ready-rotate p{margin:5px 0 0;font-size:14px;font-weight:600;letter-spacing:.18em;color:#ffd69f}
+ #city-ready-rotate .landscape-control{display:grid;gap:4px;justify-items:end;text-align:right;pointer-events:auto}
+ #city-ready-rotate small{font:500 13px/1.45 system-ui;color:#fff3dc}
+ #city-ready-rotate button{min-height:44px;padding:8px 12px;color:#fff0df;background:#18202580;border:1.5px solid #ffbe9c;border-radius:2px;font:700 14px system-ui}
+}
 #touch.swapped{flex-direction:row-reverse}#touch{position:absolute;left:max(22px,env(safe-area-inset-left));right:max(22px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
 #phoneSteer,#phonePedals button{touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:auto}
 #phoneSteer{position:relative;width:144px;height:88px}
@@ -67,15 +77,9 @@
 }
 
 
-/* Keep the race-line start in the same sightline as the Coast start button. */
-#panel:not([data-result]) #go {position:fixed;top:37%;left:50%;transform:translate(-50%,-50%);min-width:clamp(186px,22vw,245px);min-height:58px;padding:9px 23px;border:1px solid #ffd8a4;border-radius:3px;background:#ff8d68;color:#27202a;font:italic 950 clamp(28px,3vw,37px)/1 Arial,sans-serif;letter-spacing:.035em;box-shadow:0 8px 0 #803f37,0 12px 24px #090b1280}
-@media(max-height:500px){#panel:not([data-result]) #copy{display:none}}
-
-#panel:not([data-result]) {bottom:max(8px,env(safe-area-inset-bottom));padding:4px 9px;border:none;background:transparent;text-align:center;left:0;width:100%;max-width:none;pointer-events:none}
-#panel:not([data-result]) button {pointer-events:auto}
-#panel:not([data-result]) #title,#panel:not([data-result]) #copy {display:none}
-#panel:not([data-result]) .city-pad-hint {margin:0 auto 4px;width:fit-content;padding:2px 7px;background:#252831bd;font-size:11px}
-#panel:not([data-result]) #go::after {content:' ▸';font:normal 800 18px/1 Arial,sans-serif}
+#panel.race-ready{inset:0;width:auto;max-width:none;padding:0;border:0;background:none;box-shadow:none}
+#panel.race-ready :is(#title,#copy,#city-history){display:none}
+#panel[data-result] .race-ready-center{display:inline-block}
 
 :host(:not([data-race="drive"],[data-paused-from="drive"])) :is(#raceTimer,#info){display:none}
 :host([data-race="ready"]) #info{display:block}

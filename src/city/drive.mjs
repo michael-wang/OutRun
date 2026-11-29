@@ -67,16 +67,23 @@ import controlInk from '../driving-control-ink.css?inline';
 import touchPedalCss from '../touch-pedals.css?inline';
 import {bindTouchPedals} from '../touch-pedals';
 import styles from './stage.css?inline';
+import {landscapeControl} from '../immersive';
+import readyStyle from '../arcade/race-ready.css?inline';
+import {raceStartFace,raceStartLabel,raceControlCue} from '../arcade/race-ready';
 import checkpointStyle from '../arcade/checkpoint-hud.css?inline';
 import {mountCheckpointHud} from '../arcade/checkpoint-hud';
 // CC0 asphalt surface: https://polyhaven.com/a/asphalt_04
 import asphalt from './asphalt_04.jpg';
 
-const markup=stageMarkup.replace('<!--steering-face-->',steeringFace).replaceAll('<!--pedal-face-->',pedalIcon);
+const markup=stageMarkup.replace('<!--steering-face-->',steeringFace).replaceAll('<!--pedal-face-->',pedalIcon)
+ .replace('<!--start-face-->',raceStartFace).replace('<!--steer-cue-->',raceControlCue('方向'))
+ .replace('<!--gas-cue-->',raceControlCue('加速')).replace('<!--brake-cue-->',raceControlCue('減速'));
 
 export async function enterCity(onExit) {
  const host=document.createElement('section');host.id='city-stage';host.setAttribute('aria-label','城際快線');
- const ui=host.attachShadow({mode:'open'});ui.innerHTML='<style>'+styles+controlInk+dialLayout+checkpointStyle+touchPedalCss+pauseStyle+segmentStyle+actionStyle+'</style>'+markup.replace('<!--fullscreen-icon-->',raceHudFullscreenIcon).replace('<!--pause-icon-->',raceHudPauseIcon);document.body.append(host);
+ const ui=host.attachShadow({mode:'open'});ui.innerHTML='<style>'+styles+controlInk+dialLayout+checkpointStyle+touchPedalCss+pauseStyle+segmentStyle+actionStyle+readyStyle+'</style>'+markup.replace('<!--fullscreen-icon-->',raceHudFullscreenIcon).replace('<!--pause-icon-->',raceHudPauseIcon);document.body.append(host);
+ ui.getElementById('city-ready-rotate').append(landscapeControl());
+ const portraitReady=matchMedia('(pointer:coarse) and (orientation:portrait)');
  const events=new AbortController(),scope={signal:events.signal};
  let raf=0,closed=false,resolveFirstRender;const teardown=[];
  const firstRender=new Promise(resolve=>{resolveFirstRender=resolve;});
@@ -953,7 +960,6 @@ let best=null;
 try{const saved=JSON.parse(localStorage.getItem(recordKey));if(Array.isArray(saved)&&saved.length===gates.length&&saved.every((v,i)=>Number.isFinite(v)&&v>0&&(!i||v>saved[i-1])))best=saved;}catch{}
 const archivedTime=best?.at(-1)??null;
 let splits=[],splitUntil=0,steering=0,headingError=0,edgeTime=0,previousStart=false,driveRecovery=0;
-const readyCopy=$('copy').textContent;
 const rivalOvertakes=new RivalOvertakes();
 const cityRivalOvertakePositions=()=>cityTraffic.actors.slice(rivalStart).map(r=>({entry:{id:String(r.id)},distance:r.distance,finishTime:cityTraffic.finishedRivals.get(r.id)??null}));
 let rivalPassCount=0;
@@ -965,9 +971,9 @@ function start(racing){
  wheelSmoke.clear();exhaustEffects.reset();Object.assign(flowMotion,createFlowMotion());driveRecovery=0;Object.assign(gearbox,createPowertrain());advancePowertrain(gearbox,launchSpeed,false,0);if(racing)soundStart();else raceSound?.pause();Object.assign(wheelBar,createSteerBar());driftLatch=0;d=entry;x=laneWidth*.5;vel=0;speed=launchSpeed;steering=0;headingError=0;edgeTime=0;
  rivalPassCount=0;rivalOvertakes.reset(d,cityRivalOvertakePositions());car.userData.motion.reset();
  if(volume)volume.gain.setTargetAtTime(muted?0:.20,ac.currentTime,.04);phase=racing?'drive':'ready';host.dataset.race=phase;elapsed=0;clockRace=checkpointRace(entry);splits=Array(clockRace.next).fill(0);splitUntil=0;window.teaFrames.length=0;startTime=performance.now();
- checkpointHud.reset();checkpointRoot.hidden=!racing;delete host.dataset.pausedFrom;checkpointRoot.removeAttribute('data-frozen');phoneControls.inert=false;
- $('panel').removeAttribute('data-result');$('panel').hidden=racing;
- if(!racing){$('go').textContent='START';$('title').textContent='城際快線｜城市大道';$('copy').textContent=readyCopy;selectPanel($('go'),true);}
+ checkpointHud.reset();checkpointRoot.hidden=!racing;delete host.dataset.pausedFrom;checkpointRoot.removeAttribute('data-frozen');phoneControls.inert=!racing;controlFaces.classList.toggle('race-tutorial',!racing);
+ $('panel').classList.add('race-ready');$('panel').removeAttribute('data-result');$('panel').hidden=racing;$('city-exit').hidden=true;
+ if(!racing){$('go').innerHTML=raceStartFace;$('go').setAttribute('aria-label',raceStartLabel);selectPanel($('go'),true);}
  $('split').textContent='';const personalBest=Math.min(archivedTime??Infinity,...previousTimesFor('city',null));
  $('best').textContent=Number.isFinite(personalBest)?'個人最佳 '+personalBest.toFixed(2)+' s':'';
 }
@@ -992,7 +998,7 @@ function checkGate(now,from,begin,rivalFrom){
 }
 function showCityResult(finished){
  phase=finished?'finish':'timeout';host.dataset.race=phase;raceSound?.pause();
- const panel=$('panel');panel.hidden=false;panel.dataset.result=phase;
+ const panel=$('panel');panel.classList.remove('race-ready');panel.hidden=false;panel.dataset.result=phase;$('city-exit').hidden=false;$('go').removeAttribute('aria-label');
  // Capture hand position at the transition, not at the first result poll.
  const resultPad=drivingPad();
  const held=Array.from(resultPad?.buttons??[],b=>!!b?.pressed||b?.value>.5);
@@ -1014,7 +1020,7 @@ function showCityResult(finished){
  $('best').textContent='';$('go').textContent='再跑一趟';
 }
 const cityHistory=document.createElement('p');cityHistory.id='city-history';$('copy').after(cityHistory);
-$('title').textContent='城際快線｜城市大道';$('go').onclick=()=>start(phase==='ready');
+$('go').setAttribute('aria-label',raceStartLabel);$('go').onclick=()=>{if(phase!=='ready'||!portraitReady.matches)start(phase==='ready');};
 window.teaFrames=[];
 const strip=$('steering-strip'),gasFace=$('phoneGas'),brakeFace=$('phoneBrake'),controlFaces=$('touch');
 let lastRaw=NaN,lastTarget=NaN;
@@ -1054,7 +1060,7 @@ function selectPanel(button,focus=false){
  if(focus)button.focus({preventScroll:true});
 }
 function movePanel(delta){
- const available=(phase==='finish'||phase==='timeout'?[$('go'),$('city-exit')]:panelButtons).filter(b=>b.getClientRects().length&&!b.disabled);
+ const available=panelButtons.filter(b=>b.getClientRects().length&&!b.disabled);
  selectPanel(available[(available.indexOf(panelChoice)+delta+available.length)%available.length],true);
 }
 for(const b of panelButtons)b.addEventListener('focus',()=>selectPanel(b),scope);
@@ -1108,7 +1114,12 @@ function resumeRace(now){
 }
 window.addEventListener("keydown",e=>{
  if(e.repeat)return;
- if(e.code==='Escape'&&(phase==='finish'||phase==='timeout'||phase==='ready')){leave();return;}
+ if(phase==='ready'){
+  if(e.composedPath()[0]?.closest?.('.landscape-control'))return;
+  if((e.code==='Enter'||e.code==='NumpadEnter'||e.code==='Space')&&!e.isComposing){e.preventDefault();$('go').click();}
+  return;
+ }
+ if(e.code==='Escape'&&(phase==='finish'||phase==='timeout')){leave();return;}
  if(e.code==='Escape'||e.code==='KeyP'){if(phase==='paused')backPause(performance.now());else pauseRace(performance.now());return;}
  if(phase==='paused'){
   const node=e.composedPath()[0],nativeControl=node?.matches?.('input[type=range],select');
@@ -1121,7 +1132,7 @@ window.addEventListener("keydown",e=>{
   return;
  }
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
- if(phase==='ready'||phase==='finish'||phase==='timeout'){
+ if(phase==='finish'||phase==='timeout'){
   if(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(e.key)){e.preventDefault();movePanel(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1);return;}
   if(e.key==='Enter'||e.key===' '){e.preventDefault();panelChoice.click();return;}
  }
@@ -1146,7 +1157,8 @@ function controls(pad,now){
   if(delta&&!((direction==='left'||direction==='right')&&changeMenuValue(delta)))moveMenu(delta);
   if(confirm)confirmMenu();else if(back)backPause(now);
  }else if(edge(11)&&phase==='drive'){orbit.reset();}
- else if(phase==='ready'||phase==='finish'||phase==='timeout'){
+ else if(phase==='ready'){if(confirm)$('go').click();}
+ else if(phase==='finish'||phase==='timeout'){
   if(delta)movePanel(delta);
   if(back)leave();else if(confirm)panelChoice.click();
  }
@@ -1157,7 +1169,6 @@ const phoneControls=$('phoneControls'),touchWheel=$('phoneSteer');
 let touchPedal=null;
 const phonePedal=bindTouchPedals($('phonePedals'),next=>{touchPedal=next;gasFace.classList.toggle('pressed',next==='gas');brakeFace.classList.toggle('pressed',next==='brake');},()=>phase==='drive',events.signal);
 
-const phoneCoarse=matchMedia('(pointer:coarse)');
 function clearPhoneWheel(){const id=touchWheelId;touchWheelId=null;touchAxis=0;if(id!==null&&touchWheel.hasPointerCapture(id))touchWheel.releasePointerCapture(id);}
 function phoneAxis(e){
  touchAxis=relativeTouchAxis(e.clientX-touchOrigin,touchTravel);
@@ -1170,8 +1181,8 @@ function clearPhoneInput(){phonePedal.clear();clearPhoneWheel();keys.clear();}
 $('phonePause').onclick=()=>{clearPhoneInput();pauseRace(performance.now());};
 window.addEventListener('blur',clearPhoneInput,scope);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearPhoneInput();pauseRace(performance.now());}},scope);
-const fullButtons=[$('phoneFullReady'),$('phoneFullRun')],phoneFullNote=$('phoneFullNote');
-function reflectFull(){const active=!!document.fullscreenElement;fullButtons.forEach(b=>{b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-label',active?'離開全螢幕':'全螢幕');});fullButtons[0].textContent=active?'離開全螢幕':'全螢幕';}
+const phoneFullRun=$('phoneFullRun'),phoneFullNote=$('phoneFullNote');
+function reflectFull(){const active=!!document.fullscreenElement;phoneFullRun.setAttribute('aria-pressed',String(active));phoneFullRun.setAttribute('aria-label',active?'離開全螢幕':'全螢幕');}
 function fullToast(text){phoneFullNote.textContent=text;phoneFullNote.hidden=false;clearTimeout(phoneToastTimer);phoneToastTimer=setTimeout(()=>phoneFullNote.hidden=true,4000);}
 async function toggleFull(){
  clearPhoneInput();
@@ -1181,8 +1192,8 @@ async function toggleFull(){
   try{await screen.orientation?.lock?.('landscape');}catch{}
  }catch{fullToast('這個瀏覽器無法進入全螢幕，請用 Chrome 開啟。');}
 }
-for(const button of fullButtons)button.onclick=toggleFull;
-document.addEventListener('fullscreenchange',()=>{clearPhoneInput();reflectFull();},scope);reflectFull();
+phoneFullRun.onclick=toggleFull;
+document.addEventListener('fullscreenchange',()=>{clearPhoneInput();reflectFull();dock.refreshFullscreen();},scope);reflectFull();
 let preferredPad=null,menuPadIdentity=inherited?.id??null;
 if(inherited)menuNav.capture(inherited.x,inherited.y,inherited.buttons);
 function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false);

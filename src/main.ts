@@ -1,3 +1,5 @@
+import './arcade/race-ready.css';
+import {raceStartFace,raceStartLabel,raceControlCue} from './arcade/race-ready';
 import {preparePlayerCarPresentation} from './player-car-presentation';
 import {coastSurfaceAt,coastSurfaceRide,coastVehicleRide} from './coast-surface-profile';
 import {coastPuddleAt,CoastFarmSuspension} from './coast-farm-puddles';
@@ -185,9 +187,9 @@ document.querySelector('#app')!.innerHTML = `
 <div id="immersive-note" role="status" hidden></div><aside id="coast-timer" hidden></aside>
 <aside id="speed" class="driver-dial" aria-label="Speedometer"><canvas class="coast-arcade-dial" id="coast-dial" aria-hidden="true"></canvas><div class="speed-reading"><strong>000</strong><small>km/h</small></div><b id="gear" class="dial-gear"></b></aside>
 <div id="qa-tools" aria-label="測試工具列"><button id="photo-button" aria-label="截圖" data-key-hint="F8" data-pad-hint="TOUCHPAD" hidden>📷 截圖</button></div><button type="button" id="unlock-audio" hidden>點一下或按鍵開啟音效</button><div id="photo-status" role="status" hidden>Photo saved locally</div><div id="ready-countdown" role="status" hidden>READY</div>
-<section id="race-ready" aria-label="準備起跑" hidden>
+<section id="race-ready" class="race-ready" aria-label="準備起跑" hidden>
  <div class="race-ready-center">
-  <button id="race-start" type="button" aria-label="START，立即起跑">START <span aria-hidden="true">▶</span></button>
+  <button id="race-start" class="race-start" type="button" aria-label="${raceStartLabel}">${raceStartFace}</button>
  </div>
 </section>
 <section id="menu" class="panel"><div class="eyebrow">A LITTLE SUN. A LONG WAY HOME.</div><h1>Take the<br>coast road.</h1><p>Steer through the bends. Lift or brake to find your line.</p><button id="drive" class="primary">Play <span>↗</span></button><p class="keys">A / D steer &nbsp; Space accelerate<br>Enter brake &nbsp; P / Esc pause &nbsp; R restart</p><small>SCENIC JOURNEY · LOCAL PLAYTEST · v0.8</small></section>
@@ -197,15 +199,15 @@ document.querySelector('#app')!.innerHTML = `
  <div id="steering-strip" class="steering" role="slider" tabindex="0" aria-label="${playerUi?'方向盤':'Steering position'}" aria-keyshortcuts="A D" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
   ${steeringFace}
   <i class="steer-cursor" aria-hidden="true"></i>
-  <span class="control-cue" aria-hidden="true">方向</span>
+  ${raceControlCue('方向')}
   <span class="steer-keys" aria-hidden="true"><kbd>A</kbd><kbd>D</kbd></span>
  </div>
  <div class="pedals" data-touch-pedals>
   <button data-control="gas" aria-label="${playerUi?'油門':'Gas'}" data-pad-hint="R2" data-key-hint="${playerUi?'空白':'SPACE'}" aria-keyshortcuts="Space">
-   <span class="control-cue" aria-hidden="true">加速</span>${pedalIcon}
+   ${raceControlCue('加速')}${pedalIcon}
   </button>
   <button data-control="brake" aria-label="${playerUi?'煞車':'Brake'}" data-pad-hint="L2" data-key-hint="ENTER" aria-keyshortcuts="Enter">
-   <span class="control-cue" aria-hidden="true">減速</span>${pedalIcon}
+   ${raceControlCue('減速')}${pedalIcon}
   </button>
  </div>
 </div>
@@ -1005,7 +1007,7 @@ function resize(){
 }
 addEventListener('resize',resize,{signal});addEventListener('orientationchange',resize,{signal});
 visualViewport?.addEventListener('resize',resize,{signal});
-document.addEventListener('fullscreenchange',()=>{input.clear();resize();if(!document.fullscreenElement&&(mode==='playing'||mode==='countdown')){rememberRacePhase();mode='paused';sound.pause();ui();}},{signal});
+document.addEventListener('fullscreenchange',()=>{tripPauseDock?.refreshFullscreen();input.clear();resize();if(!document.fullscreenElement&&(mode==='playing'||mode==='countdown')){rememberRacePhase();mode='paused';sound.pause();ui();}},{signal});
 let physicsTrafficMs=0;
 let sceneDrawCalls=0,sceneTriangles=0;
 const cabinInput={airX:0,airZ:0,velocityX:0,velocityZ:0,yaw:0,time:0,preset:hairWindPreset(import.meta.env.DEV?(params.get('hairWind')??'wild'):null)};

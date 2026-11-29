@@ -37,6 +37,7 @@ export class TripPauseDock {
      <button id="tp-resume" type="button">繼續</button>
      <button id="tp-restart" type="button">重新開始</button>
      <button id="tp-exit" type="button">回到主選單</button>
+     <button id="tp-exit-fullscreen" type="button" hidden>離開全螢幕</button>
      <button id="tp-more" type="button" aria-controls="tp-actions">設定</button>
    </div>
    <div class="tp-list" id="tp-actions" hidden>
@@ -64,6 +65,11 @@ export class TripPauseDock {
   this.resumeButton.onclick=actions.resume;
   button('tp-restart').onclick=actions.restart;
   button('tp-exit').onclick=actions.exitToMenu;
+  button('tp-exit-fullscreen').onclick=()=>{
+   if(document.fullscreenElement)void document.exitFullscreen().then(()=>{
+    this.refreshFullscreen();this.focusResume();
+   }).catch(()=>{});
+  };
   this.moreButton.onclick=()=>{this.openSettings();this.controlsButton.focus();};
   this.controlsButton.onclick=actions.settings;
   button('tp-back').onclick=()=>{this.collapse();this.moreButton.focus();};
@@ -99,7 +105,11 @@ export class TripPauseDock {
  focusable(){return Array.from((this.expanded?this.options:this.primary).querySelectorAll<HTMLElement>('button,input,summary')).filter(node=>!node.hasAttribute('disabled')&&node.getClientRects().length);}
  get isExpanded(){return this.expanded;}
  focusResume(){this.resumeButton.focus();}
+ refreshFullscreen(){
+  this.element.querySelector<HTMLButtonElement>('#tp-exit-fullscreen')!.hidden=!document.fullscreenElement;
+ }
  update(paused:boolean,muted:boolean){
+  this.refreshFullscreen();
   this.element.hidden=!paused;
   const sound=this.element.querySelector<HTMLButtonElement>('#tp-sound')!;
   sound.textContent=muted?'音效　關':'音效　開';
