@@ -9,6 +9,8 @@
 
 ## Current owner release decision — 2026-11-30
 
+**Latest decision for this release:** Michael stopped the new-car work and explicitly requested a release using the existing classic shell. This supersedes the earlier Option B appearance requirement for this release only. Public builds must not read, emit or fetch the private vehicle GLB. Preserve the private preview and its integrity checks.
+
 Michael has explicitly selected GitHub Pages as the release target for this free friends-and-family beta in Taiwan, requires the accepted Option B car to remain unchanged, and has acknowledged the documented Hunyuan3D output territory risk. For internal project governance, this is the owner's risk decision; do not repeatedly ask for the same acceptance or treat the mere existence of that already-disclosed uncertainty as an automatic internal release blocker. This is not third-party permission or a finding of worldwide clearance. Judy is authorized to revise project-owned packaging and evidence procedures to match the owner's approved scope, using a distinct distribution build rather than relabeling private previews. Preserve asset integrity and private source files; report any concrete incompatibility with applicable third-party terms or new material risk accurately and do not fabricate rights evidence. Preserve owner playtest acceptance and technical release checks. This decision supersedes older internal blanket gates and historical work orders; see the release runbook for the remaining scope-specific constraints.
 
 ## Start here
