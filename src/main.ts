@@ -553,7 +553,8 @@ function presentRaceResult(){
    number.textContent=previousTimes.length?String(i+1).padStart(2,'0'):'';time.textContent=label;li.append(number,time);standingsList.append(li);});
  }
  brickCompleted=true;mode='paused';pausedRacePhase=null;input.clear();testControls=undefined;sound.pause();if(finished)sound.celebrate();forgetRace();ui();
- if(!mobile())$('result-replay').focus();
+ pad.captureMenuEntry();
+ if(!mobile())$('result-replay').focus({preventScroll:true});
 }
 let countdown=0,observed=-1,nextRaceHud=0;
 const startSignals=new RaceStartSignals();
@@ -1337,6 +1338,18 @@ const photos=new PhotoCapture(renderer.domElement,()=>render(0),()=>{const p=wor
 function capturePhoto(){if(settingsOpen||l2UI?.feedbackOpen||mode==='countdown')return;const meta=photos.capture();if(meta){telemetry?.mark('photo',elapsed,state.distance-BRICK_START,meta);}}
 $('photo-button').onclick=capturePhoto;
 const pad=new GamepadInput(input,action=>{
+ if(brickCompleted&&!standingsPanel.hidden){
+  const actions=[$('result-replay'),$('result-menu')];
+  const selected=actions.indexOf(document.activeElement as HTMLElement);
+  if(action==='confirm'){actions[Math.max(0,selected)].click();return;}
+  if(action==='back'){actions[1].click();return;}
+  if(action==='left'||action==='right'||action==='up'||action==='down'){
+   const delta=action==='left'||action==='up'?-1:1;
+   // On touch there may be no focused button until the controller moves.
+   actions[((selected<0?0:selected)+delta+actions.length)%actions.length].focus({preventScroll:true});
+  }
+  return;
+ }
  if(action==='camera-reset'){if(!settingsOpen&&observed<0&&!sceneInspector?.isOpen)cameraOrbit.reset();return;}
  if(action==='qa'){toggleSceneQa();return;}
  if(brickCompleted&&observed>=0&&(action==='back'||action==='confirm')){followRacer(-1);return;}
@@ -1445,7 +1458,7 @@ function loop(now:number){
     }
   }
   if(streamStartRequested&&world.streamer){if(world.streamer.ready)start();else if(world.streamer.error){const status=document.getElementById('stream-status');if(status)status.textContent=`Scene preparation failed: ${world.streamer.error}`;streamStartRequested=false;}}
-  if(!startupPending&&!replayPreparing&&!document.documentElement.dataset.loading)pad.poll((mode==='playing'||mode==='countdown')&&!settingsOpen,!!sceneInspector);
+  if(!startupPending&&!replayPreparing&&!document.documentElement.dataset.loading)pad.poll(brickCompleted&&!standingsPanel.hidden?'result-menu':(mode==='playing'||mode==='countdown')&&!settingsOpen,!!sceneInspector);
   // A gamepad confirm can leave the stage from inside this frame.
   if(signal.aborted)return;
   const frameMs=now-last,dt=Math.min(frameMs/1000,.25);last=now;

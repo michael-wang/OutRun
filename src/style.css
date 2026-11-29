@@ -677,7 +677,7 @@ html[data-player-ui="true"] #drive-hud{display:none!important}
  background:#ffc18129;border-color:#ffbe8b;color:#ffe2b6;
 }
 #race-standings .result-actions button:hover{background:#ffb6793d;border-color:#ffd8a5}
-#race-standings .result-actions button:focus-visible{outline:2px solid #fff2cf;outline-offset:2px}
+#race-standings .result-actions button:focus-visible,#race-standings .result-actions button:focus{outline:2px solid #fff2cf;outline-offset:2px}
 #race-standings .result-actions button:active{background:#ffc18160;transform:translateY(1px)}
 @media(orientation:landscape) and (max-height:520px){
  #race-position{top:max(7px,env(safe-area-inset-top));padding:3px 3px 4px}

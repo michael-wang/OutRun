@@ -117,3 +117,23 @@ it.each(['stick','confirm'] as const)('accepts a first exposed %s on the stage s
  }
  expect(actions).toEqual(kind==='stick'?['right','right']:['confirm','confirm']);controller.dispose();
 });
+
+it('captures old controls at results but supports fresh D-pad, stick and Cross on raw DualShock 4',()=>{
+ const status={setAttribute(){},remove(){},hidden:false,textContent:''};
+ const buttons=Array.from({length:18},()=>({pressed:false,value:0}));
+ const pad={connected:true,index:0,mapping:'',id:'054c 09cc DualShock 4',buttons,axes:[0,0,0,0]};
+ vi.stubGlobal('document',{hidden:false,hasFocus:()=>true,createElement:()=>status,querySelector:()=>({append(){}}),getElementById:()=>null});
+ vi.stubGlobal('window',{addEventListener(){},removeEventListener(){}});
+ vi.stubGlobal('navigator',{getGamepads:()=>[pad]});
+ const actions:string[]=[],g=new GamepadInput(new InputLatch(),a=>actions.push(a));
+ try{
+  buttons[1].pressed=true;buttons[15].pressed=true;pad.axes[0]=.8;
+  g.captureMenuEntry();g.poll('result-menu');expect(actions).toEqual([]);
+  buttons[1].pressed=false;buttons[15].pressed=false;pad.axes[0]=0;g.poll('result-menu');
+  buttons[15].pressed=true;g.poll('result-menu');
+  buttons[15].pressed=false;pad.axes[0]=-.8;g.poll('result-menu');
+  buttons[1].pressed=true;g.poll('result-menu');g.poll('result-menu');
+  buttons[2].pressed=true;g.poll('result-menu');
+  expect(actions).toEqual(['right','left','confirm','back']);
+ }finally{g.dispose();}
+});

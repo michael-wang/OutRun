@@ -39,9 +39,15 @@ export class GamepadInput {
  }
  private releaseDrive(){this.throttle=0;this.braking=0;this.orbitAxis=0;this.input.release('pad:axis');this.input.release('pad:gas');this.input.release('pad:brake');}
  neutralize(){this.releaseDrive();const pad=connectedPad();this.menuNavigation.capture(pad?.axes[0]??0,pad?.axes[1]??0,pad?.buttons.map(buttonDown)??[]);this.needsNeutral=true;}
+ captureMenuEntry(){
+  const p=connectedPad(this.preferredIndex,true);
+  this.previous=p?.buttons.map(buttonDown)??[];
+  this.menuNavigation.capture(p?.axes[0]??0,p?.axes[1]??0,this.previous);
+  if(p){this.preferredIndex=p.index;this.padIdentity=p.index+':'+p.id;}
+ }
  private release(){this.resync=true;this.releaseDrive();this.orbitAxis=0;this.previous=[];this.stickDirection=0;this.axisActive=false;this.meaningfulAxis=0;this.needsNeutral=true;}
  private textUnsupported(){this.status.textContent='Gamepad connected · unsupported mapping';}
- poll(driving:boolean | 'stage-menu',qaAvailable=false){const pad=connectedPad(this.preferredIndex,driving==='stage-menu');this.preferredIndex=pad?.index;this.status.hidden=!pad||driving==='stage-menu';const diagnostic=document.getElementById('gamepad-diagnostic');if(!pad&&driving==='stage-menu'&&document.hasFocus()&&!document.hidden){
+ poll(driving:boolean | 'stage-menu' | 'result-menu',qaAvailable=false){const pad=connectedPad(this.preferredIndex,typeof driving==='string');this.preferredIndex=pad?.index;this.status.hidden=!pad||driving==='stage-menu';const diagnostic=document.getElementById('gamepad-diagnostic');if(!pad&&driving==='stage-menu'&&document.hasFocus()&&!document.hidden){
   // Chrome may only expose a controller with the very press the menu needs.
   // Preserve previously observed edges across a disconnect of the same pad.
   this.releaseDrive();return;
@@ -50,9 +56,9 @@ export class GamepadInput {
  if(driving==='stage-menu'&&this.padIdentity&&this.padIdentity!==identity){this.previous=[];this.stickDirection=0;this.padIdentity='';}
  if(this.resync||(this.padIdentity&&this.padIdentity!==identity)){this.resync=false;this.stickDirection=stageDirection(pad);this.padIdentity=identity;this.previous=pressed;this.menuNavigation.capture(pad.axes[0]??0,pad.axes[1]??0,pressed);this.releaseDrive();this.orbitAxis=Number.isFinite(pad.axes[2])?pad.axes[2]:0;return;}
  this.padIdentity=identity;
- if(driving)this.menuNavigation.capture(pad.axes[0]??0,pad.axes[1]??0,pressed);
+ if(driving===true)this.menuNavigation.capture(pad.axes[0]??0,pad.axes[1]??0,pressed);
  const b=(i:number)=>!!pressed[i],edge=(i:number)=>pressed[i]&&!this.previous[i];const changed=pressed.flatMap((v,i)=>v!==!!this.previous[i]?[`${i}:${v?'down':'up'}`]:[]);if(changed.length)this.lastChanged=changed.join(', ');if(diagnostic)diagnostic.textContent=`${pad.id || 'Gamepad'} · mapping: ${pad.mapping || 'nonstandard'} · ${pad.buttons.length} buttons · changed: ${this.lastChanged}`;
- if(pad.mapping!=='standard'&&driving!=='stage-menu'){this.releaseDrive();this.needsNeutral=true;this.textUnsupported();this.disconnected();this.previous=pressed;return;}
+ if(pad.mapping!=='standard'&&typeof driving!=='string'){this.releaseDrive();this.needsNeutral=true;this.textUnsupported();this.disconnected();this.previous=pressed;return;}
  const cameraKey=pad.buttons.length>17&&!this.analogDrive?'TOUCHPAD':'L3';
  const photoButton=document.getElementById('photo-button');
  if(photoButton&&photoButton.dataset.padHint!==cameraKey)photoButton.dataset.padHint=cameraKey;
@@ -70,6 +76,14 @@ export class GamepadInput {
   if(face&&edge(face.confirm))this.action('confirm');
   else if(face&&edge(face.back))this.action('back');
   this.previous=pressed;return;
+ }
+ if(driving==='result-menu'){
+  const direction=this.menuNavigation.poll(pad.axes[0]??0,pad.axes[1]??0,pressed,performance.now());
+  const face=menuFaceButtons(pad),confirm=face&&edge(face.confirm),back=face&&edge(face.back);
+  this.previous=pressed;this.releaseDrive();
+  if(direction)this.action(direction);
+  if(confirm)this.action('confirm');else if(back)this.action('back');
+  return;
  }
  if(edge(8))this.action('fullscreen');
  this.status.textContent+=' · 右搖桿 環視 · R3 追車';

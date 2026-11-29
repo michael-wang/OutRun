@@ -988,7 +988,13 @@ function checkGate(now,from,begin,rivalFrom){
 }
 function showCityResult(finished){
  phase=finished?'finish':'timeout';host.dataset.race=phase;raceSound?.pause();
- const panel=$('panel');panel.hidden=false;panel.dataset.result=phase;selectPanel($('go'),true);
+ const panel=$('panel');panel.hidden=false;panel.dataset.result=phase;
+ // Capture hand position at the transition, not at the first result poll.
+ const resultPad=drivingPad();
+ const held=Array.from(resultPad?.buttons??[],b=>!!b?.pressed||b?.value>.5);
+ previousButtons=held;menuNav.capture(resultPad?.axes[0]??0,resultPad?.axes[1]??0,held);
+ if(resultPad)menuPadIdentity=resultPad.index+':'+resultPad.id;
+ selectPanel($('go'),true);
  if(finished){
   raceSound?.celebrate();
   const earlier=previousTimesFor('city',entry?null:elapsed);
@@ -1044,7 +1050,7 @@ function selectPanel(button,focus=false){
  if(focus)button.focus({preventScroll:true});
 }
 function movePanel(delta){
- const available=panelButtons.filter(b=>b.getClientRects().length&&!b.disabled);
+ const available=(phase==='finish'||phase==='timeout'?[$('go'),$('city-exit')]:panelButtons).filter(b=>b.getClientRects().length&&!b.disabled);
  selectPanel(available[(available.indexOf(panelChoice)+delta+available.length)%available.length],true);
 }
 for(const b of panelButtons)b.addEventListener('focus',()=>selectPanel(b),scope);
@@ -1126,9 +1132,9 @@ function controls(pad,now){
  if(!inputFocused){inputFocused=true;previousButtons=buttons;menuPadIdentity=identity;capture();return;}
  if(identity!==menuPadIdentity){previousButtons=[];menuNav.capture(0,0,[]);orbitNeedsNeutral=true;menuPadIdentity=identity;}
  const face=pad&&menuFaceButtons(pad),confirm=face&&edge(face.confirm),back=face&&edge(face.back);
- const direction=phase==='drive'?null:menuNav.poll(ax,ay,buttons,now);
+ const direction=phase==='drive'||phase==='arrival'?null:menuNav.poll(ax,ay,buttons,now);
  const delta=direction==='up'||direction==='left'?-1:direction?1:0;
- if(phase==='drive'||delta)capture();
+ if(phase==='drive'||phase==='arrival'||(delta&&phase!=='finish'&&phase!=='timeout'))capture();
  if(edge(9)&&now-lastOption>320){
   capture();lastOption=now;if(phase==='paused'){if(pauseOptions.hidden)resumeRace(now);}else if(phase==='drive'||phase==='arrival')pauseRace(now);
  }else if(phase==='paused'){
@@ -1175,8 +1181,9 @@ document.addEventListener('fullscreenchange',()=>{clearPhoneInput();reflectFull(
 let preferredPad=null,menuPadIdentity=inherited?.id??null;
 if(inherited)menuNav.capture(inherited.x,inherited.y,inherited.buttons);
 function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false);
- const pushed=pads.find(p=>[0,1,2,6,7,9,11,12,13,14,15].some(i=>p.buttons[i]?.pressed||p.buttons[i]?.value>.12)||Math.abs(p.axes[0]||0)>.16||Math.abs(p.axes[1]||0)>.55||Math.abs(p.axes[2]||0)>.55||p.buttons[10]?.pressed);
- preferredPad=pushed||pads.find(p=>p.index===preferredPad?.index)||pads.find(p=>p.mapping==='standard')||pads[0];return preferredPad;
+ const eligible=phase==='finish'||phase==='timeout'?pads.filter(menuFaceButtons):pads;
+ const pushed=eligible.find(p=>[0,1,2,6,7,9,11,12,13,14,15].some(i=>p.buttons[i]?.pressed||p.buttons[i]?.value>.12)||Math.abs(p.axes[0]||0)>.16||Math.abs(p.axes[1]||0)>.55||Math.abs(p.axes[2]||0)>.55||p.buttons[10]?.pressed);
+ preferredPad=pushed||eligible.find(p=>p.index===preferredPad?.index)||eligible.find(p=>p.mapping==='standard')||eligible[0];return preferredPad;
 }
 
  window.addEventListener('outrun:back-attempt',()=>{if(phase==='drive'||phase==='arrival')pauseRace(performance.now());else if(phase!=='paused')leave();},scope);
