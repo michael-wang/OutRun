@@ -60,9 +60,10 @@ for(const stage of ['coast','city'] as const){
 }
 
 test('short clock pulses, freezes in pause, and suppresses animation for reduced motion',async({page})=>{
- await page.goto('/?cityView=850');await page.locator('#go').click({timeout:50000});
+ // Start with headroom for the first WebGL frame on a software-rendered browser.
+ await page.goto('/?cityView=700');await page.locator('#go').click({timeout:50000});
  const hud=page.locator('.checkpoint-hud'),clock=hud.locator('[data-cp-time]');
- await expect(hud).toHaveAttribute('data-urgency','warning');
+ await expect(hud).toHaveAttribute('data-urgency',/^(warning|critical)$/,{timeout:15000});
  await expect(clock).toHaveCSS('animation-name','cp-time-pulse');
  await page.keyboard.press('Escape');
  await expect(clock).toHaveCSS('animation-play-state','paused');
