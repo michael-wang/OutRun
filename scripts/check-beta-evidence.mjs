@@ -23,7 +23,9 @@ try {
   require(e.sourceDigest === sourceDigest, 'tested source fingerprint mismatch');
   for (const key of ['ownerApproval','rights','rollback']) require(url(e[key]), key + ' requires an HTTPS evidence reference');
   require(mode !== 'closed' || url(e.accessControl), 'closed beta requires access-control evidence');
-  for (const device of ['pixel8','xperia10vi']) for (const track of ['coast','city']) {
+  if (e.ownerPlaytest !== undefined) {
+   require(e.ownerPlaytest?.decision === 'accepted' && typeof e.ownerPlaytest.notes === 'string' && e.ownerPlaytest.notes.trim().length > 0, 'owner playtest requires explicit acceptance and truthful notes');
+  } else for (const device of ['pixel8','xperia10vi']) for (const track of ['coast','city']) {
    const q = e.runs?.[device]?.[track];
    require(q?.load === 'pass' && q?.start === 'pass' && q?.fps === 'pass' && q?.pwa === 'pass' && url(q?.evidence), device + '/' + track + ' requires passing load, start, FPS and PWA with evidence');
   }

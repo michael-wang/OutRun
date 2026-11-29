@@ -1,5 +1,12 @@
 # 極速漫遊 / OutRun — current project rules
 
+## Project charter — personal hobby project (owner decision, 2026-11-30)
+
+- OutRun is a free, personal project for a small circle of friends and family, not a company, studio or commercial product. Optimize for fun, maintainability and fast iteration with the simplest reversible solution that works.
+- No enterprise-style process, infrastructure, speculative abstractions, repeated compliance audits or paperwork by default. Add a new gate only for a concrete, proportionate need; explain its benefit and maintenance cost first. Known third-party rights, privacy and security constraints still apply.
+- Michael's direct playtest and explicit acceptance are authoritative for gameplay, mobile experience and performance of the identified candidate. Judy need not repeat tests solely because she did not operate the device. Record what was actually reported, distinguish untested items, and retain build/P0 and deployment smoke checks. Never transfer acceptance to a materially changed playable build without confirmation.
+- Keep one canonical rule and avoid redundant checklists. Earlier dated procedures are historical where they conflict with this charter; use the current release runbook. No unrelated feature work or deployment without owner approval.
+
 ## Start here
 
 - Active race courses: 暮潮線 (Coast) and 城際線 (City). Read [repository hygiene](docs/REPO_HYGIENE.md) before cleanup and the [release runbook](docs/BETA_RELEASE_RUNBOOK.md) before any distribution. Test evidence belongs under ignored `test-results/evidence/`; approved art sources, licensing, and custody inputs are not disposable. An ordinary dev push never deploys.
@@ -530,7 +537,7 @@ Never mark a source-only static audit as passing Vitest.
 
 **Owner policy (2026-11-30):** OutRun is a personal, noncommercial hobby project. Remove the blanket requirement for a fresh distribution-rights audit or separate written permission for every release. Known, concrete third-party terms and attribution obligations still apply; report material changes or unresolved issues accurately to the owner rather than inventing extra compliance gates. The owner determines the internal release scope and risk decision; that decision does not grant third-party rights. Do not disclose private source assets or bypass an existing technical gate. This policy supersedes older project-level blanket release-audit instructions, not external license terms.
 
-Before **every closed beta, open beta, or formal release**, follow [the beta release runbook](docs/BETA_RELEASE_RUNBOOK.md) and record the approved candidate, audience, both real-device routes, PWA checks and rollback plan. Refer to the runbook for known asset-specific restrictions; do not repeat a project-wide distribution-rights audit or require separate written permission by default. A dev push, local preview, or playtest approval is not publication authorization. Stop on failed release gates; never use the private-preview flag or publish private assets to bypass a distribution block.
+Before **every closed beta, open beta, or formal release**, follow [the beta release runbook](docs/BETA_RELEASE_RUNBOOK.md) and record the approved candidate, audience, owner playtest acceptance or detailed device results, PWA status and rollback plan. Refer to the runbook for known asset-specific restrictions; do not repeat a project-wide distribution-rights audit or require separate written permission by default. A dev push, local preview, or playtest approval is not publication authorization. Stop on failed release gates; never use the private-preview flag or publish private assets to bypass a distribution block.
 
 The Git gate is blocking: record the complete outputs of git branch, git branch -r, git worktree list, git status, git rev-parse HEAD, and git rev-parse origin/dev from the canonical candidate checkout. Reconcile each retained ref/worktree individually (full branch name, actual outcome, blocker, next plan), prove the exact SHA served at **both PC and LAN entry URLs**, and stop if evidence is missing or inconsistent. Do not force-push; never treat local acceptance as approval to publish.
 
