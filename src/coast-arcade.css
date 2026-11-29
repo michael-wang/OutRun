@@ -6,8 +6,6 @@
 body:has(#coast-timer:not([hidden])) :is(#drive-hud,#route-name,.wordmark){visibility:hidden}
 #race-standings-list li{display:flex;gap:1em;justify-content:space-between}
 
-body:has(#coast-timer:not([hidden])) #runtime-readout{visibility:hidden}
-
 /* Keep the sea horizon and lookout visible below the results card. */
 @media(orientation:landscape){
  #race-standings.coast-lookout-result{

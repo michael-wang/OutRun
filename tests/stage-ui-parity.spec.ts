@@ -15,6 +15,13 @@ test('both race stages share the pause dock, stored music volume and visible sec
   await start.waitFor({state:'visible',timeout:85000});
   await page.locator('#game-loading').waitFor({state:'hidden',timeout:85000});
   await start.evaluate((button:HTMLButtonElement)=>button.click());
+  const readout=page.locator('#runtime-readout');
+  await expect(readout).toBeVisible();
+  await expect(readout.locator('#drive-fps')).toHaveText(/^\d+ FPS$/,{timeout:15000});
+  await expect(readout.locator('#game-version')).toHaveText(/^v\d+\.\d+\.\d+$/);
+  const badge=await readout.boundingBox();
+  expect(badge!.y).toBeLessThan(25);
+  expect(page.viewportSize()!.width-badge!.x-badge!.width).toBeLessThan(25);
   const segment=root.locator(city?'#beat':'#race-segment');
   await expect(segment).toBeVisible();await expect(segment).not.toHaveText('');
   await expect(root.locator('#cityLayers,#citySnapshot,#cityMusic')).toHaveCount(0);
@@ -25,7 +32,7 @@ test('both race stages share the pause dock, stored music volume and visible sec
   await expect(dock.locator('#tp-restart')).toBeVisible();
   await expect(dock.locator('#tp-exit')).toBeVisible();
   const timer=root.locator(city?'#raceTimer':'#coast-timer');
-  await expect(timer).toBeVisible();await expect(segment).toBeVisible();
+  await expect(timer).toBeVisible();await expect(segment).toBeVisible();await expect(readout).toBeVisible();
   await dock.locator('#tp-more').click();
   const volume=dock.locator('#tp-music');await expect(volume).toBeVisible();
   if(city){await volume.fill('35');await expect.poll(()=>page.evaluate(()=>localStorage.getItem('outrun.musicLevel'))).toBe('0.35');}
