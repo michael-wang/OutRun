@@ -1,7 +1,7 @@
 // Asset QA only; does not add a route, camera mode or UI to the game.
 import {chromium} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
-const root='docs/evidence/coast-r86/models';await mkdir(root,{recursive:true});
+const root='test-results/evidence/coast-r86/models';await mkdir(root,{recursive:true});
 const browser=await chromium.launch({channel:'msedge',headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1000,height:650}});await page.goto('http://127.0.0.1:5180/');await page.waitForFunction(()=>window.__drive?.streaming()?.ready);

@@ -1,4 +1,12 @@
-import {takeStageAudio} from './stage-audio';
+import {playCheckpointCue} from './arcade/checkpoint-audio';
+import {RoadsideImpactAudio} from './arcade/roadside-impact-audio';
+import {emergencyVoice} from './arcade/emergency-voice';
+import {rivieraExhaustHz,rivieraVoice} from './arcade/riviera-voice';
+import {finishApplause} from './arcade/finish-applause';
+import {raceScore} from './arcade/race-score.mjs';
+import scoreUrl from './assets/music/sarsaparilla-outrun.ogg?url';
+import {resumeStageAudio, takeStageAudio} from './stage-audio';
+import {clampSfxLevel,createStageSfxBus} from './stage-sfx-setting';
 import type {RaceStartSignal} from './race-start-signals';
 import {PassBy,PASS_AUDIO,type PassActor} from './pass-by';
 import {RivalAudio,type RivalAudioState,type RivalAudioListener} from './rival-audio';
@@ -13,6 +21,8 @@ const passengerClips={applause:nicePassUrl,wave:yesUrl,clap:clapUrl} as const;
 type PassengerCue=Cheer|'clap';
 /** Audio is unlocked by a user gesture. */
 export class EngineSound {
+  private listenerSpeed=0;
+  private aid?:ReturnType<typeof emergencyVoice>;
   readonly passes=new PassBy();
   private passVoices:{source:AudioBufferSourceNode;high:BiquadFilterNode;low:BiquadFilterNode;gain:GainNode;pan:StereoPannerNode}[]=[];
   private rivalAudio?:RivalAudio;
@@ -20,19 +30,26 @@ export class EngineSound {
   private readonly passActors:PassActor[]=[];
   private context?: AudioContext;
   private master?: GainNode;
+  private effects?:ReturnType<typeof createStageSfxBus>;
+  private sfxLevel=1;
+  configureSfx(level:number){this.sfxLevel=clampSfxLevel(level);this.effects?.setLevel(this.sfxLevel);}
+  private score?:ReturnType<typeof raceScore>;
+  private musicWanted=false;
+  private endApplause?:()=>void;
+  celebrate(){if(this.context&&this.effects&&!this.muted)this.endApplause=finishApplause(this.context,this.effects.bus);}
+  private musicLevel=.59;
+  musicScene(section:number){this.score?.scene(section);}
+  configureMusic(level:number){this.musicLevel=Math.max(0,Math.min(1,level));this.score?.setLevel(this.musicLevel);}
+  startMusic(fresh:boolean){this.endApplause?.();this.endApplause=undefined;this.musicWanted=true;if(fresh)this.score?.start();else this.score?.resume();}
+
   private passengerBuffers=new Map<PassengerCue,AudioBuffer>();
   private loadingClips=new Map<PassengerCue,Promise<void>>();
   private passengerSources=new Set<AudioBufferSourceNode>();
   private readonly raceSignalVoices=new Set<OscillatorNode>();
   private readonly raceSignalHistory:RaceStartSignal[]=[];
-  private engine?: OscillatorNode;
-  private engineGain?: GainNode;
-  private undertone?: OscillatorNode;
-  private windGain?: GainNode;
-  private skid?: OscillatorNode;
-  private skidGain?: GainNode;
+  private playerVoice?:ReturnType<typeof rivieraVoice>;
   private analyser?: AnalyserNode;
-  private impactGain?:GainNode;private impactCount=0;
+  private roadsideImpact?:RoadsideImpactAudio;private impactCount=0;
   private crashGain?:GainNode;private crunchGain?:GainNode;private gravelGain?:GainNode;private thump?:OscillatorNode;private crunchFilter?:BiquadFilterNode;private gravelLevel=0;private coneHitCount=0;private lastImpact:'vehicle'|'guardrail'|'concrete'|'soft'|'cone'|undefined;
   private muted = false;
   private engineHz = 42;
@@ -42,43 +59,34 @@ export class EngineSound {
   private windLevel = 0;
   private active = false;
   readonly skidFeedback=new SkidFeedback();
-  async unlock(waitForPassenger=false) {
+  constructor(private readonly onContextStateChange: () => void = () => {}) {}
+  get contextState() { return this.context?.state ?? 'locked'; }
+
+  async unlock(waitForPassenger=false, activated?: boolean) {
     if (!this.context) {
       const context = this.context = takeStageAudio() ?? new AudioContext();
+      context.addEventListener('statechange', this.onContextStateChange);
       this.master = context.createGain();
+      const {bus}=this.effects=createStageSfxBus(context,this.master,this.sfxLevel);
+      this.aid=emergencyVoice(context,bus);
+      this.score=raceScore(context,this.master,scoreUrl,'outrun.coast.musicLevel',this.musicLevel,null);
+      if(this.musicWanted)this.score.start();
       this.master.gain.value = this.muted ? 0 : 0.35;
       this.analyser = context.createAnalyser();
       this.analyser.fftSize = 256;
       this.master.connect(this.analyser);
       this.analyser.connect(context.destination);
-      const filter = context.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 600; filter.Q.value=.55;
-      this.engine = context.createOscillator(); this.engine.type = 'triangle'; this.engine.frequency.value = 42;
-      this.engineGain = context.createGain(); this.engineGain.gain.value = 0;
-      this.engine.connect(filter); filter.connect(this.engineGain); this.engineGain.connect(this.master); this.engine.start();
-      this.undertone=context.createOscillator();this.undertone.type='sine';
-      const harmonicGain=context.createGain();harmonicGain.gain.value=.55;
-      this.undertone.connect(harmonicGain);harmonicGain.connect(filter);this.undertone.start();
-      const wind=context.createBufferSource(),buffer=context.createBuffer(1,context.sampleRate*2,context.sampleRate),data=buffer.getChannelData(0);
-      let seed=71;for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1;}
-      wind.buffer=buffer;wind.loop=true;
-      const air=context.createBiquadFilter();air.type='lowpass';air.frequency.value=650;
-      this.windGain=context.createGain();this.windGain.gain.value=0;
-      wind.connect(air);air.connect(this.windGain);this.windGain.connect(this.master);wind.start();
-      this.skid = context.createOscillator(); this.skid.type = 'triangle'; this.skid.frequency.value = 650;
-      this.skidGain = context.createGain(); this.skidGain.gain.value = 0;
-      this.skid.connect(this.skidGain); this.skidGain.connect(this.master); this.skid.start();
-      this.impactGain=context.createGain();this.impactGain.gain.value=0;this.impactGain.connect(this.master);
-      for(const hz of [1370,2213]){const ring=context.createOscillator();ring.type='sine';ring.frequency.value=hz;ring.connect(this.impactGain);ring.start();}
-      this.thump=context.createOscillator();this.thump.type='sine';this.thump.frequency.value=65;this.crashGain=context.createGain();this.crashGain.gain.value=0;this.thump.connect(this.crashGain);this.crashGain.connect(this.master);this.thump.start();
-      const crunch=context.createBufferSource();crunch.buffer=buffer;crunch.loop=true;this.crunchFilter=context.createBiquadFilter();this.crunchFilter.type='lowpass';this.crunchFilter.frequency.value=1400;this.crunchGain=context.createGain();this.crunchGain.gain.value=0;crunch.connect(this.crunchFilter);this.crunchFilter.connect(this.crunchGain);this.crunchGain.connect(this.master);crunch.start();
-      const gravel=context.createBufferSource();gravel.buffer=buffer;gravel.loop=true;gravel.playbackRate.value=.71;const gravelLow=context.createBiquadFilter(),gravelHigh=context.createBiquadFilter();gravelLow.type='lowpass';gravelLow.frequency.value=1250;gravelHigh.type='highpass';gravelHigh.frequency.value=125;this.gravelGain=context.createGain();this.gravelGain.gain.value=0;gravel.connect(gravelHigh);gravelHigh.connect(gravelLow);gravelLow.connect(this.gravelGain);this.gravelGain.connect(this.master);gravel.start();
+      const buffer=context.createBuffer(1,context.sampleRate*2,context.sampleRate),data=buffer.getChannelData(0);
+      let seed=19;for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1;}
+      // Preserve the original engine/music balance at 100% effects.
+      this.playerVoice=rivieraVoice(context,bus,buffer,.20/.35);
+      this.roadsideImpact=new RoadsideImpactAudio(context,bus);
+      this.thump=context.createOscillator();this.thump.type='sine';this.thump.frequency.value=65;this.crashGain=context.createGain();this.crashGain.gain.value=0;this.thump.connect(this.crashGain);this.crashGain.connect(bus);this.thump.start();
+      const crunch=context.createBufferSource();crunch.buffer=buffer;crunch.loop=true;this.crunchFilter=context.createBiquadFilter();this.crunchFilter.type='lowpass';this.crunchFilter.frequency.value=1400;this.crunchGain=context.createGain();this.crunchGain.gain.value=0;crunch.connect(this.crunchFilter);this.crunchFilter.connect(this.crunchGain);this.crunchGain.connect(bus);crunch.start();
+      const gravel=context.createBufferSource();gravel.buffer=buffer;gravel.loop=true;gravel.playbackRate.value=.71;const gravelLow=context.createBiquadFilter(),gravelHigh=context.createBiquadFilter();gravelLow.type='lowpass';gravelLow.frequency.value=1250;gravelHigh.type='highpass';gravelHigh.frequency.value=125;this.gravelGain=context.createGain();this.gravelGain.gain.value=0;gravel.connect(gravelHigh);gravelHigh.connect(gravelLow);gravelLow.connect(this.gravelGain);this.gravelGain.connect(bus);gravel.start();
       // Two persistent, silent-by-default noise voices. No sample copying or per-pass node allocation.
-      for(let i=0;i<2;i++){const source=context.createBufferSource(),high=context.createBiquadFilter(),low=context.createBiquadFilter(),gain=context.createGain(),pan=context.createStereoPanner();source.buffer=buffer;source.loop=true;high.type='highpass';high.frequency.value=220;low.type='lowpass';low.frequency.value=3200;gain.gain.value=0;source.connect(high);high.connect(low);low.connect(gain);gain.connect(pan);pan.connect(this.master);source.start(0,i*.37);this.passVoices.push({source,high,low,gain,pan});}
-      this.rivalAudio=new RivalAudio(context,this.master,buffer);
-      // A tiny modulation makes sustained squeal less like a UI beep.
-      const wobble = context.createOscillator(); wobble.frequency.value = 16;
-      const amount = context.createGain(); amount.gain.value = 35;
-      wobble.connect(amount); amount.connect(this.skid.frequency); wobble.start();
+      for(let i=0;i<2;i++){const source=context.createBufferSource(),high=context.createBiquadFilter(),low=context.createBiquadFilter(),gain=context.createGain(),pan=context.createStereoPanner();source.buffer=buffer;source.loop=true;high.type='highpass';high.frequency.value=220;low.type='lowpass';low.frequency.value=3200;gain.gain.value=0;source.connect(high);high.connect(low);low.connect(gain);gain.connect(pan);pan.connect(bus);source.start(0,i*.37);this.passVoices.push({source,high,low,gain,pan});}
+      this.rivalAudio=new RivalAudio(context,bus,buffer);
     }
     const context=this.context;
     for(const cue of Object.keys(passengerClips) as PassengerCue[]){
@@ -90,14 +98,14 @@ export class EngineSound {
         .catch(()=>{}).finally(()=>this.loadingClips.delete(cue));
       this.loadingClips.set(cue,loaded);
     }
-    await context.resume();
+    await resumeStageAudio(context, activated);
     if(waitForPassenger)await Promise.all(this.loadingClips.values());
   }
   /** Familiar 3 low countdown ticks and a higher, sustained GO chime.
    * Generated in Web Audio, so there are no new assets or per-frame audio work. */
   raceStartCue(signal:RaceStartSignal):boolean{
     if(this.muted)return true;
-    const ctx=this.context,master=this.master;
+    const ctx=this.context,master=this.effects?.bus;
     if(!ctx||!master||ctx.state!=='running')return false;
     const go=signal==='GO',now=ctx.currentTime;
     const duration=go?.45:.18,frequency=go?980:510;
@@ -123,13 +131,15 @@ export class EngineSound {
     if(this.raceSignalHistory.length>12)this.raceSignalHistory.shift();
     return true;
   }
+  checkpointCue(rivalBonus:boolean){
+    if(this.context&&this.effects&&!this.muted)playCheckpointCue(this.context,this.effects.bus,rivalBonus);
+  }
   resetRaceStartCues(){this.raceSignalHistory.length=0;}
   impact(strength:number,kind:'vehicle'|'guardrail'|'concrete'|'soft'='guardrail'){
     this.impactCount++;this.lastImpact=kind;if(!this.context)return;const now=this.context.currentTime;
     const envelope=(gain:GainNode,peak:number,life:number)=>{const g=gain.gain;g.cancelScheduledValues(now);g.setValueAtTime(peak,now);g.exponentialRampToValueAtTime(.001,now+life);g.setValueAtTime(0,now+life+.01);};
     if(kind==='guardrail'){
-      // Bright steel scrape and ring, only at an actual visible metal rail.
-      envelope(this.impactGain!,.12+.32*strength,.28);
+      this.roadsideImpact?.play(strength,'steel');
     }else if(kind==='soft'){
       // Invisible boundary: low, dry tire/shoulder thud. NEVER a metal ring.
       this.thump!.frequency.cancelScheduledValues(now);
@@ -161,15 +171,25 @@ export class EngineSound {
     thud.cancelScheduledValues(now);thud.setValueAtTime(.09+.18*p,now);
     thud.exponentialRampToValueAtTime(.001,now+.12);thud.setValueAtTime(0,now+.13);
   }
-  surface(speed:number,offRoadWheels:number,dt:number){
-    const target=this.active&&speed>3?Math.min(1,offRoadWheels/2)*Math.min(1,speed/42)*.64:0;
+  surface(speed:number,offRoadWheels:number,dt:number,gravel=0,concrete=0,joint=0,roadContact=1){
+    const pace=this.active&&speed>3?Math.min(1,speed/42):0;
+    // Preserve the separate shoulder wash; this is not the rolling road voice.
+    const target=pace*Math.min(1,offRoadWheels/2)*.64;
     this.gravelLevel+=(target-this.gravelLevel)*(1-Math.exp(-Math.max(0,dt)/.055));
-    if(this.context)this.gravelGain!.gain.setTargetAtTime(target,this.context.currentTime,.055);
+    if(this.context)this.gravelGain?.gain.setTargetAtTime(target,this.context.currentTime,.055);
+    this.playerVoice?.road(speed,this.active?roadContact:0,gravel,concrete,joint);
   }
   /** Merge rival whooshes into the existing two-voice, capped traffic pass-by bus. */
   passBy(time:number,distance:number,lateral:number,extent:number,actors:readonly TrafficActor[],collisionId?:number,rivals:readonly RivalState[]=[]){
     const nearby=this.passActors;nearby.length=0;
-    for(const actor of actors)nearby.push(actor);
+    let nearest=135,side=0,closing=0;
+    for(const actor of actors){
+      nearby.push(actor);
+      if(!actor.emergency||!actor.visible)continue;
+      const gap=actor.distance-distance,dx=actor.lateral-lateral,range=Math.hypot(gap,dx);
+      if(range<nearest){nearest=range;side=dx;closing=Math.sign(gap)*(this.listenerSpeed-actor.speed);}
+    }
+    this.aid?.responseVehicle(nearest<135?nearest:Infinity,side,closing);
     for(let i=0;i<rivals.length;i++){
       const row=rivals[i];
       if(row.finishTime!==null||Math.abs(row.distance-distance)>90)continue;
@@ -195,40 +215,36 @@ export class EngineSound {
   resetPassBy(){this.passes.reset();this.silencePasses();}
   passengerCue(kind:PassengerCue,preview=false){
     const context=this.context,buffer=this.passengerBuffers.get(kind);
-    if(!context||!this.master||!buffer||this.muted||(!this.active&&!preview)||context.state!=='running')return;
-    const source=context.createBufferSource();source.buffer=buffer;source.connect(this.master);
+    const bus=this.effects?.bus;
+    if(!context||!bus||!buffer||this.muted||(!this.active&&!preview)||context.state!=='running')return;
+    const source=context.createBufferSource();source.buffer=buffer;source.connect(bus);
     this.passengerSources.add(source);
     source.onended=()=>{this.passengerSources.delete(source);source.disconnect();};source.start();
   }
   stopPassenger(){for(const source of this.passengerSources)source.stop();this.passengerSources.clear();}
   private silencePasses(){this.passes.suspend();if(this.context)for(const v of this.passVoices){v.gain.gain.cancelScheduledValues(this.context.currentTime);v.gain.gain.setTargetAtTime(0,this.context.currentTime,.015);}}
   setMuted(muted: boolean) { if(muted)this.stopPassenger();this.muted = muted; if (this.context && this.master) this.master.gain.setTargetAtTime(muted ? 0 : 0.35, this.context.currentTime, 0.025); }
-  update(speed: number, slip: number, gas: boolean,dt=1/60, drivetrain?:{rpm:number;gear:number;shiftRemaining:number;requiredSteer?:number;appliedSteer?:number;launchSlip?:number;brakeSlip?:number;offRoad?:boolean},collisionSlide=0,trafficSkid=0) {
+  update(speed: number, slip: number, gas: boolean|number,dt=1/60, drivetrain?:{rpm:number;gear:number;shiftRemaining:number;tractionFactor?:number;slipAngle?:number;requiredSteer?:number;appliedSteer?:number;launchSlip?:number;brakeSlip?:number;offRoad?:boolean},collisionSlide=0,trafficSkid=0) {
     const longitudinal=drivetrain?.offRoad?0:Math.max(drivetrain?.launchSlip??0,drivetrain?.brakeSlip??0);
     const intensity=Math.max(trafficSkid,longitudinal,this.skidFeedback.update(speed,slip,dt,drivetrain?.requiredSteer,drivetrain?.appliedSteer,collisionSlide));
-    this.active = true;this.engineRpm=drivetrain?.rpm??Math.min(7200,1000+speed*85);this.engineGear=drivetrain?.gear??1;
-    this.engineHz = 28+this.engineRpm*1.1/60+(gas ? 3 : 0); this.skidLevel = intensity*.12;
-    this.windLevel=.10*Math.min(1,(speed/(300/3.6))**2);
-    if (!this.context) return;
-    const now = this.context.currentTime;
-    this.engine!.frequency.setTargetAtTime(this.engineHz, now, 0.08);
-    this.undertone!.frequency.setTargetAtTime(this.engineHz*.5,now,.08);
-    this.windGain!.gain.setTargetAtTime(this.windLevel,now,.12);
-    this.engineGain!.gain.setTargetAtTime(gas ? (drivetrain?.shiftRemaining ? .23 : .35) : .18, now, .07);
-    this.skid!.frequency.setTargetAtTime(510 + intensity * 250, now, 0.06);
-    this.skidGain!.gain.setTargetAtTime(this.skidLevel, now, 0.08);
+    this.active = true;this.engineRpm=drivetrain?.rpm??Math.min(7200,1000+speed*85+Number(gas)*120);this.engineGear=drivetrain?.gear??1;
+    this.engineHz = rivieraExhaustHz(this.engineRpm); this.skidLevel = intensity*.12;
+    this.windLevel=.18*(speed/78)**2;
+    this.listenerSpeed=speed;
+    this.playerVoice?.update(speed,Number(gas),this.engineRpm,drivetrain?.tractionFactor??1,drivetrain?.slipAngle??0,true,drivetrain?.brakeSlip??0);
   }
-  pause() { for(const voice of this.raceSignalVoices){try{voice.stop();}catch{/* already stopped */}}
-    this.raceSignalVoices.clear();this.stopPassenger();this.silencePasses();this.rivalAudio?.silence();this.active = false;this.skidFeedback.reset();this.skidLevel = 0;this.windLevel=0;this.gravelLevel=0; if (this.context) { for(const gain of [this.crashGain,this.crunchGain,this.gravelGain]){gain?.gain.cancelScheduledValues(this.context.currentTime);gain?.gain.setTargetAtTime(0,this.context.currentTime,.02);}this.impactGain?.gain.cancelScheduledValues(this.context.currentTime);this.impactGain?.gain.setTargetAtTime(0,this.context.currentTime,.02);this.engineGain!.gain.setTargetAtTime(0, this.context.currentTime, 0.03); this.skidGain!.gain.setTargetAtTime(0, this.context.currentTime, 0.03);this.windGain!.gain.setTargetAtTime(0,this.context.currentTime,.03); } }
+  pause() { this.aid?.responseVehicle(Infinity,0,0);this.musicWanted=false;this.score?.pause();for(const voice of this.raceSignalVoices){try{voice.stop();}catch{/* already stopped */}}
+    this.raceSignalVoices.clear();this.stopPassenger();this.silencePasses();this.rivalAudio?.silence();this.active = false;this.skidFeedback.reset();this.skidLevel = 0;this.windLevel=0;this.gravelLevel=0; if (this.context) { for(const gain of [this.crashGain,this.crunchGain,this.gravelGain]){gain?.gain.cancelScheduledValues(this.context.currentTime);gain?.gain.setTargetAtTime(0,this.context.currentTime,.02);}this.roadsideImpact?.silence();this.playerVoice?.silence(); } }
   dispose() {
     this.pause();
-    this.rivalAudio?.dispose();this.rivalAudio=undefined;
+    this.aid?.dispose();this.endApplause?.();this.playerVoice?.dispose();this.score?.dispose();this.rivalAudio?.dispose();this.rivalAudio=undefined;
     const context=this.context ?? takeStageAudio();
+    context?.removeEventListener('statechange', this.onContextStateChange);
     if(context && context.state!=='closed')void context.close().catch(()=>{});
   }
   inspect() {
     let rms = 0;
     if (this.analyser) { const data = new Float32Array(this.analyser.fftSize); this.analyser.getFloatTimeDomainData(data); rms = Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length); }
-    return { raceStartCues:[...this.raceSignalHistory],passBy:this.passes.inspect(),rivals:this.rivalAudio?.inspect(),gravelLevel:this.gravelLevel,lastImpact:this.lastImpact,impactCount:this.impactCount,coneHitCount:this.coneHitCount,contextState: this.context?.state ?? 'locked', muted: this.muted, active: this.active, engineHz: this.engineHz, engineRpm:this.engineRpm,gear:this.engineGear,skidIntensity:this.skidFeedback.intensity,skidLevel: this.skidLevel, windLevel:this.windLevel, rms };
+    return { emergency:this.aid?.state(),music:this.score?.state(),raceStartCues:[...this.raceSignalHistory],passBy:this.passes.inspect(),rivals:this.rivalAudio?.inspect(),gravelLevel:this.gravelLevel,rolling:this.playerVoice?.state().rolling,lastImpact:this.lastImpact,impactCount:this.impactCount,coneHitCount:this.coneHitCount,contextState: this.context?.state ?? 'locked', muted: this.muted, active: this.active, engineHz: this.engineHz, engineRpm:this.engineRpm,gear:this.engineGear,skidIntensity:this.skidFeedback.intensity,skidLevel: this.skidLevel, windLevel:this.windLevel, rms };
   }
 }

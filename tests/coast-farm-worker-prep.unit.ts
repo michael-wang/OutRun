@@ -11,7 +11,7 @@ import type {createTrack} from '../src/track';
 const sample=((distance:number)=>({
  position:new THREE.Vector3(Math.sin(distance*.001)*4,3+Math.cos(distance*.002),distance),
  right:new THREE.Vector3(1,0,0),tangent:new THREE.Vector3(0,0,1),
- roadHeading:0,halfWidth:7,
+ roadHeading:0,halfWidth:7,challenge:{start:0,offset:distance},
 })) as unknown as ReturnType<typeof createTrack>['sample'];
 
 function fakeAssets(){
@@ -57,6 +57,16 @@ it('worker-prepared rice canopy reproduces mesh layout and colours without main-
  const a=createFarmPlot(plot,sample,fresh.assets);
  const b=createFarmPlot(plot,sample,fresh.assets,prep);
  try{
+  const heads=(p:typeof a)=>{let values:Float32Array|undefined;p.group.traverse(o=>{if(o instanceof THREE.InstancedMesh&&o.userData.farmLod===0)values=o.instanceMatrix.array as Float32Array;});return values;};
+  expect(prep.riceHeads!.length).toBeGreaterThan(0);
+  expect(farmPrepTransferables(prep)).toContain(prep.riceHeads!.buffer);
+  // The shipped ground rows are Float32. Give the main-thread reference
+  // those same rows when checking the complete transferred matrix buffer.
+  const local=createFarmPlot(plot,sample,fresh.assets,{...prep,riceHeads:undefined});
+  try{expect(heads(local)).toEqual(heads(b));}finally{local.dispose();}
+  const fallback=heads(a)!,streamed=heads(b)!;
+  expect(fallback.length).toBe(streamed.length);
+  expect(fallback.every((v,i)=>Math.abs(v-streamed[i])<.00002)).toBe(true);
   const geometry=(p:typeof a)=>p.group.getObjectByName('rice-canopy') as THREE.Mesh;
   const ga=geometry(a).geometry,gb=geometry(b).geometry;
   for(const attr of ['position','uv','color','normal'] as const){
@@ -142,7 +152,7 @@ it('transfer lists contain each typed array once and do not include THREE object
  const plot=FARM_PLOTS.find(p=>p.kind==='rice')!;
  const prep=prepareFarmPlot(plot,sample);
  const transfers=farmPrepTransferables(prep);
- expect(transfers.length).toBe(6);
+ expect(transfers.length).toBe(7);
  expect(new Set(transfers).size).toBe(transfers.length);
  expect(transfers.every(buffer=>buffer instanceof ArrayBuffer)).toBe(true);
 });

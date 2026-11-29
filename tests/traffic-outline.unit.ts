@@ -82,6 +82,17 @@ it('red crest hazard triggers when the roof is visible but the lower car is stil
  traffic.dispose();
 });
 
+it('can keep distant civilian bodies natural without disabling the traffic simulation',()=>{
+ const scene=new THREE.Scene(),flat=(d:number)=>({...road(()=>0)(d),tangent:new THREE.Vector3(0,0,1),roadHeading:0,curvature:0});
+ const traffic=new Traffic(scene,flat as any,()=>7,69000,1,undefined,[],undefined,true,false,false,0,undefined,false);
+ const camera=new THREE.PerspectiveCamera(47,915/412,.1,1400);camera.position.set(0,3.6,492);
+ traffic.update(0,500,0,0,camera,412);
+ const state=traffic.inspect();
+ expect(state.actors.some(a=>a.visible&&trafficOutlineStrength(a.distance-500)>0)).toBe(true);
+ expect(state.outlineInstances.every(count=>count===0)).toBe(true);
+ traffic.dispose();
+});
+
 it('traffic reuses four outline instances and resets all optional crest hints',()=>{
  const scene=new THREE.Scene(),flat=(d:number)=>({...road(()=>0)(d),tangent:new THREE.Vector3(0,0,1),roadHeading:0,curvature:0}),traffic=new Traffic(scene,flat as any,()=>7,69000,1);
  const camera=new THREE.PerspectiveCamera(47,915/412,.1,1400);camera.position.set(0,3.6,492);

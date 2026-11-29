@@ -34,7 +34,7 @@ it('tracks actual identities through slowing, overtaking and streaming re-entry'
   for(const a of now.actors){const old=last.get(a.id),nominal=recipe.find(r=>r.id===a.id)!;const row={id:a.id,time,actual:a.distance,nominal:nominal.distance+nominal.speed*time,speed:a.speed,visible:a.visible,player};if(old&&Math.abs(a.distance-old.distance)>110*(time-old.time)+3)jumps.push({...row,previous:old});if(!ids.has(a.id))transitions.push({...row,event:old?'reenter':'enter'});last.set(a.id,{distance:a.distance,time,speed:a.speed});}
   for(const id of ids)if(!next.has(id))transitions.push({id,time,event:'leave',...last.get(id)});ids=next;
  }
- traffic.dispose();mkdirSync('docs/evidence/traffic-continuity',{recursive:true});writeFileSync(`docs/evidence/traffic-continuity/${process.env.TRAFFIC_BASELINE?'before':'after'}.json`,JSON.stringify({jumps,transitions},null,2));
+ traffic.dispose();mkdirSync('test-results/evidence/traffic-continuity',{recursive:true});writeFileSync(`test-results/evidence/traffic-continuity/${process.env.TRAFFIC_BASELINE?'before':'after'}.json`,JSON.stringify({jumps,transitions},null,2));
  if(process.env.TRAFFIC_BASELINE)expect(jumps.length).toBeGreaterThan(0);else expect(jumps).toEqual([]);
 },20000);
 it('collision sweeps use actual endpoints and require previously visible traffic',()=>{
@@ -42,7 +42,7 @@ it('collision sweeps use actual endpoints and require previously visible traffic
  const state={...createState(),distance:a.distance,lateral:a.lateral,speed:70};expect(traffic.hit(0,state,{distance:a.distance-20,lateral:a.lateral},.1)).toBeUndefined();
  traffic.update(.1,350);const next=traffic.inspect().actors.find(a=>a.id===0)!;expect(next.previousDistance).toBe(a.distance);expect(next.previousLateral).toBe(a.lateral);expect(next.previousVisible).toBe(true);
  state.distance=next.distance;const event=traffic.hit(.1,state,{distance:a.distance-20,lateral:a.lateral},.1);expect(event?.actorId).toBe(0);
- writeFileSync('docs/evidence/traffic-continuity/contact.json',JSON.stringify({before:a,after:next,event},null,2));traffic.reset();expect(traffic.inspect().historySize).toBe(0);traffic.dispose();
+ writeFileSync('test-results/evidence/traffic-continuity/contact.json',JSON.stringify({before:a,after:next,event},null,2));traffic.reset();expect(traffic.inspect().historySize).toBe(0);traffic.dispose();
 });
 it('fully overtaken traffic retires permanently and cannot reappear from behind when the player stops',()=>{
  const traffic=new Traffic(new THREE.Scene(),sample,()=>7,70000,1),seen=new Map<number,{distance:number;type:number}>(),retired=new Set<number>();

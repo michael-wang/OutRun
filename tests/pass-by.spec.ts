@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {stageReady} from './stage-ready';
-const root=process.env.OUTRUN_EVIDENCE_ROOT??'docs/evidence/stereo-pass-by';
+const root=process.env.OUTRUN_EVIDENCE_ROOT??'test-results/evidence/stereo-pass-by';
 test('actual stereo passes, exclusions, mute, pause, replay and new route',async({browser})=>{
  mkdirSync(root,{recursive:true});const context=await browser.newContext({viewport:{width:915,height:412},deviceScaleFactor:2,isMobile:true,hasTouch:true}),page=await context.newPage();const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import {COAST_SKY_GLSL,COAST_SUN} from './coast-dusk';
+import {COAST_SKY_GLSL,COAST_SUN,coastTwilight} from './coast-dusk';
 import {buildCoastCanalReflectionTexture,COAST_CANAL_REFLECT_LENGTH,COAST_POLE_LOOKUP_RADIUS} from './coast-canal-reflections';
 import {COAST_DRAIN_X,COAST_DRAIN_FREEBOARD,COAST_POLE_SETBACK} from './coast-roadside-layout';
 
-/** Reverse flow: increasing time moves crests toward decreasing road metres. */
+/** Surface ripple travel speed along a sloping drain. */
 export const COAST_DRAIN_FLOW_METRES_PER_SECOND=4.8;
 export type CoastFlowClock={value:number};
 export type CoastCanalFftUniforms={uSlope0:THREE.IUniform;uSlope1:THREE.IUniform;uSlope2:THREE.IUniform;uSlope3:THREE.IUniform};
@@ -28,6 +28,7 @@ export function makeCoastDrainWaterMaterial(
  m.onBeforeCompile=shader=>{
   shader.uniforms.uCoastFlowTime=clock;
   shader.uniforms.uCoastSun={value:COAST_SUN};
+  shader.uniforms.uCoastTwilight=coastTwilight;
   shader.uniforms.uCoastFftEnabled=fftEnabled;
   shader.uniforms.uCoastReflectedProps={value:reflectedProps};
   for(const key of ['uSlope0','uSlope1','uSlope2','uSlope3'] as const)
@@ -57,10 +58,16 @@ uniform vec3 uCoastSun;
 uniform sampler2D uCoastReflectedProps;
 ${COAST_SKY_GLSL}`).replace('#include <color_fragment>',`#include <color_fragment>
 float travel=uCoastFlowTime*${COAST_DRAIN_FLOW_METRES_PER_SECOND.toFixed(1)};
-float f=vCoastFlowUV.y+travel;
+
 // Recover the horizontal bank direction from the existing route UVs.
 // This follows each bend without another worker attribute or texture.
 vec2 uvX=dFdx(vCoastFlowUV),uvY=dFdy(vCoastFlowUV);
+// Derive longitudinal grade from the actual water plane. The absolute station
+// UV remains available for reflections on either side of a drainage divide.
+float det=uvX.x*uvY.y-uvY.x*uvX.y;
+float grade=abs(det)>1e-10?(uvX.x*dFdy(vCoastWaterWorld.y)-uvY.x*dFdx(vCoastWaterWorld.y))/det:0.0;
+float flowStrength=smoothstep(0.0001,0.0015,abs(grade));
+float f=vCoastFlowUV.y+travel*sign(grade);
 vec2 across=normalize(dFdx(vCoastWaterWorld.xz)*uvY.y-dFdy(vCoastWaterWorld.xz)*uvX.y)
  *sign(uvX.x*uvY.y-uvY.x*uvX.y);
 vec2 along=vec2(across.y,-across.x);
@@ -74,11 +81,11 @@ if(uCoastFftEnabled>.5){
   +texture2D(uCoastSlope2,flowXZ/12.0).xy*.38
   +texture2D(uCoastSlope3,flowXZ/2.1).xy*.17;
 }
-// f is absolute route metres plus upstream current: irregular smooth noise
-// replaces two fixed-frequency repeating sine waves and round tiled ripples.
+// Irregular smooth noise advects downhill on either side of a crest and
+// settles on nearly level reaches.
 float current1=skyNoise(vec2(f*.11,vCoastFlowUV.x*1.73+2.1));
 float current2=skyNoise(vec2(f*.21+13.4,vCoastFlowUV.x*2.07+7.6));
-vec2 slope=fftSlope+(vec2(current1,current2)-.5)*.17;
+vec2 slope=(fftSlope+(vec2(current1,current2)-.5)*.17)*flowStrength;
 vec2 worldSlope=across*slope.x+along*slope.y;
 vec3 normal=normalize(vec3(-worldSlope.x,1.0,-worldSlope.y));
 vec3 viewDir=normalize(cameraPosition-vCoastWaterWorld);
@@ -90,6 +97,7 @@ float bank=min(vCoastFlowUV.x,1.0-vCoastFlowUV.x);
 vec3 deep=vec3(.016,.067,.079);
 vec3 shallow=vec3(.068,.123,.108);
 vec3 body=mix(deep,shallow,.58+.15*current1);
+body=mix(mix(deep,shallow,.58),body,flowStrength);
 body*=1.0-.08*(1.0-smoothstep(0.0,.10,bank));
 // The sky is reflected exactly like the acclaimed ocean: no cyan glint tiles.
 vec3 sky=coastSky(reflected,sun);

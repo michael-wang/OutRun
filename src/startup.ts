@@ -1,9 +1,12 @@
 import { stages, type RacingStage } from './racing-stages';
+import {prepareMenuHandoff} from './pad-menu-navigation';
 import { armStageAudio } from './stage-audio';
 import { immersive, landscapeControl } from './immersive';
 import {mountRuntimeReadout} from './runtime-readout';
 import {GAME_VERSION} from './build-info';
 import {readRaceCheckpoint,type RaceCheckpoint} from './race-recovery';
+import {canonicalGameQuery,isDevelopmentRace} from './runtime-query';
+import {revealStageSelect} from './stage-navigation';
 
 mountRuntimeReadout();
 
@@ -24,7 +27,7 @@ window.addEventListener('popstate',()=>{
  armNavigationGuard();
  window.dispatchEvent(new Event('outrun:back-attempt'));
 });
-async function enter(stage: RacingStage,recovery?:RaceCheckpoint) {
+async function enter(stage:RacingStage,recovery?:RaceCheckpoint) {
  activeRace=true;
  armNavigationGuard();
   if (!stage.enter || !stage.loading) return;
@@ -44,7 +47,14 @@ async function enter(stage: RacingStage,recovery?:RaceCheckpoint) {
     const loading = await import('./loading');
     loading.loadingStarted(recovery?'正在恢復賽事':'正在載入關卡', '');
     await loading.loadingStep(0, '正在載入關卡', '');
-    try { await stage.enter(() => {activeRace=false;showMenu(false);},recovery); }
+    try { await stage.enter(() => {
+      prepareMenuHandoff();
+      activeRace=false;
+      // The loading overlay is z-index 10000 and would hide the actual
+      // stage selector (z-index 200) even though showMenu() re-mounted it.
+      revealStageSelect(surface,document.documentElement);
+      showMenu(false);
+    },recovery); }
     catch (error) {
       activeRace=false;
       loading.loadingFailed('關卡資源無法載入，請檢查連線後再試一次。');
@@ -61,11 +71,21 @@ async function enter(stage: RacingStage,recovery?:RaceCheckpoint) {
 }
 
 async function bootMenu(firstEntry: boolean) {
-  const recovery=readRaceCheckpoint(GAME_VERSION);
+  if(firstEntry&&import.meta.env.DEV&&new URLSearchParams(location.search).has('cityView')){
+    const city=stages.find(stage=>stage.id==='city');
+    if(city){await enter(city);return;}
+  }
+  if(firstEntry&&isDevelopmentRace(canonicalGameQuery(new URLSearchParams(location.search)))){
+    const coast=stages.find(stage=>stage.id==='coast'&&stage.enter);
+    if(coast){await enter(coast);return;}
+  }
+  const recovery=firstEntry ? readRaceCheckpoint(GAME_VERSION) : null;
   const retry = stages.find(stage => stage.enter && stage.id === history.state?.retryStage);
-  if (retry) {
+  if (history.state?.retryStage) {
     const {retryStage: _, ...rest} = history.state;
     history.replaceState(rest, '');
+  }
+  if (firstEntry && retry) {
     await enter(retry,recovery??undefined);
     return;
   }
@@ -91,6 +111,7 @@ async function bootMenu(firstEntry: boolean) {
     button.onclick=null;
   }
   await mountMenu(stage => {
+    if(stage.id==='city')prepareMenuHandoff();
     armStageAudio();
     void enter(stage);
   }, waitForEntry);

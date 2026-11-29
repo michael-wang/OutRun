@@ -1,7 +1,6 @@
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
-import {COAST_ULTRA_STAGE} from '../src/coast-ultra-stage';
-import {createPilotTrack,pilotSample,pilotWeights} from '../src/pilot-composer';
+import {coastWorkerRoad} from '../src/content/coast-worker-road';
 import {shoulderProfile} from '../src/road-profile';
 import {addJourneyScenery} from '../src/scenery';
 import {coastBeachHeight} from '../src/scenery-cross-section';
@@ -13,7 +12,7 @@ import {rotatedHouseExtent} from '../src/coast-house-facing';
 import {COAST_TOWN_SIDE_STREETS} from '../src/coast-town-access';
 import {buildCoastTownStreets} from '../src/coast-town-streets';
 
-const track=createPilotTrack(COAST_ULTRA_STAGE),sample=track.sample;
+const runtime=coastWorkerRoad(),track=runtime.track,sample=track.sample;
 const ground=(d:number,x:number)=>{
  const p=sample(d);
  return coastBeachHeight(x,p.position.y,p.right.y,d);
@@ -86,11 +85,11 @@ it('batches three gently sagging cables into a bounded one-draw chunk source',()
  expect(buildCoastUtilityWires(sample,2250,2300)).not.toBeNull();
 });
 it('materializes local roadside facilities with existing instancing, never per-grate meshes',()=>{
- const stage=COAST_ULTRA_STAGE;
+ const stage=runtime.stage;
  for(const [start,end] of [[0,1000],[1000,2000],[4000,5000]]){
   const scene=new THREE.Scene();
   const result=addJourneyScenery(scene,sample,track.length,stage.sceneryAct,stage.seed,
-   d=>pilotSample(stage,d).halfWidth,d=>pilotWeights(stage,d),{
+   runtime.halfAt,runtime.weightsAt,{
     start,end,openRoad:true,coastUltra:true,
     shoulders:d=>shoulderProfile(d,804),scenerySections:stage.scenerySections,
    });
@@ -146,9 +145,12 @@ it('town side roads cross the covered gutter flush and utility poles avoid their
   const g=buildCoastTownStreets(sample,chunk,chunk+1000)!;
   try{
    const attr=g.getAttribute('position'),centre=sample(site.d);
+   // Clearance is measured in the horizontal road plane. Projecting a
+   // full 3D vertex on the banked right vector overestimates the setback.
+   const horizontalRight=centre.right.clone().setY(0).normalize();
    const offsets=Array.from({length:attr.count},(_,i)=>{
     const p=new THREE.Vector3().fromBufferAttribute(attr,i);
-    return p.sub(centre.position).dot(centre.right);
+    return p.sub(centre.position).setY(0).dot(horizontalRight);
    });
    expect(offsets.some(x=>x<COAST_DRAIN_X.leftLip-.2)).toBe(true);
    expect(offsets.some(x=>x>COAST_DRAIN_X.rightLip+.2)).toBe(true);
@@ -156,16 +158,56 @@ it('town side roads cross the covered gutter flush and utility poles avoid their
  }
 });
 
-it('seals the outlet under concrete well before the end-screen camera',()=>{
+it('lets the asphalt drain give way to an earthen swale before the end-screen',async()=>{
+ const {buildCoastFarmSwale}=await import('../src/coast-roadside-geometry');
+ const {coastFarmVergeAt,coastFarmVergeRanges,farmSwaleCenter}=await import('../src/coast-farm-verge');
  expect(coastDrainAt(9550)?.kind).toBe('mixed');
  expect(coastDrainAt(9954)?.kind).toBe('covered');
  expect(coastDrainCovered(9954)).toBe(true);
  expect(coastDrainAt(10500)?.kind).toBe('covered');
+ expect(coastFarmVergeAt(9954)).toBe(true);
+ expect(coastFarmVergeAt(9080)).toBe(false);
+ expect(coastFarmVergeRanges(9100,9150,true)).toEqual([[9115,9150]]);
+ expect(coastFarmVergeRanges(9150,9100,true)).toEqual([]);
  expect(buildCoastRoadsideWater(sample,10500,10800)).toBeNull();
  expect(buildCoastRoadsideWater(sample,9750,10000)).toBeNull();
- const lid=buildCoastRoadsideDrain(sample,9750,10000);
- try{expect(lid).not.toBeNull();expect(lid!.index!.count).toBeGreaterThan(200);}
- finally{lid?.dispose();}
- const oldFlow=buildCoastRoadsideWater(sample,9500,9575);
+ expect(buildCoastRoadsideDrain(sample,9750,10000)).toBeNull();
+ const swale=buildCoastFarmSwale(sample,9950,10000);
+ try{expect(swale?.name).toBe('coast-farm-earthen-swale');expect(swale!.index!.count).toBeGreaterThan(200);}
+ finally{swale?.dispose();}
+ expect(coastDrainDepth(farmSwaleCenter(9990),9990)).toBeGreaterThan(.28);
+ expect(coastDrainDepth(farmSwaleCenter(9990),9990)).toBeLessThan(.53);
+ const crossing=COAST_DRAIN_BRIDGES.find(b=>b.d>9170)!;
+ expect(coastDrainDepth(farmSwaleCenter(crossing.d),crossing.d)).toBe(0);
+ const oldFlow=buildCoastRoadsideWater(sample,9040,9100);
  try{expect(oldFlow).not.toBeNull();}finally{oldFlow?.dispose();}
+});
+
+it('replaces the left highway rail with one batched timber fence without moving the collision line',async()=>{
+ const {coastVisibleBarrierStyle,coastBarrierStyle,coastBarrierClearance,coastDriveBounds}=await import('../src/coast-layout');
+ const {addCoastResort}=await import('../src/coast-resort');
+ const d=9240,half=8.75,scene=new THREE.Scene();
+ expect(coastVisibleBarrierStyle(9080,-1)).toBe('rail');
+ expect(coastVisibleBarrierStyle(d,-1)).toBe('farm-fence');
+ expect(coastBarrierStyle(d,-1)).toBe('rail');
+ expect(coastDriveBounds(d,half).left).toBeCloseTo(-half-coastBarrierClearance(d,-1)+.05);
+ addCoastResort(scene,sample,()=>half,9200,9270);
+ const meshes=scene.children as THREE.InstancedMesh[];
+ expect(meshes.map(m=>m.geometry.name)).toEqual(['coast-farm-timber-fence']);
+ expect(meshes[0].count).toBeGreaterThan(24);
+ meshes.forEach(m=>{m.geometry.dispose();(m.material as THREE.Material).dispose();});
+});
+
+it('removes the 2.73 km driveway slab without removing the hillside drain',()=>{
+ const d=2730,x=(COAST_DRAIN_X.innerLeft+COAST_DRAIN_X.innerRight)/2;
+ expect(coastDrainBridgeAt(d)).toBeUndefined();
+ expect(coastDrainCovered(d)).toBe(false);
+ const p=sample(d),above=p.position.clone().addScaledVector(p.right,x);above.y+=3;
+ const geometry=buildCoastRoadsideDrain(sample,d-12,d+12)!;
+ const mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),mesh=new THREE.Mesh(geometry,mat);
+ const hit=new THREE.Raycaster(above,new THREE.Vector3(0,-1,0)).intersectObject(mesh)[0];
+ const flush=ground(d,COAST_DRAIN_X.leftLip)+.055+p.right.y*(x-COAST_DRAIN_X.leftLip);
+ expect(hit?.point.y).toBeLessThan(flush+.065);
+ const water=buildCoastRoadsideWater(sample,d-12,d+12);expect(water).not.toBeNull();water?.dispose();
+ geometry.dispose();mat.dispose();
 });

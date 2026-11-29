@@ -1,18 +1,29 @@
+import {inlandPoint} from './coast-inland-projection';
+import {kentingStation,kentingReference,kentingTransitionReference} from './kenting-installation';
+import {beach2,BEACH2,capeOutcrop} from './beach2-profile';
+import {BEACH2_VERGE_PATCHES} from './beach2-composition-layout';
+import {beachZoneBlend} from './beach-zone-layout';
 import {coastBeachX,coastProfileX,COAST_CROSSWALKS} from './coast-layout';
-import {coastHillHeight,COAST_HILL_STRIPS} from './coast-terrain';
+import {beachMacro,beachFlow,macroCoastRise,macroLandHeight} from './beach-macro';
+import {tidalReach,coastalFold,kentingCut,inlandSpur} from './coast-folds';
+import {beachApproachWeight,coastHillHeight,COAST_HILL_STRIPS} from './coast-terrain';
 import {lawnWeight,meadowCover} from './coast-meadow-layout';
+import {COAST_RUNOFF_BAYS,coastRunoffWidth} from './coast-runoff';
 import {coastDrainAt,coastDrainOverlaps,COAST_SIDE_DRAINS,COAST_DRAIN_X} from './coast-roadside-layout';
 import {bridgeMeshes,onBridge,type BridgeSpan} from './bridge';
 import {rockyAt,rockNode,rockWall,type RockySection} from './rocky-shoulder';
 import {CANYON_BEND,canyonBend,canyonBlend} from './canyon-identity';
 import * as THREE from 'three';
 import {ACTS} from './acts';
-import {roadOffset,LANE_WIDTH,TRIP_BARRIER_INNER_M,TRIP_BARRIER_OUTER_M,tripBarrierRawOffset,type Shoulders} from './road-profile';
+import {roadOffset,COAST_LEFT_PAVED_EDGE,LANE_WIDTH,TRIP_BARRIER_INNER_M,TRIP_BARRIER_OUTER_M,tripBarrierRawOffset,type Shoulders} from './road-profile';
 import {interchangeCenterOffset,interchangeLaneBoundaries,interchangeRailOpening,interchangeRampAt,interchangeRampSpan,interchangeRampElevation,interchangeWallSpan,interchangeWallTop,RAMP_RETAINING_WALL_OFFSET,type RoadInterchange} from './road-interchange';
 import type {createTrack} from './track';
 import {sceneryGroundMixAt,sceneryGroundY,coastUltraGroundY,sceneryFarReach,type ScenerySection} from './scenery-cross-section';
 import {canyonGroundY,canyonRiverRaw,canyonSceneEnvelope,GRAND_CANYON_VALLEY_STRIPS,GRAND_CANYON_RIDGE_STRIPS,type GrandCanyonScene} from './grand-canyon-scene';
 import {canyonStratumColor} from './canyon-language';
+import {coastSurfaceAt} from './coast-surface-profile';
+import {COAST_FARM_BASIN_SPANS,COAST_FARM_PUDDLES,FARM_BASIN_MARGIN,farmBasinHeight,farmPuddleLevel,type FarmPuddle} from './coast-farm-puddles';
+import {harbourRockWeight} from './working-harbour-profile';
 
 type Sample=ReturnType<typeof createTrack>['sample'];
 export interface RayRange {start:number;end:number;offset:number;count:number}
@@ -52,13 +63,21 @@ export function prepareRoadChunk(sample:Sample,halfAt:(d:number)=>number,weights
   const found=groundMixCache?.get(d);if(found)return found;
   const result=sceneryGroundMixAt(scenerySections,d);groundMixCache?.set(d,result);return result;
  };
+ // Opposite strip edges and the seam-normal samples revisit the same exact
+ // procedural height. Cache the already-authored values per chunk, not an approximation.
+ const coastHeights=coastUltra&&cacheExactSamples?new Map<number,Map<number,number>>():undefined;
  const surfaceY=(d:number,raw:number,h:number,kind:RoadMeshData['kind'])=>{
   const pose=sampled(d),width=cachedWidth(d),shoulder=cachedShoulders(d);
   const physical=(o:number)=>roadOffset(o,width,shoulder);
+  if(coastUltra&&(kind==='sand'||kind==='grass'||kind==='surf')){
+   if(!coastHeights)return coastUltraGroundY(raw,pose.position.y,pose.right.y,physical,d);
+   let row=coastHeights.get(d);if(!row){row=new Map();coastHeights.set(d,row);}
+   const found=row.get(raw);if(found!==undefined)return found;
+   const height=coastUltraGroundY(raw,pose.position.y,pose.right.y,physical,d);row.set(raw,height);return height;
+  }
   const projected=pose.position.y+pose.right.y*physical(raw);
   const legacy=raw<=-27?THREE.MathUtils.lerp(h<-10?-4.88:-5.05,
    projected-2-Math.abs(raw)*.015,cachedWeights(d)[1]):projected+h;
-  if(coastUltra&&['sand','grass','surf'].includes(kind))return coastUltraGroundY(raw,pose.position.y,pose.right.y,physical,d);
   if(!scenerySections||!['sand','grass','surf'].includes(kind))return legacy;
   const mix=mixedAt(d),ground=sceneryGroundY(raw,pose.position.y,pose.right.y,
    physical,cachedWeights(d)[1],mix);
@@ -68,39 +87,130 @@ export function prepareRoadChunk(sample:Sample,halfAt:(d:number)=>number,weights
   }
   return grandCanyon?canyonGroundY(grandCanyon,d,raw,pose.position.y,ground):ground;
  };
- const append=(kind:RoadMeshData['kind'],a:Edge,b:Edge,ha:number,hb:number,from:number,to:number,step:number,vertical?:(d:number)=>number,extraOuter=false)=>{
+ // Far inland strips wrapping a tight inside radius can turn inside out. Across
+ // the two new inland apexes use a wider station baseline for the upland cross-section.
+ // Farm plots, occupied shoulders and the original seaward profile keep their exact frames.
+ const uplandPoint=(d:number,x:number,p:ReturnType<Sample>,grass:boolean)=>coastUltra&&grass?inlandPoint(sampled,d,x,p):p.position.clone().addScaledVector(p.right,x);
+ const append=(kind:RoadMeshData['kind'],a:Edge,b:Edge,ha:number,hb:number,from:number,to:number,step:number,vertical?:(d:number)=>number,extraOuter=false,basins?:readonly FarmPuddle[])=>{
   if(to<=from)return;
   const outer=extraOuter||kind==='rail'||kind==='surf'||((kind==='sand'||kind==='grass')&&typeof a==='number'&&typeof b==='number'&&(a>=13||b<=-13));
   if(bridge&&outer&&from<bridge.end&&to>bridge.start){if(from<bridge.start)append(kind,a,b,ha,hb,from,bridge.start,step);if(to>bridge.end)append(kind,a,b,ha,hb,bridge.end,to,step);return;}
   const positions:number[]=[],uvs:number[]=[],colors:number[]=[],indices:number[]=[],normals:number[]=[],n=Math.ceil((to-from)/step);
+  const divisions=basins?64:1;
+  const levels=basins?.map(row=>({row,y:farmPuddleLevel(row,sampled)}));
   const sectionGround=!!scenerySections&&(kind==='sand'||kind==='grass'||kind==='surf');
-  const point=(d:number,raw:Edge,h:number)=>{const p=sampled(d),o=typeof raw==='number'?raw:raw(d),v=p.position.clone().addScaledVector(p.right,roadOffset(o,cachedWidth(d),cachedShoulders(d))),w=cachedWeights(d),coastal=h<-10?-4.88:-5.05;
+  const point=(d:number,raw:Edge,h:number)=>{const p=sampled(d),o=typeof raw==='number'?raw:raw(d),v=uplandPoint(d,roadOffset(o,cachedWidth(d),cachedShoulders(d)),p,kind==='grass'),w=cachedWeights(d),coastal=h<-10?-4.88:-5.05;
    v.y=sectionGround?surfaceY(d,o,h,kind):o<=-27?THREE.MathUtils.lerp(coastal,v.y-2-Math.abs(o)*.015,w[1]):v.y+h;
-   if(canyon&&kind==='grass')v.y-=canyonBlend(d)*Math.max(0,(o-13)/147)*65;if(vertical)v.y+=vertical(d);return v;};
-  for(let i=0;i<=n;i++){const d=from+(to-from)*i/n,p=sampled(d);for(const [raw,h] of [[a,ha],[b,hb]] as [Edge,number][]){
-   const o=typeof raw==='number'?raw:raw(d),v=p.position.clone().addScaledVector(p.right,roadOffset(o,cachedWidth(d),cachedShoulders(d))),weights=cachedWeights(d);
+   if(canyon&&kind==='grass')v.y-=canyonBlend(d)*Math.max(0,(o-13)/147)*65;if(vertical)v.y+=vertical(d);
+   if(levels){
+    const width=cachedWidth(d),x=roadOffset(o,width,cachedShoulders(d)),base=v.y;
+    // One shared mesh with independently level pools. Combine the cuts from
+    // the same unmodified road height, never compound adjacent aprons.
+    for(const {row,y} of levels)v.y=Math.min(v.y,farmBasinHeight(d,x,row,base,y,width));
+   }
+   return v;};
+  for(let i=0;i<=n;i++){const d=from+(to-from)*i/n,p=sampled(d);for(let j=0;j<=divisions;j++){
+   const raw=basins?THREE.MathUtils.lerp(a as number,b as number,j/divisions):j?b:a,h=j?hb:ha;
+   const ref=kentingReference(d);
+   const o=typeof raw==='number'?raw:raw(d),v=uplandPoint(d,roadOffset(o,cachedWidth(d),cachedShoulders(d)),p,kind==='grass'),weights=cachedWeights(d);
    const coastal=o<=-27?(h<-10?-4.88:-5.05):v.y+h;
    const legacyHeight=o<=-27?THREE.MathUtils.lerp(coastal,v.y-2-Math.abs(o)*.015,weights[1]):v.y+h;
    const height=sectionGround?surfaceY(d,o,h,kind):legacyHeight;
    const terrainDrop=canyon&&kind==='grass'?canyonBlend(d)*Math.max(0,(o-13)/147)*65:0;
-   positions.push(v.x,height-terrainDrop+(vertical?vertical(d):0),v.z);
+   positions.push(v.x,basins?point(d,raw,h).y:height-terrainDrop+(vertical?vertical(d):0),v.z);
    // Coast sand's currently unused UV.x can encode the true widened beach
    // cross-section for the wet-sand reflection in the existing PBR material.
    const profileX=coastUltra&&kind==='sand'?coastProfileX(roadOffset(o,cachedWidth(d),cachedShoulders(d)),d):undefined;
    if(coastUltra&&kind==='grass'){
     const x=roadOffset(o,cachedWidth(d),cachedShoulders(d));
-    uvs.push(meadowCover(x,d),lawnWeight(x,d));
-   }else uvs.push(profileX??o/4,d/4);
-   if(seamless){const cross=point(d,b,hb).sub(point(d,a,ha)),along=point(Math.min(length,d+.5),raw,h).sub(point(Math.max(0,d-.5),raw,h)),normal=cross.cross(along).normalize();normals.push(normal.x,normal.y,normal.z);}
+    const grass=meadowCover(x,d);
+    const apron=beachApproachWeight(d)*THREE.MathUtils.smoothstep(x,16,38)*(1-THREE.MathUtils.smoothstep(x,105,180));
+    const exposure=.5+.5*Math.sin((ref-4390)/32+x/12+.8*Math.sin(ref/48));
+    const rockFace=Math.max(inlandSpur(x,d,true),coastalFold(x,d,true),apron*kentingCut(x,ref,true));
+    // The reveal hillside is outside the planted meadow zones. Give its
+    // sheltered pockets real ground texture while the exposed ribs take stone.
+    const vergeCover=Math.max(grass*(1-.48*apron*exposure*exposure), .86*apron);
+    uvs.push(vergeCover,rockFace>0?-rockFace:lawnWeight(x,d));
+   }else{
+    const coastPaintCoordinates=coastUltra&&(kind==='asphalt'||kind==='line');
+    const uvX=coastPaintCoordinates?roadOffset(o,cachedWidth(d),cachedShoulders(d)):o;
+    uvs.push(profileX??uvX/4,d/4);
+   }
+   if(seamless){const roundSlope=coastUltra&&((kind==='grass'&&(coastalFold(o,d)>0||beach2()&&ref>=4050&&ref<=4990))||(kind==='sand'&&o < -11&&(tidalReach(d)>0||beach2()&&ref>=5750&&ref<=6435)));
+    const delta=basins?.15:.5;
+    const cross=basins?point(d,o+.1,h).sub(point(d,o-.1,h)):roundSlope?point(d,o+.75,h).sub(point(d,o-.75,h)):point(d,b,hb).sub(point(d,a,ha)),along=point(Math.min(length,d+delta),raw,h).sub(point(Math.max(0,d-delta),raw,h)),normal=cross.cross(along).normalize();normals.push(normal.x,normal.y,normal.z);}
    if(kind==='sand'||kind==='grass'){const color=new THREE.Color(0,0,0);weights.forEach((w,j)=>color.add(new THREE.Color(kind==='sand'?ACTS[j].shoulder:ACTS[j].ground).multiplyScalar(w)));if(canyon&&kind==='grass')color.lerp(new THREE.Color('#987e68'),canyonBlend(d)*Math.max(0,Math.min(1,(o-13)/90)));
     if(coastUltra&&kind==='sand'){
      const x=coastProfileX(roadOffset(o,cachedWidth(d),cachedShoulders(d)),d);
      color.set('#dfc894').lerp(new THREE.Color('#a58e68'),Math.max(0,Math.min(1,(-x-15)/11)));
+     const zone=beachZoneBlend(d);
+     if(zone>0){const wet=THREE.MathUtils.smoothstep(-x,18,26),shallow=THREE.MathUtils.smoothstep(-x,26,40);
+      const beach=new THREE.Color('#ebd6a8').lerp(new THREE.Color('#a59879'),wet).lerp(new THREE.Color('#a9c5ad'),shallow);
+      color.lerp(beach,zone);}
      // Static low-frequency sand colour grain; no extra GPU layer or blinking.
      // The water remains brightest, but dry land no longer reads as flat paper.
      const grain=Math.sin(d*.047+x*.21)*Math.sin(d*.011-x*.43);
      const broad=Math.sin(d*.0093+x*.071);
      color.multiplyScalar(.97+.055*grain+.025*broad);
+     // The beach stays sandy; only the high verge directly beside the dirt road
+     // carries the same damp earth. Taper before the descending beach shelf.
+     const lateral=-roadOffset(o,cachedWidth(d),cachedShoulders(d));
+     const vergeMud=coastSurfaceAt(d,undefined,-lateral).gravel*(1-THREE.MathUtils.smoothstep(lateral,COAST_LEFT_PAVED_EDGE+.6,COAST_LEFT_PAVED_EDGE+7.1+.75*Math.sin(d*.088)));
+     if(vergeMud>0)color.lerp(new THREE.Color('#a18964'),vergeMud*.72);
+     const mass=macroLandHeight(roadOffset(o,cachedWidth(d),cachedShoulders(d)),d);
+     if(mass>0)color.lerp(new THREE.Color('#69714a'),Math.min(1,mass/4));
+     if(beachFlow()&&macroCoastRise(d)>0&&height>0){
+      const physicalX=roadOffset(o,cachedWidth(d),cachedShoulders(d)),shore=coastBeachX(-26,d);
+      const land=new THREE.Color('#817e6b').lerp(new THREE.Color('#69714a'),THREE.MathUtils.smoothstep(physicalX,shore+8,shore+28));
+      color.lerp(land,Math.min(1,macroCoastRise(d)/5,height/4));
+     }
+     const rockWeight=Math.max(harbourRockWeight(d),tidalReach(d));
+     if(rockWeight>0&&o< -13){
+      const physicalX=roadOffset(o,cachedWidth(d),cachedShoulders(d));
+      const shore=coastBeachX(-26,d);
+      const rock=THREE.MathUtils.smoothstep(-physicalX,13,18)*THREE.MathUtils.smoothstep(physicalX,shore-4,shore+4);
+      const strata=.5+.5*Math.sin(height*.76+d*.083+.65*Math.sin(d*.051));
+      const stone=new THREE.Color('#525b5a').lerp(new THREE.Color('#7f7b70'),strata);
+      // Ground-cover colour follows dry, irregular shelves. Bare wet toes and
+      // exposed cliff faces keep their stone; no extra material or draw pass.
+      const shelf=(physicalX-shore)/Math.max(1,-13-shore);
+      const dry=THREE.MathUtils.smoothstep(height,-2.4,.7);
+      const patch=.50+.30*Math.sin(d*.026+shelf*11)+.20*Math.sin(d*.067-shelf*4);
+      const upper=THREE.MathUtils.smoothstep(shelf,.36,.70);
+      stone.lerp(new THREE.Color('#5e6945'),.78*dry*upper*THREE.MathUtils.smoothstep(patch,.42,.83));
+      color.lerp(stone,rock*rockWeight);
+     }
+    }
+
+    // Mix compacted sand and gravel into the same opaque ribbon that
+    // supports the tufts. The nonuniform patches taper into uninterrupted sand.
+    if(coastUltra&&kind==='sand'&&beach2()&&ref>4845&&ref<5840){
+     const lateral=roadOffset(o,cachedWidth(d),cachedShoulders(d));
+     if(lateral < -11 && lateral > -21)for(const [s,x,span] of BEACH2_VERGE_PATCHES){
+      const along=(d-BEACH2.core-s)/(span+9);
+      if(Math.abs(along)>=1)continue;
+      const across=(lateral-x-.9*Math.sin(along*3+s)) / (3.1+.6*Math.cos(s));
+      const weight=1-THREE.MathUtils.smoothstep(along*along+across*across,0,1);
+      color.lerp(new THREE.Color('#847b5d'),.69*weight);
+     }
+    }
+    if(coastUltra&&kind==='sand'&&beach2()&&ref>5740&&ref<6435){
+     const x=roadOffset(o,cachedWidth(d),cachedShoulders(d)),reach=x-coastBeachX(-26,d);
+     if(x < -10 && reach>0){
+      const smooth=THREE.MathUtils.smoothstep;
+      const weight=smooth(ref,5740,5880)*(1-smooth(ref,6280,6435))*smooth(-x,10,16)*smooth(reach,0,3);
+      // Tilted sediment seams remain readable in the indirect sunset light.
+      const bedding=height*.94-reach*.24+.64*Math.sin((ref-5840)/29)+.24*Math.sin(ref/9);
+      const breakUp=.5+.5*Math.sin(ref/18+x/6)*Math.cos(ref/42-x/9);
+      const seam=smooth(Math.cos(bedding*2.25),.25,.94)*(.14+.57*breakUp);
+      const outcrop=capeOutcrop(d-BEACH2.core,x);
+      const stone=new THREE.Color('#c5a07d').lerp(new THREE.Color('#806d6b'),seam*.78);
+      stone.lerp(new THREE.Color('#766a64'),(1-smooth(reach,1,7))*.7);
+      const turf=smooth(height+1.15*Math.sin(ref/31+x/9),1.2,5)*smooth(reach,9,21);
+      stone.lerp(new THREE.Color('#929268'),turf*.93);
+      stone.lerp(new THREE.Color('#bf9879'),outcrop*(.58+.25*breakUp));
+      color.lerp(stone,weight);
+     }
     }
     if(coastUltra&&kind==='grass'){
      const x=roadOffset(o,cachedWidth(d),cachedShoulders(d)),hill=coastHillHeight(x,d);
@@ -109,9 +219,20 @@ export function prepareRoadChunk(sample:Sample,halfAt:(d:number)=>number,weights
      // bright yellow bands. Keep gentle sunset warmth only by the road,
      // fading it away before reaching the inland foothills.
      const inland=THREE.MathUtils.smoothstep(x,115,235);
-     color.set('#758452').lerp(new THREE.Color('#4d6141'),relief);
+     color.set('#788459').lerp(new THREE.Color('#50644f'),relief);
+     const strata=Math.max(inlandSpur(x,d,true),coastalFold(x,d,true));
+     if(strata>0&&hill>1){
+      const stone=new THREE.Color('#777978').lerp(new THREE.Color('#ab9682'),.5+.5*Math.sin(height*.56+d*.021));
+      color.lerp(stone,strata*.89);
+     }
      color.lerp(new THREE.Color('#9a8866'),.055*(1-inland));
      color.multiplyScalar(.95-.025*relief);
+     const approach=beachApproachWeight(d);
+     if(approach && x>14 && x<185){
+      const shoulder=THREE.MathUtils.smoothstep(x,14,30)*(1-THREE.MathUtils.smoothstep(x,120,185));
+      const fold=.5+.5*Math.sin((ref-4390)/32+x/12+.8*Math.sin(ref/48));
+      color.lerp(new THREE.Color('#ac936d'),approach*shoulder*(.08+.33*fold*fold));
+     }
     }
     if(grandCanyon&&d>grandCanyon.start&&d<grandCanyon.end&&Math.abs(o)>13){
      const blend=Math.min(1,(d-grandCanyon.start)/180,(grandCanyon.end-d)/180);
@@ -134,7 +255,9 @@ export function prepareRoadChunk(sample:Sample,halfAt:(d:number)=>number,weights
     const v=.84+wear*.11;colors.push(v,v*.985,v*.96);
    }
   }}
-  for(let i=0;i<n;i++){const k=i*2;indices.push(k,k+1,k+2,k+1,k+3,k+2);}
+  for(let i=0;i<n;i++)for(let j=0;j<divisions;j++){
+   const stride=divisions+1,k=i*stride+j;indices.push(k,k+1,k+stride,k+1,k+stride+1,k+stride);
+  }
   out.push({kind,...(seamless&&kind!=='support'?{normals:new Float32Array(normals)}:{}),...((kind==='asphalt'||kind==='sand')?{rayRanges:[{start:from,end:to,offset:0,count:indices.length}]}:{}),positions:new Float32Array(positions),uvs:new Float32Array(uvs),colors:new Float32Array(colors),indices:new Uint32Array(indices)});
  };
  // Only the 1.5km demonstration corridor gets additional cross-section
@@ -145,14 +268,37 @@ export function prepareRoadChunk(sample:Sample,halfAt:(d:number)=>number,weights
  if(coastUltra){
   // Physical beach stations survive the variable-width shoulder conversion.
   const rawAt=(metres:number)=>(d:number)=>tripBarrierRawOffset(-1,-coastBeachX(metres,d)-cachedWidth(d),cachedShoulders(d)!);
-  for(const [a,b] of [[-100,-46],[-46,-34],[-34,-26],[-26,-22],[-22,-18],[-18,-11]])
-   append('sand',rawAt(a),rawAt(b),0,0,start,end,2.5);
+  // Local macro hills need cross-slope samples, not just the old six flat
+  // beach strips. Keep the default and distant terrain tessellation exact.
+  const sections=(beachMacro()==='right'&&end>kentingStation(0)&&kentingTransitionReference(start)<(beachFlow()?8450:6950))
+   ?[-100,-46,...Array.from({length:47},(_,i)=>-34+i*.5)]
+   :(start<2540||start<8810&&end>7970)?[-100,-46,-34,-27,...Array.from({length:16},(_,i)=>-26+i)]:[-100,-46,-34,-26,-22,-18,-11];
+  const hasRunoff=COAST_RUNOFF_BAYS.some(b=>b.start<end&&b.end>start);
+  // The native sand stretch is wide enough, but previously used one very
+  // wide quad beside the pavement. Sample the shaped shelf and its far blend.
+  const edges:Edge[]=hasRunoff?[...sections.slice(0,-2).map(rawAt),
+   (d:number)=>tripBarrierRawOffset(-1,-coastBeachX(sections.at(-2)!,d)-cachedWidth(d),cachedShoulders(d)!),
+   ...[1,.7,.4,.15].map(f=>(d:number)=>{
+    const near=COAST_LEFT_PAVED_EDGE,far=-coastBeachX(sections.at(-2)!,d);
+    const width=coastRunoffWidth(d);
+    const x=near+Math.min((far-near)*.96,width+4.8)*f*Math.min(1,width);
+    return tripBarrierRawOffset(-1,x-cachedWidth(d),cachedShoulders(d)!);
+   }),rawAt(-COAST_LEFT_PAVED_EDGE)]:sections.map(rawAt);
+  for(let i=1;i<edges.length;i++)append('sand',edges[i-1],edges[i],0,0,start,end,2.5);
   // The SEA-SIDE shoulder is blacktop too, right up to its -11m edge.
   // Beach sand starts OUTSIDE this apron rather than intruding into traffic.
   // This reuses the existing asphalt render material and leaves 5 lanes
   // / collision raycast strips completely unchanged.
-  append('asphalt',rawAt(-11),rawAt(-7),-.09,-.09,start,end,2.5);
-  append('sand',-7,7,-.1,-.1,start,end,2.5);
+  append('asphalt',rawAt(-COAST_LEFT_PAVED_EDGE),rawAt(-7),-.09,-.09,start,end,2.5);
+  // Hidden safety underlay must stay below the local road cut even on the high rim.
+  append('sand',-7,7,-.1,-.1,start,end,2.5,d=>{
+   let gap=0;
+   for(const [at,,r] of COAST_FARM_PUDDLES){
+    const distance=Math.abs(d-at);
+    if(distance<r*FARM_BASIN_MARGIN+4)gap=Math.max(gap,1-THREE.MathUtils.smoothstep(distance,r+1,r*FARM_BASIN_MARGIN+4));
+   }
+   return -.24*gap;
+  });
   // Rural/town/remote Taiwan drainage sections have no six-metre BEIGE
   // highway shoulder. Continue the existing blacktop about 1.37m beyond
   // the actual lane edge, then hand off to the steep concrete U channel.
@@ -219,7 +365,16 @@ export function prepareRoadChunk(sample:Sample,halfAt:(d:number)=>number,weights
   append('grass',75,160,-3,-14,start,end,10);
  }
  if(scenerySections&&!coastUltra)append('grass',160,d=>sceneryFarReach(sampled(d).curvature),-14,-48,start,end,10,undefined,true);
- append('asphalt',-7,7,0,0,start,end,2.5);
+ // Tessellate only the short wet rut pockets; the rest of the road is unchanged.
+ let asphaltFrom=start;
+ if(coastUltra)for(const span of COAST_FARM_BASIN_SPANS){
+  const from=Math.max(start,span.from),to=Math.min(end,span.to);
+  if(to<=from)continue;
+  append('asphalt',-7,7,0,0,asphaltFrom,from,2.5);
+  append('asphalt',-7,7,0,0,from,to,.38,undefined,false,span.rows);
+  asphaltFrom=to;
+ }
+ append('asphalt',-7,7,0,0,asphaltFrom,end,2.5);
  // The off-ramp takes away the mainline's last (fifth) lane; the on-ramp
  // supplies that exact lane. Render feeder geometry until it overlaps the
  // existing mainline surface at the Y, instead of placing a disconnected road.

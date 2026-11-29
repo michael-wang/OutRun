@@ -1,7 +1,7 @@
 /** P0: generic bounded main-thread scene task telemetry, independent of specific scenery. */
 export const SCENE_TASK_SOFT_BUDGET_MS=3;
 export type SceneTaskKind=
- 'road-geometry'|'roadside-instances'|'road-annotation'
+ 'road-geometry'|'roadside-instances'|'road-annotation'|'road-gravel'
  |'scenery-geometry'|'scenery-instances'|'scenery-field'
  |'ready-marker'|'retire-field'|'retire-instances'|'retire-geometry'|'queue-sort'|'pump-overhead'|'other';
 

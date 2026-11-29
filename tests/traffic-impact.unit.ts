@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
 import {Traffic,TRAFFIC_TYPES,trafficRecipe} from '../src/traffic';
-import {TrafficImpact,sweptContact} from '../src/traffic-impact';
+import {TrafficImpact,sweptContact,sweptVehicleContact} from '../src/traffic-impact';
 import {createState} from '../src/handling';
 import {SkidFeedback} from '../src/skid-feedback';
 const sample=(d:number)=>({position:new THREE.Vector3(0,0,d),right:new THREE.Vector3(1,0,0),tangent:new THREE.Vector3(0,0,1),roadHeading:0,curvature:0});
@@ -55,3 +55,20 @@ it('shared feedback requires sustained actual slide, including a straight road',
 });
 
 it('tiny integration remainders do not interrupt collision skid persistence',()=>{const m=new TrafficImpact(),s={...createState(),speed:60},skid=new SkidFeedback();m.kick(s,{actorId:0,type:0,kind:'rear',side:1,distance:0,lateral:0,severity:1});for(let i=0;i<12;i++)for(const dt of [1/120,0.00003]){m.update(s,dt,7);skid.update(60,0,dt,0,0,m.slide);}expect(skid.intensity).toBeGreaterThan(.5);});
+
+it('rejects an empty rotated corner that the former padded coast box hit',()=>{
+ const scene=new THREE.Scene(),traffic=new Traffic(scene,sample,()=>7,69000,1);
+ const target=trafficRecipe(1,69000).find(a=>a.type===0)!;
+ traffic.update(0,target.distance-50);traffic.update(.001,target.distance-50);
+ const a=traffic.inspect().actors.find(a=>a.id===target.id)!;
+ const spec=TRAFFIC_TYPES[0],heading=-.45,w=1.1,l=2.42;
+ const px=a.lateral+2.5,pz=a.distance-3.8;
+ const player={...createState(),speed:75,lateral:px,distance:pz};
+ const oldWidth=w*Math.cos(heading)+l*Math.abs(Math.sin(heading))+spec.width/2+.12;
+ const oldLength=l*Math.cos(heading)+w*Math.abs(Math.sin(heading))+spec.length/2+.12;
+ expect(sweptContact(2.5,-3.8,2.5,-3.8,oldWidth,oldLength)).toBeDefined();
+ expect(traffic.hit(.001,player,{distance:pz,lateral:px},.01,w,l,heading)).toBeUndefined();
+ expect([player.distance,player.lateral,traffic.inspect().impacts]).toEqual([pz,px,0]);
+ expect(sweptVehicleContact(0,-22,0,12,w,l,.45,spec.width/2,spec.length/2,0)?.kind).toBe('rear');
+ traffic.dispose();
+});

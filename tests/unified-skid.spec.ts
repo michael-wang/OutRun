@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {stageReady} from './stage-ready';
 test('normal corrections, light skid and hard drift share audible feedback',async({browser})=>{
- const root='docs/evidence/unified-skid';mkdirSync(root,{recursive:true});
+ const root='test-results/evidence/unified-skid';mkdirSync(root,{recursive:true});
  const context=await browser.newContext({viewport:{width:915,height:412},deviceScaleFactor:2,isMobile:true,hasTouch:true}),page=await context.newPage();
  await page.addInitScript(()=>{Object.defineProperty(HTMLElement.prototype,'requestFullscreen',{value:undefined,configurable:true});const connect=AudioNode.prototype.connect;(AudioNode.prototype as any).connect=function(destination:any,...args:any[]){if(destination instanceof AudioDestinationNode){const sink=this.context.createMediaStreamDestination();(window as any).audioCapture=sink;connect.call(this,sink);}return (connect as any).call(this,destination,...args);};});
  await page.goto('/?perf=1');await stageReady(page);await page.locator('#l2-play').tap();await page.evaluate(()=>(window as any).__drive.manual(true));

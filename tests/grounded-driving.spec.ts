@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {stageReady} from './stage-ready';
-const before=process.env.OUTRUN_GROUNDED_BEFORE==='1',root=`${process.env.OUTRUN_GROUNDED_DIR??'docs/evidence/grounded-driving'}/comparison/${before?'before':'after'}`;
+const before=process.env.OUTRUN_GROUNDED_BEFORE==='1',root=`${process.env.OUTRUN_GROUNDED_DIR??'test-results/evidence/grounded-driving'}/comparison/${before?'before':'after'}`;
 test('Seed 1 canyon grounded driving comparison',async({browser})=>{
  test.setTimeout(180000);mkdirSync(root,{recursive:true});
  const context=await browser.newContext({viewport:{width:915,height:412},isMobile:true,hasTouch:true,recordVideo:before?undefined:{dir:root,size:{width:915,height:412}}}),page=await context.newPage();
@@ -21,7 +21,7 @@ test('Seed 1 canyon grounded driving comparison',async({browser})=>{
 });
 
  test('real-time canyon driving, streaming and replay cleanup',async({browser})=>{
- test.setTimeout(120000);const dir=process.env.OUTRUN_GROUNDED_DIR??'docs/evidence/grounded-driving';mkdirSync(dir,{recursive:true});
+ test.setTimeout(120000);const dir=process.env.OUTRUN_GROUNDED_DIR??'test-results/evidence/grounded-driving';mkdirSync(dir,{recursive:true});
  const context=await browser.newContext({viewport:{width:915,height:412},deviceScaleFactor:2.625,isMobile:true,hasTouch:true,recordVideo:{dir:`${dir}/recording`,size:{width:915,height:412}}}),page=await context.newPage();
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>Object.defineProperty(HTMLElement.prototype,'requestFullscreen',{value:undefined,configurable:true}));

@@ -3,8 +3,7 @@ import {addCoastDusk} from '../src/coast-dusk';
 import {coastBeachHeight} from '../src/scenery-cross-section';
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
-import {COAST_ULTRA_STAGE as stage} from '../src/coast-ultra-stage';
-import {createPilotTrack,pilotSample,pilotWeights} from '../src/pilot-composer';
+import {coastWorkerRoad} from '../src/content/coast-worker-road';
 import {shoulderProfile} from '../src/road-profile';
 import {prepareRoadChunk} from '../src/road-chunk';
 import {addCoastResort} from '../src/coast-resort';
@@ -15,16 +14,29 @@ import {coastBarrierShadowAnchors} from '../src/coast-dusk-shadows';
 import {addJourneyScenery} from '../src/scenery';
 import {step,createState} from '../src/handling';
 
-const track=createPilotTrack(stage),half=(d:number)=>pilotSample(stage,d).halfWidth;
+const runtime=coastWorkerRoad(),track=runtime.track,stage=runtime.stage,half=runtime.halfAt;
 const shoulder=(d:number)=>shoulderProfile(d,804);
 function road(from:number,to:number){
- return prepareRoadChunk(track.sample,half,d=>pilotWeights(stage,d),from,to,track.length,
+ return prepareRoadChunk(track.sample,half,runtime.weightsAt,from,to,track.length,
   false,true,[],shoulder,undefined,true,undefined,stage.scenerySections);
 }
 function lateralPositions(mesh:{positions:Float32Array},d:number){
- const center=track.sample(d),p=new THREE.Vector3();
- return Array.from({length:mesh.positions.length/3},(_,i)=>
-  p.fromArray(mesh.positions,i*3).sub(center.position).dot(center.right));
+ // Chunk vertices span d +/- 11m. A single mid-frame projection invents
+ // extra lateral width around R5's new banked bends. Compare each point
+ // against its closest LOCAL road frame in the horizontal world plane.
+ const frames=Array.from({length:12},(_,i)=>track.sample(d-11+i*2));
+ const p=new THREE.Vector3();
+ return Array.from({length:mesh.positions.length/3},(_,i)=>{
+  p.fromArray(mesh.positions,i*3);
+  let nearest=frames[0],distance=Infinity;
+  for(const frame of frames){
+   const dx=p.x-frame.position.x,dz=p.z-frame.position.z,dist=dx*dx+dz*dz;
+   if(dist<distance){distance=dist;nearest=frame;}
+  }
+  const norm=Math.hypot(nearest.right.x,nearest.right.z);
+  return ((p.x-nearest.position.x)*nearest.right.x+
+   (p.z-nearest.position.z)*nearest.right.z)/norm;
+ });
 }
 it('replaces BEIGE shoulder with asphalt apron, a real gap for the ditch, and dry earth behind it',()=>{
  for(const d of [850,3990,8550]){
@@ -46,9 +58,11 @@ it('delivers distinct Taiwan roadside treatments instead of one highway guardrai
  expect(coastBarrierStyle(850,1)).toBe('block');
  expect(coastBarrierClearance(850,1)).toBe(1.05);
  expect(coastBarrierStyle(3990,1)).toBe('none');
- expect(coastBarrierStyle(8550,1)).toBe('none');
- expect(coastBarrierStyle(3990,-1)).toBe('none'); // sea vista is open away from tourist bays
- for(const [start,end,right] of [[840,930,'block'],[3980,4080,'none'],[8540,8660,'none']] as const){
+ expect(coastBarrierStyle(8700,1)).toBe('none');
+ expect(coastBarrierStyle(8550,1)).toBe('rail');
+ expect(coastDriveBounds(8550,half(8550)).right).toBeCloseTo(10.12,2);
+ expect(coastBarrierStyle(3990,-1)).toBe('rail'); // low visible protection along the open coast
+ for(const [start,end,right] of [[840,930,'block'],[3980,4080,'none'],[8680,8790,'none'],[8500,8620,'rail']] as const){
   const scene=new THREE.Scene();addCoastResort(scene,track.sample,half,start,end);
   const centers:number[]=[];
   for(const mesh of scene.children as THREE.InstancedMesh[]){
@@ -66,7 +80,7 @@ it('delivers distinct Taiwan roadside treatments instead of one highway guardrai
     if(x>0)centers.push(x);
    }
   }
-  if(right==='block'){
+  if(right!=='none'){
    expect(centers.length).toBeGreaterThan(0);
    expect(Math.max(...centers)).toBeLessThan(11.4);
    expect(Math.min(...centers)).toBeGreaterThan(9.2);
@@ -88,28 +102,41 @@ it('keeps the car fully on asphalt on BOTH sides, matching guardrail and stone p
   expect(state.lateral).toBeLessThanOrEqual(bounds.right-1.15+.1);
   expect(contact.inspect().impacts).toBe(1);
  }
- const beach=coastDriveBounds(850,8.75);
- expect(beach.left).toBe(-11);
+ const beach=coastDriveBounds(2500,8.75);
+ expect(beach.left).toBeCloseTo(-8.75-coastBarrierClearance(2500,-1)-.38);
  const metal=coastDriveBounds(500,8.75);
- expect(metal.left).toBeLessThan(beach.left);
+ expect(metal.left).toBeCloseTo(-8.75-coastBarrierClearance(500,-1)+.05);
  const rightStone=coastDriveBounds(850,8.75);
  expect(rightStone.right).toBeGreaterThan(COAST_DRAIN_X.outerRoad);
 });
-it('keeps the whole lit footprint of every coastal fixture in the static lookup',()=>{
+it('selects the nearest available world-Z lamp across overlapping light ranges',()=>{
  const heads=COAST_UTILITY_POLES.filter(p=>p.lamp).map(p=>{
   const frame=track.sample(p.d),v=frame.position.clone().addScaledVector(frame.right,p.x-COAST_LAMP_HEAD.reach);
   v.y=coastBeachHeight(p.x,frame.position.y,frame.right.y,p.d)+p.height-COAST_LAMP_HEAD.drop;
   return v;
  });
- const {texture,firstZ}=coastLampAtlas(heads);
+ const {texture,firstZ,cells,axis,alternatives}=coastLampAtlas(heads);
  try{
-  const data=texture.image.data as Float32Array;
-  for(const head of heads){
-   for(let z=Math.floor(head.z-COAST_LAMP_RANGE);z<=Math.floor(head.z+COAST_LAMP_RANGE);z++){
-    const cell=THREE.MathUtils.clamp(z-firstZ,0,data.length/4-1);
-    expect(Math.abs(data[cell*4+2]-head.z)).toBeLessThan(.001);
+  const buffer=texture.image.data as Float32Array;
+  // Sample the real driveable surface. Any fixture in range of the car must
+  // not be displaced by a light from a distant bend sharing its world Z.
+  let inside=0;
+  for(let d=350;d<=10150;d+=4){
+   const road=track.sample(d);
+   for(const lane of [-7,0,7]){
+    const point=road.position.clone().addScaledVector(road.right,lane);
+    point.y+=1;
+    const actual=heads.reduce((a,b)=>a.distanceToSquared(point)<b.distanceToSquared(point)?a:b);
+    if(actual.distanceTo(point)>=COAST_LAMP_RANGE-1)continue;
+    inside++;
+    const cell=THREE.MathUtils.clamp(Math.floor(point.x*axis.x+point.z*axis.y)-firstZ,0,cells-1);
+    const first=new THREE.Vector3().fromArray(buffer,cell*4);
+    const other=alternatives?new THREE.Vector3().fromArray(buffer,(cells+cell)*4):first;
+    const fixture=first.distanceToSquared(point)<=other.distanceToSquared(point)?first:other;
+    expect(fixture.distanceTo(actual),`wrong pool at ${d}, lane ${lane}`).toBeLessThan(.01);
    }
   }
+  expect(inside).toBeGreaterThan(600);
  }finally{texture.dispose();}
 });
 it('lights the actual utility fixtures after a jump in either direction',()=>{
@@ -148,7 +175,7 @@ it('mounts a warm fixture ON every real canal-side utility pole',()=>{
  for(const d of [906,4060,8640]){
   const scene=new THREE.Scene();
   const result=addJourneyScenery(scene,track.sample,track.length,stage.sceneryAct,stage.seed,
-   half,d=>pilotWeights(stage,d),{
+   half,runtime.weightsAt,{
     start:Math.floor(d/1000)*1000,end:Math.floor(d/1000)*1000+1000,
     openRoad:true,coastUltra:true,shoulders:shoulder,scenerySections:stage.scenerySections,
    });

@@ -2,7 +2,7 @@
 import {chromium} from '@playwright/test';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const root=process.env.HIGHWAY_EVIDENCE_DIR??'docs/evidence/coast-r81/highway';await mkdir(root,{recursive:true});
+const root=process.env.HIGHWAY_EVIDENCE_DIR??'test-results/evidence/coast-r81/highway';await mkdir(root,{recursive:true});
 const browser=await chromium.launch({channel:'msedge',headless:true});
 try{
  const page=await browser.newPage({viewport:{width:960,height:432},hasTouch:true,isMobile:true,deviceScaleFactor:2.75}),errors=[];

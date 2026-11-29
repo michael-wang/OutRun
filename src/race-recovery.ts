@@ -1,14 +1,22 @@
+import {KENTING_INSTALLATION} from './kenting-installation';
 import type {DrivingState} from './handling';
 import type {RivalRace} from './rival-race';
 import type {Traffic} from './traffic';
 import type {RoadCones} from './road-cones';
 import type {FinishStats} from './finish-stats';
 
-/** The one bounded local checkpoint for a race interrupted by the OS/browser. */
-export const RACE_CHECKPOINT_KEY='outrun-coast-race-checkpoint-v1';
+/** A timing rule change starts a new checkpoint namespace. Keep the old boosted
+ * race intact for the build that recorded it, including its elapsed time and ranking. */
+const baseKey='outrun-coast-race-checkpoint-easy-v1';
+export const RACE_CHECKPOINT_KEY=KENTING_INSTALLATION.relocated
+ ? baseKey+'-kenting-r1-'+KENTING_INSTALLATION.delta : baseKey;
 export const CHECKPOINT_MAX_AGE_MS=24*60*60*1000;
 
 export interface RaceCheckpoint {
+ arcadeClock?:import('./coast-arcade').CoastClockSave;
+ splits?:import('./coast-splits').CoastSplit[];
+ arcadeMotion?:import('./arcade/motion').ArcadeMotion;
+ flowMotion?:import('./arcade/flow-driving').FlowMotion;
  schema:1;
  version:string;
  stage:'coast';
@@ -49,7 +57,7 @@ export function readRaceCheckpoint(version:string,storage?:CheckpointStorage,now
    &&Number.isFinite(saved.player?.distance)&&Number.isFinite(saved.player?.speed)
    &&saved.player.distance>=0&&saved.player.speed>=0
    &&Number.isFinite(saved.race?.time)&&saved.race.time>0
-   &&Array.isArray(saved.race?.rivals)&&saved.race.rivals.length===7
+   &&Array.isArray(saved.race?.rivals)&&!!saved.race.duels&&saved.race.rivals.length<=1
    &&Number.isFinite(saved.traffic?.time)&&Array.isArray(saved.traffic?.world?.cars)
    &&Number.isFinite(saved.stats?.speedMetres)
    &&Number.isInteger(saved.rivalPassCount)&&saved.rivalPassCount>=0;

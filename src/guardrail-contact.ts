@@ -1,3 +1,4 @@
+import {barrierSpeedLoss} from './arcade/race-rules.mjs';
 import {CANYON_BEND} from './canyon-identity';
 import type {DrivingState} from './handling';
 /** Post-step road-space contact response. Steering/handling integration stays unchanged. */
@@ -17,7 +18,7 @@ export class GuardrailContact {
    if(!best||s.lateral*best.side<best.limit-.6){this.latched=false;return 0;}
    if(s.lateral*best.side<=best.limit)return 0;
    let impact=0;const b=best;
-   if(!this.latched){const outward=Math.max(0,(s.lateral-previousLateral)*b.side/Math.max(dt,.001));impact=Math.max(.08,Math.min(1,outward/9*s.speed/60));this.strength=impact;this.impacts++;this.latched=true;s.speed*=1-(.025+.25*impact);this.push=b.side*(1+6*impact);this.yaw=b.side*.12*impact;this.roll=b.side*.07*impact;this.flash=.18;}
+   if(!this.latched){const outward=Math.max(0,(s.lateral-previousLateral)*b.side/Math.max(dt,.001));impact=Math.max(.08,Math.min(1,outward/9*s.speed/60));this.strength=impact;this.impacts++;this.latched=true;s.speed-=barrierSpeedLoss(s.speed,outward+.24*s.speed*Math.abs(Math.sin(s.heading)));this.push=b.side*(1+6*impact);this.yaw=b.side*.12*impact;this.roll=b.side*.07*impact;this.flash=.18;}
    this.contactSide=b.side;this.contactEdge=b.edge;this.contactDistance=b.distance;s.lateral=b.side*Math.min(b.limit,Math.abs(b.edge)-this.extent(s.heading+this.yaw));s.lateralRate=b.side*Math.min(0,s.lateralRate*b.side);s.corridorSide=0;return impact;
   }
   const intersects=enabled&&Math.max(previousDistance,s.distance)+this.halfLength>=CANYON_BEND.start&&Math.min(previousDistance,s.distance)-this.halfLength<CANYON_BEND.end;

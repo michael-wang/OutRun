@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {OceanCadence,natureVisible} from '../src/coast-performance';
+import {CoastMobileResolution,OceanCadence,natureVisible} from '../src/coast-performance';
 // @ts-ignore Vendored JavaScript has no declarations.
 import {OceanSim} from '../src/ultra-water/water/OceanSim.js';
 
@@ -50,4 +50,15 @@ describe('sustained mobile coast workload',()=>{
   }
   expect(probe(128)/probe()).toBeCloseTo(2/9);
  });
+});
+
+it('only drops mobile resolution on sustained load, and recovers slowly',()=>{
+ const resolution=new CoastMobileResolution();
+ expect(resolution.sample(900)).toBeUndefined();
+ const run=(ms:number,n:number)=>Array.from({length:n},()=>resolution.sample(ms)).filter(v=>v!==undefined);
+ expect(run(1000/31,50)).toEqual([.87]);
+ expect(run(1000/28,48)).toEqual([.74]);
+ expect(run(1000/33,160)).toEqual([]);
+ expect(run(1000/58,510)).toEqual([.87]);
+ expect(run(1000/58,510)).toEqual([1]);
 });

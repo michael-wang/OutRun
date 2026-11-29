@@ -1,0 +1,8 @@
+/* Shared by the Coast DOM and the City shadow root. Leave the FPS badge its own lane. */
+.race-hud-actions{position:fixed;z-index:19;display:flex;align-items:center;gap:6px;top:max(8px,env(safe-area-inset-top));right:calc(max(8px,env(safe-area-inset-right)) + 91px);width:auto;pointer-events:none}
+.race-hud-actions[hidden]{display:none!important}
+.race-hud-actions button.race-hud-action{display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:1px solid rgba(255,242,216,.7);border-radius:8px;background:rgba(14,32,40,.32);color:#fff6e8;box-shadow:none;pointer-events:auto;touch-action:manipulation}
+.race-hud-actions button.race-hud-action:active{background:rgba(36,65,70,.68);transform:none}
+.race-hud-actions button.race-hud-action:focus-visible{outline:2px solid #ffdc8e;outline-offset:2px}
+.race-hud-actions svg{display:block;width:21px;height:21px;filter:drop-shadow(0 1px 2px #071c27)}
+@media(max-width:580px){.race-hud-actions{gap:4px;top:calc(max(8px,env(safe-area-inset-top)) + 47px);right:max(8px,env(safe-area-inset-right))}}

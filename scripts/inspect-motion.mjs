@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const ffmpeg=process.argv[2];if(!ffmpeg)throw new Error('Pass the path to ffmpeg (the Playwright bundled executable works).');
-const directory=process.argv[3]??'docs/evidence/v0.3';mkdirSync(`${directory}/motion-frames`,{recursive:true});
+const directory=process.argv[3]??'test-results/evidence/v0.3';mkdirSync(`${directory}/motion-frames`,{recursive:true});
 const summary=[];
 for(const name of ['low','mid','high','acceleration','s-bends']){
  const evidence=JSON.parse(readFileSync(`${directory}/${name}.json`,'utf8')),a=evidence.trace[0],b=evidence.trace.at(-1);

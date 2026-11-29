@@ -45,7 +45,7 @@ export function shadeMeadowGround(material:Material,assets:FarmAssets){
     vec2 stand=texture2D(meadowTile,mat2(.93,.16,-.22,.98)*p/28.7+vec2(.31,-.27)*hill).rg;
     vec3 turf=mix(vec3(.165,.318,.096),vec3(.39,.44,.161),smoothstep(.25,.76,.55*hill+.45*stand.r));
     turf*=.56+.44*stand.r+.47*stand.g+.29*hillside.g;
-    float lawn=vMeadowCover.y;
+    float lawn=max(0.,vMeadowCover.y);
     turf=mix(turf,vec3(.19,.324,.118)*(.72+.36*stand.g+.22*hill),.36*lawn);
     vec3 eye=cameraPosition-vMeadowWorld;
     float nearCover=1.-smoothstep(75.,155.,dot(abs(eye.xz),vec2(.6,.85)));
@@ -76,8 +76,37 @@ export function shadeMeadowGround(material:Material,assets:FarmAssets){
     }
     float breeze=.018*sin(dot(p,vec2(.062,.029))+hill*8.+meadowTime*1.05);
     diffuseColor.rgb=mix(diffuseColor.rgb,turf*(1.+breeze),vMeadowCover.x);
+   }
+   if(vMeadowCover.y < -0.01){
+    vec3 p=vMeadowWorld;
+    vec2 relief=texture2D(meadowTile,(p.xz+vec2(.37,-.64)*p.y)/92.).rg;
+    vec2 weather=texture2D(meadowTile,(mat2(.74,.62,-.62,.74)*p.xz+vec2(.41,.77)*p.y)/32.).rg;
+    // Broad bedding remains visible, but its dip and thickness vary through the
+    // slope. Actual joints offset the finer seams without drawing black grids.
+    float fracture=dot(p.xz,vec2(.073,.062))+p.y*.104+2.1*relief.r+.23*weather.r;
+    float cell=floor(fracture);
+    float joint=fract(fracture);
+    float blocks=mix(sin(cell*2.7),sin((cell+1.)*2.7),smoothstep(.72,1.,joint));
+    float bedding=p.y*.61+dot(p.xz,vec2(.069,-.046))+
+      4.2*(relief.r-.5)+1.3*(weather.g-.5)+.70*blocks;
+    float fold=sin(bedding)+.34*sin(bedding*1.87+.5)+.23*sin(bedding*3.39);
+    float seam=1.-smoothstep(-.90,-.52+min(.20,fwidth(bedding)),fold);
+    float lamina=smoothstep(.42,.91,sin(bedding*2.8+1.8*weather.r));
+    vec3 shale=vec3(.179,.185,.179),silt=vec3(.322,.284,.238);
+    vec3 stone=mix(shale,silt,smoothstep(-.61,.83,fold)*(.37+.59*relief.g));
+    float chipped=(1.-smoothstep(.014,.060+min(.12,fwidth(fracture)),min(joint,1.-joint)))*weather.g;
+    stone*=.78+.28*relief.r+.17*weather.r-.20*seam-.14*chipped+.10*lamina;
+    // Plants collect on sheltered breaks and shelves, not on sheer exposed faces.
+    // Bias the boundary with weathering so it blends through scattered scrub.
+    float slope=max(0.,normalize(vMeadowNormal).y);
+    float shelf=smoothstep(.24,.82,slope);
+    float moss=smoothstep(.51,.82,.55*relief.g+.45*weather.r+.24*shelf);
+    vec3 cover=mix(vec3(.143,.173,.088),vec3(.214,.263,.113),weather.g)*(.82+.28*relief.r);
+    stone=mix(stone,cover,moss*(.14+.46*shelf));
+    float exposed=smoothstep(.018,.77,-vMeadowCover.y+(weather.r-.5)*.27+(relief.g-.5)*.13);
+    diffuseColor.rgb=mix(diffuseColor.rgb,stone,exposed);
    }`);
  };
- material.customProgramCacheKey=()=>baseKey+'-meadow-lawns';
+ material.customProgramCacheKey=()=>baseKey+'-meadow-weathered-beds-v3';
  material.needsUpdate=true;
 }

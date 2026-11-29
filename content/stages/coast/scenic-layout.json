@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "coast",
+  "heroAnchors": [
+    {
+      "id": "canal-village",
+      "roadDistance": 1020
+    },
+    {
+      "id": "strike-cape",
+      "roadDistance": 2020
+    },
+    {
+      "id": "pass",
+      "roadDistance": 4130
+    },
+    {
+      "id": "beach-market",
+      "roadDistance": 5980
+    },
+    {
+      "id": "boulder-surf",
+      "roadDistance": 6550
+    },
+    {
+      "id": "bay-entrance",
+      "roadDistance": 7280
+    },
+    {
+      "id": "sea-cliff",
+      "roadDistance": 8580
+    },
+    {
+      "id": "finish-beacon",
+      "roadDistance": 9860
+    }
+  ],
+  "sites": [
+    {
+      "id": "kenting-beach",
+      "package": "kenting-beach",
+      "heroId": "beach-market",
+      "lateral": 0,
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "hamlet",
+      "package": "rural-hamlet-pilot",
+      "roadDistance": 1085,
+      "lateral": 45,
+      "yaw": 0.62,
+      "scale": 1,
+      "replaces": {
+        "member": "farmhouse",
+        "source": "coast-rural-house",
+        "distance": 1085
+      }
+    }
+  ]
+}

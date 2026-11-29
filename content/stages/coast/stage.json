@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "coast",
+  "name": "末光海線 · Last Light Coast",
+  "intent": "From a canal courtyard to uplifted sea beds, then a lit floodplain under blue-hour sky.",
+  "seed": 804,
+  "entrySpeed": 140,
+  "entry": "Raised hamlet overlooking the sea",
+  "exit": "Lit farm causeway",
+  "warning": {
+    "leadMeters": 250,
+    "text": "COASTAL SWEEPER · HOLD YOUR LINE"
+  }
+}

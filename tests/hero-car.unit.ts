@@ -17,8 +17,8 @@ describe('hero spider focal-point art',()=>{
   expect(car.getObjectByName('passenger')!.position.x).toBeLessThan(0);
   for(const name of ['driver','passenger']){
    const person=car.getObjectByName(name)!;
-   expect(person.scale.x).toBeCloseTo(.84);
-   expect(person.scale.y).toBeCloseTo(.84);
+   expect(person.scale.x).toBeCloseTo(1);
+   expect(person.scale.y).toBeCloseTo(1);
   }
   expect(arm).toBeDefined();expect(hand).toBeDefined();expect(hair).toBeDefined();
   const armBox=new THREE.Box3().setFromObject(arm!);
@@ -79,22 +79,21 @@ it('keeps the wrist on the rotating rim and the other hand planted through oppos
  motion.reset();expect(at(grip).distanceTo(rest)).toBeLessThan(.0001);
 });
 
-it('occasionally raises both passenger palms, claps twice and returns them to her lap',()=>{
+it('raises both passenger palms after the applause roll and returns them to her lap',()=>{
  const motionCar=createCar(),m=motionCar.userData.motion;
  const palms=[-1,1].map(side=>motionCar.getObjectByName('passenger-palm-'+side)!);
  const at=()=>palms.map(p=>p.getWorldPosition(new THREE.Vector3()));
- const rest=at(),roll=vi.spyOn(Math,'random').mockReturnValue(.9);
+ const rest=at(),roll=vi.spyOn(Math,'random').mockReturnValue(.1);
  const hairTop=new THREE.Box3().setFromObject(motionCar.getObjectByName('layered-blonde-bob')!).max.y;
  try{
-  expect(m.onCleanPass()).toBeUndefined();roll.mockReturnValue(.1);
-  expect(m.onCleanPass()).toBe('applause');expect(m.onCleanPass()).toBeUndefined();
+  expect(m.onRivalPass()).toBe('applause');
   let beats=0;
   for(let i=0;i<210;i++)if(m.advance(.5,0,1/120)){
    const [a,b]=at();expect(a.distanceTo(b)).toBeLessThan(.042);
    expect(Math.min(a.y,b.y)-hairTop).toBeGreaterThan(.075);beats++;
   }
   expect(beats).toBe(2);expect(at()[0].distanceTo(rest[0])).toBeLessThan(.0001);
-  expect(m.onCleanPass()).toBeUndefined();
+  expect(m.occupants().cheerTime).toBe(-1);
   m.reset();expect(m.occupants().cheerTime).toBe(-1);
  }finally{roll.mockRestore();}
 });
@@ -103,9 +102,9 @@ it('waves the outboard hand twice, keeps the other in her lap and saves clap sou
  const car=createCar(),motion=car.userData.motion;
  const outer=car.getObjectByName('passenger-palm--1')!,inner=car.getObjectByName('passenger-palm-1')!;
  const rest=outer.position.clone(),lap=inner.position.clone(),sweeps:number[]=[];
- const roll=vi.spyOn(Math,'random').mockReturnValue(.2);
+ const roll=vi.spyOn(Math,'random').mockReturnValue(.8);
  try{
-  expect(motion.onCleanPass()).toBe('wave');
+  expect(motion.onRivalPass()).toBe('wave');
   for(let i=0;i<200;i++){
    expect(motion.advance(0,0,.01)).toBe(false);
    expect(inner.position.distanceTo(lap)).toBeLessThan(.0001);
@@ -113,8 +112,8 @@ it('waves the outboard hand twice, keeps the other in her lap and saves clap sou
   }
   expect(Math.max(...sweeps)-Math.min(...sweeps)).toBeGreaterThan(.17);
   expect(outer.position.distanceTo(rest)).toBeLessThan(.0001);
-  for(let i=0;i<13*60;i++)motion.advance(0,0,1/60);
-  expect(motion.onCleanPass()).toBe('applause');
+  roll.mockReturnValue(.2);
+  expect(motion.onRivalPass()).toBe('applause');
   motion.reset();expect(motion.occupants().cheerTime).toBe(-1);
  }finally{roll.mockRestore();}
 });
@@ -219,7 +218,7 @@ it('previews either passenger gesture without advancing or replacing a paused ov
  const palms=()=>[-1,1].map(side=>car.getObjectByName('passenger-palm-'+side)!.getWorldPosition(new THREE.Vector3()));
  const roll=vi.spyOn(Math,'random').mockReturnValue(.1);
  try{
-  expect(motion.onCleanPass()).toBe('applause');
+  expect(motion.onRivalPass()).toBe('applause');
   motion.advance(.34,.22,.08);
   const snapshot=motion.occupants(),paused=palms();
   motion.posePassenger(.62,'applause');const clap=palms();
@@ -231,6 +230,6 @@ it('previews either passenger gesture without advancing or replacing a paused ov
   motion.posePassenger();
   expect(motion.occupants()).toEqual(snapshot);
   expect(palms()[0].distanceTo(paused[0])).toBeLessThan(.0001);
-  expect(motion.onCleanPass()).toBeUndefined();
+  expect(motion.occupants()).toEqual(snapshot);
  }finally{roll.mockRestore();}
 });

@@ -6,13 +6,11 @@ import {coastBarrierStyle,coastBarrierStoneAt,COAST_LAMPS} from '../src/coast-la
 import {COAST_DRAIN_X,COAST_SIDE_DRAINS,COAST_UTILITY_POLES,coastDrainAt,coastDrainCovered} from '../src/coast-roadside-layout';
 import {buildCoastRoadsideDrain,buildCoastRoadsideWater} from '../src/coast-roadside-geometry';
 import {makeCoastDrainWaterMaterial,COAST_DRAIN_FLOW_METRES_PER_SECOND} from '../src/coast-drain-water';
-import {COAST_ULTRA_STAGE} from '../src/coast-ultra-stage';
-import {createPilotTrack} from '../src/pilot-composer';
+import {coastWorkerRoad} from '../src/content/coast-worker-road';
 import {addJourneyScenery} from '../src/scenery';
-import {pilotSample,pilotWeights} from '../src/pilot-composer';
 import {shoulderProfile} from '../src/road-profile';
 
-const half=()=>8.75,track=createPilotTrack(COAST_ULTRA_STAGE);
+const runtime=coastWorkerRoad(),half=()=>8.75,track=runtime.track;
 
 it('uses the same physical concrete-stone slots as the visible right-side resort blocks',()=>{
  const slot=852,stone=coastBarrierStoneAt(slot,1);
@@ -43,7 +41,7 @@ it('never hits where a stone does not physically exist, or before that scenery i
  const ready=new CoastStoneContact(half,1.15,2.1);
  const inLane=car();inLane.lateral=7;
  expect(ready.update(inLane,{distance:stone.d-6,lateral:7},.12,1)).toBeUndefined();
- for(const d of [3990,8550]){
+ for(const d of [3990,8700]){
   const safelyOvertaking=car();safelyOvertaking.distance=d+6;
   expect(coastBarrierStyle(d,1)).toBe('none');
   expect(ready.update(safelyOvertaking,{distance:d-6,lateral:8.7},.12,2)).toBeUndefined();
@@ -65,7 +63,7 @@ it('gives nearly every metre of the inland coast the same drainage corridor, wit
  expect(coastDrainCovered(850)).toBe(false);
 });
 
-it('uses actual water geometry above the floor and a one-clock reverse-flow shader, without white glint stripes',()=>{
+it('uses actual water geometry above the floor and a one-clock downhill flow shader, without white glint stripes',()=>{
  const staticGeometry=buildCoastRoadsideDrain(track.sample,800,900)!;
  const flow=buildCoastRoadsideWater(track.sample,800,900)!;
  expect(flow.name).toBe('coast-roadside-flowing-water');
@@ -84,7 +82,7 @@ it('uses actual water geometry above the floor and a one-clock reverse-flow shad
   fragmentShader:'#include <common>\n#include <color_fragment>'};
  m.onBeforeCompile(shader,{} as any);
  expect(shader.fragmentShader).toContain('uCoastFlowTime');
- expect(shader.fragmentShader).toContain('vCoastFlowUV.y+travel');
+ expect(shader.fragmentShader).toContain('vCoastFlowUV.y+travel*sign(grade)');
  expect(shader.fragmentShader).toContain(COAST_DRAIN_FLOW_METRES_PER_SECOND.toFixed(1));
  expect(shader.vertexShader).toContain('vCoastFlowUV=uv');
  expect(shader.fragmentShader).toContain('uCoastSlope0');
@@ -95,11 +93,17 @@ it('uses actual water geometry above the floor and a one-clock reverse-flow shad
  expect(Array.from({length:colors.count},(_,i)=>
   Math.abs(colors.getX(i)-oldGlint.r)+Math.abs(colors.getY(i)-oldGlint.g)+Math.abs(colors.getZ(i)-oldGlint.b))
   .every(v=>v>.01)).toBe(true);
- const frame=track.sample(850);
- const floor=frame.position.y+frame.right.y*11.1-1.12-.1;
- const midY=position.getY(Math.floor(position.count/2));
- expect(midY).toBeGreaterThan(floor-.7);
- expect(midY).toBeLessThan(frame.position.y+1.0);
+ // Shoot from just below the actual water row, including under a covered
+ // section. Banking of the asphalt no longer defines the concrete floor.
+ const i=Math.floor(position.count/4)*2;
+ const mid=new THREE.Vector3().fromBufferAttribute(position,i)
+  .lerp(new THREE.Vector3().fromBufferAttribute(position,i+1),.5);
+ mid.y-=.01;
+ const ray=new THREE.Raycaster(mid,new THREE.Vector3(0,-1,0));
+ const hit=ray.intersectObject(new THREE.Mesh(staticGeometry,m))[0];
+ expect(hit).toBeDefined();
+ expect(hit.distance).toBeGreaterThan(.4);
+ expect(hit.distance).toBeLessThan(.85);
  expect(m.fog).toBe(true);
  m.dispose();flow.dispose();staticGeometry.dispose();
 });
@@ -114,9 +118,9 @@ it('mounts a working roadside lamp on every canal-side utility pole',()=>{
  const separations=poles.slice(1).map((p,i)=>p.d-poles[i].d);
  expect(Math.min(...separations)).toBeGreaterThan(40);
  expect(Math.max(...separations)-Math.min(...separations)).toBeGreaterThan(50);
- const scene=new THREE.Scene(),stage=COAST_ULTRA_STAGE;
+ const scene=new THREE.Scene(),stage=runtime.stage;
  addJourneyScenery(scene,track.sample,track.length,stage.sceneryAct,stage.seed,
-  d=>pilotSample(stage,d).halfWidth,d=>pilotWeights(stage,d),{
+  runtime.halfAt,runtime.weightsAt,{
    start:0,end:1000,openRoad:true,coastUltra:true,
    shoulders:d=>shoulderProfile(d,804),scenerySections:stage.scenerySections,
   });

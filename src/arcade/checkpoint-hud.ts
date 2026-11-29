@@ -1,0 +1,57 @@
+import type {Clock,Crossing} from './race-rules.mjs';
+
+export function checkpointAward(crossing:Crossing,previousDeadline:number,deadline:number){
+ return {gate:crossing.gate,seconds:Math.round((deadline-previousDeadline-crossing.bonus)*10)/10,bonus:crossing.bonus};
+}
+const distanceLabel=(distance:number)=>distance>=1000?(distance/1000).toFixed(2)+' km':Math.ceil(distance)+' m';
+const secondsLabel=(seconds:number)=>(seconds>0?'+':seconds<0?'−':'')+Math.abs(seconds)+' s';
+const feedbackDuration=2.6;
+
+/** Both stages present the same rules clock. No independent countdown or award logic. */
+export function mountCheckpointHud(root:HTMLElement,{practice=false}:{practice?:boolean}={}){
+ root.classList.add('checkpoint-hud');
+ root.setAttribute('aria-label',practice?'試駕計時':'檢查點倒數');
+ root.innerHTML=`
+  <div class="cp-panel">
+   <div class="cp-time"><small>${practice?'試駕用時':'剩餘時間'} <i class="cp-warning" aria-hidden="true">!</i></small><b data-cp-time>00<span>.0</span></b></div>
+   <div class="cp-target"><small data-cp-target>下一檢查點</small><b data-cp-distance></b><div class="cp-meter" aria-hidden="true"><i></i></div></div>
+  </div>
+  <div class="cp-feed" role="status" aria-atomic="true">
+   <div class="cp-card cp-pass" data-cp-pass hidden><i aria-hidden="true"></i><span>CHECKPOINT <small data-cp-cleared></small></span><b data-cp-adjust></b></div>
+   <div class="cp-card cp-rival" data-cp-rival hidden><i aria-hidden="true"></i><span>RIVAL BONUS <small>領先獎勵</small></span><b data-cp-bonus></b></div>
+  </div>`;
+ const find=(key:string)=>root.querySelector<HTMLElement>('[data-cp-'+key+']')!;
+ const time=find('time'),fraction=time.querySelector('span')!,whole=time.firstChild!,target=find('target'),distance=find('distance');
+ const meter=root.querySelector<HTMLElement>('.cp-meter i')!,pass=find('pass'),rival=find('rival');
+ const cleared=find('cleared'),adjust=find('adjust'),bonus=find('bonus');
+ let showUntil=-Infinity,lastTime=-1,lastProgress=-1;
+ function put(el:HTMLElement,value:string){if(el.textContent!==value)el.textContent=value;}
+ function dismiss(){pass.hidden=true;rival.hidden=true;showUntil=-Infinity;}
+ return {
+  reset(){dismiss();delete root.dataset.urgency;lastTime=-1;lastProgress=-1;},
+  show(crossing:Crossing,previousDeadline:number,deadline:number){
+   if(crossing.kind!=='gate'||practice)return;
+   const award=checkpointAward(crossing,previousDeadline,deadline);
+   put(cleared,'CP '+String(award.gate).padStart(2,'0'));
+   put(adjust,secondsLabel(award.seconds));put(bonus,secondsLabel(award.bonus));
+   pass.hidden=false;rival.hidden=award.bonus===0;
+   showUntil=crossing.time+feedbackDuration;
+  },
+  update(clock:Clock,elapsed:number,distanceTraveled:number,start:number){
+   const remaining=Math.max(0,clock.deadline-elapsed),value=practice?elapsed:remaining;
+   const urgency=practice||clock.outcome!=='racing'||remaining>8?'normal':remaining>4?'warning':'critical';
+   if(root.dataset.urgency!==urgency)root.dataset.urgency=urgency;
+   const tenths=practice?Math.floor(value*10):Math.ceil(value*10);
+   if(tenths!==lastTime){
+    lastTime=tenths;whole.nodeValue=String(Math.floor(tenths/10)).padStart(2,'0');fraction.textContent='.'+(tenths%10);
+   }
+   const gate=clock.gates[clock.next],last=clock.next>=clock.gates.length-1;
+   const end=gate?.at??clock.gates.at(-1)?.at??start,from=clock.gates[clock.next-1]?.at??start;
+   put(target,last?'距離終點':'下一檢查點 '+(clock.next+1)+' / '+(clock.gates.length-1));
+   put(distance,distanceLabel(Math.max(0,end-distanceTraveled)));
+   const progress=Math.round(40*Math.min(1,Math.max(0,(distanceTraveled-from)/Math.max(1,end-from))));
+   if(progress!==lastProgress){lastProgress=progress;meter.style.transform='scaleX('+(progress/40)+')';}
+   if(elapsed>=showUntil&&!pass.hidden)dismiss();
+  }
+ };
+}

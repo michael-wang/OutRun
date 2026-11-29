@@ -1,14 +1,26 @@
-import {COAST_BEACHES,COAST_ROCKS,coastRockX} from './coast-layout';
+import {beachSupport,type BeachPose} from './assets/kenting-support';
+import {landwardParcels,hillGroves,parcelOccupies} from './coast-inland-blocks';
+import {coastTreeClearance,coastTreeModelRadius} from './coast-tree-clearance';
+import {landwardBlock} from './coast-rural-vignette';
+import {buildInlandYards} from './coast-roadside-geometry';
+import {allowsBeachLeisure} from './coast-folds';
+import {beach2VillageClearing} from './beach2-composition-layout';
+import {landingDeferred} from './content/kenting-neighbours';
+import {beachMarketFrontage} from './beach-zone-layout';
+import {macroLandHeight,macroClearApproach,macroHidePreRevealBeach} from './beach-macro';
+import {COAST_BEACHES,COAST_BEACH_STALLS,COAST_LANDINGS,coastReefRocks,coastRocks,coastBeachX,coastRockX} from './coast-layout';
 import type {CoastShadowGroup} from './coast-shadow-layers';
 import {COAST_VILLAGE_SITES,COAST_REST_SPOTS} from './coast-village-layout';
 import {buildCoastTownStreets} from './coast-town-streets';
 import {coastHomeFacingYaw} from './coast-house-facing';
 import type {CoastShadowAnchor} from './coast-dusk-shadows';
 import {FARM_HOMES,FARM_YARDS} from './coast-farm-layout';
-import {COAST_RURAL_SHOWCASE,COAST_RURAL_HOUSES,RURAL_CREEK,ruralShowcaseReplacesFarmHome} from './coast-rural-layout';
-import {buildCoastRuralHouse,buildCoastRuralCreek,buildPaddyToolShed} from './coast-rural-vignette';
-import {COAST_DRAIN_X,COAST_LAMP_HEAD,COAST_UTILITY_POLES,coastDrainOverlaps,coastPoleLinks} from './coast-roadside-layout';
-import {buildCoastRoadsideDrain,buildCoastRoadsideWater,buildCoastUtilityWires} from './coast-roadside-geometry';
+import {coastStaticStage,replacesLegacySite} from './content/stage-data';
+import {COASTAL_FRONTAGES,COASTAL_COURTS,COAST_RURAL_SHOWCASE,COAST_RURAL_HOUSES,RURAL_CREEK,ruralShowcaseReplacesFarmHome} from './coast-rural-layout';
+import {INLAND_PLACES} from './coast-rural-layout';
+import {inlandFrontage,buildCoastalFrontage,buildCoastMill,buildCoastRuralHouse,buildCoastRuralCreek,buildPaddyToolShed} from './coast-rural-vignette';
+import {COAST_DRAIN_X,COAST_LAMP_HEAD,COAST_UTILITY_POLES,COAST_WIRE_ACROSS,COAST_WIRE_TIP_DROP,coastDrainOverlaps,coastPoleLinks} from './coast-roadside-layout';
+import {buildCoastFarmSwale,buildCoastRoadsideDrain,buildCoastRoadsideWater,buildCoastUtilityWires} from './coast-roadside-geometry';
 import {vehicleGeometry,waffleSignGeometry,waffleSignTexture} from './vehicle-model';
 import type {BridgeSpan} from './bridge';
 import type {RockySection} from './rocky-shoulder';
@@ -95,6 +107,7 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
  const acts=theme===undefined?ACTS:ACTS.map((a,i)=>({...a,start:0,end:length,landmarks:!range.openRoad&&i===theme?a.landmarks:[]}));
  const canyon=range.openRoad&&seed===1;
  const random=(n:number)=>rand(n+seed);
+ const buildingClearance=range.coastUltra?coastTreeClearance(sample,seed):undefined;
  const group=new THREE.Group();group.name='scenery';scene.add(group);
  const boxes=new THREE.BoxGeometry(1,1,1),round=new THREE.SphereGeometry(1,10,6),rock=new THREE.CylinderGeometry(.72,1,1,7,1),cylinder=new THREE.CylinderGeometry(1,1,1,10),cone=new THREE.ConeGeometry(1,1,10),arch=new THREE.TorusGeometry(1,.22,8,20,Math.PI);
  // Extend lab mesa bases below sea level (minimum 30-unit height × 8) so high slopes cannot expose flat bottoms.
@@ -208,6 +221,9 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
    b.matrices.push(dummy.matrix.clone());
  }
  function placeTree(species:RoadTree,height:number,seed:number,width=height){
+  const frame=sample(anchorDistance),lateral=base.clone().sub(frame.position).dot(frame.right);
+  if(beach2VillageClearing(anchorDistance,lateral))return;
+  if(buildingClearance?.hit(base,height,coastTreeModelRadius(roadsideTrees[species].parts)*width))return;
   let parts=treeGeometry.get(species);
   if(!parts){
    parts=roadsideTrees[species].parts.map((data:NaturePart)=>{
@@ -224,15 +240,19 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
   anchor(d,x);const p=sample(d);base.copy(p.position).addScaledVector(p.right,x);
   base.y=coastBeachHeight(x,p.position.y,p.right.y,d);
  }
- function beachPerson(key:number,playing=false,size=1){const previous=coastShadowGroup;coastShadowGroup='beach';
-  const limb=(g:THREE.BufferGeometry,color:string,x:number,y:number,z:number,sx:number,sy:number,sz:number,rx=0,ry=0,rz=0)=>part(g,color,x*size,y*size,z*size,sx*size,sy*size,sz*size,rx,ry,rz);
-  const shirt=['#e76f51','#36a8b1','#edc969'][Math.abs(key)%3];
-  limb(round,'#bd8d68',0,1.58,0,.21,.25,.21);
-  limb(boxes,shirt,0,1.05,0,.48,.65,.28);
-  for(const side of [-1,1]){
-   limb(cylinder,'#bd8d68',side*.13,.38,playing?side*.12:0,.085,.72,.085,playing?side*.35:0,0,side*.1);
-   limb(cylinder,'#bd8d68',side*.36,playing?1.42:1.05,0,.07,.6,.07,0,0,side*(playing?.85:.22));
-  }
+ // The original person boxes were a cheaper second, visibly blocky
+ // vocabulary. Share the existing Kenting figure geometry and poses instead.
+ const beachFigures=new Map<string,THREE.BufferGeometry>();
+ function beachFigure(pose:BeachPose,salt:number,x:number,y:number,z:number,size=1){
+  const variant=((salt%3)+3)%3,key=pose+':'+variant;
+  let g=beachFigures.get(key);
+  if(!g){g=beachSupport(pose,variant).geometry.clone();g.name='coast-beach-figure-'+key;beachFigures.set(key,g);}
+  part(g,'#ffffff',x,y,z,size,size,size);
+ }
+ function beachPerson(key:number,playing=false,size=1){
+  const previous=coastShadowGroup;coastShadowGroup='beach';
+  const k=Math.abs(Math.floor(key));
+  beachFigure(playing?(k%2?'build':'pat'):k%4===0?'stride':k%3===0?'chat':'stand',k,0,0,0,size);
   coastShadowGroup=previous;
  }
  function restingBench(key:number,people:number){const previous=coastShadowGroup;coastShadowGroup='beach';
@@ -242,9 +262,9 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
   for(const x of [-1.12,1.12])part(boxes,'#665d61',x,.78,-.3,.1,.65,.1);
   for(const y of [.83,1.05])part(boxes,'#aa8960',0,y,-.33,2.8,.16,.10);
   for(let i=0;i<people;i++){
-   const x=people===1?-.25:i===0?-.67:.67,shirt=['#e76f51','#36a8b1','#edc969'][(key+i)%3];
-   part(round,'#bd8d68',x,1.38,.02,.20,.23,.20);part(boxes,shirt,x,.98,.02,.46,.55,.30);
-   for(const side of [-1,1]){part(boxes,'#665d61',x+side*.13,.62,.21,.18,.18,.48);part(cylinder,'#bd8d68',x+side*.13,.32,.44,.075,.52,.075);part(boxes,'#665d61',x+side*.13,.09,.53,.17,.13,.3);part(cylinder,'#bd8d68',x+side*.29,.84,.14,.065,.4,.065,.45,0,side*.15);}
+   const x=people===1?-.25:i===0?-.67:.67;
+   // Deck-sit has a real sitting height and elbows on either side.
+   beachFigure('deck-sit',Math.floor(key)+i,x,.03,-.16,.97);
   }
   coastShadowGroup=previous;
  }
@@ -365,13 +385,79 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
    g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
   }
   const inChunk=(d:number)=>d>=range.start&&d<Math.min(length,range.end);
+  const frontageCache=new Map<number,THREE.BufferGeometry>();
+  const coastalFront=(id:number)=>{
+   let geometry=frontageCache.get(id);
+   if(!geometry){geometry=buildCoastalFrontage(COASTAL_FRONTAGES[id]);frontageCache.set(id,geometry);}
+   part(geometry,'#ffffff',0,0,0,1,1,1);
+  };
+  const landwardKit=new Map<string,THREE.BufferGeometry>();
+  const blockKit=new Map<string,THREE.BufferGeometry>();
+  for(const [d,x,kind,scale,angle] of landwardParcels){
+   if(!inChunk(d))continue;
+   beachAnchor(d,x);if(!clear(18.5*scale))continue;
+   // Support all four corners. Deep stepped foundations cover local ground variation;
+   // never level a natural hillside to fit a building.
+   let high=base.y,low=high;
+   for(const end of [-1,1]){
+    const ds=d+end*16*scale,p=sample(ds);
+    for(const side of [-1,1]){
+     const y=coastBeachHeight(x+side*7*scale,p.position.y,p.right.y,ds);
+     high=Math.max(high,y);low=Math.min(low,y);
+    }
+   }
+   if(high-low>2.85*scale)continue;
+   base.y=high-.12;yaw+=Math.PI+angle;
+   // Worn apron on the highway-facing side meets the building plinth. Keep the
+   // drive off the racing shoulder, even on the two closest parcels.
+   const depth=Math.min(x-halfAt(d)-3,12.7*scale);
+   part(boxes,kind==='boatworks'||kind==='netdry'?'#908779':'#aba087',-depth*.66,-.06,1,depth*.80,.42,24*scale);
+   // First production-look trial uses the fixed harbour landmark only.
+   const harbourDryBerth=kind==='boatworks'&&d===6926;
+   const key=harbourDryBerth?'harbour-dry-berth':kind;
+   let geometry=blockKit.get(key);
+   if(!geometry){geometry=landwardBlock(kind,harbourDryBerth);blockKit.set(key,geometry);}
+   part(geometry,'#ffffff',0,0,0,scale,scale,scale);
+  }
+  for(const [start,end,setback] of hillGroves){
+   if(end<range.start||start>=range.end)continue;
+   for(let i=0,d=start;d<end;i++,d+=8+random(start+i)*15){
+    if(!inChunk(d))continue;
+    const seed=start+i*71,t=(d-start)/(end-start),envelope=Math.sin(Math.PI*t);
+    const x=setback+11*Math.sin(t*5.2)+random(seed)*4;
+    for(const back of [0,1]){
+     const offset=x+back*(13+random(seed+4)*8);
+     beachAnchor(d,offset);if(!clear(6))continue;
+     const h=(7+envelope*7+random(seed+back)*4)*(1+back*.13);
+     placeTree(i%4===0?'RoadOak':'RoadPine',h,seed+back,h*(back?.83:.70));
+    }
+   }
+  }
+  for(const site of INLAND_PLACES){
+   if(!inChunk(site.d)||parcelOccupies(site.d,site.x))continue;
+   beachAnchor(site.d,site.x);if(!clear(7))continue;
+   const p=sample(site.d),groundAt=(x:number)=>coastBeachHeight(x,p.position.y,p.right.y,site.d);
+   if(Math.abs(groundAt(site.x-4)-groundAt(site.x+4))>1.25)continue;
+   yaw+=Math.PI+site.angle;
+   let geometry=landwardKit.get(site.kind);
+   if(!geometry){geometry=inlandFrontage(site.kind);landwardKit.set(site.kind,geometry);}
+   part(geometry,'#ffffff',0,0,0,1,1,1);
+  }
+  for(const site of COASTAL_COURTS){
+   if(!inChunk(site.d))continue;
+   beachAnchor(site.d,site.x);if(!clear(8))continue;
+   yaw+=Math.PI+site.yaw;coastalFront(site.profile);
+  }
   let waffle:THREE.BufferGeometry|undefined,waffleSign:THREE.BufferGeometry|undefined;
   for(const [index,site] of COAST_VILLAGE_SITES.entries()){
-   const {d,key}=site;if(!inChunk(d))continue;
+   const {d,key}=site;if(!inChunk(d)||parcelOccupies(d,site.x))continue;
+   if(site.x>13&&(macroClearApproach(d)||macroLandHeight(site.x,d)>0))continue;
    beachAnchor(d,site.x);yaw+=site.yaw;
    if(site.kind==='home'){
     if(clear(10)){
-     coastHome(key);
+     if(!site.rear&&index%3!==0){
+      yaw+=Math.PI;coastalFront(2+Math.abs(key)%3);yaw-=Math.PI;
+     }else coastHome(key);
      if(!site.rear&&site.x<50)range.essentialShadows?.push({kind:'home',d,x:site.x,width:10,length:18});
     }
     if(!site.rear&&key%3===0){beachAnchor(d-9,site.x-7);if(clear(3)){part(boxes,'#c0aa91',0,.35,0,2,.7,4);part(round,'#527849',0,1.05,0,1.2,.7,2.1);}}
@@ -408,14 +494,21 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
   coastShadowGroup='buildings';
   let toolshed:THREE.BufferGeometry|undefined;
   for(const yard of FARM_YARDS){
-   if(!inChunk(yard.d))continue;
+   if(!inChunk(yard.d)||macroClearApproach(yard.d))continue;
    beachAnchor(yard.d,yard.x);yaw+=Math.PI+yard.yaw;
    if(clear(5))part(toolshed??=buildPaddyToolShed(),'#ffffff',0,0,0,1,1,1);
+  }
+  // Each parcel is between two cultivated beds. The working side faces
+  // the road and the taller bins sit behind the roof rather than on the verge.
+  for(const site of [{d:1737,x:67,yaw:.4},{d:9664,x:68,yaw:-.32}]){
+   if(!inChunk(site.d))continue;
+   beachAnchor(site.d,site.x);if(!clear(14))continue;yaw+=Math.PI+site.yaw;
+   part(buildCoastMill(),'#ffffff',0,0,0,1,1,1);
   }
   let taiwanFarmPrefab:THREE.BufferGeometry|undefined;
   for(const site of FARM_HOMES){
    // The demonstration hamlet replaces only these two primitive farm houses.
-   if(ruralShowcaseReplacesFarmHome(site.d))continue;
+   if(ruralShowcaseReplacesFarmHome(site.d)||macroClearApproach(site.d))continue;
    if(!inChunk(site.d))continue;
    beachAnchor(site.d,site.x);yaw+=site.yaw;if(!clear(10))continue;
    if(site.x<50)range.essentialShadows?.push({kind:'home',d:site.d,x:site.x,width:10,length:16});
@@ -443,6 +536,8 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
    const ruralPrefabs=new Map<string,THREE.BufferGeometry>();
    if(taiwanFarmPrefab)ruralPrefabs.set('farmhouse',taiwanFarmPrefab);
    for(const site of COAST_RURAL_HOUSES){
+    // The new GLB replaces this legacy house by data (no duplicate mesh).
+    if(replacesLegacySite(coastStaticStage,'coast-rural-house',site.d))continue;
     beachAnchor(site.d,site.x);
     // The PI turn faces each local -X entrance toward the actual road;
     // the authored positive yaw tilts the hero gate toward incoming cars.
@@ -473,6 +568,12 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
    coastShadowGroup='other';
    part(creek,'#ffffff',0,0,0,1,1,1);
   }
+  const aprons=buildInlandYards(sample,range.start,range.end);
+  if(aprons){
+   base.set(0,0,0);yaw=0;chunk=Math.floor(range.start/650);
+   bridgeGap=false;anchorRight=false;coastShadowGroup='other';
+   part(aprons,'#ffffff',0,0,0,1,1,1);
+  }
   // Short local streets link residential frontages to the covered town
   // drain and highway edge, without altering the main road physics.
   const streets=buildCoastTownStreets(sample,range.start,range.end);
@@ -486,8 +587,7 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
   // visual mesh adds concrete lips, water, and baked precast/grating covers.
   // It does not touch asphalt physics, camera, or the approved ocean.
   if(coastDrainOverlaps(range.start,range.end)){
-   const gutter=buildCoastRoadsideDrain(sample,range.start,range.end);
-   if(gutter){
+   for(const gutter of [buildCoastRoadsideDrain(sample,range.start,range.end),buildCoastFarmSwale(sample,range.start,range.end)])if(gutter){
     base.set(0,0,0);yaw=0;chunk=Math.floor(range.start/650);
     bridgeGap=false;anchorRight=false;coastShadowGroup='other';
     part(gutter,'#ffffff',0,0,0,1,1,1);
@@ -506,7 +606,7 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
   // this authored gutter-side position is intentional and safely outside it.
   // Warning rings, ceramic insulators and transformer parts use
   // existing instanced cylinder/box buckets; wires use ONE combined mesh.
-  coastShadowGroup='other';
+  coastShadowGroup='lamps';
   for(const pole of COAST_UTILITY_POLES){
    if(!inChunk(pole.d))continue;
    beachAnchor(pole.d,pole.x);
@@ -516,9 +616,9 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
    part(cylinder,'#373d3e',0,1.03,0,.266,2.06,.266);
    for(const y of [.50,.98,1.46])part(cylinder,'#dbb245',0,y,0,.283,.27,.283);
    part(boxes,'#687174',0,h-.54,0,3.05,.17,.22);
-   for(const across of [-1.05,0,1.05]){
+   for(const across of COAST_WIRE_ACROSS){
     part(cylinder,'#dad6c7',across,h-.31,0,.105,.32,.105);
-    part(cylinder,'#4d5051',across,h-.13,0,.045,.07,.045);
+    part(cylinder,'#4d5051',across,h-COAST_WIRE_TIP_DROP,0,.045,.07,.045);
    }
    if(pole.transformer){
     part(cylinder,'#71807c',.64,h-2.20,0,.48,1.42,.48);
@@ -543,7 +643,22 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
    }
   }
   coastShadowGroup='beach';
+  for(const stall of COAST_BEACH_STALLS){
+   if(stall.x<0&&(!allowsBeachLeisure(stall.d)||macroHidePreRevealBeach(stall.d)))continue;
+   if(!inChunk(stall.d)||beachMarketFrontage(stall.d,stall.x))continue;
+   if(stall.x>13&&(macroClearApproach(stall.d)||macroLandHeight(stall.x,stall.d)>0))continue;
+   beachAnchor(stall.d,stall.x);
+   if(!clear(4)||base.y<COAST_SEA_LEVEL+1)continue;
+   yaw-=Math.PI;
+   nightStall(stall.d);
+   for(const offset of [-1.3,1.2]){
+    beachAnchor(stall.d+offset,stall.x+4);
+    beachPerson(stall.d,offset>0);
+   }
+  }
   for(const spot of COAST_REST_SPOTS){
+   if(spot.x<0&&(!allowsBeachLeisure(spot.d)||macroHidePreRevealBeach(spot.d)))continue;
+   if(COAST_BEACH_STALLS.some(s=>Math.abs(s.d-spot.d)<8&&Math.abs(s.x-spot.x)<8))continue;
    if(!inChunk(spot.d))continue;
    beachAnchor(spot.d,spot.x);if(base.y< -3.7||!clear(3))continue;
    yaw+=Math.PI/2+(random(spot.key+83)-.5)*.22;restingBench(spot.key,spot.people);
@@ -558,8 +673,10 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
    const half=Math.min(370,bay.radius*.7),count=Math.floor(half*2/33)+1;
    for(let j=0;j<count;j++){
     const d=bay.distance-half+j*33+rand(j+bay.distance)*15;
-    if(!inChunk(d))continue;
+    if(!allowsBeachLeisure(d)||!allowsBeachLeisure(bay.distance)||!inChunk(d)||macroHidePreRevealBeach(d)||COAST_LANDINGS.some(landing=>!landingDeferred(landing.d)&&Math.abs(d-landing.d)<28))continue;
     const x=-19-rand(j*11+bay.distance)*17;
+    if(macroLandHeight(x,d)>0)continue; // macro headland is not a beach-chair terrace
+    if(COAST_BEACH_STALLS.some(s=>Math.abs(s.d-d)<12&&Math.abs(s.x-x)<9))continue;
     if(COAST_REST_SPOTS.some(s=>Math.abs(s.d-d)<11&&Math.abs(s.x-x)<7))continue;
     beachAnchor(d,x);if(!clear(4)||base.y<-4.05)continue;
     if(x>=-27)range.essentialShadows?.push({kind:'umbrella',d,x,width:4.8,length:8});
@@ -578,7 +695,7 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
     if(j%3===0){beachAnchor(d+8,x-3);if(base.y>-4.2&&clear(2))beachPerson(j+1,true);}
    }
    const d=bay.distance-55;
-   if(inChunk(d)){
+   if(allowsBeachLeisure(bay.distance)&&allowsBeachLeisure(d)&&inChunk(d)&&!macroHidePreRevealBeach(d)){
     beachAnchor(d,-16.8);if(clear(4)){
      part(boxes,'#fff0d3',0,.6,0,3.7,1.2,2.6);
      part(boxes,'#36a8b1',0,1.25,-1.4,3.9,.18,.8);
@@ -591,17 +708,17 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
     }
    }
   }
-  // Final chapter: two tiny working-boat landings punctuate the coast.
-  // These are sparse fishing sheds/net racks, not another resort village.
+  // Working harbours share fish sheds, drying racks and timber piers.
   coastShadowGroup='buildings';
-  for(const landing of [{d:7730,x:-17.5},{d:8920,x:-17.5}]){
-   if(!inChunk(landing.d))continue;
-   beachAnchor(landing.d,landing.x);
-   if(!clear(6))continue;
+  for(const {d,x,radius} of COAST_LANDINGS){
+   if(!inChunk(d)||landingDeferred(d))continue;
+   beachAnchor(d,x);
+   if(!clear(radius))continue;
    yaw+=Math.PI/2;
    part(boxes,'#a69a81',0,.28,0,8,.56,10);
    part(boxes,'#c0b095',0,1.95,0,5,3.5,6.4);
-   part(boxes,'#6b6964',0,3.83,0,6.3,.40,7.4);
+   part(boxes,'#317f87',0,3.83,0,6.3,.40,7.4);
+   part(boxes,'#665d61',0,1.60,-3.22,3.6,2.7,.12);
    for(const z of [-2.8,2.8]){
     part(cylinder,'#776a57',-4,1.6,z,.11,3.2,.11);
     part(boxes,'#847d6c',-4,3.20,z,.45,.20,2.2);
@@ -609,18 +726,22 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
    }
    for(const z of [-2.4,0,2.4])part(boxes,'#8b6d52',-5,.55,z,1.5,.8,1.5);
    // Short low pier extending seaward from above water level. It stays outside
-   // the drivable corridor and only these two locations have this structure.
-   const frame=sample(landing.d);
-   base.copy(frame.position).addScaledVector(frame.right,-25);
+   // the drivable corridor, anchored to the local wet shoreline.
+   const frame=sample(d);
+   base.copy(frame.position).addScaledVector(frame.right,coastBeachX(-26,d));
    base.y=COAST_SEA_LEVEL+.75;
    yaw=-frame.roadHeading;
-   part(boxes,'#a9a192',-8,.05,0,18,.36,3.4);
-   for(const x of [-15,-9,-3]){
-    for(const z of [-1.45,1.45])part(cylinder,'#827866',x,-.70,z,.12,1.60,.12);
+   part(boxes,'#a9a192',6,.05,0,26,.36,4.2);
+   part(cylinder,'#776a57',11,3.1,0,.23,6.2,.23);
+   part(boxes,'#aa8960',13,5.85,0,5.6,.27,.24,0,0,.35);
+   part(cylinder,'#665d61',15.4,4.6,0,.045,4.1,.045);
+   part(boxes,'#317f87',15.4,2.3,0,1.5,.68,1.25);
+   for(const x of [-5,2,9,18]){
+    for(const z of [-1.45,1.45])part(cylinder,'#827866',x,-2,z,.16,4.2,.16);
    }
   }
   coastShadowGroup='rocks';
-  for(const site of COAST_ROCKS){
+  for(const site of coastRocks()){
    if(!inChunk(site.d))continue;
    beachAnchor(site.d,coastRockX(site));
    if(clear(site.r+2)){
@@ -628,6 +749,18 @@ export function addJourneyScenery(scene:THREE.Scene,sample:Sample,length:number,
     part(boulder,'#8d9185',0,site.r*.34,0,site.r,site.r*.94,site.r*.85,.13,rand(site.d)*6,.1);
     part(boulder,'#a5a48f',site.r*.5,0,site.r*.65,site.r*.48,site.r*.44,site.r*.42);
    }
+  }
+  for(const site of coastReefRocks()){
+   if(!inChunk(site.d))continue;
+   beachAnchor(site.d,coastRockX(site));
+   const r=site.r;
+   if(!clear(r*1.6+2))continue;
+   const h=.55+rand(site.d+1)*.62;
+   // Embed long fractured slabs in the shoal, with just the crest exposed
+   // on the outer row even where the seabed slopes below the waterline.
+   const rise=r*h,depth=Math.max(0,COAST_SEA_LEVEL-rise*.5-base.y);
+   part(boulder,'#72766d',0,rise*.18+depth*.5,0,r*1.45,rise+depth*.5,r*.85,.17,rand(site.d)*6,.13);
+   part(boulder,'#8d9185',r*.76,depth*.5,r*.64,r*.74,rise*.60+depth*.5,r*.59,.12,rand(site.d+2)*6);
   }
   coastShadowGroup='other';
  }

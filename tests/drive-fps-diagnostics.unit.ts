@@ -13,9 +13,9 @@ it('separates coastline approach, first rice, flowers, exit, and later farm visi
  expect(driveRegionAt(1700)).toBe('exit');
  expect(driveRegionAt(2050)).toBe('exit');
  expect(driveRegionAt(2500)).toBe('other');
- expect(driveRegionAt(4500)).toBe('other-rice');
- expect(driveRegionAt(4750)).toBe('other-flowers');
- expect(driveRegionAt(7500)).toBe('other-rice');
+ expect(driveRegionAt(3050)).toBe('other-rice');
+ expect(driveRegionAt(3350)).toBe('other-flowers');
+ expect(driveRegionAt(7250)).toBe('other-rice');
  expect(driveRegionAt(9500)).toBe('other-flowers');
 });
 it('reports region-specific frame drops without mixing in non-farm sections',()=>{

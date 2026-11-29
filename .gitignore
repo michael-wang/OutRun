@@ -1,38 +1,28 @@
-node_modules/
-dist/
-converage/
-test-results/
-playwright-report/
-.env
-.env.local
-*.log
-
-!docs/evidence/*.log
-
-!docs/evidence/v0.2/*.log
-/docs/evidence/v0.2/browser-*.log
-/docs/evidence/v0.2/debug-*.json
-/docs/evidence/v0.7d/regressions/
-
-/docs/evidence/v0.7d1/regressions/
-
-/docs/evidence/v0.7d2/regressions/
-
-/docs/evidence/v0.8/regressions/
-
-/docs/evidence/v0.8.1/regressions/
-
-/docs/evidence/v0.8.2/regressions/
-
-/docs/evidence/v0.8.3/regressions/
-
+# Re-creatable developer/build output. Do not force-add these paths.
+/node_modules/
+/dist/
+/coverage/
+/converage/
+/test-results/
+/playwright-report/
 /captures/
-
-/docs/evidence/v0.8.4/regressions/
-/docs/evidence/v0.8.5/regressions/
-.vite/
+/.cache/
+/.local/
+/.vite/
+*.log
+*.tmp
+*.tsbuildinfo
+*.cpuprofile
+*.heapsnapshot
 *.webm
-docs/evidence/
+vite.*.local.ts
+playwright.*.local.ts
+.env
+.env.*
+!.env.example
+
+# Old output layout: existing reviewed Git provenance is unaffected.
+/docs/evidence/
 
 # Blender blockout exports, previews and editable working files stay local.
 /art-prototype/output/
@@ -40,12 +30,21 @@ __pycache__/
 
 # Fixed coast mask is baked before dev/build; phones only load the compressed result.
 /public/generated/coast-shore.shore
+/public/generated/coast-shore.build-key
 /src/generated/coast-farm-ground.bin
+/public/generated/coast-farm-ground-r1.bin
 
 # Release-hosted runtime art is verified and copied into the deployment at build time.
 /public/generated/*.glb
 /public/generated/*.glb.*.tmp
 
-# Local source archives; selected licensed runtime models live in public/assets.
-/.cache/watercraft/
-/.cache/farm/
+/public/generated/coast-shore-macro-*.shore
+/public/generated/coast-shore-macro-*.build-key
+
+# Isolated Kenting Beach 2 waterline caches remain local.
+/public/generated/coast-shore-beach2-*.shore
+/public/generated/coast-shore-beach2-*.build-key
+
+# Working Harbour Macro uses its own baked local waterline.
+/public/generated/coast-shore-working-harbour.shore
+/public/generated/coast-shore-working-harbour.build-key

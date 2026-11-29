@@ -148,3 +148,18 @@ html:not([data-manual-landscape]) .landscape-fallback{display:none}
 @media (orientation:portrait){
  #racing-menu .mode-mark{display:none}
 }
+
+/* Keep portrait-to-landscape thumbnail hit areas inside their own grid row. */
+/* The grid still clips thumbnails away from the footer after rotation.
+   Give selection and keyboard-focus outlines their own space inside that clip. */
+.stage-grid{--stage-focus-gutter:7px;min-height:0;overflow:hidden;padding:var(--stage-focus-gutter)}
+#racing-menu .mini-stage[aria-pressed=true]{outline:2px solid #e9bd89;outline-offset:4px}
+#racing-menu .mini-stage:focus-visible{outline:2px solid #ffd8a3;outline-offset:4px}
+.cabinet-footer{position:relative;z-index:1}
+.model-view canvas{pointer-events:none}
+
+.player-car-fallback{position:fixed;z-index:180;top:64px;left:50%;transform:translateX(-50%);
+ max-width:75vw;background:#20262beb;color:#fff0d7;padding:7px 11px;border-radius:5px;font:600 13px system-ui;pointer-events:none}
+
+#racing-menu .music-credits{position:absolute;right:clamp(8px,2vw,24px);bottom:6px;color:#d1ccc3;font-size:11px;z-index:2}
+#racing-menu .music-credits:focus-visible{outline:2px solid #ffab88;outline-offset:3px}

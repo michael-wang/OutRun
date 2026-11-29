@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "id": "coast",
+  "revision": "last-light",
+  "lessons": [
+    {
+      "id": "A0",
+      "start": 350,
+      "end": 455,
+      "label": "直線起跑",
+      "goal": "Build speed and learn throttle"
+    },
+    {
+      "id": "A1",
+      "start": 455,
+      "end": 715,
+      "label": "高速大彎",
+      "goal": "Hold a smooth line through a level high-speed sweep"
+    },
+    {
+      "id": "A2",
+      "start": 715,
+      "end": 800,
+      "label": "變換車道，超越公車",
+      "goal": "Read a sparse civilian car and pass safely"
+    },
+    {
+      "id": "A3",
+      "start": 800,
+      "end": 1250,
+      "label": "連續傾斜 S 彎",
+      "goal": "Immediately turn right after the left turn"
+    }
+  ],
+  "traffic": {
+    "firstCivilianDistance": 625,
+    "firstWaveCount": 1,
+    "nextWaveDistance": 1660,
+    "firstCruiseKmh": 58
+  },
+  "breakdownsAfter": 3210,
+  "stalledTraffic": { "tutorialCars": 1, "additionalSites": 0 },
+  "driftLessons": [
+    {
+      "id": "A5",
+      "start": 1840,
+      "end": 2100,
+      "label": "第一個甩尾彎",
+      "goal": "Lift or brake before the corner; wide recovery exit",
+      "suggestedEntryKmh": 205
+    },
+    {
+      "id": "A6",
+      "start": 2500,
+      "end": 2760,
+      "label": "第二個甩尾彎",
+      "goal": "Brake earlier, hold the line and accelerate on exit",
+      "suggestedEntryKmh": 175
+    }
+  ],
+  "accident": {
+    "id": "A4",
+    "start": 1315,
+    "end": 1650,
+    "distance": 1510,
+    "label": "彎道事故現場",
+    "minimumOpenLanes": 2,
+    "layout": "right-lane"
+  }
+}

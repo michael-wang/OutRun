@@ -13,7 +13,7 @@ function memoryStore(){
 function stub():RaceCheckpointData{
  return {stage:'coast',elapsed:84,trafficSessionVariation:42,
   player:{...createState(),distance:4800,speed:62},
-  race:{time:84,playerFinish:null,rivals:Array.from({length:7},(_,i)=>({id:'RIVAL '+(i+1)}))} as RaceCheckpointData['race'],
+  race:{time:84,playerFinish:null,duels:{next:2,passed:['RIVAL 1'],escaped:[],active:'RIVAL 2'},rivals:[{id:'RIVAL 2'}]} as RaceCheckpointData['race'],
   traffic:{time:84,trafficSeed:42,world:{cars:[]}} as RaceCheckpointData['traffic'],
   cones:null,triangles:null,stats:{speedMetres:300,peak:82,collisions:2},rivalPassCount:3};
 }
@@ -41,4 +41,19 @@ describe('race interruption recovery storage',()=>{
   s.setItem(RACE_CHECKPOINT_KEY,JSON.stringify({schema:1,version:'build-a',stage:'coast',savedAt:1000,elapsed:22}));
   expect(readRaceCheckpoint('build-a',s,1000)).toBeNull();
  });
+});
+
+it('starts a fresh natural race while preserving the previous pace checkpoint and preferences',()=>{
+ const storage=memoryStore(),oldKey='outrun-coast-race-checkpoint-v1';
+ saveRaceCheckpoint(stub(),'same-build',storage,1000);
+ const original=storage.getItem(RACE_CHECKPOINT_KEY)!;
+ storage.setItem(oldKey,original);
+ storage.removeItem(RACE_CHECKPOINT_KEY);
+ storage.setItem('preference','muted');
+ expect(readRaceCheckpoint('same-build',storage,1010)).toBeNull();
+ expect(saveRaceCheckpoint({...stub(),elapsed:3},'same-build',storage,1020)).toBe(true);
+ expect(readRaceCheckpoint('same-build',storage,1030)?.elapsed).toBe(3);
+ clearRaceCheckpoint(storage);
+ expect(storage.getItem(oldKey)).toBe(original);
+ expect(storage.getItem('preference')).toBe('muted');
 });

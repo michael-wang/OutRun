@@ -1,8 +1,10 @@
+import coastRoad from '../content/stages/coast/road.json';
 import {advancePowertrain,createPowertrain} from './powertrain';
 import {MAX_SPEED} from './handling';
-import {DEFAULT_PACE,effectivePace} from './pace';
+import {DEFAULT_PACE,effectivePace,worldSpeed} from './pace';
 import {sweptContact,type TrafficCollision} from './traffic-impact';
 import {rearImpactResponse} from './arcade-contact';
+import {CURVATURE_PER_STEER} from './challenges';
 
 export interface DriverProfile {
   anticipation:number; reactionTime:number; overtaking:number; aggression:number; riskTolerance:number;
@@ -34,6 +36,11 @@ export const raceEntries:RacerEntry[]=[
   {id:'RIVAL 6',name:rivalDriverName(5),paint:0xee8737,gridSide:-1,gridLaneOffset:-1,gridOffset:42,driver:clubDriver,car:equalRiviera},
   {id:'RIVAL 7',name:rivalDriverName(6),paint:0xa17ad6,gridSide:1,gridLaneOffset:1,gridOffset:42,driver:clubDriver,car:equalRiviera},
 ];
+export const coastDuelLegs=[
+  {at:650,cap:58},{at:2860,cap:62},{at:5130,cap:70},{at:7810,cap:79},
+] as const;
+const coastOpeningRival={station:coastRoad.startDistance,lead:24,speed:12,laneOffset:-1,paint:0x32cddd} as const;
+export const coastDuelEntries=coastDuelLegs.map((leg,i)=>({...raceEntries[i],...(i===0?{gridLaneOffset:coastOpeningRival.laneOffset,paint:coastOpeningRival.paint}:{}),car:{...equalRiviera,topSpeed:leg.cap}}));
 export interface RaceBody {distance:number; lateral:number; speed:number}
 export interface Obstacle extends RaceBody {id:string; type?:number; width:number; length:number}
 export interface RaceRoad {curvature:number; grade:number; half:number}
@@ -42,17 +49,22 @@ export interface RaceStanding {
  id:string; name:string; rank:number; distance:number;
  finishTime:number|null; isPlayer:boolean;
 }
-type Behavior='加速'|'煞車'|'跟車'|'超車'|'避障'|'防守'|'完賽';
+type Behavior='加速'|'煞車'|'跟車'|'超車'|'避障'|'防守'|'甩尾'|'完賽';
 export class RivalState {
   distance=0; lateral=0; speed=0; previousDistance=0; previousLateral=0; lateralRate=0;
   lane=0; targetLane=0; targetX=0; targetSpeed=0; half=7; grade=0; curvature=0;
   finishTime:number|null=null; behavior:Behavior='加速'; nextDecision=0; lastDecision=0;
   obstacles:Obstacle[]=[]; nearest='—'; gap=Infinity; braking=false; slip=0; impulse=0; laneHold=0;
+  driftYaw=0; driftClear=false;
+  get width(){return this.entry.car.width*Math.cos(this.driftYaw)+this.entry.car.length*Math.abs(Math.sin(this.driftYaw));}
+  get length(){return this.entry.car.length*Math.cos(this.driftYaw)+this.entry.car.width*Math.abs(Math.sin(this.driftYaw));}
   readonly gearbox=createPowertrain();
   constructor(readonly entry:RacerEntry){}
 }
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
-export const worldSpeed=(v:number)=>v*effectivePace(v,DEFAULT_PACE);
+const driftBend=(curvature:number)=>clamp((Math.abs(curvature)/CURVATURE_PER_STEER-.48)/.36,0,1);
+const MAX_DRIFT_YAW=.54;
+export {worldSpeed} from './pace';
 /** Emission comes from actual stressful maneuvers, not a continuously-curved road.
  * Ordinary high-speed cruising/gradual cornering must never smoke indefinitely. */
 export function rivalSkidDemand(r:Pick<RivalState,'speed'|'targetSpeed'|'braking'|'lateralRate'|'targetX'|'lateral'|'impulse'>):number {
@@ -80,20 +92,57 @@ export class RivalRace {
   private trafficContacts=new Map<string,number>();
   impactTraffic?:(row:Obstacle,severity:number,side:number)=>void;
   constructor(readonly finish:number,private road:(d:number)=>RaceRoad,
-    private traffic:(d:number,t:number,radius:number)=>Obstacle[],private entries=raceEntries){}
+    private traffic:(d:number,t:number,radius:number)=>Obstacle[],readonly entries=raceEntries,private sequential=false){}
   reset(start:number){
     this.time=0;this.playerFinish=null;this.contactTimes.clear();this.trafficContacts.clear();
     const gridBase=Math.min(start,Math.max(0,this.finish-90));
-    this.rivals=this.entries.map(entry=>{
+    this.duels={next:0,passed:[],escaped:[]};
+    if(this.sequential){
+      while(this.duels.next+1<coastDuelLegs.length && coastDuelLegs[this.duels.next+1].at<=start)this.duels.next++;
+      this.rivals=[];
+      // Show the first pursuit target in Ready; it only rolls when the race clock advances.
+      // Debug seeks keep the normal distance-triggered encounters.
+      if(start===coastOpeningRival.station&&this.entries[0]&&start+coastOpeningRival.lead<this.finish){
+        const target=this.spawn(this.entries[0],start+coastOpeningRival.lead);
+        target.speed=coastOpeningRival.speed;
+        advancePowertrain(target.gearbox,target.speed,false,0);
+        this.rivals=[target];this.duels.next=1;
+      }
+    }else this.rivals=this.entries.map(entry=>this.spawn(entry,gridBase+entry.gridOffset));
+  }
+  private duels={next:0,passed:[] as string[],escaped:[] as string[]};
+  get encounters(){return {...this.duels,passed:[...this.duels.passed],escaped:[...this.duels.escaped],active:this.rivals[0]?.entry.id??null};}
+  private spawn(entry:RacerEntry,station:number){
       const r=new RivalState(entry);
-      r.distance=gridBase+entry.gridOffset;
+      r.distance=station;
       r.half=this.road(r.distance).half;
       const count=laneCount(r.half),middle=Math.floor(count/2);
       r.targetLane=r.lane=clamp(middle+(entry.gridLaneOffset??entry.gridSide*(Math.floor(count/2))),0,count-1);
       r.lateral=r.targetX=laneX(r.lane,r.half);
       r.previousDistance=r.distance;r.previousLateral=r.lateral;
       return r;
-    });
+  }
+  private updateDuel(player:RaceBody){
+    const active=this.rivals[0];
+    if(active){
+      const gap=active.distance-player.distance;
+      if(gap< -7 && !this.duels.passed.includes(active.entry.id))this.duels.passed.push(active.entry.id);
+      if(gap< -135 || (gap>740 && this.duels.next<coastDuelLegs.length)){
+        if(!this.duels.passed.includes(active.entry.id))this.duels.escaped.push(active.entry.id);
+        this.rivals=[];
+      }
+    }
+    const index=this.duels.next,leg=coastDuelLegs[index];
+    if(this.rivals.length||!leg||player.distance<leg.at||player.distance>this.finish-280)return;
+    const rival=this.spawn(this.entries[index],player.distance+225);
+    const nearby=this.traffic(rival.distance,this.time,35);
+    const count=laneCount(rival.half);
+    for(let attempt=0;attempt<count;attempt++){
+      const lane=(rival.lane+attempt)%count,offset=laneX(lane,rival.half);
+      if(nearby.some(car=>Math.abs(car.distance-rival.distance)<30 && Math.abs(car.lateral-offset)<2.8))continue;
+      rival.lane=rival.targetLane=lane;rival.previousLateral=rival.lateral=rival.targetX=offset;
+      rival.speed=Math.min(leg.cap*.91,Math.max(42,player.speed*.94));this.rivals=[rival];this.duels.next++;break;
+    }
   }
   private decide(r:RivalState,player:RaceBody){
     const {car,driver}=r.entry;
@@ -101,29 +150,33 @@ export class RivalRace {
     r.grade=road.grade;r.half=road.half;r.curvature=road.curvature;
     r.lane=nearestLane(r.lateral,r.half);
     const horizon=Math.max(60,travel*driver.anticipation);
-    let corner=car.topSpeed,apex=road.curvature;
+    let corner=car.topSpeed,driftCorner=car.topSpeed,apex=road.curvature;
     for(let i=0;i<=6;i++){
       const lead=horizon*i/6;
       const sample=i?this.road(Math.min(this.finish,r.distance+lead)):road;
       const limit=Math.sqrt(car.cornerGrip/Math.max(.00001,Math.abs(sample.curvature)));
       const indicated=limit/effectivePace(Math.min(r.speed,limit),DEFAULT_PACE);
       const entry=Math.sqrt(indicated*indicated+2*car.brake*lead/DEFAULT_PACE);
+      // Carry speed through an arcade slide. Both plans still brake for
+      // tighter radii and use the same distance to the upcoming sample.
+      const carry=1+(.20+.12*driver.riskTolerance)*driftBend(sample.curvature);
+      driftCorner=Math.min(driftCorner,Math.sqrt((indicated*carry)**2+2*car.brake*lead/DEFAULT_PACE));
       if(entry<corner){corner=entry;apex=sample.curvature;}
     }
     r.obstacles=this.traffic(r.distance,this.time,horizon+60);
     const cars:Obstacle[]=[...r.obstacles];
     if(this.playerFinish===null)cars.push({...player,id:'PLAYER',width:2.3,length:4.9,speed:worldSpeed(player.speed)});
     for(const other of this.rivals)if(other!==r&&other.finishTime===null){
-      cars.push({id:other.entry.id,distance:other.distance,lateral:other.lateral,speed:worldSpeed(other.speed),width:other.entry.car.width,length:other.entry.car.length});
+      cars.push({id:other.entry.id,distance:other.distance,lateral:other.lateral,speed:worldSpeed(other.speed),width:other.width,length:other.length});
     }
     const laneWidth=2*r.half/laneCount(r.half);
     const count=laneCount(r.half);
     const space=Array.from({length:count},()=>({front:Infinity,speed:Infinity,rear:Infinity,id:'—',blocked:false}));
     for(const carAhead of cars){
       const delta=carAhead.distance-r.distance;
-      const gap=Math.abs(delta)-(car.length+carAhead.length)*.5;
+      const gap=Math.abs(delta)-(r.length+carAhead.length)*.5;
       for(let lane=0;lane<count;lane++){
-        if(Math.abs(laneX(lane,r.half)-carAhead.lateral)>(car.width+carAhead.width)*.5+.28)continue;
+        if(Math.abs(laneX(lane,r.half)-carAhead.lateral)>(r.width+carAhead.width)*.5+.28)continue;
         const s=space[lane];
         if(delta>=0&&gap<s.front){s.front=gap;s.speed=carAhead.speed;s.id=carAhead.id;}
         if(delta<0)s.rear=Math.min(s.rear,gap);
@@ -156,7 +209,22 @@ export class RivalRace {
     }
     r.targetLane=lane;r.targetX=laneX(lane,r.half);r.gap=current.front;r.nearest=current.id;
     const target=space[lane];
-    let limit=corner;
+    // Reserve the rotated body plus its outward slip before choosing the
+    // faster plan. A car closing alongside can occupy that space next tick.
+    const yaw=MAX_DRIFT_YAW,slideWidth=car.width*Math.cos(yaw)+car.length*Math.sin(yaw);
+    const slideRoom=slideWidth*.5+.75;
+    // Set up inside the verge on the approach, including for an outside grid lane.
+    if(driftCorner>corner+.5&&lane===r.lane)
+      r.targetX=clamp(r.targetX,-r.half+slideRoom,r.half-slideRoom);
+    r.driftClear=lane===r.lane&&Math.abs(r.targetX-r.lateral)<.85&&Math.abs(r.impulse)<.6&&
+      Math.abs(r.lateral)+slideWidth*.5<=r.half&&
+      !cars.some(other=>{
+        if(Math.abs(other.lateral-r.lateral)>slideRoom+other.width*.5)return false;
+        const gap=other.distance-r.distance,next=gap+(other.speed-travel)*1.1;
+        const clearance=(car.length+other.length)*.5+4;
+        return Math.min(gap,next)<clearance&&Math.max(gap,next)>-clearance;
+      });
+    let limit=r.driftClear?driftCorner:corner;
     const following=(s:typeof target)=>{
       if(s.front<desiredGap)return Math.max(0,s.speed+.9*(s.front-desiredGap))/effectivePace(r.speed,DEFAULT_PACE);
       const room=Math.max(0,s.front-desiredGap);
@@ -181,14 +249,21 @@ export class RivalRace {
     const resistance=gas?r.gearbox.roadDrag:3.8;
     const grade=-9.81*r.grade/Math.hypot(1,r.grade);
     r.speed=clamp(r.speed+(engine*force-resistance-r.gearbox.shiftDrag+grade-(r.braking?c.brake:0))*dt,0,c.topSpeed);
-    const steer=clamp((r.targetX-r.lateral)*2,-4.2,4.2);
+    // Commit to a controlled slide only on a loaded technical bend with a
+    // clear lane. Release on exit, when changing lane, or when closing on traffic.
+    const bend=driftBend(r.curvature);
+    const gripLoad=worldSpeed(r.speed)**2*Math.abs(r.curvature)/c.cornerGrip;
+    const slide=r.driftClear?bend*clamp((gripLoad-.48)/.62,0,1):0;
+    r.driftYaw+=(Math.sign(r.curvature)*slide*MAX_DRIFT_YAW-r.driftYaw)*(1-Math.exp(-dt*5));
+    if(slide>.35)r.behavior='甩尾';
+    const steer=clamp((r.targetX-r.lateral)*2-2.2*r.driftYaw,-4.2,4.2);
     r.lateralRate+=clamp(steer-r.lateralRate,-7*dt,7*dt);
-    r.lateral=clamp(r.lateral+(r.lateralRate+r.impulse)*dt,-r.half+c.width/2,r.half-c.width/2);
+    r.lateral=clamp(r.lateral+(r.lateralRate+r.impulse)*dt,-r.half+r.width/2,r.half-r.width/2);
     r.impulse*=Math.exp(-dt*3);
     r.distance+=worldSpeed(r.speed)*dt;
     for(const o of r.obstacles){
       const front=o.distance+(this.time-r.lastDecision+dt)*o.speed;
-      const length=(c.length+o.length)*.5+.08,width=(c.width+o.width)*.5+.12;
+      const length=(r.length+o.length)*.5+.08,width=(r.width+o.width)*.5+.12;
       const limit=front-length;
       if(Math.abs(r.distance-front)<length&&Math.abs(r.lateral-o.lateral)<width&&Math.abs(r.previousLateral-o.lateral)>=width){
         r.lateral=o.lateral+Math.sign(r.previousLateral-o.lateral)*width;r.lateralRate=r.impulse=0;
@@ -209,20 +284,27 @@ export class RivalRace {
           r.speed*=response.trailingSpeedMultiplier;
           const side=r.lateral<=o.lateral?-1:1;
           r.impulse+=side*response.trailingSideSpeed;
-          if(o.id.startsWith('T')&&o.speed>1)this.impactTraffic?.(o,severity,-side);
+          if(o.id.startsWith('T'))this.impactTraffic?.(o,severity,-side);
         }
         // Keep a real following gap until a passing lane opens, rather than
         // instantaneously setting the rear car's speed to the front car's.
         r.targetSpeed=Math.min(r.targetSpeed,(o.speed+4)/effectivePace(r.speed,DEFAULT_PACE));
       }
     }
-    r.slip=rivalSkidDemand(r);
+    r.slip=Math.max(rivalSkidDemand(r),Math.abs(r.driftYaw)*2.8);
   }
   step(dt:number,player:RaceBody,oldPlayer:{distance:number;lateral:number}):TrafficCollision|undefined{
+    if(this.sequential && this.playerFinish===null)this.updateDuel(player);
     let hit:TrafficCollision|undefined;
     for(const r of this.rivals){
       r.previousDistance=r.distance;r.previousLateral=r.lateral;
-      if(r.finishTime!==null)continue;
+      if(r.finishTime!==null){
+        // Roll clear of the painted line on the post-finish road. Ranking stays locked.
+        r.driftYaw*=Math.exp(-dt*5);r.slip=0;
+        r.speed=Math.max(0,r.speed-10*dt);
+        r.distance=Math.min(this.finish+550,r.distance+worldSpeed(r.speed)*dt);
+        continue;
+      }
       if(this.time>=r.nextDecision)this.decide(r,player);
       this.move(r,dt);
     }
@@ -233,8 +315,8 @@ export class RivalRace {
         if(other?other.finishTime!==null:this.playerFinish!==null)continue;
         const b=other??player,old=other?{distance:other.previousDistance,lateral:other.previousLateral}:oldPlayer;
         const dx=r.previousLateral-old.lateral,dz=r.previousDistance-old.distance;
-        const w=(r.entry.car.width+(other?.entry.car.width??2.28))*.5;
-        const l=(r.entry.car.length+(other?.entry.car.length??4.9))*.5;
+        const w=(r.width+(other?.width??2.28))*.5;
+        const l=(r.length+(other?.length??4.9))*.5;
         const contact=sweptContact(dx,dz,r.lateral-b.lateral,r.distance-b.distance,w,l);
         if(!contact)continue;
         const side=Math.sign(dx)||1;
@@ -267,7 +349,7 @@ export class RivalRace {
     }
     for(const r of this.rivals)if(r.finishTime===null){
       r.finishTime=crossingTime(r.previousDistance,r.distance,this.finish,this.time,dt);
-      if(r.finishTime!==null){r.distance=this.finish;r.speed=0;r.behavior='完賽';}
+      if(r.finishTime!==null){r.braking=true;r.behavior='完賽';}
     }
     if(this.playerFinish===null)this.playerFinish=crossingTime(oldPlayer.distance,player.distance,this.finish,this.time,dt);
     this.time+=dt;
@@ -275,13 +357,24 @@ export class RivalRace {
   }
   /** Full seven-rival state is independent of the traffic render pool. */
   snapshot(){
-    return {time:this.time,playerFinish:this.playerFinish,
+    return {time:this.time,playerFinish:this.playerFinish,duels:this.sequential?this.encounters:undefined,
      rivals:this.rivals.map(r=>{
       const {entry,obstacles,...values}=r;
       return {id:entry.id,...values,gearbox:{...r.gearbox}};
      })};
   }
   restore(saved:ReturnType<RivalRace['snapshot']>){
+    if(this.sequential){
+      const d=saved?.duels;
+      if(!d||!Number.isInteger(d.next)||d.next<0||d.next>this.entries.length||saved.rivals.length>1 ||
+        !Array.isArray(d.passed)||!Array.isArray(d.escaped))throw Error('Invalid duel progress');
+      this.duels={next:d.next,passed:[...d.passed],escaped:[...d.escaped]};
+      this.rivals=saved.rivals.map(item=>{
+        const entry=this.entries.find(e=>e.id===item.id);
+        if(!entry||entry.id!==this.entries[d.next-1]?.id)throw Error('Invalid active opponent');
+        return this.spawn(entry,item.distance);
+      });
+    }
     if(!saved||!Number.isFinite(saved.time)||!Array.isArray(saved.rivals)
        ||saved.rivals.length!==this.rivals.length
        ||saved.rivals.some((r,i)=>r.id!==this.rivals[i].entry.id

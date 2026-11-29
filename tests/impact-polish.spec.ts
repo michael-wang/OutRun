@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {stageReady} from './stage-ready';
-const before=process.env.POLISH_BEFORE==='1',root='docs/evidence/impact-polish',phase=before?'before':'after';
+const before=process.env.POLISH_BEFORE==='1',root='test-results/evidence/impact-polish',phase=before?'before':'after';
 test('compact trails remain continuous with 30 Hz rendering at high speed',async({page})=>{
  test.skip(before);await page.setViewportSize({width:915,height:412});await page.goto('/');await stageReady(page);await page.locator('#l2-play').click();await page.evaluate(()=>{const g=(window as any).__drive;g.manual(true);g.reset({distance:4150,speed:78});});await stageReady(page);
  for(let i=0;i<12;i++)await page.evaluate(()=>{const g=(window as any).__drive,s=g.snapshot();g.advance(1/30,{gas:true,brake:false,steer:s.requiredSteer-s.lateral*.08});});

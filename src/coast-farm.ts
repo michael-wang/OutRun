@@ -4,20 +4,22 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {Grass} from './vendor/three-stylized/Grass';
 import {acquireSharedFlowerMask,releaseSharedFlowerMask} from './vendor/three-stylized/flowerShapes';
 import {shadeRipeRice,shadePaddyWater} from './coast-rice-material';
-import {createFarmWindTexture} from './coast-farm-wind';
+import {createFarmWindTexture} from './coast-wind';
+import {COAST_EFFECTS} from './content/coast-effects';
 import {loadMeadowTexture} from './coast-meadow-texture';
 import {flowerCanopyGeometry,flowerCrownTexture,flowerSoilTexture,shadeFlowerBeds,shapeCoastalFlowers} from './coast-flowers';
-import {RICE_ROW_PITCH,RICE_HILL_PITCH,RICE_FIRST_HILL} from './coast-rice-layout';
 import {seededRandom} from './vendor/three-stylized/utils';
 import {farmBundGeometry,riceCanopyGeometry} from './coast-rice-canopy';
-import {farmGroundRow,type PreparedFarmPlot} from './coast-farm-prep';
+import {farmGroundRow,prepareRiceHeads,type PreparedFarmPlot} from './coast-farm-prep';
 import {farmWarmupRepresentatives} from './farm-warmup-plan';
 import {FARM_SCARECROWS,flowerCoverage,flowerPlotColor,farmFlowerDetail,farmPlotEdges,type FarmPlot} from './coast-farm-layout';
 import type {createTrack} from './track';
 
 type Sample=ReturnType<typeof createTrack>['sample'];
 const bytes=new Map<string,Promise<ArrayBuffer>>();
-const wind={strength:.12,speed:.65,frequency:.13,turbulence:.18,lean:.025,direction:65};
+// Grass cadence is a visual sway rate, but its heading follows the breeze.
+const wind={strength:.12,speed:.65,frequency:.13,turbulence:.18,lean:.025,
+ direction:Math.atan2(COAST_EFFECTS.wind.direction[1],COAST_EFFECTS.wind.direction[0])*180/Math.PI};
 const up=new THREE.Vector3(0,1,0);
 /** Replays reuse downloads, but own and dispose their GPU resources. */
 export async function loadCoastFarm(){
@@ -146,7 +148,10 @@ export function createFarmPlot(plot:FarmPlot,sample:Sample,assets:FarmAssets,pre
   const d=plot.start+(plot.end-plot.start)*i/rows;
   return farmGroundRow(plot,sample,d,chunkStart,chunkEnd);
  });
- const position=(d:number,x:number,lift=0)=>{const p=sample(d),v=p.position.clone().addScaledVector(p.right,x),f=THREE.MathUtils.clamp((d-plot.start)/(plot.end-plot.start)*rows,0,rows),i=Math.min(rows-1,Math.floor(f)),t=f-i,u=(x-plot.left)/(plot.right-plot.left);v.y=THREE.MathUtils.lerp(THREE.MathUtils.lerp(ground[i][0],ground[i][1],u),THREE.MathUtils.lerp(ground[i+1][0],ground[i+1][1],u),t)+lift;return v;};
+ // Crops, terrace ribbons and bunds revisit the same station across each row.
+ let rowDistance=NaN,rowPose:ReturnType<Sample>;
+ function rowAt(d:number){if(d!==rowDistance){rowPose=sample(d);rowDistance=d;}return rowPose;}
+ const position=(d:number,x:number,lift=0)=>{const p=rowAt(d),v=p.position.clone().addScaledVector(p.right,x),f=THREE.MathUtils.clamp((d-plot.start)/(plot.end-plot.start)*rows,0,rows),i=Math.min(rows-1,Math.floor(f)),t=f-i,u=(x-plot.left)/(plot.right-plot.left);v.y=THREE.MathUtils.lerp(THREE.MathUtils.lerp(ground[i][0],ground[i][1],u),THREE.MathUtils.lerp(ground[i+1][0],ground[i+1][1],u),t)+lift;return v;};
  function ribbon(left:number,right:number,start:number,end:number,lift:number,mat:THREE.Material,followBed=false){
   const vertices=[],uv=[],indices=[],rows=Math.ceil((end-start)/4);
   for(let i=0;i<=rows;i++){
@@ -211,21 +216,9 @@ export function createFarmPlot(plot:FarmPlot,sample:Sample,assets:FarmAssets,pre
  // Golden rice heads are the downloaded model, not widened yellow grass blades.
  const crops:THREE.InstancedMesh[]=[];
  if(isRice&&plot.band===0){
-  const rand=seededRandom(7300+plot.id),matrices:THREE.Matrix4[]=[],dummy=new THREE.Object3D();
-  for(let d=plot.start+RICE_FIRST_HILL+RICE_HILL_PITCH;d<plot.end-RICE_HILL_PITCH;d+=3*RICE_HILL_PITCH){
-   const right=sample(d).right,yaw=Math.atan2(-right.z,right.x);
-   const fore=farmPlotEdges(plot,d+RICE_HILL_PITCH),aft=farmPlotEdges(plot,d-RICE_HILL_PITCH);
-   const left=Math.max(fore.left,aft.left)+RICE_ROW_PITCH*.5+.35;
-   const outer=Math.min(fore.right,aft.right)-RICE_ROW_PITCH*.5-.35;
-   for(let x=plot.left+RICE_FIRST_HILL+.5*RICE_ROW_PITCH;x<plot.right-RICE_ROW_PITCH*.5;x+=2*RICE_ROW_PITCH){
-    if(x<left||x>outer||clearPath(d,x))continue;
-    dummy.position.copy(position(d,x,.025));dummy.rotation.set(0,yaw,0);
-    dummy.scale.set(1,.95+rand()*.10,1);
-    dummy.updateMatrix();matrices.push(dummy.matrix.clone());
-   }
-  }
-  const mesh=new THREE.InstancedMesh(assets.geometries[0],assets.material('crop','#ffffff',0,135),matrices.length);
-  mesh.userData.farmLod=0;matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
+  const matrices=prepared?.riceHeads??prepareRiceHeads(plot,rowAt,position,clearPath);
+  const mesh=new THREE.InstancedMesh(assets.geometries[0],assets.material('crop','#ffffff',0,135),matrices.length/16);
+  mesh.userData.farmLod=0;mesh.instanceMatrix.array.set(matrices);
   mesh.computeBoundingSphere();mesh.boundingSphere!.radius+=1;group.add(mesh);instances.push(mesh);crops.push(mesh);
  }
  const bund=assets.material('path','#a99363');
@@ -286,9 +279,10 @@ export function createFarmPlot(plot:FarmPlot,sample:Sample,assets:FarmAssets,pre
   // Rice canopy stays lit by the material; no realtime shadow sampling.
   canopy.receiveShadow=false;group.add(canopy);
  }
+ const handset=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches;
  const update=(distance:number,time:number)=>{
-  const gap=Math.max(plot.start-distance,0,distance-plot.end);if(meadow){meadow.visible=gap<265;if(meadow.visible)meadow.update(time);}
-  crops.forEach(m=>m.visible=gap<135);
+  const gap=Math.max(plot.start-distance,0,distance-plot.end);if(meadow){meadow.visible=gap<(handset?135:265);if(meadow.visible)meadow.update(time);}
+  crops.forEach(m=>m.visible=gap<(handset?85:135));
  };
  // Exact per-mesh draw timestamps belong to interactive farm/stream QA,
  // not normal developer driving or FPS logging. The former always-on

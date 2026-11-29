@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "id": "coast",
+  "revision": "last-light-9800",
+  "chapters": [
+    {
+      "id": "courtyard-canal",
+      "start": 0,
+      "end": 900,
+      "label": "潮埕起跑",
+      "focus": "courtyard-canal",
+      "role": "onboarding"
+    },
+    {
+      "id": "uplift-and-cut",
+      "start": 900,
+      "end": 2450,
+      "label": "斜層岩鼻",
+      "focus": "uplift-and-cut",
+      "role": "pressure"
+    },
+    {
+      "id": "descent-farm-courts",
+      "start": 2450,
+      "end": 3470,
+      "label": "河谷聚落",
+      "focus": "descent-farm-courts",
+      "role": "vista"
+    },
+    {
+      "id": "saddle-and-reveal",
+      "start": 3470,
+      "end": 4510,
+      "label": "迎風鞍部",
+      "focus": "saddle-and-reveal",
+      "role": "pressure"
+    },
+    {
+      "id": "swimming-cove",
+      "start": 4510,
+      "end": 5720,
+      "label": "墾丁海灣",
+      "focus": "swimming-cove",
+      "role": "vista"
+    },
+    {
+      "id": "strata-tide-pools",
+      "start": 5720,
+      "end": 6750,
+      "label": "潮台斷層",
+      "focus": "strata-tide-pools",
+      "role": "pressure"
+    },
+    {
+      "id": "quays-and-harbour",
+      "start": 6750,
+      "end": 7450,
+      "label": "漁火港灣",
+      "focus": "quays-and-harbour",
+      "role": "vista"
+    },
+    {
+      "id": "two-apex-gorge",
+      "start": 7450,
+      "end": 8750,
+      "label": "藍脊切通",
+      "focus": "two-apex-gorge",
+      "role": "pressure"
+    },
+    {
+      "id": "village-sprint",
+      "start": 8750,
+      "end": 9800,
+      "label": "亮燈的田埂",
+      "focus": "village-sprint",
+      "role": "finish"
+    }
+  ],
+  "heroSlots": [
+    {
+      "id": "canal-village",
+      "distance": 1020,
+      "side": "right",
+      "label": "水圳聚落",
+      "lookAheadM": 280,
+      "brief": "水圳聚落"
+    },
+    {
+      "id": "strike-cape",
+      "distance": 2020,
+      "side": "left",
+      "label": "傾斜岩鼻",
+      "lookAheadM": 280,
+      "brief": "傾斜岩鼻"
+    },
+    {
+      "id": "pass",
+      "distance": 4130,
+      "side": "right",
+      "label": "迎風鞍部",
+      "lookAheadM": 280,
+      "brief": "迎風鞍部"
+    },
+    {
+      "id": "beach-market",
+      "distance": 5980,
+      "side": "left",
+      "label": "海灣",
+      "lookAheadM": 280,
+      "brief": "海灣"
+    },
+    {
+      "id": "boulder-surf",
+      "distance": 6550,
+      "side": "left",
+      "label": "潮池岩盤",
+      "lookAheadM": 280,
+      "brief": "潮池岩盤"
+    },
+    {
+      "id": "bay-entrance",
+      "distance": 7280,
+      "side": "left",
+      "label": "港池",
+      "lookAheadM": 280,
+      "brief": "港池"
+    },
+    {
+      "id": "sea-cliff",
+      "distance": 8580,
+      "side": "right",
+      "label": "藍脊",
+      "lookAheadM": 280,
+      "brief": "藍脊"
+    },
+    {
+      "id": "finish-beacon",
+      "distance": 9860,
+      "side": "ahead",
+      "label": "田埂燈火",
+      "lookAheadM": 280,
+      "brief": "田埂燈火"
+    }
+  ],
+  "contestGates": [
+    {
+      "id": "wedge",
+      "start": 1840,
+      "end": 2760,
+      "label": "wedge",
+      "goal": "Read the first apex and carry speed into the return."
+    },
+    {
+      "id": "watergap",
+      "start": 6130,
+      "end": 6730,
+      "label": "watergap",
+      "goal": "Read the first apex and carry speed into the return."
+    },
+    {
+      "id": "blue-cut",
+      "start": 8120,
+      "end": 9100,
+      "label": "blue-cut",
+      "goal": "Read the first apex and carry speed into the return."
+    }
+  ]
+}

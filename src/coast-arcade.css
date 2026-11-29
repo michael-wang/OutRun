@@ -1,0 +1,15 @@
+#speed .coast-arcade-dial{position:absolute;inset:0;width:100%;height:100%}
+#speed:has(.coast-arcade-dial) svg{display:none}
+#speed:has(.coast-arcade-dial) .speed-reading{top:58%;left:42%;text-shadow:0 2px 4px #18292a}
+#speed:has(.coast-arcade-dial) strong{font-style:italic}
+
+body:has(#coast-timer:not([hidden])) :is(#drive-hud,#route-name,.wordmark){visibility:hidden}
+#race-standings-list li{display:flex;gap:1em;justify-content:space-between}
+
+/* Keep the sea horizon and lookout visible below the results card. */
+@media(orientation:landscape){
+ #race-standings.coast-lookout-result{
+  top:max(14px,calc(env(safe-area-inset-top) + 8px));
+  transform:none;
+ }
+}

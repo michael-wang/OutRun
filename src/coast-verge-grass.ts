@@ -76,6 +76,9 @@ export function addVergeGrass(scene:THREE.Scene,sample:ReturnType<typeof createT
     const x=wo*origin.x+wb*b.x+wc*c.x;
     const district=coastDistrictAt(at);
     if(x<16.2||meadowCover(x,at)<.75)continue;
+    // Leave cliff faces bare. The triangle used for the blade roots has
+    // its own cross slope, so a narrow ledge above bare rock can still grow turf.
+    if(Math.abs((b.v.y-a.v.y)/Math.max(.01,b.x-a.x))>.69)continue;
     if(!district&&x>30+rand()*12){
      const gap=COAST_DISTRICTS.reduce((n,s)=>Math.min(n,Math.max(s.start-at,at-s.end)),Infinity);
      if(rand()<THREE.MathUtils.smoothstep(gap,0,48))continue;
