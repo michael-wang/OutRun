@@ -35,7 +35,7 @@ test('Coast automatic finish braking leaves smoke and marks without changing the
  expect(arrival.fx.segments).toBeGreaterThan(0);
  await page.evaluate(()=>{
   const drive=(window as any).__drive;
-  for(let i=0;i<200;i++)drive.advance(.02);
+  drive.advance(2,undefined,false);
   drive.manual(false);
  });
  await expect(page.locator('#result-replay')).toBeVisible();
