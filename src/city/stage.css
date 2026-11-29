@@ -1,12 +1,11 @@
 
-*{box-sizing:border-box}:host{margin:0;background:#323941;color:#fff9ec;font:16px/1.5 "Segoe UI",system-ui,sans-serif}canvas{position:fixed;inset:0}#timing,#info{position:fixed;text-shadow:0 2px 6px #121a20,0 0 2px #252a2c}#timing{right:30px;top:24px;display:grid;gap:3px;text-align:right;font-variant-numeric:tabular-nums}#rival,#feedback{color:#ffe3a5}#info{bottom:24px;right:30px;font-weight:650;font-variant-numeric:tabular-nums}#panel{position:fixed;left:5%;bottom:9%;max-width:560px;padding:22px 28px;border-left:4px solid #e9ac54;background:linear-gradient(100deg,#14232bed,#17262bdc);box-shadow:0 12px 55px #18202049}#panel h1{font:italic 800 48px/1.15 "Segoe UI",system-ui;margin:4px 0 12px}#panel p{margin:0 0 16px;color:#e8ebe4}button{cursor:pointer;border:0;background:#f1bd70;color:#192428;font:700 16px system-ui;padding:9px 22px}a{color:#ffe4ae;margin-left:16px}#best{font-size:13px}button:focus-visible,a:focus-visible{outline:3px solid white}
-#phoneControls{display:none}@media(pointer:coarse){#phoneControls:not([hidden]){display:block}#phoneControls{position:fixed;inset:0;z-index:1;pointer-events:none;touch-action:none}#phoneControls button{pointer-events:auto;touch-action:none;user-select:none}#phonePause{position:absolute;right:14px;top:8px;min-width:46px;min-height:38px}#timing{top:48px;right:13px;font-size:12px}#info{right:14px;bottom:89px;font-size:12px}#panel{left:4%;bottom:6%;max-width:90%;padding:12px 15px}#panel h1{font-size:29px}#panel p{font-size:13px}:host{overscroll-behavior:none}}
+*{box-sizing:border-box}:host{margin:0;background:#323941;color:#fff9ec;font:16px/1.5 "Segoe UI",system-ui,sans-serif}canvas{position:fixed;inset:0}#timing,#info{position:fixed;text-shadow:0 2px 6px #121a20,0 0 2px #252a2c}#timing{right:30px;top:24px;display:grid;gap:3px;text-align:right;font-variant-numeric:tabular-nums}#feedback{color:#ffe3a5}#info{bottom:24px;right:30px;font-weight:650;font-variant-numeric:tabular-nums}#panel{position:fixed;left:5%;bottom:9%;max-width:560px;padding:22px 28px;border-left:4px solid #e9ac54;background:linear-gradient(100deg,#14232bed,#17262bdc);box-shadow:0 12px 55px #18202049}#panel h1{font:italic 800 48px/1.15 "Segoe UI",system-ui;margin:4px 0 12px}#panel p{margin:0 0 16px;color:#e8ebe4}button{cursor:pointer;border:0;background:#f1bd70;color:#192428;font:700 16px system-ui;padding:9px 22px}a{color:#ffe4ae;margin-left:16px}#best{font-size:13px}button:focus-visible,a:focus-visible{outline:3px solid white}
+#phoneControls{display:none}@media(pointer:coarse){#phoneControls{position:fixed;inset:0;z-index:1;pointer-events:none;touch-action:none}#phoneControls button:not(.race-hud-action){pointer-events:auto;touch-action:none;user-select:none}#timing{top:48px;right:13px;font-size:12px}#info{right:14px;bottom:89px;font-size:12px}#panel{left:4%;bottom:6%;max-width:90%;padding:12px 15px}#panel h1{font-size:29px}#panel p{font-size:13px}:host{overscroll-behavior:none}}
 
-#phoneFullReady,#phoneFullRun,#phoneFullNote{display:none}
+#phoneFullReady,#phoneFullNote{display:none}
 @media(pointer:coarse){
-#phoneFullReady,#phoneFullRun{display:inline-block}
-#phoneFullReady{margin-left:7px;background:#4b6264;color:#fff9ec}
-#phoneFullRun{position:absolute;right:68px;top:8px;min-width:44px;min-height:38px;padding:4px 8px}
+#phoneFullReady{display:inline-block;margin-left:7px;background:#4b6264;color:#fff9ec}
+
 #phoneFullNote:not([hidden]){display:block;position:fixed;z-index:4;top:9px;left:50%;transform:translateX(-50%);margin:0;padding:7px 12px;background:#14252a;color:#fff;text-align:center;font-size:12px;pointer-events:none}
 
 
@@ -21,9 +20,9 @@
 #info{background:linear-gradient(105deg,#15202bf0,#13212bdc);padding:5px 12px 6px;border-left:3px solid #efbd70;line-height:1.15;pointer-events:none;color:#fff7e6}
 .speedline{display:flex;align-items:baseline;gap:5px}.speedline strong{font:750 clamp(40px,5.3vw,68px)/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.055em}.speedline>span{font-size:12px}
 #gearLabel{margin-left:auto;padding:3px 5px;color:#f5c878;font-size:18px}#cityGear{font-size:1.25em}
-#tach{margin:3px 0;height:4px;background:#667079}#tach i{display:block;height:100%;background:#f3bf69;transform-origin:left;transform:scaleX(var(--rpm,.14))}#tach.shifting i{background:#fff9c4}
-#runClock{text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
-@media (max-height:500px){.speedline strong{font-size:36px}#info{right:12px;bottom:86px;padding:3px 8px}#runClock{font-size:10px}}
+
+
+@media (max-height:500px){.speedline strong{font-size:36px}#info{right:12px;bottom:86px;padding:3px 8px}}
 
 /* City timing cabinet: the dial hugs the rear quarter at normal chase height. */
 #info{--dial:clamp(117px,20vh,179px);left:min(calc(50% + 27vh),calc(100% - var(--dial) - 7px));right:auto;bottom:3.8vh;width:var(--dial);height:var(--dial);padding:0;background:transparent;border:0;text-align:center;z-index:2;color:#fff7dd}
@@ -32,17 +31,15 @@
 #info .speedline strong{font:italic 700 calc(var(--dial)*.31)/.94 Arial,sans-serif;color:#fff9dc;letter-spacing:-.03em;text-shadow:2px 2px 0 #16262d,-1px -1px 0 #16262d}
 #info #speedUnit{position:absolute;left:52%;top:calc(var(--dial)*.285);font:bold italic calc(var(--dial)*.079)/1 system-ui;color:#f8dba3;letter-spacing:.03em}
 #info #gearLabel{position:absolute;top:calc(var(--dial)*.278);right:51%;margin:0;padding:0 3px;text-shadow:none;color:#172a31;background:#ffc669;font:italic 900 calc(var(--dial)*.11)/1.16 system-ui;transform:skewX(-9deg)}
-#info #cityGear{font-size:1em}#info #tach{position:absolute;top:91%;left:38%;width:24%;margin:0;height:3px}#info #runClock{position:absolute;top:99%;width:130%;left:-15%;white-space:nowrap;text-align:center;font:600 11px/1 system-ui}
+#info #cityGear{font-size:1em}
 #panel[data-result]{border-left:6px solid #fbb955;border-top:2px solid #7cb5a9;background:#16343cec}#panel[data-result] h1{font:italic 800 clamp(32px,5.6vw,65px)/1 Arial,sans-serif;color:#ffd488;letter-spacing:.025em}#panel[data-result="timeout"]{border-left-color:#f18c59}
 #timing{right:16px;top:60px}
-@media (max-height:500px){#info{--dial:clamp(85px,23.8vh,112px);bottom:5.6vh}#timing{top:48px}#info #runClock{font-size:9px}}
-@media(pointer:coarse){#phonePause,#phoneFullRun{top:8px;width:40px;min-width:0;height:36px;min-height:36px;padding:0}#phonePause{right:97px}#phoneFullRun{right:142px}}
+@media (max-height:500px){#info{--dial:clamp(85px,23.8vh,112px);bottom:5.6vh}#timing{top:48px}}
 @media(pointer:coarse) and (max-width:730px){#info{bottom:calc(96px + env(safe-area-inset-bottom));--dial:82px}}
 @media(prefers-reduced-motion:reduce){#info{animation:none;transition:none}}
 
-#phoneControls:not([hidden]){display:block;position:fixed;inset:0;pointer-events:none}
-#phonePause{display:none}
-@media(pointer:coarse){#phonePause{display:inline-block}}
+:host([data-race="drive"]) #phoneControls,:host([data-paused-from="drive"]) #phoneControls{display:block;position:fixed;inset:0;pointer-events:none}
+:host(:not([data-race="drive"])) .race-hud-actions{display:none}
 #touch.swapped{flex-direction:row-reverse}#touch{position:absolute;left:max(22px,env(safe-area-inset-left));right:max(22px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
 #phoneSteer,#phonePedals button{touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:auto}
 #phoneSteer{position:relative;width:144px;height:88px}
@@ -69,7 +66,6 @@
  #touch[data-mode="touch"] #phonePedals button{width:min(100px,18vw)}
 }
 
-:host([data-race="arrival"]) #rival,:host([data-race="finish"]) #rival,:host([data-race="timeout"]) #rival{visibility:hidden}
 
 /* Keep the race-line start in the same sightline as the Coast start button. */
 #panel:not([data-result]) #go {position:fixed;top:37%;left:50%;transform:translate(-50%,-50%);min-width:clamp(186px,22vw,245px);min-height:58px;padding:9px 23px;border:1px solid #ffd8a4;border-radius:3px;background:#ff8d68;color:#27202a;font:italic 950 clamp(28px,3vw,37px)/1 Arial,sans-serif;letter-spacing:.035em;box-shadow:0 8px 0 #803f37,0 12px 24px #090b1280}
@@ -83,5 +79,4 @@
 
 :host(:not([data-race="drive"],[data-paused-from="drive"])) :is(#raceTimer,#info){display:none}
 :host([data-race="ready"]) #info{display:block}
-:host([data-paused-from="arrival"]) #rival{visibility:hidden}
 #preferences .setting{display:flex;align-items:center;gap:8px;padding:6px 0}#preferences select,#preferences input{accent-color:#ffc092}

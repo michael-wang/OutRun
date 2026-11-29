@@ -51,7 +51,7 @@ import {RivalOvertakes} from '../rival-overtakes';
 import {createArcadeRival,arcadeRivalPaints} from '../arcade-rival';
 import {MobileTrafficCue,civilianCueHeight,showsMobileTrafficCue} from '../mobile-traffic-cue';
 import {sceneDisposal} from '../dispose-scene';
-import {loadingFinished} from '../loading';
+import {loadingFinished,loadingStep} from '../loading';
 import {createPowertrain,advancePowertrain} from '../powertrain';
 import {ExhaustEffects,isHighRevUpshift} from '../exhaust-effects';
 import {cityRaceAudio} from './race-audio.mjs';
@@ -60,6 +60,9 @@ import {takeStageAudio} from '../stage-audio';
 import stageMarkup from './stage.html?raw';
 import {steeringFace,pedalIcon} from '../driving-control-faces';
 import dialLayout from '../arcade/driver-dial.css?inline';
+import actionStyle from '../arcade/race-hud-actions.css?inline';
+import {drawRivalPlaque} from '../arcade/rival-plaque';
+import {raceHudFullscreenIcon,raceHudPauseIcon} from '../arcade/race-hud-actions';
 import controlInk from '../driving-control-ink.css?inline';
 import touchPedalCss from '../touch-pedals.css?inline';
 import {bindTouchPedals} from '../touch-pedals';
@@ -73,7 +76,7 @@ const markup=stageMarkup.replace('<!--steering-face-->',steeringFace).replaceAll
 
 export async function enterCity(onExit) {
  const host=document.createElement('section');host.id='city-stage';host.setAttribute('aria-label','城際快線');
- const ui=host.attachShadow({mode:'open'});ui.innerHTML='<style>'+styles+controlInk+dialLayout+checkpointStyle+touchPedalCss+pauseStyle+segmentStyle+'</style>'+markup;document.body.append(host);
+ const ui=host.attachShadow({mode:'open'});ui.innerHTML='<style>'+styles+controlInk+dialLayout+checkpointStyle+touchPedalCss+pauseStyle+segmentStyle+actionStyle+'</style>'+markup.replace('<!--fullscreen-icon-->',raceHudFullscreenIcon).replace('<!--pause-icon-->',raceHudPauseIcon);document.body.append(host);
  const events=new AbortController(),scope={signal:events.signal};
  let raf=0,closed=false,resolveFirstRender;const teardown=[];
  const firstRender=new Promise(resolve=>{resolveFirstRender=resolve;});
@@ -97,6 +100,7 @@ let orbitNeedsNeutral=true;
 let cameraFov=62,transferAge=1,nearMix=0;
 
 const handset=matchMedia('(pointer:coarse)').matches;
+await loadingStep(12,'正在準備顯示','建立城際快線的畫面。');
 const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,handset?1.35:1.6));ui.prepend(renderer.domElement);teardown.push(()=>{renderer.dispose();renderer.forceContextLoss();});
 const scene=new T.Scene();if(handset)scene.matrixAutoUpdate=false;
 const camera=new T.PerspectiveCamera(62,1,.3,4000);
@@ -150,6 +154,7 @@ for(const [a,b,side,delta] of zones){const drop=delta<0?a:b-100,outer=side*laneW
  tri('road',0xe4d7b4,...p);for(const i of f)roadUV.push(outer+shape[i].x,at+shape[i].y,-paintAge(at+shape[i].y)*.48,0);}
  }}
 drawConnections({quad,tri,roadUV,physicalPos});
+await loadingStep(25,'正在鋪設道路','載入柏油材質與道路標線。');
 const tileMaps={road:await new T.TextureLoader().loadAsync(asphalt)};
 tileMaps.road.wrapS=tileMaps.road.wrapT=T.RepeatWrapping;tileMaps.road.colorSpace=T.SRGBColorSpace;tileMaps.road.anisotropy=8;
 for(const [kind,[vertices,colors]] of grid){
@@ -469,6 +474,7 @@ label(1154,edge(1154,1)+37,grade(1154)+4.35,9,1.7,'轉乘  /  TRANSIT');
 
 
 junctionFurniture({box,link,label,physicalPos});
+await loadingStep(46,'正在建立城市街景','準備街廓、捷運與沿線地標。');
 const metro=addMarketMetro({scene,cityChunks,physicalPos,box,link,label});
 const terminalLine=addStationCrossing({scene,physicalPos,pose,link,market:metro});
 
@@ -655,6 +661,7 @@ addCityInteriors({scene,cityChunks,pose,physicalPos,grade,edge,parkTrees});
 const updateWalkers=addCityStreetKit({scene,cityChunks,pose,physicalPos,grade,edge,frontages});
 const updateAmbientPedestrians=addCityAmbientPedestrians({scene,physicalPos,grade,pose});
 composeDistricts({T,box,grade,edge,grove,physicalPos,pose,scene,cityChunks});
+await loadingStep(65,'正在組裝街景','整理建築與街道物件，準備顯示。');
 parkTrees.finish();
 for(const {geom,mat,at,items,tones} of shapes.values()){const o=new T.InstancedMesh(geom,mat,items.length);items.forEach((m,i)=>{o.setMatrixAt(i,m);if(tones.length)o.setColorAt(i,tones[i]);});o.castShadow=o.receiveShadow=true;o.computeBoundingSphere();if(handset)o.matrixAutoUpdate=false;scene.add(o);cityChunks.push({at,mesh:o});}
 
@@ -701,6 +708,7 @@ const envFaces=Array.from({length:6},(_,i)=>{const c=document.createElement('can
  if(i===2){g.addColorStop(0,'#d5e6f4');g.addColorStop(1,'#accbdc');}else if(i===3){g.addColorStop(0,'#50534d');g.addColorStop(1,'#424842');}else{g.addColorStop(0,'#99bcdc');g.addColorStop(.45,'#ece5cf');g.addColorStop(.56,'#777d63');g.addColorStop(1,'#484c4c');}
  ctx.fillStyle=g;ctx.fillRect(0,0,256,256);if(i===1){ctx.fillStyle='#fff2cc';ctx.fillRect(60,78,63,22);}return c;});
 const cubeSky=new T.CubeTexture(envFaces);cubeSky.colorSpace=T.SRGBColorSpace;cubeSky.needsUpdate=true;const pm=new T.PMREMGenerator(renderer);const env=pm.fromCubemap(cubeSky);teardown.push(()=>env.dispose());scene.environment=env.texture;scene.environmentIntensity=.60;pm.dispose();cubeSky.dispose();
+await loadingStep(78,'正在準備車輛','載入跑車、車流與起跑配置。');
 const car=createArcadePlayerCar();teardown.push(()=>car.userData.motion.dispose());scene.add(car);
 await preparePlayerCarPresentation(car,events.signal);car.userData.paintController?.set(readCarColor());car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});const mobileCaster=handset?roadsterCasterGeometry(car):null;
 const casterMaterial=handset?new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}):null;
@@ -859,12 +867,10 @@ function advanceRoadUsers(h,oldD,oldX,now){
  }
 }
 const pacers=[firstPacer,leader];
-const namePlate=document.createElement('canvas');namePlate.width=192;namePlate.height=52;
-const pen=namePlate.getContext('2d');pen.fillStyle='#18383e';pen.beginPath();pen.moveTo(13,2);pen.lineTo(190,2);pen.lineTo(179,48);pen.lineTo(2,48);pen.closePath();pen.fill();
-pen.fillStyle='#ffba62';pen.fillRect(15,9,5,30);pen.font='italic bold 36px Arial';pen.textAlign='center';pen.fillStyle='#fff3d7';pen.fillText('RIVAL',100,38);
+const namePlate=document.createElement('canvas');namePlate.width=512;namePlate.height=344;drawRivalPlaque(namePlate);
 const nameMap=new T.CanvasTexture(namePlate);nameMap.colorSpace=T.SRGBColorSpace;
-const nameMaterial=new T.SpriteMaterial({map:nameMap,depthTest:true,depthWrite:false,transparent:true});
-for(const v of pacers){if(!v)continue;v.tag=new T.Sprite(nameMaterial);v.tag.name='rival identifier';v.tag.position.y=2.23;v.rival.add(v.tag);}
+const nameMaterial=new T.SpriteMaterial({map:nameMap,depthTest:true,depthWrite:false,transparent:true,toneMapped:false,fog:false});
+for(const v of pacers){if(!v)continue;v.tag=new T.Sprite(nameMaterial);v.tag.name='rival identifier';v.tag.position.y=1.84;v.tag.center.set(.5,0);v.rival.add(v.tag);}
 
 function renderTraffic(){
  mobileTrafficCue?.begin();
@@ -888,18 +894,16 @@ function renderTraffic(){
  }
  mobileTrafficCue?.finish();
  raceSound?.responseVehicle(phase==='drive'?nearestAid:Infinity,aidSide,closing);
- let rank=1,nearestAhead=Infinity,nearestBehind=-Infinity;
  for(const [i,visual] of pacers.entries()){
   if(!visual)continue;
   const c=cityTraffic.actors[rivalStart+i],a=c.distance-d;
-  if(a>0){rank++;nearestAhead=Math.min(nearestAhead,a);}else nearestBehind=Math.max(nearestBehind,a);
   visual.rival.visible=a>-13&&a<470;
   const driven=phase==='drive'?Math.max(0,c.distance-(visual.lastDistance??c.distance)):0;
   visual.lastDistance=c.distance;
   if(visual.rival.visible){
    visual.tag.visible=phase==='drive'&&a>-5&&a<155;
-   const tagHeight=clamp((a+8)*.025,.23,1.65);
-   visual.tag.scale.set(tagHeight*3.69,tagHeight,1);
+   const tagWidth=clamp((a+8)*.025,.23,1.65)*3.69;
+   visual.tag.scale.set(tagWidth,tagWidth*344/512,1);
    if(visual.far){
     if(a>54)visual.far.visible=true;else if(a<47)visual.far.visible=false;
     visual.model.visible=!visual.far.visible;
@@ -910,8 +914,6 @@ function renderTraffic(){
    visual.rival.rotation.set(-Math.atan(grade(c.distance+1)-grade(c.distance)),pose(c.distance)[2],0,'YXZ');
   }
  }
- const gap=Number.isFinite(nearestAhead)?nearestAhead:nearestBehind;
- $('rival').textContent='P'+rank+' / '+(leader?3:2)+'　'+(gap>=0?'追距 ':'領先 ')+Math.abs(gap).toFixed(0)+' m';
 }
 // Open timing gates give the exit a target without blocking the view into the next bend.
 function timingGate(at,sector){
@@ -1201,7 +1203,7 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
  if(closed)return;
  if(phase==='paused'||wasPaused){if(!closed)raf=requestAnimationFrame(frame);return;}
  const gas=touchPedal?Number(touchPedal==='gas'):keys.has('ArrowUp')||keys.has('w')?1:pad?.buttons[7]?.value??0,brake=touchPedal?Number(touchPedal==='brake'):keys.has('ArrowDown')||keys.has('s')?1:pad?.buttons[6]?.value??0;
- phoneControls.hidden=phase!=='drive'; const axis=touchWheelId===null?(pad?.axes[0]??0):touchAxis;
+ const axis=touchWheelId===null?(pad?.axes[0]??0):touchAxis;
  const digital=(keys.has('ArrowLeft')||pad?.buttons[14]?.pressed?1:0)-(keys.has('ArrowRight')||pad?.buttons[15]?.pressed?1:0);
  const touchSteering=touchWheelId!==null&&!digital; const raw=-arcadeAxis(digital>0,digital<0,axis), target=stepSteerBar(wheelBar,phase==='drive'?raw:0); const input=target;
  if(raw!==lastRaw||input!==lastTarget){
@@ -1279,15 +1281,14 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
  const aim=new T.Vector3(...pos(d+38,0,grade(d)));sun.target.position.copy(aim);sun.position.copy(aim).add(sunOffset);sky.position.copy(camera.position);visibleCity(d);metro.update(d,elapsed,entry);terminalLine.update(d,elapsed);$('beat').textContent=district(d)[1];$('velocity').textContent=String(Math.round(speed*3.6)).padStart(3,'0');
  drawDial(speed*3.6);
  checkpointHud.update(clockRace,elapsed,d,entry);
- $('cityGear').textContent=String(gearbox.gear);$('tach').style.setProperty('--rpm',String(gearbox.rpm/7200));
- $('tach').classList.toggle('shifting',gearbox.shiftRemaining>0);
- $('runClock').textContent=(d/1000).toFixed(2)+' km  ·  '+elapsed.toFixed(2)+' s';
+ $('cityGear').textContent=String(gearbox.gear);
  if(phase==='drive')raceSound?.scene(d<musicCues[0]?0:d<musicCues[1]?1:d<musicCues[2]?2:3);
  brakeLock=phase==='arrival'?brakeSkid(speed,1):phase==='drive'?brakeSkid(speed,brake):0;
  updateTireFeedback(brakeLock);
  // The results still render the celebration, but must not re-arm the voice's idle tone.
  if(phase==='drive'||phase==='arrival')raceSound?.update(speed,gas,gearbox.rpm,gearbox.tractionFactor,slip,nearMix,phase==='drive',brakeLock,d,phase==='arrival');
  renderer.render(scene,camera);resolveFirstRender();if(!closed)raf=requestAnimationFrame(frame);}
+await loadingStep(93,'正在準備出發','繪製第一個畫面，準備起跑。');
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}window.addEventListener("resize",resize,scope);resize();if(import.meta.env.DEV)window.cityDrive=()=>({orbit:orbit.angle,chaseFeel:{motion:{...chaseFeel.motion},target:chaseFeel.target},variant,bar:{...wheelBar},modules:[...activeModules],flowCount:densityMarks.filter(s=>s>=425&&s<=680).length,trafficSeed,bendGuides:curveGuides.inspect(),brakeLock,brakeSmoke:wheelSmoke.inspect().particles,tireEffects:wheelSmoke.inspect(),handlingProfile:EASY_HANDLING_PROFILE,velocityHeading:headingError,bodyHeading:headingError+slip,slideBlend:flowMotion.slideBlend,checkpoint:{next:clockRace.next,deadline:clockRace.deadline,outcome:clockRace.outcome,awards:clockRace.awards,events:[...clockRace.events]},metroCross:terminalLine.centre,traffic:pack.map((t,i)=>{const c=cityTraffic.actors[i];return {id:i,body:t.g.userData.bodyType,d:c.distance,x:c.lateral,speed:c.speed,stationary:!!c.stationary,visible:t.g.visible,opacity:1}}),rivals:cityTraffic.actors.slice(rivalStart).map(c=>({id:c.id,d:c.distance,x:c.lateral,speed:c.speed})),roadContacts:cityTraffic.contacts.slice(),rivalPassCount,mobileCueCount:mobileTrafficCue?.count??0,occupants:car.userData.motion.occupants(),passes:[...cityTraffic.passIds],transfers:[...transfers],fov:camera.fov,nearMix,audioNodes:!!raceSound,audio:raceSound?.state(),exhaust:exhaustEffects.inspect(),gear:gearbox.gear,rpm:gearbox.rpm,traction:gearbox.tractionFactor,phase,d,speed,x,vel,elapsed,edgeTime,splits:[...splits],best,leaderDistance:cityTraffic.actors[rivalStart+1].distance,ghostDistance:cityTraffic.actors[rivalStart].distance,ghostFinish:cityTraffic.finishedRivals.get(rivalStart)??null,curvature:bend(d),steering,slip,driftDir,driftEnds:[...driftEnds],hits:[...hits],impact});if(!closed)raf=requestAnimationFrame(frame);
 
  teardown.push(()=>{delete window.cityDrive;delete window.teaFrames;delete window.teaAudio;clearTimeout(phoneToastTimer);});

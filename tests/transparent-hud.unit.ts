@@ -15,7 +15,10 @@ it('speedometer keeps meaningful high-contrast geometry but no opaque face',()=>
 });
 
 it('transparent scenic controls use a quiet pressed state, not always-on colored panels',()=>{
- expect(css).toMatch(/header #pause,\s*#touch\.active button\[data-control\],[\s\S]*?background:transparent/);
+ expect(css).toMatch(/#touch\.active button\[data-control\],[\s\S]*?background:transparent/);
+ const actions=readFileSync(new URL('../src/arcade/race-hud-actions.css',import.meta.url),'utf8');
+ expect(actions).toContain('background:rgba(14,32,40,.32)');
+ expect(actions).toContain('width:44px;height:44px');
  // The retired drive-readout was replaced by the new three-cell race HUD.
  expect(css).toContain('#race-position[hidden]{display:none!important}');
  expect(css).toContain('background:linear-gradient(180deg,rgba(13,23,31,.65),rgba(13,23,31,.31))');

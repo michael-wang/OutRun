@@ -11,6 +11,8 @@ import {coastRunoffWidth} from './coast-runoff';
 import {coastBeachHeight} from './scenery-cross-section';
 import {EASY_HANDLING_PROFILE} from './arcade/flow-driving';
 import './arcade/driver-dial.css';
+import './arcade/race-hud-actions.css';
+import {raceHudFullscreenIcon,raceHudPauseIcon} from './arcade/race-hud-actions';
 import {brakeSkid,rivieraWheelInput} from './arcade/motion';
 import {arcadeChase,followArcadeFov} from './arcade/chase-rig';
 import {ArcadeChaseFeel} from './arcade/chase-feel';
@@ -179,7 +181,7 @@ document.querySelector('#app')!.innerHTML = `
 <aside id="race-director" hidden><div id="race-cameras"></div><output id="race-data"></output></aside><div class="vignette"></div>
 <div id="drive-hud" hidden>0:00 · — FPS</div><div id="route-name" hidden><span id="route-title"></span><small id="release-version">${trip?.generatorVersion??GAME_VERSION}</small></div>
 
-<header><span class="wordmark">FIRST DRIVE <small>ARCADE VELOCITY / 03</small></span><nav><button id="pause" aria-label="${playerUi?'暫停／選單':'Pause / Menu'}">Ⅱ Menu</button></nav></header><aside class="stage-segment-hud" id="coast-segment-hud" aria-label="目前區段" hidden><small>OUTRUN　/　STAGE 01</small><strong id="race-segment"></strong></aside>
+<header><span class="wordmark">FIRST DRIVE <small>ARCADE VELOCITY / 03</small></span><nav ${playerUi?'class="race-hud-actions"':''}>${playerUi?'<button id="coast-full-run" class="race-hud-action" type="button" aria-label="全螢幕">'+raceHudFullscreenIcon+'</button>':''}<button id="pause" ${playerUi?'class="race-hud-action"':''} aria-label="${playerUi?'暫停':'Pause / Menu'}">${playerUi?raceHudPauseIcon:'Ⅱ Menu'}</button></nav></header><aside class="stage-segment-hud" id="coast-segment-hud" aria-label="目前區段" hidden><small>OUTRUN　/　STAGE 01</small><strong id="race-segment"></strong></aside>
 <div id="immersive-note" role="status" hidden></div><aside id="coast-timer" hidden></aside>
 <aside id="speed" class="driver-dial" aria-label="Speedometer"><canvas class="coast-arcade-dial" id="coast-dial" aria-hidden="true"></canvas><div class="speed-reading"><strong>000</strong><small>km/h</small></div><b id="gear" class="dial-gear"></b></aside>
 <div id="qa-tools" aria-label="測試工具列"><button id="photo-button" aria-label="截圖" data-key-hint="F8" data-pad-hint="TOUCHPAD" hidden>📷 截圖</button></div><button type="button" id="unlock-audio" hidden>點一下或按鍵開啟音效</button><div id="photo-status" role="status" hidden>Photo saved locally</div><div id="ready-countdown" role="status" hidden>READY</div>
@@ -842,7 +844,7 @@ function ui(){
   touch.classList.toggle('race-tutorial',readyVisible||(countdownVisible&&!settingsOpen));
   touch.inert=(mode!=='playing'&&mode!=='countdown')||settingsOpen;
   $('photo-button').hidden=(!(mode==='playing'||isPausedRace()||trip&&params.has('at')&&mode==='paused'))||settingsOpen;
-  $('ready-countdown').hidden=!(countdownVisible&&countdown>0);$('pause').textContent=playerUi?(mode==='playing'||isPausedRace()?'Ⅱ 暫停':'☰ 選單'):(mode==='playing'||isPausedRace()?'Ⅱ Menu':'☰ Menu');if(mode!=='playing'&&mode!=='countdown'&&!settingsOpen)refreshPhotoFolder(); updatePlayerUi(); }
+  $('ready-countdown').hidden=!(countdownVisible&&countdown>0);if(playerUi){const paused=isPausedRace();$('pause').setAttribute('aria-label',paused?'繼續':'暫停');const full=document.getElementById('coast-full-run');if(full){full.parentElement!.hidden=mode!=='playing'||settingsOpen;full.setAttribute('aria-pressed',String(immersive.active));full.setAttribute('aria-label',immersive.active?'離開全螢幕':'全螢幕');}}else $('pause').textContent=mode==='playing'||isPausedRace()?'Ⅱ Menu':'☰ Menu';if(mode!=='playing'&&mode!=='countdown'&&!settingsOpen)refreshPhotoFolder(); updatePlayerUi(); }
 function start(){if(!raceStartConfirmed||replayPreparing||mode==='ready'&&!readyEnabled)return;if(mobile()&&!landscapeReady())return;if(sceneInspector?.isOpen)sceneInspector.close();l2UI?.setReviewExpanded(false);tripPauseDock?.collapse();if(world.streamer&&!world.streamer.ready){streamStartRequested=true;const status=document.getElementById('stream-status');if(status)status.textContent=world.streamer.error?`Scene preparation failed: ${world.streamer.error}`:'Preparing the road…';return;}streamStartRequested=false;const status=document.getElementById('stream-status');if(status)status.textContent='';state.appliedSteer=state.steerFrom=state.steerTo=state.steerTime=0;
  const freshStart=mode==='ready';
  sound.startMusic(freshStart);
@@ -927,6 +929,8 @@ $('race-start').onclick=()=>{
  }
 };
 $('resume').onclick=start; $('pause').onclick=pause; $('restart').onclick=restart;
+const coastFullRun=document.getElementById('coast-full-run');
+if(coastFullRun)coastFullRun.onclick=()=>$('fullscreen').click();
 $('fullscreen').onclick=()=>{input.clear();if(immersive.needsIPhoneHelp){const hint=$('iphone-fullscreen-hint'),labHint=document.getElementById('l2-iphone-fullscreen-hint'),show=hint.hidden&&(!labHint||labHint.hidden);hint.hidden=!show;if(labHint)labHint.hidden=!show;return;}void immersive.toggle();};
 $('sound').onclick=()=>{muted=!muted;sound.setMuted(muted);if(!muted)void sound.unlock().catch(()=>{});$('sound').textContent=playerUi?(muted?'音效關':'音效開'):(muted?'Sound off':'Sound on');$('sound').setAttribute('aria-pressed',String(!muted));ui();};
 $('settings').onclick=()=>{if(mode==='playing'||mode==='countdown'){rememberRacePhase();mode='paused';}l2UI?.setReviewExpanded(false);if(mode==='paused'&&!brickCompleted)tripPauseDock?.openSettings();settingsOpen=true;input.clear();sound.pause();ui();if(!mobile())$('close-settings').focus();};

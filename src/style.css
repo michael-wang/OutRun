@@ -14,7 +14,7 @@ canvas{touch-action:none}#touch [data-control]{touch-action:none;user-select:non
 /* v0.3: keep gameplay chrome quiet; secondary actions live in the pause panel. */
 header{top:max(16px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));pointer-events:none}
 header nav{width:auto;margin-left:auto;pointer-events:auto}header .wordmark{font-size:12px;letter-spacing:2px;opacity:.8}header .wordmark small{display:none}
-header #pause{min-width:76px;min-height:44px;padding:10px 14px;font-size:12px}
+header #pause:not(.race-hud-action){min-width:76px;min-height:44px;padding:10px 14px;font-size:12px}
 .menu-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.menu-actions button{min-height:48px}
 #paused h1{font-size:32px;margin:12px 0}
 @media(pointer:coarse),(max-width:1000px){header .wordmark{display:none}#immersive-note{top:82px;max-width:220px;font-size:9px}#paused{left:50%;transform:translate(-50%,-48%);max-height:calc(100dvh - 30px)}#touch button{backdrop-filter:none}}
@@ -352,7 +352,7 @@ html[data-qa="true"]:has(#scene-inspector:not([hidden])) #stream-health-hud{
 /* R9.1 scenic HUD experiment: visual chrome is outline-only while driving.
  * Keep the generous original touch targets and readable menus; avoid
  * fullscreen compositing blurs. */
-header #pause,
+header #pause:not(.race-hud-action),
 #touch.active button[data-control],
 #touch.active #steering-strip,
 #gear{
@@ -360,7 +360,7 @@ header #pause,
  backdrop-filter:none;
  box-shadow:none;
 }
-header #pause,
+header #pause:not(.race-hud-action),
 #touch.active button[data-control]{
  border-color:rgba(255,242,216,.67);
  color:#fff6e8;
@@ -383,13 +383,13 @@ header #pause,
  stroke-linejoin:round;
 }
 #touch.active button[data-control]:hover,
-header #pause:hover{
+header #pause:not(.race-hud-action):hover{
  background:transparent;
 }
 /* Subtle fill appears only during an actual hold, including the gas pedal. */
 #touch.active button[data-control]:is(:active,.pressed,.active),
 #touch.active #steering-strip:is(:active,.pressed),
-header #pause:active{
+header #pause:not(.race-hud-action):active{
  background:rgba(16,55,64,.24);
  border-color:rgba(255,232,194,.92);
  color:#fff6e8;
@@ -786,5 +786,3 @@ html[data-race-paused-phase="countdown"] #touch.race-tutorial .control-cue{
  white-space: nowrap;
 }
 #unlock-audio[hidden] { display: none; }
-html[data-player-ui="true"] header nav{margin-left:auto;margin-right:75px}
-@media(pointer:coarse),(max-height:500px){html[data-player-ui="true"] header nav{margin-right:75px}}
