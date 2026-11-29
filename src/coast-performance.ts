@@ -1,3 +1,5 @@
+export const COAST_MOBILE_OCEAN_HZ=18;
+
 /** Limit GPU work by elapsed time, not screen Hz. Initialize even at dt=0. */
 export class OceanCadence {
  private elapsed=0;
@@ -12,6 +14,21 @@ export class OceanCadence {
   const delta=this.sinceUpdate;this.sinceUpdate=0;this.initialized=true;
   this.next=Math.max(this.next+1/this.hz,this.elapsed);
   return delta;
+ }
+}
+
+/** Mobile-only, hysteretic render scaling. A single stall never resizes the canvas. */
+export class CoastMobileResolution {
+ private level=0;private ms=0;private samples=0;private good=0;
+ private readonly ratios=[1,.87,.74];
+ sample(deltaMs:number):number|undefined{
+  if(deltaMs<1||deltaMs>250){this.ms=0;this.samples=0;this.good=0;return;}
+  this.samples++;this.ms+=deltaMs;
+  if(this.ms<1600)return;
+  const fps=1000*this.samples/this.ms;this.ms=this.samples=0;
+  if(fps<36&&this.level<this.ratios.length-1){this.good=0;return this.ratios[++this.level];}
+  if(fps>47&&this.level>0){if(++this.good>=5){this.good=0;return this.ratios[--this.level];}}
+  else this.good=0;
  }
 }
 

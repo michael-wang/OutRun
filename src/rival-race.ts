@@ -1,3 +1,4 @@
+import coastRoad from '../content/stages/coast/road.json';
 import {advancePowertrain,createPowertrain} from './powertrain';
 import {MAX_SPEED} from './handling';
 import {DEFAULT_PACE,effectivePace,worldSpeed} from './pace';
@@ -35,6 +36,11 @@ export const raceEntries:RacerEntry[]=[
   {id:'RIVAL 6',name:rivalDriverName(5),paint:0xee8737,gridSide:-1,gridLaneOffset:-1,gridOffset:42,driver:clubDriver,car:equalRiviera},
   {id:'RIVAL 7',name:rivalDriverName(6),paint:0xa17ad6,gridSide:1,gridLaneOffset:1,gridOffset:42,driver:clubDriver,car:equalRiviera},
 ];
+export const coastDuelLegs=[
+  {at:650,cap:58},{at:2860,cap:62},{at:5130,cap:70},{at:7810,cap:79},
+] as const;
+const coastOpeningRival={station:coastRoad.startDistance,lead:24,speed:12,laneOffset:-1,paint:0x32cddd} as const;
+export const coastDuelEntries=coastDuelLegs.map((leg,i)=>({...raceEntries[i],...(i===0?{gridLaneOffset:coastOpeningRival.laneOffset,paint:coastOpeningRival.paint}:{}),car:{...equalRiviera,topSpeed:leg.cap}}));
 export interface RaceBody {distance:number; lateral:number; speed:number}
 export interface Obstacle extends RaceBody {id:string; type?:number; width:number; length:number}
 export interface RaceRoad {curvature:number; grade:number; half:number}
@@ -86,20 +92,57 @@ export class RivalRace {
   private trafficContacts=new Map<string,number>();
   impactTraffic?:(row:Obstacle,severity:number,side:number)=>void;
   constructor(readonly finish:number,private road:(d:number)=>RaceRoad,
-    private traffic:(d:number,t:number,radius:number)=>Obstacle[],private entries=raceEntries){}
+    private traffic:(d:number,t:number,radius:number)=>Obstacle[],readonly entries=raceEntries,private sequential=false){}
   reset(start:number){
     this.time=0;this.playerFinish=null;this.contactTimes.clear();this.trafficContacts.clear();
     const gridBase=Math.min(start,Math.max(0,this.finish-90));
-    this.rivals=this.entries.map(entry=>{
+    this.duels={next:0,passed:[],escaped:[]};
+    if(this.sequential){
+      while(this.duels.next+1<coastDuelLegs.length && coastDuelLegs[this.duels.next+1].at<=start)this.duels.next++;
+      this.rivals=[];
+      // Show the first pursuit target in Ready; it only rolls when the race clock advances.
+      // Debug seeks keep the normal distance-triggered encounters.
+      if(start===coastOpeningRival.station&&this.entries[0]&&start+coastOpeningRival.lead<this.finish){
+        const target=this.spawn(this.entries[0],start+coastOpeningRival.lead);
+        target.speed=coastOpeningRival.speed;
+        advancePowertrain(target.gearbox,target.speed,false,0);
+        this.rivals=[target];this.duels.next=1;
+      }
+    }else this.rivals=this.entries.map(entry=>this.spawn(entry,gridBase+entry.gridOffset));
+  }
+  private duels={next:0,passed:[] as string[],escaped:[] as string[]};
+  get encounters(){return {...this.duels,passed:[...this.duels.passed],escaped:[...this.duels.escaped],active:this.rivals[0]?.entry.id??null};}
+  private spawn(entry:RacerEntry,station:number){
       const r=new RivalState(entry);
-      r.distance=gridBase+entry.gridOffset;
+      r.distance=station;
       r.half=this.road(r.distance).half;
       const count=laneCount(r.half),middle=Math.floor(count/2);
       r.targetLane=r.lane=clamp(middle+(entry.gridLaneOffset??entry.gridSide*(Math.floor(count/2))),0,count-1);
       r.lateral=r.targetX=laneX(r.lane,r.half);
       r.previousDistance=r.distance;r.previousLateral=r.lateral;
       return r;
-    });
+  }
+  private updateDuel(player:RaceBody){
+    const active=this.rivals[0];
+    if(active){
+      const gap=active.distance-player.distance;
+      if(gap< -7 && !this.duels.passed.includes(active.entry.id))this.duels.passed.push(active.entry.id);
+      if(gap< -135 || (gap>740 && this.duels.next<coastDuelLegs.length)){
+        if(!this.duels.passed.includes(active.entry.id))this.duels.escaped.push(active.entry.id);
+        this.rivals=[];
+      }
+    }
+    const index=this.duels.next,leg=coastDuelLegs[index];
+    if(this.rivals.length||!leg||player.distance<leg.at||player.distance>this.finish-280)return;
+    const rival=this.spawn(this.entries[index],player.distance+225);
+    const nearby=this.traffic(rival.distance,this.time,35);
+    const count=laneCount(rival.half);
+    for(let attempt=0;attempt<count;attempt++){
+      const lane=(rival.lane+attempt)%count,offset=laneX(lane,rival.half);
+      if(nearby.some(car=>Math.abs(car.distance-rival.distance)<30 && Math.abs(car.lateral-offset)<2.8))continue;
+      rival.lane=rival.targetLane=lane;rival.previousLateral=rival.lateral=rival.targetX=offset;
+      rival.speed=Math.min(leg.cap*.91,Math.max(42,player.speed*.94));this.rivals=[rival];this.duels.next++;break;
+    }
   }
   private decide(r:RivalState,player:RaceBody){
     const {car,driver}=r.entry;
@@ -251,6 +294,7 @@ export class RivalRace {
     r.slip=Math.max(rivalSkidDemand(r),Math.abs(r.driftYaw)*2.8);
   }
   step(dt:number,player:RaceBody,oldPlayer:{distance:number;lateral:number}):TrafficCollision|undefined{
+    if(this.sequential && this.playerFinish===null)this.updateDuel(player);
     let hit:TrafficCollision|undefined;
     for(const r of this.rivals){
       r.previousDistance=r.distance;r.previousLateral=r.lateral;
@@ -313,13 +357,24 @@ export class RivalRace {
   }
   /** Full seven-rival state is independent of the traffic render pool. */
   snapshot(){
-    return {time:this.time,playerFinish:this.playerFinish,
+    return {time:this.time,playerFinish:this.playerFinish,duels:this.sequential?this.encounters:undefined,
      rivals:this.rivals.map(r=>{
       const {entry,obstacles,...values}=r;
       return {id:entry.id,...values,gearbox:{...r.gearbox}};
      })};
   }
   restore(saved:ReturnType<RivalRace['snapshot']>){
+    if(this.sequential){
+      const d=saved?.duels;
+      if(!d||!Number.isInteger(d.next)||d.next<0||d.next>this.entries.length||saved.rivals.length>1 ||
+        !Array.isArray(d.passed)||!Array.isArray(d.escaped))throw Error('Invalid duel progress');
+      this.duels={next:d.next,passed:[...d.passed],escaped:[...d.escaped]};
+      this.rivals=saved.rivals.map(item=>{
+        const entry=this.entries.find(e=>e.id===item.id);
+        if(!entry||entry.id!==this.entries[d.next-1]?.id)throw Error('Invalid active opponent');
+        return this.spawn(entry,item.distance);
+      });
+    }
     if(!saved||!Number.isFinite(saved.time)||!Array.isArray(saved.rivals)
        ||saved.rivals.length!==this.rivals.length
        ||saved.rivals.some((r,i)=>r.id!==this.rivals[i].entry.id

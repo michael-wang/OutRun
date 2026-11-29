@@ -1,6 +1,7 @@
+import {serviceType,fleetModels} from '../arcade/civilian-fleet';
 import {RaceTrafficWorld} from '../race-traffic-world';
 import {plannedTrafficLane, nearestTrafficLane} from '../traffic-flow';
-import {sweptContact} from '../traffic-impact';
+import {sweptContact,sweptVehicleContact} from '../traffic-impact';
 import {rearImpactResponse} from '../arcade-contact';
 import {bend,edge,laneWidth,length as finish} from './route.mjs';
 
@@ -10,8 +11,8 @@ export const incidents=[
 ];
 // Short groups on the early boulevards, with passing room between them. Metres ahead at race start.
 const leads=[85,182,279,347,437,529,624,709,814,912,1022,1145,1250,1372,1486,1588,1690,1800,1935,2060,2188,2298,2430,2575,2720,2850,3010,3180,3350,3510,3730,3950,4210,4490,4780,5075,5390,5690,6010,6330];
-const serviceTypes=new Map([[0,3],[3,2],[12,2],[17,3],[24,2],[33,2]]);
-export const cityVehicleSize=type=>type===2?{width:2.49,length:10.60}:type===3?{width:2.12,length:5.76}:{width:1.92,length:4.38};
+
+export const cityVehicleSize=type=>fleetModels[type===2?8:type===3?9:0];
 const finishes=finish+580;
 export const civilianCount=leads.length;
 export const rivalStart=civilianCount+incidents.length;
@@ -25,8 +26,8 @@ export function cityLanesAt(d){
 function jitter(seed,i){let x=Math.imul(seed^(i*193+17),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return ((x^(x>>>16))>>>0)/4294967296;}
 function entryRecipes(seed,entry){
  // Bookmarks stage the same pack relative to the driver. Incident locations are course landmarks.
- const cars=leads.map((lead,id)=>({id,type:serviceTypes.get(id)??0,distance:entry+lead+Math.round(35*jitter(seed,id)),
-  speed:serviceTypes.get(id)===3?53:serviceTypes.get(id)===2?24:27+Math.round(10*jitter(seed^924,id)),group:id>>1,member:id%2}));
+ const cars=leads.map((lead,id)=>({id,type:serviceType(id)??0,distance:entry+lead+Math.round(35*jitter(seed,id)),
+  speed:serviceType(id)===3?53:serviceType(id)===2?24:27+Math.round(10*jitter(seed^924,id)),group:id>>1,member:id%2}));
  for(const [i,stop] of incidents.entries())cars.push({id:civilianCount+i,type:0,distance:stop.distance,speed:0,group:40+i,
   stationary:true,stopYaw:stop.yaw,stopSide:stop.side,incidentId:i+1});
  for(let i=0;i<2;i++)cars.push({id:rivalStart+i,type:1,distance:entry+(i?164:22),speed:50+i*2,group:50+i});
@@ -35,7 +36,8 @@ function entryRecipes(seed,entry){
 // The City's pinching lanes are asymmetric. Supply their real centres to the existing
 // road-space traffic director, which owns following, passing, sweeps and moving wrecks.
 export class CityTraffic {
- constructor(seed=5390,entry=0){
+ constructor(seed=5390,entry=0,contactPose){
+  this.contactPose=contactPose;
   this.time=0;this.contacts=[];this.passIds=new Set();this.latched=new Map();
   const recipes=entryRecipes(seed,entry);
   this.world=new RaceTrafficWorld(recipes,seed,finishes,()=>14.4,
@@ -45,6 +47,7 @@ export class CityTraffic {
   this.finishedRivals=new Map();
   for(const c of this.actors){
    const lanes=cityLanesAt(c.distance);
+   if(c.id>=rivalStart)c.driverStyle=c.id===rivalStart?'normal':'dangerous';
    const index=c.stationary?(c.stopSide>0?lanes.length-1:0):
     c.id>=rivalStart?(c.id===rivalStart?1:lanes.length-1):plannedTrafficLane(seed,c.group,c.member,lanes.length*1.75);
    const chosen=c.type===2?0:c.type===3?lanes.length-2:Math.min(index,lanes.length-1);
@@ -67,12 +70,16 @@ export class CityTraffic {
     const lanes=cityLanesAt(ahead);c.targetLateral=lanes[nearestTrafficLane(c.lateral,lanes)];
    }
    if(c.id>=rivalStart){
-    let wanted=69+(c.id-rivalStart)*.85;
-    for(let off=0;off<=96;off+=16)wanted=Math.min(wanted,Math.sqrt(15.8/Math.max(.00012,Math.abs(bend(c.distance+off)))+34*off));
-    // Preserve the pacing car's previous 5 m/s² free-road pickup. The common
-    // director still controls braking and chooses a safe lane around slower cars.
+    let wanted=78.5+(c.id-rivalStart)*2.1;
+    for(let off=0;off<=96;off+=16){
+     const curvature=Math.abs(bend(c.distance+off));
+     // Grip on sweepers; some rear slip is available to racers on tighter bends.
+     const cornerGrip=19.7+4.5*Math.min(1,curvature*95);
+     wanted=Math.min(wanted,Math.sqrt(cornerGrip/Math.max(.00012,curvature)+34*off));
+    }
+    // Accelerate only into clear road. The traffic director owns headway and safe lane changes.
     const openTarget=Math.min(wanted,c.targetSpeed);
-    if(openTarget>c.speed)c.speed+=Math.min(openTarget-c.speed,2.2*dt);
+    if(openTarget>c.speed)c.speed+=Math.min(openTarget-c.speed,4.1*dt);
     c.cruiseSpeed=wanted;
    }
   }
@@ -103,17 +110,24 @@ export class CityTraffic {
  resolve(a,b){
   const player=a.id===undefined,aid=player?playerID:a.id,key=aid*128+b.id;
   const was=this.before[b.id],dx=(player?a.x:a.lateral)-b.lateral,dz=(player?a.d:a.distance)-b.distance;
-  const halfW=((player?1.92:a.width)+b.width)*.5,halfL=((player?4.38:a.length)+b.length)*.5;
+  const halfW=((player?a.width??1.92:a.width)+b.width)*.5,halfL=((player?a.length??4.38:a.length)+b.length)*.5;
+  const oriented=player&&this.contactPose?(()=>{
+   const [ax,az,ah]=this.contactPose(a.d,a.x),[bx,bz,bh]=this.contactPose(b.distance,b.lateral);
+   const [a0x,a0z]=this.contactPose(a.oldD,a.oldX),[b0x,b0z]=this.contactPose(was.d,was.x);
+   const fromX=a0x-b0x,fromZ=a0z-b0z,toX=ax-bx,toZ=az-bz;
+   const solve=(x,z)=>sweptVehicleContact(x,z,toX,toZ,(a.width??1.92)*.5,(a.length??4.38)*.5,ah+(a.heading??0),b.width*.5,b.length*.5,bh+(b.stopYaw??0));
+   return {sweep:()=>solve(fromX,fromZ),overlap:()=>solve(toX,toZ)};
+  })():null;
   const held=this.latched.get(key);
   if(held!==undefined){
    if((Math.abs(dx)>halfW+.44||Math.abs(dz)>halfL+1.60)&&this.time-held>.38)this.latched.delete(key);
-   else if(player&&Math.abs(dx)<halfW&&Math.abs(dz)<halfL&&a.oldD<=was.d&&a.speed>b.speed){
+   else if(player&&(oriented?oriented.overlap():Math.abs(dx)<halfW&&Math.abs(dz)<halfL)&&a.oldD<=was.d&&a.speed>b.speed){
     a.d=Math.min(a.d,b.distance-halfL);a.speed=Math.min(a.speed,b.speed);
    }
    return;
   }
   const oldX=(player?a.oldX:this.before[aid].x)-was.x,oldZ=(player?a.oldD:this.before[aid].d)-was.d;
-  const cross=sweptContact(oldX,oldZ,dx,dz,halfW,halfL);if(!cross)return;
+  const cross=oriented?oriented.sweep():sweptContact(oldX,oldZ,dx,dz,halfW,halfL);if(!cross)return;
   const relative=Math.abs(a.speed-b.speed),sideSpeed=player?Math.abs(a.vel):Math.abs(((a.lateral-this.before[aid].x)-(b.lateral-was.x))/this.dt);
   const force=clamp((cross.kind==='rear'?relative/37:sideSpeed/12),.10,1);
   const impulse=rearImpactResponse(force),trailing=oldZ<=0;

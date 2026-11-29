@@ -163,9 +163,19 @@ function rescue(b:Builder){
   b.quad(i===3?0xeb7946:coral,[panel(i,true),panel(i+1,true),panel(i+1,false),panel(i,false)]);
  }
 }
+export const LIGHTHOUSE_BAND_COLORS=[0xfff0ce,0xd6533b] as const;
+export const LIGHTHOUSE_CAP_COLOR=0xb64937;
 function lighthouse(b:Builder){
  const profile=[[0,2.48],[.42,2.5],[.66,2.40],[4,2.22],[17,1.83],[25.75,1.50],[26.00,1.68],[26.38,1.75],[26.68,2.29],[27.00,2.70]];
- const lathe=new T.LatheGeometry(profile.map(([y,r])=>new T.Vector2(r,y)),24);b.add(lathe,0xf6e6d0);
+ // Independent flush colour bands preserve the common tower silhouette,
+ // gallery and lantern without a new texture or separate material.
+ const radiusAt=(y:number)=>{const i=profile.findIndex(([h])=>h>=y);if(i===0)return profile[0][1];
+  const [a,r]=profile[i-1],[z,s]=profile[i];return T.MathUtils.lerp(r,s,(y-a)/(z-a));};
+ const edges=[0,5.4,10.8,16.2,21.6,27];
+ for(let i=1;i<edges.length;i++){
+  const lo=edges[i-1],hi=edges[i],points=[[lo,radiusAt(lo)],...profile.filter(([y])=>y>lo&&y<hi),[hi,radiusAt(hi)]];
+  b.add(new T.LatheGeometry(points.map(([y,r])=>new T.Vector2(r,y)),24),LIGHTHOUSE_BAND_COLORS[(i-1)%2]);
+ }
  for(const [y,r] of [[.49,2.46],[26.18,1.82],[27.06,2.93]])b.cylinder(linen,[0,y,0],r,r,.17,24);
  // Gallery posts and rings leave real sky between rails; the lantern has a warm optic behind mullions.
  for(const y of [27.54,28.02]){const rail=new T.TorusGeometry(2.63,.050,5,24);b.add(rail,iron,[0,y,0],[Math.PI/2,0,0]);}
@@ -183,7 +193,7 @@ function lighthouse(b:Builder){
   }
   if(i%3===0)b.rod(0x91a8a0,[xx,29.69,z],[1.42*Math.cos(a+.55),28.66,1.42*Math.sin(a+.55)],.031);
  }
- b.cylinder(iron,[0,29.82,0],1.83,1.72,.18,20);b.cylinder(0x6e7d75,[0,30.38,0],.35,1.89,1.06,20);b.cylinder(iron,[0,31.31,0],.045,.18,.78);
+ b.cylinder(iron,[0,29.82,0],1.83,1.72,.18,20);b.cylinder(LIGHTHOUSE_CAP_COLOR,[0,30.38,0],.35,1.89,1.06,20);b.cylinder(iron,[0,31.31,0],.045,.18,.78);
  for(const [i,y] of [4,10.65,17.5,23].entries()){
   const a=.65+i*.40,r=2.38-y*.035;
   b.box(ochre,[r*Math.sin(a),y,r*Math.cos(a)],[.64,1.17,.16],[0,a,0]);

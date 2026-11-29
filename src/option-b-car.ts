@@ -30,12 +30,14 @@ export function attachOptionB(car:THREE.Group,asset:THREE.Group){
  asset.updateMatrixWorld(true);
  asset.add(modernWindshield());
  asset.add(modernLamps(body,car.userData.optionBLights.front,car.userData.optionBLights.rear));
- asset.add(optionBRear(shell.material as THREE.Material,car.userData.optionBLights.rear));
+ const rear=optionBRear(shell.material as THREE.Material,car.userData.optionBLights.rear);
+ asset.add(rear.root);
+ car.userData.exhaustOutlets=rear.exhaustOutlets;
  car.getObjectByName('original-windshield')!.visible=false;
  for(const wheel of car.userData.optionBWheelControllers){
   const side=wheel.inspect().side;wheel.setVisuals(gtWheelVisuals(side));wheel.pivot.add(gtBrakes(side));
  }
- car.userData.brakeLights=optionBLighting(car.userData.optionBLights.front,car.userData.optionBLights.rear,car.userData.optionBDusk);
+ car.userData.brakeLights=optionBLighting(car.userData.optionBLights.front,car.userData.optionBLights.rear,car.userData.optionBDusk,rear.lightCore);
  car.userData.optionBSeatMaterial.color.set('#ad7042');
  asset.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.receiveShadow=true;markCoastShadowCaster(o,'dynamic','player');}});
  car.add(asset);

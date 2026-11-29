@@ -32,6 +32,7 @@ export interface CoastOnboarding{
  driftLessons:CoastDriftLesson[];
  traffic:FirstMapTraffic;
  breakdownsAfter:number;
+ stalledTraffic:{tutorialCars:number;additionalSites:number};
 }
 export const COAST_ONBOARDING=planFile as CoastOnboarding;
 
@@ -99,7 +100,7 @@ export function validateCoastOnboarding(plan:CoastOnboarding,road:AuthoredRoad){
     // lies inside the sweeper so drivers catch it on the exit.
     t.firstCivilianDistance<sweep.start+150||
     t.firstCivilianDistance>=pass.end||
-    t.nextWaveDistance<drifts[1].end+300||
+    t.nextWaveDistance<accident.end||
     t.nextWaveDistance>=road.startDistance+road.length-100||
     !Number.isFinite(plan.breakdownsAfter)||
     plan.breakdownsAfter<drifts[1].end+400||

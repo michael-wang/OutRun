@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "coordinateSpace": "absolute-road-meters",
+  "sections": [
+    {
+      "id": "tide-pool-service-concrete",
+      "material": "concrete",
+      "start": 6090,
+      "end": 6382,
+      "blend": 8,
+      "jointSpacing": 8
+    },
+    {
+      "id": "working-harbour-concrete",
+      "material": "concrete",
+      "start": 7042,
+      "end": 7490,
+      "blend": 8,
+      "jointSpacing": 8
+    },
+    {
+      "id": "flower-field-farm-road",
+      "material": "gravel",
+      "start": 9115,
+      "end": 11200,
+      "blend": 19,
+      "entry": "pavement-end"
+    }
+  ]
+}

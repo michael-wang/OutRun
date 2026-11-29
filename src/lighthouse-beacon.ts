@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 
+/** Standard gallery optic measured from the foot of the Kenting tower mesh. */
+export function galleryBeacon(mount:THREE.Group){
+ const rotor=addLighthouseBeacon(mount);
+ rotor.position.y=28.66;rotor.scale.set(1.45,1.12,1.45);
+ return rotor;
+}
 /** Two rotating emissive lamp heads and inexpensive translucent light volumes. No shadow pass. */
 export function addLighthouseBeacon(tower:THREE.Group){
  const rotor=new THREE.Group();rotor.name='rotating-lighthouse-beacon';rotor.position.y=15.1;tower.add(rotor);

@@ -21,7 +21,7 @@ it('R4a: the accepted stage effects are valid and share the stage boundary',()=>
 
 it('R4a: Ultra Water keeps accepted FFT and wave settings on desktop and mobile',()=>{
  expect(oceanVisualSettings(COAST_EFFECTS.ocean,true)).toEqual({
-  windSpeed:6,waveScale:.55,swellScale:.3,resolution:128,
+  windSpeed:6,waveScale:.55,swellScale:.3,resolution:64,
  });
  expect(oceanVisualSettings(COAST_EFFECTS.ocean,false)).toEqual({
   windSpeed:6,waveScale:.55,swellScale:.3,resolution:256,

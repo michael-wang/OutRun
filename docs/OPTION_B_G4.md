@@ -1,6 +1,6 @@
 # Option B default — private preview
 
-Option B is the default vehicle. `?car=classic` explicitly selects the legacy car. Loading completes before the playable start gate; unavailable/invalid body keeps the classic visual with a readable fallback warning. Controllers, occupants and gameplay remain shared.
+The approved Option B body is loaded automatically in either stage of a private preview before START. The main menu has no vehicle selector or shortcut. Both stages use the model’s two exhaust sockets for upshift FX. The shared loader changes visuals only: player controls, collision envelope, tire pivots and radius, stable occupants and race rules are unchanged. Unavailable or invalid Option B art leaves the original visible and displays a fallback notice. The public model packaging gate remains separate.
 
 Stage the owner's approved runtime body in ignored `.local/option-b.glb`. Required SHA256: `01152cd6c938c2bf3298ba3ec18abcc1228e99db0ecae9f1f07a86a48ce6ab00` (545876 bytes). Preserved editable G3 source hash: `a990cfcd6d71d61952a400a5d17d7539eeab412c7d374dc3d3d7b6a483948a39`. Source files/reference images are not repository deliverables.
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 /** Optional injection: the particle renderer never imports coastal content. */
 export type WindSampler=(x:number,z:number,time:number)=>{x:number;z:number};
-export interface TireContact {name:string;gap:number|null;surface:number[]|null;normal?:number[];onRoad?:boolean}
+export interface TireContact {name:string;gap:number|null;surface:number[]|null;normal?:number[];onRoad?:boolean;roadDust?:number}
 export const driftTrailIntensity=(yaw:number)=>THREE.MathUtils.clamp((Math.abs(yaw)-.075)/.24,0,1);
 const PARTICLES=192,SEGMENTS=768,LIFE=1.35,MARK_LIFE=18;
 const CORNERS=[0,1,2,2,1,3],SMOKE_ATTRIBUTES=['center','size','alpha','age','variation','tone','trailSpan'],WHEEL_NAMES=['rear-wheel--1','rear-wheel-1','front-wheel--1','front-wheel-1'];
@@ -92,7 +92,8 @@ export class TireEffects {
    // Small per-emitter warm/cool grey variations: still rubber smoke,
    // never car-paint colours or a second smoke material.
    vec3 warmCool=mix(vec3(.93,.99,1.07),vec3(1.08,.98,.90),clamp(.5+vTone,0.,1.));
-   vec3 color=clamp(tint*warmCool*(1.08+vTone*.42)+vec3(.07)*core,0.,1.);
+   vec3 color=vTone>1.?mix(vec3(.68,.47,.22),vec3(.86,.68,.40),core):
+    clamp(tint*warmCool*(1.08+vTone*.42)+vec3(.07)*core,0.,1.);
    gl_FragColor=vec4(color,a);
   }`}));
   this.markGeo.setAttribute('position',new THREE.BufferAttribute(this.markPos,3).setUsage(THREE.DynamicDrawUsage));this.markGeo.setAttribute('color',new THREE.BufferAttribute(this.colors,4).setUsage(THREE.DynamicDrawUsage));
@@ -131,10 +132,10 @@ export class TireEffects {
   tint.set((.95*w0+.80*w1+.86*w2)/total,(.95*w0+.53*w1+.84*w2)/total,(.92*w0+.22*w1+.79*w2)/total);
  }
  clear(time=0){this.trailLinked.fill(false);this.trailTip.fill(-1);this.trailSpan.fill(0);this.born.fill(-100);this.markBorn.fill(-100);this.opacity.fill(0);this.colors.fill(0);this.linked.fill(false);this.emitted.fill(0);this.particle=this.segment=0;this.emission=this.slipTime=0;this.lastTime=time;this.smoke.visible=this.marks.visible=false;}
- update(time:number,speed:number,skidIntensity:number,contacts:TireContact[],scale:number,rearSlip=0,driftTrail=0){
+ update(time:number,speed:number,skidIntensity:number,contacts:TireContact[],scale:number,rearSlip=0,driftTrail=0,brakeLock=0){
   const dt=Math.max(0,Math.min(.1,time-this.lastTime));if(time<this.lastTime)this.clear(time);this.lastTime=time;
   const dust=this.mode==='dust',rearDemand=Math.max(rearSlip,driftTrail);
-  const active=dust?speed>3&&contacts.some(c=>c.onRoad===false&&!!c.surface):skidIntensity>0||rearDemand>0;
+  const active=dust?speed>3&&contacts.some(c=>(c.onRoad===false||(c.roadDust??0)>0)&&!!c.surface):skidIntensity>0||rearDemand>0;
   if(!active||driftTrail<=0)this.trailLinked.fill(false);
   if(!active&&!this.smoke.visible&&!this.marks.visible){this.linked.fill(false);this.slipTime=this.emission=0;return;}
   // Standing launches previously layered ~60 fully overlapping rear-wheel
@@ -144,9 +145,10 @@ export class TireEffects {
   this.slipTime=active?this.slipTime+dt:0;this.emission+=active?dt:0;
   const emit=active&&this.emission>=interval;if(emit)this.emission=0;
   for(let wheel=0;wheel<4;wheel++){
-   const amount=THREE.MathUtils.clamp(dust?speed/45:Math.max(skidIntensity,wheel<2?rearDemand:0),0,1);
    const c=contacts.find(c=>c.name===WHEEL_NAMES[wheel]);
-   if(!active||amount===0||!c?.surface||(dust?c.onRoad!==false:!c.onRoad)||c.gap===null||Math.abs(c.gap)>.12){this.linked[wheel]=false;if(wheel<2)this.trailLinked[wheel]=false;continue;}
+   const roadDust=c?.roadDust??0;
+   const amount=THREE.MathUtils.clamp(dust?(speed/45)*(c?.onRoad===false?1:roadDust*.78):Math.max(skidIntensity,wheel<2?rearDemand:0),0,1);
+   if(!active||amount===0||!c?.surface||(dust?c.onRoad!==false&&roadDust<=0:!c.onRoad)||c.gap===null||Math.abs(c.gap)>.12){this.linked[wheel]=false;if(wheel<2)this.trailLinked[wheel]=false;continue;}
    this.point.fromArray(c.surface);if(c.normal)this.normal.fromArray(c.normal);else this.normal.set(0,1,0);if(this.normal.y<0)this.normal.negate();this.point.addScaledVector(this.normal,.014);
    this.delta.subVectors(this.point,this.previous[wheel]);const distance=this.delta.length();
     if(driftTrail>0&&wheel<2){
@@ -154,10 +156,19 @@ export class TireEffects {
     }else if(emit){
      // Fill the travelled segment, not just the latest wheel position: compact puffs still overlap at arcade speeds.
      const travel=this.point.distanceTo(this.smokePrevious[wheel]),samples=this.linked[wheel]&&travel<12?Math.min(5,Math.max(1,Math.ceil(travel/.82))):1;
-     this.delta.subVectors(this.point,this.smokePrevious[wheel]);this.delta.addScaledVector(this.normal,-this.delta.dot(this.normal));const carry=this.linked[wheel]&&dt>0&&travel<12?.25/dt:0;
+     this.delta.subVectors(this.point,this.smokePrevious[wheel]);this.delta.addScaledVector(this.normal,-this.delta.dot(this.normal));const carry=this.linked[wheel]&&dt>0&&travel<12?(.25+.36*brakeLock)/dt:0;
+     // Locked tyres push a short curl sideways into the wake at the tyre shoulder.
+     const opposite=brakeLock>0?contacts.find(other=>other.name===WHEEL_NAMES[wheel^1])?.surface:null;
+     this.side.set(0,0,0);
+     if(opposite)this.side.set(c.surface[0]-opposite[0],0,c.surface[2]-opposite[2]).normalize();
      for(let n=1;n<=samples;n++){this.emitted[wheel]++;const i=this.particle++%this.born.length,f=n/samples;for(let axis=0;axis<3;axis++){this.smokePos[i*3+axis]=this.point.getComponent(axis)-(samples>1?this.delta.getComponent(axis)*(1-f):0);this.velocity[i*3+axis]=this.delta.getComponent(axis)*carry;}const random=((Math.imul(this.emitted[wheel],1664525)+Math.imul(wheel+1+this.emitterSeed*19,1013904223))>>>0)/4294967296;
+      if(brakeLock>0){
+       this.smokePos[i*3]+=.19*brakeLock*this.side.x;this.smokePos[i*3+2]+=.19*brakeLock*this.side.z;
+       this.smokePos[i*3+1]+=.14*brakeLock;this.velocity[i*3+1]+=2.6*brakeLock;
+       this.velocity[i*3]+=4.5*brakeLock*this.side.x;this.velocity[i*3+2]+=4.5*brakeLock*this.side.z;
+      }
       this.trailSpan.fill(0,i*3,i*3+3);this.variation[i]=random;
-      this.tones[i]=this.mode==='dust'?0:this.emitterTone+(random-.5)*.19;
+      this.tones[i]=dust?(roadDust>0?1.2:0):this.emitterTone+(random-.5)*.19;
       // Tiny deterministic offsets break the uniform pellet-chain silhouette.
       this.smokePos[i*3]+=(random-.5)*.22;
       this.smokePos[i*3+2]+=(Math.sin(random*17.7+this.emitterSeed*.7)-.5)*.18;

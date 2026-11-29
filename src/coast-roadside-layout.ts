@@ -1,5 +1,6 @@
 import {kentingRoadsideStation} from './kenting-installation';
 import {townStreetAt} from './coast-town-access';
+import {coastFarmVergeAt,farmSwaleCenter} from './coast-farm-verge';
 /** Taiwan roadside drainage R2 — almost the entire ten-kilometre coast.
  * An uninterrupted inland-side roadside theme; coast-side beach/sea untouched.
  * Fields and open country have open U-drains, town fronts have flush covers;
@@ -41,6 +42,12 @@ export function coastDrainOverlaps(start:number,end:number){
 export function coastDrainDepth(x:number,d:number){
  const site=coastDrainAt(d);
  if(!site)return 0;
+ if(coastFarmVergeAt(d)){
+  const at=farmSwaleCenter(d),crossing=coastDrainBridgeAt(d),along=crossing?
+   smooth(crossing.width*.18,crossing.width*.5,Math.abs(d-crossing.d)):1;
+  const cross=smooth(COAST_DRAIN_X.outerRoad,at-.2,x)*(1-smooth(at+.22,COAST_DRAIN_X.outerLand,x));
+  return (.40+.09*Math.sin(d*.099))*cross*along;
+ }
  // Adjacent scenic chapters are one continuous physical channel, not
  // eight little disconnected trenches that flatten at every zone boundary.
  const first=COAST_SIDE_DRAINS[0],last=COAST_SIDE_DRAINS[COAST_SIDE_DRAINS.length-1];
@@ -56,7 +63,7 @@ export function coastDrainDepth(x:number,d:number){
 export const COAST_DRAIN_BRIDGES:readonly {d:number;width:number}[]=[
  {d:115,width:7},{d:340,width:6},{d:560,width:6},{d:785,width:6},
  {d:1052,width:8},{d:1260,width:7},{d:1490,width:6},{d:1745,width:7},
- {d:2090,width:7},{d:2730,width:7},
+ {d:2090,width:7},
  {d:4472,width:7},{d:4665,width:6},{d:4865,width:7},
  {d:5756,width:7},{d:5960,width:6},{d:6165,width:7},
  {d:7160,width:7},{d:7390,width:6},{d:7630,width:6},

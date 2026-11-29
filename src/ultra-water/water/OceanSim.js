@@ -225,11 +225,11 @@ export const defaultOceanParams = () => ({
 });
 
 export class OceanSim {
-  // OutRun: retain the upstream 256 default; mobile uses 128 with matching
+  // OutRun: retain the upstream 256 default; mobile can use smaller grids with matching
   // shader dimensions, butterfly stages and render targets.
   constructor(renderer, params = defaultOceanParams(), options = {}) {
     const resolution = options.resolution ?? N;
-    if (![128, 256].includes(resolution)) throw new Error('Ocean FFT resolution must be 128 or 256');
+    if (![64, 128, 256].includes(resolution)) throw new Error('Ocean FFT resolution must be 64, 128 or 256');
     this.resolution = resolution;
     this.logN = Math.log2(resolution);
     const shader = source => source.replace(`#define N ${N}`, `#define N ${resolution}`);

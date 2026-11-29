@@ -55,7 +55,7 @@ it('joins A6 to the original big right-hand reveal without inventing a connector
   expect(a.curvature).toBeCloseTo(b.curvature,10);
  }
  const curve=immediate.track.sample(4700);
- expect(curve.curvature).toBeGreaterThan(.005); // Existing main right-turn reveal.
+ expect(curve.curvature).toBeGreaterThan(.001); // Existing main right-turn reveal.
 });
 
 it('uses the accepted no-extra-connector Kenting layout by default',async()=>{

@@ -1,3 +1,4 @@
+import {createStableCabin} from './arcade/stable-cabin';
 import {createPassengerFace,type PassengerDetail} from './passenger-face';
 import {sectionMesh,jacketSections,shirtCollar,createSundress} from './hero-tailoring';
 import * as THREE from 'three';
@@ -28,8 +29,9 @@ export interface CarPaintController {
  * anchor stay unchanged while the focal-point body/cockpit receive detail.
  * Static meshes are merged by material alongside the articulated occupants.
  */
-export function createCar(dusk=false, passengerDetail:PassengerDetail='driving',previousLook=false,optionBPreview=false) {
+export function createCar(dusk=false, passengerDetail:PassengerDetail='driving',previousLook=false) {
   const car=new THREE.Group();car.name='coastal-roadster';
+  const {cabin,apply}=createStableCabin(car);car.userData.applyChassisMotion=apply;
   const wheels:ReturnType<typeof createRoadWheel>[]=[];
   const travelers:Traveler[]=[];
   const material=(color:string,roughness=.5,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
@@ -41,16 +43,19 @@ export function createCar(dusk=false, passengerDetail:PassengerDetail='driving',
   const leather=material('#29323a',.81),seatHide=material('#705549',.84);
   const glass=new THREE.MeshStandardMaterial({color:'#a6d7df',transparent:true,opacity:.32,roughness:.12,metalness:.15,side:THREE.DoubleSide,depthWrite:false});
   function mesh(g:THREE.BufferGeometry,m:THREE.Material,x=0,y=0,z=0,parent:THREE.Group=car){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
-  const box=(w:number,h:number,d:number,m:THREE.Material,x:number,y:number,z:number)=>mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z);
+  const box=(w:number,h:number,d:number,m:THREE.Material,x:number,y:number,z:number,parent=car)=>mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z,parent);
   function oval(sx:number,sy:number,sz:number,m:THREE.Material,x:number,y:number,z:number,parent=car){const o=mesh(new THREE.SphereGeometry(1,12,8),m,x,y,z,parent);o.scale.set(sx,sy,sz);return o;}
   function bar(a:number[],b:number[],r:number,m:THREE.Material,parent=car){const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start),o=mesh(new THREE.CylinderGeometry(r,r,delta.length(),8),m,0,0,0,parent);o.position.copy(start.add(end).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());return o;}
-  // Only the accepted 1962 Riviera is built. No runtime model switching.
+  // Keep the original shell as the stable collision reference and visual fallback.
   const shell=mesh(createRivieraBody(),paint);
   shell.name='hero-classic-body-shell';
+  const hull=shell.geometry.boundingBox!;
+  car.userData.collisionHalf={x:(hull.max.x-hull.min.x)*.5,z:(hull.max.z-hull.min.z)*.5};
   // Keep Riviera's accepted rear vents and delicate spoiler as they were.
   const rivieraTrim=new THREE.Group();
   rivieraTrim.name='riviera-rear-trim';
   car.add(rivieraTrim);
+  const legacyRear=new THREE.Group();legacyRear.name='original-rear-hardware';car.add(legacyRear);
   // Dark cockpit void and recessed centre tunnel let the sunlight catch
   // the painted shoulders rather than a flat, boxlike cabin roof.
   box(1.85,.09,1.76,dark,0,.47,-.23);
@@ -89,7 +94,7 @@ export function createCar(dusk=false, passengerDetail:PassengerDetail='driving',
     }
     // Side skirt and rear cooling slit bring the body closer to a GT spider.
     box(.09,.10,3.45,dark,side*1.025,.36,-.10);
-    bar([side*1.085,.66,-1.96],[side*1.10,.65,-1.54],.024,paintShade);
+    bar([side*1.085,.66,-1.96],[side*1.10,.65,-1.54],.024,paintShade,legacyRear);
   }
   box(1.84,.19,.27,dark,0,.837,.53); // dashboard
   box(.38,.035,.12,silver,.43,.95,.47); // instrument hood
@@ -106,13 +111,13 @@ export function createCar(dusk=false, passengerDetail:PassengerDetail='driving',
   bar([-.68,1.43,.43],[.68,1.43,.43],.03,silver,windshield);
   bar([-.78,.9,.78],[.78,.9,.78],.03,dark,windshield);
   batch(windshield);
-  const wheel=createCockpitWheel();car.add(wheel);
+  const wheel=createCockpitWheel();cabin.add(wheel);
   bar([.41,.93,.46],wheel.position.toArray(),.030,silver);
   // +Z is the vehicle nose. In the rear chase view positive X appears
   // on SCREEN LEFT. This was the old bug: driver x<0 looked right-seated.
   // Driver +X, passenger -X, wheel +X. Consistent in gameplay and QA.
   for(const [side,name] of [[1,'driver'],[-1,'passenger']] as const){
-    const driver=side===1,person=new THREE.Group();person.name=name;car.add(person);
+    const driver=side===1,person=new THREE.Group();person.name=name;cabin.add(person);
     const x=side*.41;
     const head=new THREE.Group();head.name=name+'-head';person.add(head);
     const arms:ReturnType<typeof passengerArm>[]=[];
@@ -181,14 +186,14 @@ export function createCar(dusk=false, passengerDetail:PassengerDetail='driving',
       smile:heroine?.performance?undefined:heroine?value=>heroine.expression(value,Math.max(0,(value-.58)*.7)):face?value=>{face.morphTargetInfluences![0]=value;}:undefined,
       performance:heroine?.performance,
       poseHead:heroine?.performance?rotation=>heroine.performance!.syncHead(head,rotation):heroine?.poseHead,
-      poseDriverArms:driver?createDriverArms(car,person,wheel,skin,suit):undefined});
+      poseDriverArms:driver?createDriverArms(cabin,person,wheel,skin,suit):undefined});
   }
-  const beforeLegacyRear=new Set(car.children);
+  const exhaustOutlets:THREE.Object3D[]=[];
   // A sculpted tail, twin C-shaped LED signatures and dark diffuser
   // are readable at the normal chase distance (unlike single red cubes).
-  box(1.80,.105,.15,dark,0,.32,-2.34);
-  box(1.75,.12,.11,paintShade,0,.86,-2.31);
-  box(1.78,.17,.105,dark,0,.37,-2.36);
+  box(1.80,.105,.15,dark,0,.32,-2.34,legacyRear);
+  box(1.75,.12,.11,paintShade,0,.86,-2.31,legacyRear);
+  box(1.78,.17,.105,dark,0,.37,-2.36,legacyRear);
   // Dark cherry lenses at idle. Brake is perceptible without blooming
   // across the rear view; no emissive intensity change per mesh.
   const rear=material('#781c22',.39);rear.side=THREE.DoubleSide;rear.emissive.set('#b83029');
@@ -202,14 +207,16 @@ export function createCar(dusk=false, passengerDetail:PassengerDetail='driving',
   for(const side of [-1,1]){
     box(.58,.084,.062,lamp,side*.55,.58,2.32);
     // Twin exhaust finishers and low dark air outlets.
-    const exhaust=mesh(new THREE.CylinderGeometry(.074,.074,.15,12),silver,side*.66,.30,-2.39);
+    const exhaust=mesh(new THREE.CylinderGeometry(.074,.074,.15,12),silver,side*.66,.30,-2.39,legacyRear);
     exhaust.rotation.x=Math.PI/2;
-    box(.29,.055,.026,dark,side*.80,.43,-2.385);
+    const outlet=new THREE.Object3D();outlet.name=side<0?'classic-exhaust-left':'classic-exhaust-right';
+    outlet.position.set(side*.63,.29,-2.59);legacyRear.add(outlet);exhaustOutlets.push(outlet);
+    box(.29,.055,.026,dark,side*.80,.43,-2.385,legacyRear);
   }
   // Functional rear number plate, not a blank beige square. Canvas is
   // generated only once per hero vehicle; it never updates per frame.
-  box(.82,.258,.045,dark,0,.570,-2.406);
-  box(.775,.217,.037,silver,0,.570,-2.436);
+  box(.82,.258,.045,dark,0,.570,-2.406,legacyRear);
+  box(.775,.217,.037,silver,0,.570,-2.436,legacyRear);
   const plateMaterial=new THREE.MeshBasicMaterial({color:'#ffffff',side:THREE.DoubleSide});
   if(typeof document!=='undefined'){
     const canvas=document.createElement('canvas');canvas.width=512;canvas.height=144;
@@ -223,13 +230,10 @@ export function createCar(dusk=false, passengerDetail:PassengerDetail='driving',
       texture.anisotropy=2;plateMaterial.map=texture;
     }
   }
-  const numberPlate=mesh(new THREE.PlaneGeometry(.733,.190),plateMaterial,0,.570,-2.459);
+  const numberPlate=mesh(new THREE.PlaneGeometry(.733,.190),plateMaterial,0,.570,-2.459,legacyRear);
   numberPlate.name='rear-license-FZR-123';numberPlate.rotation.y=Math.PI;
-  if(optionBPreview){
-   const legacyRear=new THREE.Group();legacyRear.name='original-rear-hardware';
-   for(const child of [...car.children])if(!beforeLegacyRear.has(child)&&child!==classicLamps&&!(child instanceof THREE.Mesh&&child.material===lamp))legacyRear.add(child);
-   car.add(legacyRear);batch(legacyRear);
-  }
+  batch(legacyRear);
+  car.userData.exhaustOutlets=exhaustOutlets;
   // Top deck vents are shallow dark slits; no solid roof.
   for(let i=0;i<4;i++)
    mesh(new THREE.BoxGeometry(.80,.023,.04),dark,0,.955-i*.012,-1.50-i*.115,rivieraTrim);
@@ -269,7 +273,7 @@ export function createCar(dusk=false, passengerDetail:PassengerDetail='driving',
       wheels.forEach(w=>w.advance(ds,steer,dt,launchSlip,brakeSlip));
       return people.advance(ds,steer,dt,rightAcceleration,air);
     },
-    posePassenger:people.posePassenger,setPassengerLook:people.setPassengerLook,heroineAction:people.heroineAction,cancelHeroine:people.cancelHeroine,previewHeroine:people.previewHeroine,hasHeroine:people.hasHeroine,onCleanPass:people.onCleanPass,onRivalPass:people.onRivalPass,render:()=>wheels.forEach(w=>w.render()),reset:()=>{wheels.forEach(w=>w.reset());people.reset();},inspect:()=>wheels.map(w=>w.inspect()),occupants:()=>people.inspect()
+    posePassenger:people.posePassenger,setPassengerLook:people.setPassengerLook,heroineAction:people.heroineAction,cancelHeroine:people.cancelHeroine,previewHeroine:people.previewHeroine,hasHeroine:people.hasHeroine,onRivalPass:people.onRivalPass,render:()=>wheels.forEach(w=>w.render()),reset:()=>{wheels.forEach(w=>w.reset());people.reset();},inspect:()=>wheels.map(w=>w.inspect()),occupants:()=>people.inspect()
   };
   return car;
 }
@@ -287,3 +291,6 @@ function batch(group:THREE.Group){
   }
   for(const [material,geometries] of byMaterial){const g=mergeGeometries(geometries);geometries.forEach(g=>g.dispose());if(!g)throw new Error('Car geometry batch failed');const mesh=new THREE.Mesh(g,material);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);}
 }
+
+/** Shared playable Riviera and occupants used in both arcade stages. */
+export function createArcadePlayerCar(){return createCar(true,'driving',true);}

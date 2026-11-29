@@ -34,3 +34,25 @@ export function sweptContact(x0:number,z0:number,x1:number,z1:number,width:numbe
  }
  if(exit<0||enter>1)return;return {time:enter,kind:axis};
 }
+
+/** Continuous separating-axis test in plan view. Both chassis translate during
+ * this physics tick; their facing is taken from the current simulation pose.
+ * Enclosing a turned car in a road-aligned box alone hits its empty corners. */
+export function sweptVehicleContact(x0:number,z0:number,x1:number,z1:number,
+ aWidth:number,aLength:number,aYaw:number,bWidth:number,bLength:number,bYaw:number){
+ const ax=Math.cos(aYaw),az=-Math.sin(aYaw),bx=Math.cos(bYaw),bz=-Math.sin(bYaw);
+ let enter=0,exit=1,kind:'side'|'rear'='rear',inside=-Infinity;
+ for(let i=0;i<4;i++){
+  const nx=i===0?ax:i===1?-az:i===2?bx:-bz,nz=i===0?az:i===1?ax:i===2?bz:bx;
+  const radius=aWidth*Math.abs(nx*ax+nz*az)+aLength*Math.abs(-nx*az+nz*ax)
+    +bWidth*Math.abs(nx*bx+nz*bz)+bLength*Math.abs(-nx*bz+nz*bx);
+  const from=x0*nx+z0*nz,to=x1*nx+z1*nz,delta=to-from;
+  const face=i%2===0?'side':'rear';
+  if(enter===0&&Math.abs(from)-radius>inside){inside=Math.abs(from)-radius;kind=face;}
+  if(Math.abs(delta)<1e-9){if(Math.abs(from)>radius)return;continue;}
+  const lo=Math.min((-radius-from)/delta,(radius-from)/delta),hi=Math.max((-radius-from)/delta,(radius-from)/delta);
+  if(lo>enter){enter=lo;kind=face;}
+  exit=Math.min(exit,hi);if(enter>exit)return;
+ }
+ return {time:enter,kind};
+}

@@ -1,10 +1,5 @@
-import {installKentingRoad} from './kenting-installed-road';
-import {beach2} from '../beach2-profile';
-import {beach2Track} from './beach2-track';
-import {sunsetRoute} from '../beach-macro';
-import {coastSunsetTrack} from './coast-sunset-track';
-import {beachMacroTrack} from './beach-macro-track';
 import {COAST_STAGE,COAST_RUNTIME_IDENTITY,type CoastStageContent} from './coast-stage';
+import {installKentingRoad} from './kenting-installed-road';
 import {authoredHalfWidth} from './authored-road';
 import {createAuthoredCoastTrack,authoredRoadCourse} from './authored-track';
 import type {ScenerySection} from '../scenery-cross-section';
@@ -29,9 +24,8 @@ export function coastWorkerRoad(content:CoastStageContent=COAST_STAGE,bank?:Bank
   scenicLandmarks:[] as JourneyLandmark[],
  };
  const identity={id:stage.id,name:manifest.name,sceneryAct:stage.sceneryAct};
- const aligned=beachMacroTrack(createAuthoredCoastTrack(road,identity,bank));
- const reference=beach2Track(sunsetRoute()?coastSunsetTrack(aligned):aligned);
- const track=beach2()?installKentingRoad(reference):reference;
+ // One metre-based alignment for driving, the worker, farms and the shoreline bake.
+ const track=installKentingRoad(createAuthoredCoastTrack(road,identity,bank));
  const course=authoredRoadCourse(road,identity),halfWidth=authoredHalfWidth(road);
  return {
   stage,track,course,

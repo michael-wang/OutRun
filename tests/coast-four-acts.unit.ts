@@ -10,18 +10,11 @@ import {RoadClearance} from '../src/road-clearance';
 import {coastBeachHeight,COAST_SEA_LEVEL} from '../src/scenery-cross-section';
 import {COAST_STAGE} from '../src/content/coast-stage';
 
-it('directs ten contiguous acts: tutorial, hero vistas, pressure and finish sprint',()=>{
- expect(COAST_SCENIC_ACTS.map(x=>x.id)).toEqual([
-  'rural-opening','quiet-beach','town-and-market',
-  'wide-ocean','cliff-challenge','rice-plateau','switchback-risk',
-  'golden-bridge','final-contest','finish-sprint',
- ]);
+it('directs nine contiguous acts: tutorial, hero vistas, pressure and finish sprint',()=>{
+ expect(COAST_SCENIC_ACTS.map(x=>x.id)).toEqual(["courtyard-canal","uplift-and-cut","descent-farm-courts","saddle-and-reveal","swimming-cove","strata-tide-pools","quays-and-harbour","two-apex-gorge","village-sprint"]);
  expect(COAST_SCENIC_ACTS[0].start).toBe(0);
  expect(COAST_SCENIC_ACTS.at(-1)!.end).toBe(COAST_STAGE.road.length);
- expect(COAST_SCENIC_ACTS.map(x=>x.role)).toEqual([
-  'onboarding','onboarding','onboarding','vista','pressure',
-  'vista','pressure','vista','pressure','finish',
- ]);
+ expect(COAST_SCENIC_ACTS.map(x=>x.role)).toEqual(["onboarding","pressure","vista","pressure","vista","pressure","vista","pressure","finish"]);
  for(let i=1;i<COAST_SCENIC_ACTS.length;i++)
   expect(COAST_SCENIC_ACTS[i].start).toBe(COAST_SCENIC_ACTS[i-1].end);
  for(const d of COAST_SCENIC_ACTS.flatMap(act=>[act.start,act.end-1]))
@@ -59,7 +52,7 @@ it('keeps the second act a visitor beach with sparse inland scrub',()=>{
  expect(active).toHaveLength(1);
  expect(active[0].extra).toBeGreaterThan(40);
  expect(COAST_REST_SPOTS.filter(x=>x.d>=chapter.start&&x.d<chapter.end).length).toBeGreaterThanOrEqual(3);
- expect(FARM_ZONES.every(z=>z.end<=chapter.start||z.start>=chapter.end)).toBe(true);
+ expect(FARM_ZONES.every(z=>z.end<=chapter.start||z.start>=2800)).toBe(true);
  expect(coastVegetationDensity(2350)).toBeLessThan(coastVegetationDensity(1100)*.35);
  expect(coastVegetationDensity(3100)).toBeLessThan(.25);
 });
@@ -70,7 +63,7 @@ it('groups homes and night markets in the middle, with modest farm clearings',()
  expect(districts.filter(z=>z.kind==='homes').length).toBeGreaterThanOrEqual(3);
  expect(COAST_VILLAGE_SITES.filter(x=>x.kind==='waffle'&&x.d>=chapter.start&&x.d<chapter.end).length).toBeGreaterThanOrEqual(3);
  const townPockets=FARM_ZONES.filter(z=>z.start>=chapter.start&&z.end<=chapter.end);
- expect(townPockets).toHaveLength(2);
+ expect(townPockets).toHaveLength(1);
  for(const z of townPockets){
   expect(z.right).toBeLessThan(170);
   expect(districts.some(d=>z.start<d.end&&z.end>d.start)).toBe(false);

@@ -14,6 +14,16 @@ export function paintAge(at) {
   return age;
 }
 
+// Shared by the concrete paint shader and the rolling audio.
+const deckStart=4320,deckFull=4430,deckFade=5570,deckEnd=5680,deckSpacing=41;
+const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+export function cityRoadRoll(at){
+ const concrete=smooth(deckStart,deckFull,at)*(1-smooth(deckFade,deckEnd,at));
+ if(!concrete)return {concrete:0,joint:0};
+ const dist=axle=>Math.abs((at+axle+7)%deckSpacing-deckSpacing/2);
+ return {concrete,joint:Math.max(1-smooth(.14,1.02,dist(1.32)),.65*(1-smooth(.14,1.02,dist(-1.32))))};
+}
+
 export function finishCityAsphalt(material, tile, zones, laneWidth) {
   material.onBeforeCompile = shader => {
     shader.uniforms.asphaltTile = {value:tile};
@@ -47,8 +57,8 @@ export function finishCityAsphalt(material, tile, zones, laneWidth) {
                      +repair(st,vec2(3.3,6481.),vec2(.92,3.8));
         float resurfaced=smoothstep(1120.,1123.,d)*(1.-smoothstep(1203.,1207.,d));
         diffuseColor.rgb*=1.-.15*service-.095*resurfaced;
-        float deck=smoothstep(4320.,4430.,d)*(1.-smoothstep(5570.,5680.,d));
-        float expansion=abs(mod(d+7.,41.)-20.5);
+        float deck=smoothstep(${deckStart}.,${deckFull}.,d)*(1.-smoothstep(${deckFade}.,${deckEnd}.,d));
+        float expansion=abs(mod(d+7.,${deckSpacing}.)-${deckSpacing/2});
         float deckJoint=1.-smoothstep(.054,.054+max(.03,fwidth(d)),expansion);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.89,.98,1.08)*(1.-.39*deckJoint),deck);
         float outerEdge=${(laneWidth*2).toFixed(2)};

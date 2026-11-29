@@ -58,9 +58,11 @@ it('delivers distinct Taiwan roadside treatments instead of one highway guardrai
  expect(coastBarrierStyle(850,1)).toBe('block');
  expect(coastBarrierClearance(850,1)).toBe(1.05);
  expect(coastBarrierStyle(3990,1)).toBe('none');
- expect(coastBarrierStyle(8550,1)).toBe('none');
+ expect(coastBarrierStyle(8700,1)).toBe('none');
+ expect(coastBarrierStyle(8550,1)).toBe('rail');
+ expect(coastDriveBounds(8550,half(8550)).right).toBeCloseTo(10.12,2);
  expect(coastBarrierStyle(3990,-1)).toBe('rail'); // low visible protection along the open coast
- for(const [start,end,right] of [[840,930,'block'],[3980,4080,'none'],[8540,8660,'none']] as const){
+ for(const [start,end,right] of [[840,930,'block'],[3980,4080,'none'],[8680,8790,'none'],[8500,8620,'rail']] as const){
   const scene=new THREE.Scene();addCoastResort(scene,track.sample,half,start,end);
   const centers:number[]=[];
   for(const mesh of scene.children as THREE.InstancedMesh[]){
@@ -78,7 +80,7 @@ it('delivers distinct Taiwan roadside treatments instead of one highway guardrai
     if(x>0)centers.push(x);
    }
   }
-  if(right==='block'){
+  if(right!=='none'){
    expect(centers.length).toBeGreaterThan(0);
    expect(Math.max(...centers)).toBeLessThan(11.4);
    expect(Math.min(...centers)).toBeGreaterThan(9.2);
@@ -113,28 +115,28 @@ it('selects the nearest available world-Z lamp across overlapping light ranges',
   v.y=coastBeachHeight(p.x,frame.position.y,frame.right.y,p.d)+p.height-COAST_LAMP_HEAD.drop;
   return v;
  });
- const {texture,firstZ,cells}=coastLampAtlas(heads);
+ const {texture,firstZ,cells,axis,alternatives}=coastLampAtlas(heads);
  try{
-  const data=texture.image.data as Float32Array;
-  // A curved road compresses world-Z separation between fixtures.
-  // A one-fixture-per-cell atlas cannot represent both lamps' FULL 38m
-  // footprint in their overlap. Assert what the production shader actually
-  // implements: the nearest lamp by world-Z, without missing either region.
-  const ordered=[...heads].sort((a,b)=>a.z-b.z);
-  const nearest=(z:number)=>ordered.reduce((best,other)=>
-   Math.abs(other.z-z)<Math.abs(best.z-z)?other:best,ordered[0]);
-  const overlaps=ordered.filter((head,i)=>
-   i>0&&head.z-ordered[i-1].z<2*COAST_LAMP_RANGE);
-  for(const head of heads){
-   for(let z=Math.floor(head.z-COAST_LAMP_RANGE);z<=Math.floor(head.z+COAST_LAMP_RANGE);z++){
-    const cell=THREE.MathUtils.clamp(z-firstZ,0,cells-1);
-    const fixture=nearest(firstZ+cell+.5);
-    expect(Math.abs(data[cell*4+2]-fixture.z)).toBeLessThan(.001);
+  const buffer=texture.image.data as Float32Array;
+  // Sample the real driveable surface. Any fixture in range of the car must
+  // not be displaced by a light from a distant bend sharing its world Z.
+  let inside=0;
+  for(let d=350;d<=10150;d+=4){
+   const road=track.sample(d);
+   for(const lane of [-7,0,7]){
+    const point=road.position.clone().addScaledVector(road.right,lane);
+    point.y+=1;
+    const actual=heads.reduce((a,b)=>a.distanceToSquared(point)<b.distanceToSquared(point)?a:b);
+    if(actual.distanceTo(point)>=COAST_LAMP_RANGE-1)continue;
+    inside++;
+    const cell=THREE.MathUtils.clamp(Math.floor(point.x*axis.x+point.z*axis.y)-firstZ,0,cells-1);
+    const first=new THREE.Vector3().fromArray(buffer,cell*4);
+    const other=alternatives?new THREE.Vector3().fromArray(buffer,(cells+cell)*4):first;
+    const fixture=first.distanceToSquared(point)<=other.distanceToSquared(point)?first:other;
+    expect(fixture.distanceTo(actual),`wrong pool at ${d}, lane ${lane}`).toBeLessThan(.01);
    }
   }
-  // R5 scenery acceptance must evaluate the 2D lamp/parallax limitation
-  // whenever the road curls back in world Z; see the map brief.
-  expect(overlaps.length).toBeLessThan(heads.length);
+  expect(inside).toBeGreaterThan(600);
  }finally{texture.dispose();}
 });
 it('lights the actual utility fixtures after a jump in either direction',()=>{

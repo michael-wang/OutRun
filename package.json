@@ -1,7 +1,7 @@
 {
   "name": "first-drive",
   "private": true,
-  "version": "0.10.33",
+  "version": "0.11.7",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -24,7 +24,8 @@
     "assets:test": "node --test scripts/test-asset-manifest.mjs",
     "assets:source:audit": "node scripts/audit-source-custody.mjs",
     "assets:source:check": "node scripts/audit-source-custody.mjs --strict",
-    "assets:source:test": "node --test scripts/test-asset-source-custody.mjs"
+    "assets:source:test": "node --test scripts/test-asset-source-custody.mjs",
+    "version:check": "node scripts/check-game-version.mjs"
   },
   "dependencies": {
     "@pixiv/three-vrm-springbone": "3.5.5",

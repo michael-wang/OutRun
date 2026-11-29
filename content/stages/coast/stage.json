@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "coast",
-  "name": "Azure Coast · Sunset Sprint",
-  "intent": "Sunset on the sea, progressive driving lessons, three passing opportunities and a harbour sprint.",
+  "name": "末光海線 · Last Light Coast",
+  "intent": "From a canal courtyard to uplifted sea beds, then a lit floodplain under blue-hour sky.",
   "seed": 804,
   "entrySpeed": 140,
-  "entry": "Quiet dusk shoreline",
-  "exit": "Sunset finish sprint",
+  "entry": "Raised hamlet overlooking the sea",
+  "exit": "Lit farm causeway",
   "warning": {
     "leadMeters": 250,
     "text": "COASTAL SWEEPER · HOLD YOUR LINE"

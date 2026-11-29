@@ -1,0 +1,26 @@
+/* Same joined arcade rocker in the main document and the City shadow root. */
+@media(pointer:coarse){
+ #touch [data-touch-pedals]{
+  display:flex;flex-direction:column;gap:0;pointer-events:auto;touch-action:none;
+  user-select:none;-webkit-user-select:none;
+ }
+ #touch [data-touch-pedals] button[data-control]{
+  touch-action:none;transform:none;transition:none;
+  border:1px solid #ffe9bfad;background:#12253077;
+  box-shadow:inset 0 0 0 2px #07142680;position:relative;
+ }
+ #touch [data-touch-pedals] button[data-control="gas"]{
+  border-radius:11px 11px 0 0;--pedal-on:#35f6b2;--pedal-edge:#e2fff2;--pedal-ink:#062d28;
+ }
+ #touch [data-touch-pedals] button[data-control="brake"]{
+  border-radius:0 0 11px 11px;border-top:0;--pedal-on:#ff5d4e;--pedal-edge:#ffdfac;--pedal-ink:#37171b;
+ }
+ #touch [data-touch-pedals] button[data-control].pressed{
+  background:var(--pedal-on);border-color:var(--pedal-edge);color:var(--pedal-ink);
+  box-shadow:inset 0 0 0 2px var(--pedal-edge),inset 0 -5px 0 #0004,0 2px 0 #101626;
+ }
+ #touch [data-touch-pedals] button[data-control].pressed .pedal-symbol{
+  fill:var(--pedal-ink);stroke:var(--pedal-edge);
+ }
+ #touch [data-touch-pedals] button[data-control].pressed .pedal-tail{fill:var(--pedal-ink)}
+}

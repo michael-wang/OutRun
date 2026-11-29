@@ -1,5 +1,7 @@
 import {configureKentingCoast} from './beach-macro';
 import {buildCoastGroundShadows,type CoastShadowAnchor} from './coast-dusk-shadows';
+import {CoastGravelStones} from './coast-gravel-stones';
+import {addReturnArch} from './coast-return-arch';
 import {loadCoastNature,addCoastNature,type NatureBatch} from './coast-nature';
 import {addVergeGrass} from './coast-verge-grass';
 import type {CoastShadowGroup} from './coast-shadow-layers';
@@ -34,6 +36,7 @@ type InitRequest={type:'init';generation:number;bank?:BankStrength;blenderArt?:b
 type Request=InitRequest|{type:'faults';generation:number;faults:Faults}|{type:'prepare'|'scenery';generation:number;index:number;start:number;end:number};
 let farmGround:Awaited<ReturnType<typeof loadFarmGround>>|undefined;
 let blenderArt=false,mobileShadows=false;
+let gravelArt:CoastGravelStones|undefined;
 let roadLockArt=false;
 let rocks:RockySection[]=[];let bridge:BridgeSpan|undefined;let junction:RoadInterchange|undefined;
 /** Worker renderer needs scene metadata, not the Trip/Pilot authoring shape. */
@@ -95,6 +98,8 @@ worker.onmessage=async(event:MessageEvent<Request>)=>{
     canyonPrototype:candidate.canyonPrototype,designerCut:candidate.designerCut,coastUltra,essentialShadows});
    if(coastUltra){
     const end=Math.min(request.end,current.length);
+    const arch=addReturnArch(scene,current.sample,request.start,end);
+    if(arch){scenery.draws++;scenery.instances++;}
     const batches=[addCoastNature(scene,current.sample,request.start,end),addCoastResort(scene,current.sample,halfAt,request.start,end),
      addVergeGrass(scene,current.sample,halfAt,shoulders,request.start,end)];
     for(const batch of batches){scenery.instances+=batch.instances;scenery.draws+=batch.draws;}
@@ -155,6 +160,9 @@ worker.onmessage=async(event:MessageEvent<Request>)=>{
   const roadside=matrices.map(x=>new Float32Array(x));
   const prepared=meshes.map(m=>{if(m.normals)return {...m,normals:m.normals};const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.positions,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));g.computeVertexNormals();const normals=new Float32Array(g.getAttribute('normal').array);g.dispose();return {...m,normals};});
   const transfer:Transferable[]=prepared.flatMap(m=>[m.positions.buffer,m.uvs.buffer,m.colors.buffer,m.indices.buffer,m.normals.buffer]);for(const a of roadside)transfer.push(a.buffer);
-  worker.postMessage({type:'prepared',generation,index:request.index,meshes:prepared,roadside,cpuMs:performance.now()-t},transfer);
+  const gravel=coastUltra?prepared.filter(m=>m.kind==='asphalt'&&!m.artContactOnly&&!m.artVisualOnly)
+   .flatMap(m=>(gravelArt??=new CoastGravelStones()).prepareRoad(m)):[];
+  for(const band of gravel)transfer.push(band.matrices.buffer as ArrayBuffer,band.colors.buffer as ArrayBuffer);
+  worker.postMessage({type:'prepared',generation,index:request.index,meshes:prepared,roadside,gravel,cpuMs:performance.now()-t},transfer);
  }catch(error){worker.postMessage({type:'error',generation:request.generation,request:request.type,index:'index' in request?request.index:-1,message:error instanceof Error?error.message:String(error),stack:error instanceof Error?error.stack:undefined});}
 };

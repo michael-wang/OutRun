@@ -4,11 +4,9 @@ import {coastBeachHeight} from './scenery-cross-section';
 
 type Sample=(d:number)=>{position:THREE.Vector3;right:THREE.Vector3};
 
-const oxideRoof=new THREE.Color(0xb64b36);
 const footingMaterial=new THREE.MeshStandardMaterial({color:0x81766a,roughness:.91});
 
-/** An instance of Kenting's exact gallery mesh. Only its material is varied,
- * which keeps the cached Kenting mesh/material and approved beach tower intact. */
+/** Reuse the beach gallery, masonry, lantern and roof at the surveyed harbour footing. */
 export function addWorkingHarbourLighthouse(root:THREE.Group,sample:Sample,station:number,lateral:number){
  const road=sample(station);
  const ground=(d:number,x:number)=>{
@@ -18,19 +16,6 @@ export function addWorkingHarbourLighthouse(root:THREE.Group,sample:Sample,stati
  const baseY=ground(station,lateral);
  const base=road.position.clone().addScaledVector(road.right,lateral).setY(baseY);
  const model=kentingHero('gallery-lighthouse');
- const material=(model.material as THREE.MeshStandardMaterial).clone();
- material.name='Harbour gallery lighthouse with oxide-red roof';
- material.onBeforeCompile=shader=>{
-  shader.uniforms.harbourRoofColour={value:oxideRoof};
-  shader.vertexShader=shader.vertexShader
-   .replace('#include <common>','#include <common>\nuniform vec3 harbourRoofColour;')
-   .replace('#include <color_vertex>',`#include <color_vertex>
-#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
- if(position.y>29.89) vColor.rgb=harbourRoofColour;
-#endif`);
- };
- material.customProgramCacheKey=()=> 'harbour-gallery-oxide-roof-v1';
- model.material=material;
  model.name='working-harbour-gallery-lighthouse';
  model.position.copy(base);
  model.rotation.y=-Math.atan2(-road.right.z,-road.right.x);

@@ -1,4 +1,11 @@
-# Coastal Highway — directional heroine overtake reaction (proposal R0)
+# Passenger gestures on overtaking
+
+## Current rule (2026-11-28)
+
+In both Coastal Highway and City, the passenger does not react to passing ordinary civilians. Once the player genuinely clears a Rival, she randomly waves or applauds, with one gesture per pass event. Driving, hair/seat animation, traffic audio, and the finish presentation are separate.
+
+## Historical proposal (replaced by current rule above)
+
 
 Date: 2026-11-14
 Status: **owner-requested, technically feasible, NOT implemented.** Required art authoring affordances added to [rear-view hair pipeline](COAST_HEROINE_REAR_VIEW_PRODUCTION.md). Implement only **after** the blonde heroine's Blender hair prototype and optimized GLB/seat placement pass the respective visual and Pixel 8 gates.

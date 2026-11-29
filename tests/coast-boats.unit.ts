@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
 import {readFileSync} from 'node:fs';
-import {COAST_BOATS,coastBoatPosition} from '../src/coast-boats';
+import {COAST_BOATS,coastBoatPosition,coastBoatWake} from '../src/coast-boats';
 import {coastWorkerRoad} from '../src/content/coast-worker-road';
 import {configureKentingCoast} from '../src/beach-macro';
 import {coastBeachX} from '../src/coast-layout';
@@ -63,4 +63,12 @@ it('reuses two local source models within the expanded fleet geometry budget',()
  }
  expect(triangles*2).toBeLessThan(15000);
  expect(triangles*7).toBeLessThan(51000);
+});
+
+it('tidies wakes by actual boat movement, with no trail while barely moving',()=>{
+ expect(coastBoatWake(0,'yacht')).toBe(0);
+ expect(coastBoatWake(.1,'fishing')).toBe(0);
+ expect(coastBoatWake(.8,'yacht')).toBeGreaterThan(coastBoatWake(.4,'yacht'));
+ expect(coastBoatWake(1.6,'yacht')).toBe(1);
+ expect(coastBoatWake(1.6,'sail')).toBeLessThan(coastBoatWake(1.6,'fishing'));
 });

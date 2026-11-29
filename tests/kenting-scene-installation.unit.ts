@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {configureKentingCoast} from '../src/beach-macro';
 import {addBeach2Macro} from '../src/beach2-macro';
 import {addCoastGullFlights} from '../src/coast-gull-flights';
-import {addCoastSwimmers} from '../src/coast-swimmers';
+import {addCoastSwimmers,CRAWL_PARTS_PER_SWIMMER} from '../src/coast-swimmers';
 import {BEACH2_COVE_PARTIES} from '../src/beach2-composition-layout';
 import {COAST_DIRECTION,COAST_INSTALLED_HEROES} from '../src/content/coast-direction';
 import {coastWorkerRoad} from '../src/content/coast-worker-road';
@@ -31,7 +31,7 @@ it('installs one tower, its birds, its dry and immersed activity, and both offsh
     expect(actor.bounds.max.y).toBeGreaterThan(actor.water+.1);
   }
 
-  const flights=addCoastGullFlights(world,sample,{station:tower.station,position:tower.world});
+  const flights=addCoastGullFlights(world,sample,{lighthouse:{station:tower.station,position:tower.world}});
   flights.update(1,tower.station);
   expect(flights.inspect().find(f=>f.id==='lantern-cape')).toMatchObject({
     station:tower.station,count:5,active:true,center:[tower.world.x,tower.world.y+17,tower.world.z]
@@ -41,13 +41,13 @@ it('installs one tower, its birds, its dry and immersed activity, and both offsh
   const lanes=world.getObjectByName('cove-crawl-lanes') as THREE.InstancedMesh;
   const market=world.children.filter(o=>o.name==='coast-swim-area') as THREE.InstancedMesh[];
   expect(market).toHaveLength(1);
-  expect(market[0].count).toBe(45); // eight swimmers and five retained town markers
-  expect(lanes.count).toBe(10); // two swimmers, no extra marker row at the former cape
+  expect(market[0].count).toBe(8*CRAWL_PARTS_PER_SWIMMER+5); // eight swimmers and five retained town markers
+  expect(lanes.count).toBe(2*CRAWL_PARTS_PER_SWIMMER); // two swimmers, no extra marker row at the former cape
   const strokes=BEACH2_COVE_PARTIES.flatMap(p=>[...p]).filter(row=>row[2]==='stroke');
   for(const [index,[s,offshore]] of strokes.entries()){
     const station=kentingStation(s), frame=sample(station);
     const pos=frame.position.clone().addScaledVector(frame.right,coastBeachX(-26,station)-offshore);
-    const matrix=new THREE.Matrix4();lanes.getMatrixAt(index*5,matrix);
+    const matrix=new THREE.Matrix4();lanes.getMatrixAt(index*CRAWL_PARTS_PER_SWIMMER,matrix);
     const actual=new THREE.Vector3().setFromMatrixPosition(matrix);
     expect(actual.x).toBeCloseTo(pos.x,3);expect(actual.z).toBeCloseTo(pos.z,3);
   }
@@ -59,8 +59,8 @@ it('installs one tower, its birds, its dry and immersed activity, and both offsh
 it('isolates only the unfinished harbour and woods placements in the trial layout',()=>{
   const trial=KENTING_INSTALLATION.relocated;
   for(const id of ['working-harbour','coastal-woods']){
-    expect(COAST_DIRECTION.heroSlots.some(slot=>slot.id===id)).toBe(true);
-    expect(COAST_INSTALLED_HEROES.some(slot=>slot.id===id)).toBe(!trial);
+    expect(COAST_DIRECTION.heroSlots.some(slot=>slot.id===id)).toBe(false);
+    expect(COAST_INSTALLED_HEROES.some(slot=>slot.id===id)).toBe(false);
   }
   expect(COAST_INSTALLED_HEROES.find(slot=>slot.id==='beach-market')?.distance).toBe(kentingStation(1130));
   for(const station of [4490,4570,4775])expect(landingDeferred(station)).toBe(trial);

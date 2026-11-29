@@ -13,7 +13,7 @@ it('owns exactly the existing harbour and woods source resources without guessin
   expect(segment.entryPort).toBeNull();
   expect(segment.exitPort).toBeNull();
   expect(segment.productionStatus).toBe('SOURCE_ONLY');
-  expect(layout.heroAnchors.find(s=>s.id===segment.heroId)?.roadDistance).toBe(segment.referenceAnchorM);
+  expect(layout.heroAnchors.some(s=>s.id===segment.heroId)).toBe(false);
  }
  const harbour=inventory.segments['working-harbour'];
  expect(harbour.landings.map(s=>harbour.referenceAnchorM+s.localM)).toEqual([4490,4570,4775]);

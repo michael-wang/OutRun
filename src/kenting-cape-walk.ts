@@ -3,14 +3,14 @@ import * as THREE from 'three';
 type Ground=(station:number,lateral:number,lift:number)=>THREE.Vector3;
 // Local trail control points, measured from the package anchor. Start on dry
 // sand and approach the existing gallery apron from the beach side.
-const waypoints=[[1018,-21],[1032,-24],[1052,-23],[1068,-26.5],[1082,-25.2],[1103,-26.7],[1120,-30.7],[1139,-30.1],[1155,-34.7],[1170,-34]];
+const waypoints=[[1018,-33],[1032,-29],[1052,-23],[1068,-26.5],[1082,-25.2],[1103,-26.7],[1120,-30.7],[1139,-30.1],[1155,-34.7],[1170,-34]];
 const center=new THREE.CatmullRomCurve3(waypoints.map(([s,x])=>new THREE.Vector3(s,0,x)));
 export function capeWalk(ground:Ground){
  const p:number[]=[],color:number[]=[],indices:number[]=[];
  const grit=new THREE.Color(0xaf997b),sand=new THREE.Color(0xb3a282),stone=new THREE.Color(0x978a76);
  const v=(point:THREE.Vector3,c:THREE.Color,tone:number)=>{p.push(point.x,point.y,point.z);color.push(c.r*tone,c.g*tone,c.b*tone);return p.length/3-1;};
  const quad=(a:number,b:number,c:number,d:number)=>indices.push(a,b,c,a,c,d);
- const sections=170, nodes=Array.from({length:sections+1},(_,i)=>{
+ const sections=206, nodes=Array.from({length:sections+1},(_,i)=>{
   const t=i/sections,pt=center.getPointAt(t),tangent=center.getTangentAt(t);
   const landing=[.025,.35,.62,.80,.98].reduce((n,c)=>Math.max(n,Math.exp(-(((t-c)/.023)**2))),0);
   const half=.77+.16*Math.sin(9*t)+.12*Math.sin(23*t+.4)+.41*landing;

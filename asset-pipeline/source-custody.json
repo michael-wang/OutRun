@@ -27,8 +27,8 @@
         "Owner-accepted gameplay look is unchanged; GitHub-first custody does not certify licensing of unrelated private third-party artwork."
       ],
       "upstreamInputs": [
-        "public/assets/characters/coast-blonde-r6b.glb",
-        "public/assets/characters/coast-blonde-r6b-upper.glb"
+        "art/source/characters/inputs/coast-blonde-r6b.glb",
+        "art/source/characters/inputs/coast-blonde-r6b-upper.glb"
       ],
       "publicationApproval": "Michael approved storing this specific small R6d editable hair master in the existing public OutRun GitHub repo on 2026-11-21; not blanket approval for third-party/private models."
     }

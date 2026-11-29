@@ -5,7 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {springBlonde} from '../src/blonde-spring';
 
 async function load(suffix:string){
- const bytes=readFileSync(new URL(`../public/assets/characters/coast-blonde-${suffix}.glb`,import.meta.url));
+ const bytes=readFileSync(new URL(`../art/source/characters/inputs/coast-blonde-${suffix}.glb`,import.meta.url));
  const scene=(await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer,'')).scene;
  return {scene,mesh:scene.getObjectByName('blender-blonde-spring') as THREE.SkinnedMesh,bytes};
 }

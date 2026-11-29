@@ -14,7 +14,7 @@ export const blocks=[
  [0,1060,'row row commerce'],[1060,2200,'row commerce'],[2200,3230,'bazaar bazaar row'],
  [3230,4290,'commerce row tower'],[5680,6510,'commerce bazaar'],[6510,7160,'tower commerce row']
 ];
-const reserves=[[297,381,-1],[1050,2190,0],[2703,2820,1],[3610,3950,1],[4280,5720,0],[5640,6510,0],[6805,6898,-1],[6990,7100,-1]];
+const reserves=[[297,381,-1],[1050,2190,0],[2703,2820,1],[3610,3950,1],[4280,5720,0],[5640,6510,0],[6805,6898,-1],[6990,7100,-1],[7070,7260,0]];
 function random(seed){let v=seed>>>0;return ()=>{v=(Math.imul(v,1664525)+1013904223)>>>0;return v/4294967296;};}
 export function createParcel(family,rng,material){
  const f=families[family],range=k=>f[k][0]+rng()*(f[k][1]-f[k][0]),integer=k=>Math.min(f[k][1],Math.floor(f[k][0]+rng()*(f[k][1]-f[k][0]+1)));

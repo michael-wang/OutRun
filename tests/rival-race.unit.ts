@@ -42,7 +42,7 @@ describe('Rival tire smoke should communicate actual traction events',()=>{
    expect(crowded.peak).toBe(0);
    // A clear line must still confer a measurable advantage at natural travel speed.
    expect(clear.apexSpeed-crowded.apexSpeed).toBeGreaterThan(2);
-   expect(crowded.time-clear.time).toBeGreaterThan(.1);
+   expect((crowded.time-clear.time)/clear.time).toBeGreaterThan(.015);
   }
  });
  it('slides on both loaded drift corners and regains straight-line grip on exit',()=>{

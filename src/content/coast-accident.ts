@@ -27,7 +27,8 @@ export function coastAccidentLayout(
  const offsets=tutorial?[-18,23]:[-16,14,39];
  const types=tutorial?[0,0]:[0,2,0];
  return indices.map((lane,i)=>{
-  const distance=site.distance+offsets[i]+(trafficRandom(seed^0xa42,i)-.5)*5;
+  const requested=site.distance+offsets[i]+(trafficRandom(seed^0xa42,i)-.5)*5;
+  const distance=Math.max(site.start+140,Math.min(site.end-(tutorial?120:110),requested));
   const stopYaw=(i%2===0?1:-1)*(.09+.07*trafficRandom(seed^0xa43,i));
   return {
    incidentId:'A4' as const,id:910000+i,type:types[i],distance,

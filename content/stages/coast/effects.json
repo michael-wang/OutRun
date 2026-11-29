@@ -5,7 +5,7 @@
     "windSpeed": 6,
     "waveScale": 0.55,
     "swellScale": 0.3,
-    "fftMobile": 128,
+    "fftMobile": 64,
     "fftDesktop": 256,
     "reefBreakers": {
       "start": 6280,

@@ -1,265 +1,479 @@
 {
   "schemaVersion": 1,
   "id": "coast",
-  "length": 14200,
+  "length": 9800,
   "lanes": 5,
-  "baseHeight": -1.15,
+  "baseHeight": 3.1,
   "turns": [
     {
       "shape": "sweep",
-      "start": 780,
-      "end": 1480,
-      "steer": 0.2,
-      "label": "R5 A1 · Flat coastal sweeper"
+      "start": 455,
+      "end": 715,
+      "steer": 0.47,
+      "label": "Breakwater overlook"
     },
     {
       "shape": "sweep",
-      "start": 1820,
-      "end": 2245,
-      "steer": -0.36,
-      "rampFraction": 0.08,
-      "label": "R5 A3 · Continuous banked S left"
+      "start": 800,
+      "end": 1000,
+      "steer": -0.5,
+      "label": "Drainage cut",
+      "rampFraction": 0.1
     },
     {
       "shape": "sweep",
-      "start": 2245,
-      "end": 2645,
-      "steer": 0.38,
-      "rampFraction": 0.08,
-      "label": "R5 A3 · Immediate banked S right"
+      "start": 1000,
+      "end": 1250,
+      "steer": 0.42,
+      "label": "Courtyard exit",
+      "rampFraction": 0.1
     },
     {
       "shape": "sweep",
-      "start": 2735,
-      "end": 3125,
-      "steer": -0.3,
-      "label": "R5 A4 · Curving crash-site avoidance"
+      "start": 1315,
+      "end": 1650,
+      "steer": -0.37,
+      "label": "Shale foreland"
     },
     {
       "shape": "sweep",
-      "start": 3305,
-      "end": 3650,
+      "start": 1840,
+      "end": 2100,
       "steer": 0.78,
-      "label": "R5 A5 · First forgiving drift"
+      "label": "Quarry shoulder"
     },
     {
       "shape": "sweep",
-      "start": 4000,
-      "end": 4350,
-      "steer": -0.93,
-      "label": "R5 A6 · Second technical drift"
+      "start": 2500,
+      "end": 2760,
+      "steer": -0.95,
+      "label": "Fault gap"
     },
     {
       "shape": "sweep",
-      "start": 4380,
-      "end": 5250,
-      "steer": 0.29,
-      "label": "漁村海岸長彎"
+      "start": 2850,
+      "end": 3010,
+      "steer": 1.65,
+      "label": "Descending chalk scarp",
+      "rampFraction": 0.17,
+      "warnOnApproach": true
     },
     {
       "shape": "sweep",
-      "start": 5300,
-      "end": 6120,
-      "steer": -0.18,
-      "label": "田園追逐長右彎"
+      "start": 3010,
+      "end": 3180,
+      "steer": -1.9,
+      "label": "Chalk river cutback",
+      "rampFraction": 0.18,
+      "warnOnApproach": true
     },
     {
       "shape": "sweep",
-      "start": 6170,
-      "end": 7010,
-      "steer": 0.16,
-      "label": "沙灣展開"
+      "start": 3180,
+      "end": 3355,
+      "steer": 1.77,
+      "label": "River wall swing",
+      "rampFraction": 0.16,
+      "warnOnApproach": true
     },
     {
       "shape": "sweep",
-      "start": 7070,
-      "end": 7530,
-      "steer": -0.27,
-      "label": "出岬望帆"
+      "start": 3355,
+      "end": 3550,
+      "steer": -1.23,
+      "label": "River valley return",
+      "rampFraction": 0.17
     },
     {
       "shape": "sweep",
-      "start": 7590,
-      "end": 8400,
-      "steer": -0.075,
-      "label": "帆船灣沿岸"
-    },
-    {
-      "start": 8410,
-      "end": 8810,
-      "steer": 0.88,
-      "shape": "sweep",
-      "label": "岬口重煞"
-    },
-    {
-      "start": 8820,
-      "end": 9220,
-      "steer": -0.89,
-      "shape": "sweep",
-      "label": "岬口反打"
+      "start": 3640,
+      "end": 3860,
+      "steer": 0.175,
+      "label": "Windward saddle",
+      "rampFraction": 0.2
     },
     {
       "shape": "sweep",
-      "start": 9230,
-      "end": 9540,
-      "steer": 0.38,
-      "label": "花田入口右彎"
+      "start": 3960,
+      "end": 4140,
+      "steer": 1.05,
+      "label": "Saddle set-up",
+      "rampFraction": 0.18
     },
     {
       "shape": "sweep",
-      "start": 9550,
-      "end": 9950,
+      "start": 4160,
+      "end": 4352,
+      "steer": -2.15,
+      "label": "Saddle counterbend",
+      "rampFraction": 0.17,
+      "warnOnApproach": true
+    },
+    {
+      "shape": "sweep",
+      "start": 4500,
+      "end": 4860,
+      "steer": 0.74,
+      "label": "Open the swimming cove",
+      "rampFraction": 0.16
+    },
+    {
+      "shape": "sweep",
+      "start": 4960,
+      "end": 5160,
+      "steer": -0.56,
+      "label": "Long beach bow",
+      "rampFraction": 0.22
+    },
+    {
+      "shape": "sweep",
+      "start": 5515,
+      "end": 6075,
+      "steer": 0.27,
+      "label": "Lighthouse bank",
+      "rampFraction": 0.2
+    },
+    {
+      "shape": "sweep",
+      "start": 6120,
+      "end": 6295,
+      "steer": -1.98,
+      "label": "Tidepool notch",
+      "rampFraction": 0.17,
+      "warnOnApproach": true
+    },
+    {
+      "shape": "sweep",
+      "start": 6295,
+      "end": 6480,
+      "steer": 2.08,
+      "label": "Saw cut",
+      "rampFraction": 0.17,
+      "warnOnApproach": true
+    },
+    {
+      "shape": "sweep",
+      "start": 6480,
+      "end": 6600,
+      "steer": 0.27,
+      "label": "Ramp over the shelf",
+      "rampFraction": 0.2
+    },
+    {
+      "shape": "sweep",
+      "start": 6840,
+      "end": 7130,
+      "steer": -0.15,
+      "label": "Harbour vista",
+      "rampFraction": 0.2
+    },
+    {
+      "shape": "sweep",
+      "start": 7200,
+      "end": 7650,
+      "steer": -0.06,
+      "label": "Harbour promenade",
+      "rampFraction": 0.2
+    },
+    {
+      "shape": "sweep",
+      "start": 7735,
+      "end": 7992,
+      "steer": -0.75,
+      "label": "Jetty departure",
+      "rampFraction": 0.18
+    },
+    {
+      "shape": "sweep",
+      "start": 8024,
+      "end": 8190,
+      "steer": 1.9,
+      "label": "Blue ridge entry",
+      "rampFraction": 0.18,
+      "warnOnApproach": true
+    },
+    {
+      "shape": "sweep",
+      "start": 8190,
+      "end": 8362,
+      "steer": -1.92,
+      "label": "Ridge downhill change",
+      "rampFraction": 0.18,
+      "warnOnApproach": true
+    },
+    {
+      "shape": "sweep",
+      "start": 8380,
+      "end": 8548,
+      "steer": 2.05,
+      "label": "Slate shelf change",
+      "rampFraction": 0.17,
+      "warnOnApproach": true
+    },
+    {
+      "shape": "sweep",
+      "start": 8548,
+      "end": 8720,
+      "steer": -2.15,
+      "label": "Slate gorge",
+      "rampFraction": 0.17,
+      "warnOnApproach": true
+    },
+    {
+      "shape": "sweep",
+      "start": 8760,
+      "end": 9030,
+      "steer": 0.49,
+      "label": "Release to floodplain",
+      "rampFraction": 0.2
+    },
+    {
+      "shape": "sweep",
+      "start": 9145,
+      "end": 9320,
+      "steer": -1.35,
+      "label": "Orchard farm-road sweep",
+      "rampFraction": 0.19,
+      "warnOnApproach": true
+    },
+    {
+      "shape": "sweep",
+      "start": 9320,
+      "end": 9510,
+      "steer": 1.205,
+      "label": "Last levee return",
+      "rampFraction": 0.18,
+      "warnOnApproach": true
+    },
+    {
+      "shape": "sweep",
+      "start": 9660,
+      "end": 9795,
       "steer": -0.43,
-      "label": "沿田埂反左"
+      "label": "Finish approach outward sweep",
+      "rampFraction": 0.16
     },
     {
       "shape": "sweep",
-      "start": 9960,
-      "end": 10320,
-      "steer": 0.31,
-      "label": "稻田出口右彎"
-    },
-    {
-      "shape": "sweep",
-      "start": 10330,
-      "end": 10690,
-      "steer": -0.31,
-      "label": "田尾收線"
-    },
-    {
-      "start": 10700,
-      "end": 11030,
-      "steer": -0.93,
-      "shape": "sweep",
-      "label": "山腰重左"
-    },
-    {
-      "start": 11030,
-      "end": 11410,
-      "steer": 0.86,
-      "shape": "sweep",
-      "label": "上坡反右"
-    },
-    {
-      "start": 11420,
-      "end": 11750,
-      "steer": 0.19,
-      "shape": "sweep",
-      "label": "山脊展望"
-    },
-    {
-      "shape": "sweep",
-      "start": 11760,
-      "end": 12110,
-      "steer": -0.35,
-      "label": "沿海堤切向浪線"
-    },
-    {
-      "shape": "sweep",
-      "start": 12120,
-      "end": 12520,
-      "steer": 0.36,
-      "label": "繞過潮間岩角"
-    },
-    {
-      "shape": "sweep",
-      "start": 12530,
-      "end": 12900,
-      "steer": -0.25,
-      "label": "沙灣出口"
-    },
-    {
-      "start": 12910,
-      "end": 13170,
-      "steer": 0.4,
-      "shape": "sweep",
-      "label": "港口寬入口"
-    },
-    {
-      "start": 13170,
-      "end": 13510,
-      "steer": 0.96,
-      "shape": "sweep",
-      "label": "夜市收緊彎"
-    },
-    {
-      "start": 13520,
-      "end": 13900,
-      "steer": -1.02,
-      "shape": "sweep",
-      "label": "港口最後反打"
+      "start": 9795,
+      "end": 9930,
+      "steer": 0.43,
+      "label": "Finish approach return",
+      "rampFraction": 0.16
     }
   ],
   "elevations": [
     {
       "shape": "gentle-rise",
-      "start": 350,
-      "end": 10350,
-      "base": -1.15,
-      "rise": 1,
-      "label": "Coastal climb"
+      "start": 460,
+      "end": 787,
+      "base": 3.1,
+      "rise": -1.4,
+      "label": "Overlook descent"
     },
     {
       "shape": "gentle-rise",
-      "start": 10690,
-      "end": 10930,
-      "base": -0.15,
-      "rise": 3.2,
-      "label": "礁岬短升"
+      "start": 800,
+      "end": 1190,
+      "base": 1.7,
+      "rise": 0.6,
+      "label": "Canal floor"
     },
     {
       "shape": "gentle-rise",
-      "start": 10930,
-      "end": 11230,
-      "base": 3.05,
-      "rise": -3.2,
-      "label": "回到潮線"
+      "start": 1290,
+      "end": 1690,
+      "base": 2.3,
+      "rise": 1.3,
+      "label": "High foreland"
     },
     {
       "shape": "gentle-rise",
-      "start": 11480,
-      "end": 11720,
-      "base": -0.15,
-      "rise": -0.65,
-      "label": "下到沙灣"
+      "start": 1800,
+      "end": 2210,
+      "base": 3.6,
+      "rise": 17.4,
+      "label": "Strike ridge"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 2420,
+      "end": 2760,
+      "base": 21,
+      "rise": -13,
+      "label": "Notch"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 2810,
+      "end": 3220,
+      "base": 8,
+      "rise": -6,
+      "label": "Plain"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 3510,
+      "end": 3890,
+      "base": 2,
+      "rise": 7,
+      "label": "Saddle approach"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 3920,
+      "end": 4290,
+      "base": 9,
+      "rise": 2,
+      "label": "Saddle crown"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 4320,
+      "end": 4905,
+      "base": 11,
+      "rise": -9.6,
+      "label": "Beach reveal"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 4910,
+      "end": 5330,
+      "base": 1.4,
+      "rise": -1.7,
+      "label": "Swimming cove"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 5480,
+      "end": 6035,
+      "base": -0.3,
+      "rise": 1.9,
+      "label": "Lighthouse rise"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 6188,
+      "end": 6620,
+      "base": 1.6,
+      "rise": 16.2,
+      "label": "Cliff"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 6630,
+      "end": 7030,
+      "base": 17.8,
+      "rise": 8.3,
+      "label": "Tidal terraces"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 7040,
+      "end": 7480,
+      "base": 26.1,
+      "rise": -0.1,
+      "label": "Overlook harbour"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 7550,
+      "end": 8290,
+      "base": 26,
+      "rise": -24.2,
+      "label": "Exit quay"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 8300,
+      "end": 8520,
+      "base": 1.8,
+      "rise": 12.2,
+      "label": "Cut pass"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 8530,
+      "end": 8750,
+      "base": 14,
+      "rise": 4,
+      "label": "Fold crest"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 8790,
+      "end": 9160,
+      "base": 18,
+      "rise": -15.9,
+      "label": "Floodplain"
+    },
+    {
+      "shape": "gentle-rise",
+      "start": 9280,
+      "end": 9690,
+      "base": 2.1,
+      "rise": -1.45,
+      "label": "Last polder"
     }
   ],
   "startDistance": 350,
   "banks": [
     {
       "kind": "showcase",
-      "start": 360,
-      "end": 1690,
-      "ramp": 100,
-      "degrees": 0
+      "start": 470,
+      "end": 710,
+      "ramp": 48,
+      "degrees": 3
     },
     {
       "kind": "showcase",
-      "start": 1720,
-      "end": 2245,
-      "ramp": 150,
-      "degrees": -13.5
+      "start": 810,
+      "end": 995,
+      "ramp": 45,
+      "degrees": -5
     },
     {
       "kind": "showcase",
-      "start": 2245,
-      "end": 2725,
-      "ramp": 140,
-      "degrees": 2
+      "start": 1012,
+      "end": 1240,
+      "ramp": 45,
+      "degrees": 6
     },
     {
       "kind": "showcase",
-      "start": 8320,
-      "end": 8820,
-      "ramp": 165,
+      "start": 1870,
+      "end": 2085,
+      "ramp": 48,
       "degrees": 7
     },
     {
       "kind": "showcase",
-      "start": 12035,
-      "end": 12565,
-      "ramp": 160,
-      "degrees": 3
+      "start": 2510,
+      "end": 2750,
+      "ramp": 46,
+      "degrees": -9
+    },
+    {
+      "kind": "showcase",
+      "start": 4535,
+      "end": 4880,
+      "ramp": 65,
+      "degrees": 7
+    },
+    {
+      "kind": "showcase",
+      "start": 6440,
+      "end": 6720,
+      "ramp": 55,
+      "degrees": 8
+    },
+    {
+      "kind": "showcase",
+      "start": 8465,
+      "end": 8740,
+      "ramp": 52,
+      "degrees": -10
     }
-  ]
+  ],
+  "initialHeadingDegrees": 49
 }

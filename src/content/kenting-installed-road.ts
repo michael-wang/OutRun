@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type {createTrack} from '../track';
 import {KENTING_INSTALLATION} from '../kenting-installation';
-import {roadJoin} from './beach2-track';
+import {roadJoin} from './road-join';
 
 type Track = ReturnType<typeof createTrack>;
 type Sample = Track['sample'];

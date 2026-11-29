@@ -26,7 +26,7 @@ export function addStreetStudy(p, tools) {
   for(let i=0;i<3;i++)box(z-.14,side*(street-.31),y+h+.84+i*.48,.42,.12,.07,'trim',0xe2d2b1);
  }
 }
-export function addPlaces({box,grade,physicalPos,link,label,edge,walker,windingPath}){
+export function addPlaces({box,grade,physicalPos,link,label,edge,windingPath}){
  windingPath('market-apron',3704,3850,d=>edge(d,1)+12,10,.24,0xacada1);
  // The City kit supplies the shelters; these service wings flank the square.
  // The sightline to the clock face stays open from the square entrance.
@@ -37,5 +37,4 @@ export function addPlaces({box,grade,physicalPos,link,label,edge,walker,windingP
   for(let j=0;j<4;j++)box(at-9+j*6,x+6.12,y+.35,.26,3.8,4.45,'metal');
  }
  label(7001,-edge(7001,-1)-13,grade(7001)+4.25,7,.94,'車站接送  /  TAXI','#4d6667');
- for(const [z,x] of [[7010,-22],[7012,-23],[7061,-24]])walker(z,x,1.77);
 }

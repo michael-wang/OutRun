@@ -10,7 +10,7 @@ import {COAST_DIRECTION,validateCoastDirection,type CoastDirection} from './coas
  * not a base class, Stage generator or new authoring requirement. */
 export const COAST_RUNTIME_IDENTITY={
  id:'ROAD-TRIP-10M',revision:30,stageCode:'COAST-RESORT-R8',tripCode:'COAST-RESORT-R8',
- generatorVersion:'v0.9-r10',contentFingerprint:'sunset-sprint-14km-804',
+ generatorVersion:'v0.9-r10',contentFingerprint:'last-light-9800-v1',
 } as const;
 
 /** Authored content only. No Pilot, Brick, Trip or procedural route generator. */

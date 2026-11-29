@@ -50,3 +50,11 @@
 
 紀錄欄位：`version`、`channel`（`closed` 或 `open`）、`sourceDigest`、`ownerApproval`、`rights`、`rollback`（後三者為 HTTPS 證據連結）。封測另填 `accessControl`（HTTPS）。`runs` 下為 `pixel8`、`xperia10vi`，各含 `coast`、`city`，每筆填 `load`、`start`、`fps`、`pwa`（皆為 `pass`）及 HTTPS `evidence`。本機先跑 `node scripts/check-beta-evidence.mjs closed` 或 `open`。封測可在候選分支手動跑證據工作（不部署）；公開 Pages 在具備該工作流程的候選進入 main 後才執行公開放行檢查。
 GitHub 手動工作須先存在於預設分支才可觸發；在此之前，封測以本機指令輸出及人工覆核為準。
+
+## Git consistency gate (closed and open beta)
+
+- [ ] Inventory local and remote heads and all linked worktrees, including staged, unstaged, untracked and private/ignored files. Record the accepted baseline SHA and local/remote tips. Fetch current heads and tags; distinguish branch count from worktree count.
+- [ ] Compare the candidate's source with accepted changes and verify squash/cherry-pick by patch equivalence, path comparison and behavior, not solely by commit ancestry. Check both stages and shared gameplay regressions; unrelated experiments, old tracks, private assets and proof files must not appear in the result.
+- [ ] Verify `git rev-parse dev`, `git rev-parse origin/dev`, live GitHub `dev`, and the exact candidate source commit all agree. From that clean commit, confirm the version files and running build agree, and run the version check against the last delivered build. Give the owner branch, full SHA, version and the actual PC/LAN entry links. Require a fresh verification if the tree changes.
+- [ ] After confirmed integration, remove the corresponding temporary branches and clean worktrees using normal safe Git commands. Verify remote tips before any deletion. Preserve unique work and any dirty, unclear, or in-use worktree; record exceptions. Do not force-push or move release tags.
+- [ ] Keep `main` and external deployments untouched until the owner separately approves publication of this exact candidate.

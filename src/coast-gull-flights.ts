@@ -4,19 +4,24 @@ import layout from '../content/stages/coast/scenic-layout.json';
 import {gullAsset} from './assets/coast-gull';
 import type {createTrack} from './track';
 type Sample=ReturnType<typeof createTrack>['sample'];
+type TowerAnchor={station:number;position:THREE.Vector3};
+type GullLandmark='lighthouse'|'harbour-lighthouse';
 const tau=2*Math.PI;
 function seeded(seed:number){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 
 /** One draw for the visible site. Wings deform in local space before banking.
  * Distant sites keep no per-frame vertex or matrix work. */
-export function addCoastGullFlights(parent:THREE.Object3D,sample:Sample,tower:{station:number;position:THREE.Vector3}){
+export function addCoastGullFlights(parent:THREE.Object3D,sample:Sample,towers:Partial<Record<GullLandmark,TowerAnchor>>){
  const material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
  const vertex=new THREE.Vector3(),rotation=new THREE.Euler(0,0,0,'YXZ');
- const zones=sites.map(site=>{
-  const anchor=site.anchor==='lighthouse'?tower.station:layout.heroAnchors.find(a=>a.id===site.anchor)!.roadDistance;
+ const zones=sites.flatMap(site=>{
+  const towerSite=site.anchor==='lighthouse'||site.anchor==='harbour-lighthouse';
+  const tower=towerSite?towers[site.anchor as GullLandmark]:undefined;
+  const anchor=tower?.station??(towerSite?undefined:layout.heroAnchors.find(a=>a.id===site.anchor)?.roadDistance);
+  if(anchor===undefined)return [];
   const station=anchor+site.offset,frame=sample(station);
-  const center=site.anchor==='lighthouse'?tower.position.clone():frame.position.clone().addScaledVector(frame.right,site.lateral);
-  if(site.anchor!=='lighthouse')center.y=-5;
+  const center=(tower?.position??frame.position).clone().addScaledVector(frame.right,site.lateral);
+  if(!tower)center.y=-5;
   center.y+=site.altitude;
   const random=seeded(site.seed),birds=Array.from({length:site.count},(_,i)=>({
    phase:(i+.82*random())*tau/site.count,orient:random()*tau,
@@ -30,7 +35,7 @@ export function addCoastGullFlights(parent:THREE.Object3D,sample:Sample,tower:{s
   geometry.setAttribute('position',attribute);geometry.setAttribute('color',new THREE.BufferAttribute(rgb,3));
   geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),site.radius*2.2+9);
   const mesh=new THREE.Mesh(geometry,material);mesh.position.copy(center);mesh.name=site.id+' gulls';mesh.visible=false;parent.add(mesh);
-  return {site,station,mesh,birds,attribute};
+  return [{site,station,mesh,birds,attribute}];
  });
  const update=(time:number,distance:number)=>{
   for(const {site,station,mesh,birds,attribute} of zones){

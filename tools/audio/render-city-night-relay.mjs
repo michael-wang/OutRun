@@ -1,7 +1,7 @@
 // Original stereo score "Neon Relay". Run from the repository root with Node and FFmpeg.
 import {spawnSync} from 'node:child_process';
 import {mkdirSync} from 'node:fs';
-const rate=32000, beat=60/148, bars=32, duration=beat*4*bars;
+const rate=32000, beat=60/148, bars=48, duration=beat*4*bars;
 const frames=Math.round(duration*rate), left=new Float32Array(frames),right=new Float32Array(frames);
 const tau=2*Math.PI,hz=n=>440*2**((n-69)/12);
 let seed=5392;
@@ -37,9 +37,11 @@ const phrases=[
  [[.5,65,.6],[1.5,69,.45],[2.25,74,1.05],[3.75,72,.23]],
  [[0,73,.8],[1.25,69,.6],[2.25,64,.5],[3.25,67,.38],[3.75,69,.24]]];
 for(let b=0;b<bars;b++){
- const at=b*4, bridge=b>=16&&b<24,final=b>=24,index=bridge?4+b%4:b%4;
+ const chapter=Math.floor(b/12),at=b*4,bridge=chapter===2,final=chapter===3,index=bridge?4+b%4:(b+(chapter===1?1:0))%4;
+ // Market trades the street hook for a clipped offbeat mallet answer; the river doubles note lengths.
+ const turnaround=b%12>=8;
  const [root,...voicing]=chords[index],phrase=phrases[index];
- const downbeats=bridge?[0,2.5]:[0,1.5,2,3.5];
+ const downbeats=bridge?[0,2.5]:chapter===1?[0,1.75,2.75]:[0,1.5,2,3.5];
  for(const k of downbeats)voice(at+k,.73,0,.72,t=>Math.exp(-t*14)*Math.sin(tau*(50*t+2.1*(1-Math.exp(-t*55)))));
  for(const k of [1,3]){let z=0;voice(at+k,.57,.08,.35,t=>{const n=random(),hp=n-z;z=n;return Math.exp(-t*22)*(.48*hp+.42*Math.sin(tau*180*t));});}
  for(let i=0;i<8;i++){let prev=0;const open=i===7&&b%2===1;voice(at+i*.5,open?.45:.23,i%2?.52:-.32,i%2?.075:.105,t=>{const n=random(),hp=n-prev;prev=n;return hp*Math.exp(-t*(open?22:75));});}
@@ -47,7 +49,13 @@ for(let b=0;b<bars;b++){
  const bass=bridge?[[0,0,1.2],[1.5,7,.35],[2,0,.85],[3.25,12,.55]]:[[0,0,.68],[.75,12,.26],[1.5,7,.38],[2,0,.58],[2.75,12,.38],[3.5,7,.35]];
  for(const [offset,n,len] of bass)note(at+offset,root+n,len,-.04,.48,'bass');
  for(const k of (bridge?[0,2]:[.5,1.75,2.5,3.25]))for(const [i,p] of voicing.entries())note(at+k+i*.016,p,bridge?1.65:.47,(i-1.5)*.41,.14,'keys');
- if(b>=2||b===0)for(const [k,n,len] of phrase){
+ if(chapter===1){
+  for(const [k,n] of [[.5,voicing[2]+12],[1.25,voicing[1]+12],[2.75,voicing[0]+12],[3.5,voicing[1]+12]])note(at+k,n,turnaround?.65:.32,.3,.35,'keys');
+ }else if(bridge){
+  note(at,voicing[3]+12,2.2,-.2,.26,'lead');note(at+2.65,voicing[2]+(turnaround?12:0),1.05,.35,.32,'keys');
+ }else if(final&&b%4>=2){
+  for(const [k,n,len] of [[0,77,.43],[.75,81,.55],[1.5,79,.82],[2.75,76,1]]){note(at+k,n,len,.17,.35,'lead');note(at+k+.06,n-12,len,-.45,.18,'keys');}
+ }else if(b%12!==1)for(const [k,n,len] of phrase){
   note(at+k,n,len,.12,.31,'lead');note(at+k+.75,n,len,-.50,.064,'lead');
   if(final&&k<2.5)note(at+k,n-12,len,-.33,.115,'lead');
  }

@@ -146,7 +146,7 @@ def export(path,objects):
  for o in objects:o.select_set(True)
  bpy.context.view_layer.objects.active=rig
  bpy.ops.export_scene.gltf(filepath=str(path),use_selection=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_skins=True,export_morph=True,export_extras=True)
-export(ROOT/'public/assets/characters/coast-heroine-r7h-full.glb',list(bpy.data.objects))
+export(ROOT/'art/source/characters/preview/coast-heroine-r7h-full.glb',list(bpy.data.objects))
 # Same race cut used by R7H. Remove only explicitly tagged showcase vertices.
 hidden=body.vertex_groups['showcase-only'].index
 race_used=[i for i in range(len(mesh.vertices)) if not any(g.group==hidden and g.weight>.5 for g in mesh.vertices[i].groups)]

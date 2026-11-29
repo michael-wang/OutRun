@@ -111,7 +111,7 @@ test('city enters through stage two, releases input and can re-enter',async({pag
     await city.locator('#go').click();
     await expect(city.locator('#info')).toContainText('km/h');
     await page.keyboard.press('Escape');
-    await city.locator('#pauseMenu button').nth(2).click();
+    await city.locator('#tp-exit').click();
     await expect(city).toHaveCount(0);
     await expect(page.locator('[data-stage=coast]')).toHaveAttribute('aria-pressed','true');
   }

@@ -58,7 +58,7 @@ export function createAuthoredCoastTrack(
  const bankAt=seamlessBank(course.at(-1)!.end,
   d=>generatedBank(curvatureForDemand(profileAt(d).demand),coastWeights,3),
   stage.bankFeatures??road.banks??[]);
- return createTrack({course,
+ return createTrack({course,initialHeading:(road.initialHeadingDegrees??0)*Math.PI/180,
   heightAt:profileAt,
   demandAt:d=>profileAt(d).demand,
   loop:false,banking:bank===undefined,smoothBank:true,bankAt,

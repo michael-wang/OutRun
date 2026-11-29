@@ -1,3 +1,4 @@
+import type {FleetLens} from './arcade/civilian-fleet';
 import * as THREE from 'three';
 
 /** Dusk visibility only: two lens batches plus one soft halo draw, no dynamic lights. */
@@ -25,9 +26,11 @@ export class TrafficLights {
   }));this.halo.name='traffic-running-light-halos';this.halo.frustumCulled=false;scene.add(this.halo);
  }
  begin(){this.count=0;}
- add(matrix:THREE.Matrix4,width:number,length:number){
+ add(matrix:THREE.Matrix4,width:number,length:number,sockets?:readonly [FleetLens,FleetLens]){
   for(let end=0;end<2;end++)for(let side=0;side<2;side++){
-   this.pose.position.set((side*2-1)*(width/2-.3),end?.70:.78,(end?-1:1)*(length/2+.09));
+   const socket=sockets?.[end];
+   this.pose.position.set((side*2-1)*(socket?.x??(width/2-.3)),socket?.y??(end?.70:.78),socket?.z??((end?-1:1)*(length/2+.09)));
+   this.pose.scale.set(socket?socket.w/.48:1,socket?socket.h/.22:1,socket ? .22 : 1);
    this.pose.rotation.set(0,0,0);this.pose.updateMatrix();this.pose.matrix.premultiply(matrix);
    this.lenses[end].setMatrixAt(this.count*2+side,this.pose.matrix);
    this.positions.setXYZ(this.count*4+end*2+side,this.pose.matrix.elements[12],this.pose.matrix.elements[13],this.pose.matrix.elements[14]);

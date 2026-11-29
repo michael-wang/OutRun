@@ -1,5 +1,13 @@
 # 極速漫遊 / OutRun — current project rules
 
+## Mandatory cross-stage driving gate (owner decision, 2026-11-28)
+
+A player handling change applies to **every playable stage** in the ordinary main menu. Keep one shared player model; adapters may only account for route coordinate orientation, surface and collision integration. The approved default is Easy / 一把進彎: turn decisively toward a sharp bend at speed without a brake sequence; normal steering and straight braking must not initiate rear drift. Lift-and-reapply is optional mastery. The retired Flow and Classic experiments are not part of the shipped input path.
+
+Easy must not cut longitudinal drive solely for steering, bend curvature or a clean slide. An asphalt shoulder is pavement, not a penalty surface; only model grip/drag reductions where appropriate to the actual surface and keep collision/driver-braking feedback distinct. Preserve signed road grade: at equal inputs steeper uphill slows the car more and steeper downhill accelerates it more. 300 km/h is the level-road terminal speed, not a universal cap; downhill overspeed must decay naturally on return to level ground. Verify the effect on the live route from full throttle near 300, not only under partial throttle on a synthetic incline. When checking a changed hard bend, compare a successful fast line against a missed line on the same approach.
+
+Before handoff: enumerate playable entries in `src/racing-stages.ts` and run each from the normal menu, including immediate START, small steering/grip, sustained slide with rear tire cues in a sharp bend, release, straight hard braking, checkpoint/finish and replay. Verify each input source where available and state any physical-device limits. A new stage cannot become playable without adding it to the parity/review coverage. Grand Canyon is currently a locked preview, not a validated playable entry.
+
 
 ## ACTIVE STAGE GOAL — R2b Working Harbour after Kenting (2026-11-21)
 
@@ -256,7 +264,8 @@ Owner authorized Issue #49 female upper-body integration on dev. The approved co
 ## Workflow / release
 
 - Work on `dev` by default. Only promote to `main` on **explicit owner approval**; never force-push or move released tags. Ordinary `dev` pushes must not deploy.
-- Development snapshots increment the patch version in `package.json` and lockfile (`0.9.44`, `0.9.45`, etc.), with no `-dev.N` suffix and **no development tag**. Untagged `dev` version numbers are not public releases. Public releases still require owner approval, a new `main` commit and an immutable annotated `vX.Y.Z` tag for the deployed commit. The owner accepted R4 architecture on 2026-11-12; `dev` now uses untagged `0.10.0` (not a public release). Never reuse a previously tagged version.
+- Development builds use plain X.Y.Z versions and no development tag. Public releases require Michael’s explicit approval, a new `main` commit, and an immutable annotated `vX.Y.Z` tag on the deployed commit. Never reuse a previously tagged version.
+- Before delivering any updated playable build (including private playtests), bump once from the last delivered version: patch by default; minor or major when Michael asks for it. Use `npm version patch --no-git-tag-version --ignore-scripts` (or `minor` / `major`), then run `npm run version:check -- <previous-playable-build-ref>` before handing off. Do not add a version bump for each intermediate commit when they are delivered as one build.
 - **P0 / Blocker:** cannot load, start, or meaningfully play; blocks release.
 - **P1 / Critical:** significant gameplay loss, serious crash or broken recovery; **tell the owner**, who decides whether to publish. P2/P3 cosmetic or tuning defects do not block.
 - Keep release CI lean: dependency install, production build, deterministic P0 checks; P1 checks are advisory. Visual feel, controller behavior and device FPS are primarily owner playtests. Do not turn slow/flaky Playwright screenshots into deployment gates.
@@ -515,3 +524,10 @@ Never mark a source-only static audit as passing Vitest.
 ## Required beta release procedure
 
 Before **every closed or open beta**, follow [the beta release runbook](docs/BETA_RELEASE_RUNBOOK.md) and have the owner approve the exact candidate, audience, asset rights, both real-device routes, PWA checks and rollback plan. A dev push, local preview, or playtest approval is not publication authorization. Stop on failed release gates; never use the private-preview flag or publish private assets to bypass a distribution block.
+
+## Git branch lifecycle and playtest provenance
+
+- Keep only `main` (approved production releases) and `dev` (daily development and the latest integrated, accepted game) as long-lived branches. Create temporary feature, experiment, or fix branches/worktrees only when needed, with a clear purpose and owner.
+- At acceptance, integrate reviewed changes into `dev` and verify the actual source and game behavior against the accepted worktree, not just ancestry. For squash/cherry-pick, use patch equivalence, path/tree diffs, and regression tests. Never reintroduce rejected experiments or commit private previews or uncleared materials to GitHub.
+- Push `dev` only with the expected remote tip and a normal fast-forward. Confirm local `dev`, `origin/dev`, and candidate source SHA agree. After verification, promptly remove the corresponding clean worktrees and confirmed integrated or superseded refs; preserve dirty worktrees, unique work, and unclear refs with a reason and recovery reference. Never force-push, rewrite release history, force-delete unreviewed branches, or remove ignored/private files just to make cleanup succeed.
+- Every playtest handoff must give the branch, full commit SHA, game version and tested entry URL. Clearly label any temporary or unsynchronized build instead of calling it `dev`. Repeat the branch and version consistency check in the beta runbook before any release.

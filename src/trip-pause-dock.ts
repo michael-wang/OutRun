@@ -6,6 +6,7 @@ export interface TripPauseActions {
  startFpsTest?:()=>void;
  resume():void;restart():void;exitToMenu():void;settings():void;
  sound():void;
+ music?:{level:number;change(value:number):void};
 }
 export interface TripShadowAudit {onChange(technique:CoastShadowTechnique,enabled:boolean):void}
 export class TripPauseDock {
@@ -18,7 +19,7 @@ export class TripPauseDock {
  private readonly options:HTMLElement;
  private readonly title:HTMLElement;
  private expanded=false;
- constructor(root:HTMLElement,actions:TripPauseActions,shadowAudit?:TripShadowAudit){
+ constructor(root:HTMLElement|ShadowRoot,actions:TripPauseActions,shadowAudit?:TripShadowAudit){
   const element=document.createElement('aside');this.element=element;
   element.id='trip-pause-dock';element.hidden=true;element.setAttribute('aria-label','暫停操作');
   const shadowMarkup=shadowAudit?
@@ -40,6 +41,7 @@ export class TripPauseDock {
    <div class="tp-list" id="tp-actions" hidden>
      <button id="tp-settings" type="button">操作設定</button>
      <button id="tp-sound" type="button" aria-pressed="true">音效　開</button>
+     ${actions.music?'<label class="tp-music">音樂音量 <input id="tp-music" type="range" min="0" max="100" step="5" aria-label="音樂音量"></label>':''}
      ${shadowMarkup}${actions.startFpsTest?'<button id="tp-fps-test" type="button">開始標準 FPS 測試 · 10＋20 秒</button>':''}
      <button id="tp-back" type="button">返回</button>
    </div>`;
@@ -64,6 +66,7 @@ export class TripPauseDock {
   this.controlsButton.onclick=actions.settings;
   button('tp-back').onclick=()=>{this.collapse();this.moreButton.focus();};
   button('tp-sound').onclick=actions.sound;
+  if(actions.music){const slider=element.querySelector<HTMLInputElement>('#tp-music')!;slider.value=String(Math.round(actions.music.level*100));slider.oninput=()=>actions.music?.change(Number(slider.value)/100);}
   if(actions.startFpsTest)button('tp-fps-test').onclick=actions.startFpsTest;
   if(shadowAudit){
    const inputs=element.querySelectorAll<HTMLInputElement>('input[data-shadow-technique]');
@@ -87,6 +90,7 @@ export class TripPauseDock {
   const node=this.element.querySelector<HTMLDetailsElement>('#tp-shadow-audit');
   if(node){node.hidden=!visible;if(!visible)node.open=false;}
  }
+ focusable(){return Array.from((this.expanded?this.options:this.primary).querySelectorAll<HTMLElement>('button,input,summary')).filter(node=>!node.hasAttribute('disabled')&&node.getClientRects().length);}
  get isExpanded(){return this.expanded;}
  focusResume(){this.resumeButton.focus();}
  update(paused:boolean,muted:boolean){

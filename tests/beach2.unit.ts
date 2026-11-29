@@ -7,7 +7,7 @@ import {coastBeachX} from '../src/coast-layout';
 import {COAST_SUN} from '../src/coast-sun-direction';
 import {addBeach2Macro} from '../src/beach2-macro';
 import * as THREE from 'three';
-import {addCoastSwimmers} from '../src/coast-swimmers';
+import {addCoastSwimmers,CRAWL_PARTS_PER_SWIMMER} from '../src/coast-swimmers';
 import {BEACH2_COVE_PARTIES} from '../src/beach2-composition-layout';
 function setup(){setBeachMacro('right');setSunsetRoute(true);setSunSide('left');setBeachVista(true);setBeachFlow(true);setCoastClose(true);setBeachPlan(true);setBeachLife(true);}
 afterEach(()=>{setBeach2(false);setBeachMacro('none');setSunsetRoute(false);setSunSide(null);setBeachVista(false);setBeachFlow(false);setCoastClose(false);setBeachPlan(false);setBeachLife(false);});
@@ -137,12 +137,12 @@ it('moves the eight cape swimmers exactly once, removes only the five legacy cap
  const coastBatch=(name:string)=>scene.getObjectByName(name) as THREE.InstancedMesh;
  expect(scene.getObjectByName('cape-marker-buoys')).toBeUndefined();
  const survivingPieces=Array.from(coastBatch('coast-swim-area').geometry.getAttribute('piece').array);
- expect(survivingPieces.filter(piece=>piece===5)).toHaveLength(5);
- expect(coastBatch('cove-crawl-lanes').count).toBe(10);
- expect(coastBatch('coast-swim-area').count).toBe(45);
+ expect(survivingPieces.filter(piece=>piece===CRAWL_PARTS_PER_SWIMMER)).toHaveLength(5);
+ expect(coastBatch('cove-crawl-lanes').count).toBe(2*CRAWL_PARTS_PER_SWIMMER);
+ expect(coastBatch('coast-swim-area').count).toBe(8*CRAWL_PARTS_PER_SWIMMER+5);
  const root=addBeach2Macro(scene,sample,{});
  const people=root.userData.waterActors as {station:number;pose:string;bounds:THREE.Box3;depth:number}[];
- expect(people.length+coastBatch('cove-crawl-lanes').count/5).toBe(29+8);
+ expect(people.length+coastBatch('cove-crawl-lanes').count/CRAWL_PARTS_PER_SWIMMER).toBe(29+8);
  for(const party of BEACH2_COVE_PARTIES)for(const [s,,activity] of party){
   if(activity==='stroke')continue;
   const actor=people.find(p=>p.station===BEACH2.core+s)!;

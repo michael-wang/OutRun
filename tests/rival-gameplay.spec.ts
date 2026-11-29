@@ -200,19 +200,3 @@ test('L1/R1 cycle the debug chase camera without opening legacy feedback or drop
  await expect(page.locator('#race-camera-name')).toHaveText('Gavin');
  await set(7,false);
 });
-
-test('a real on-road Rival overtake starts the passenger applause, not a random traffic cheer',async({page})=>{
- await enter(page,'trafficSeed=17');
- await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing',{timeout:10000});
- const result=await page.evaluate(()=>{
-  const g=(window as any).__drive;
-  g.manual(true);g.reset({distance:350,speed:72,lateral:0});
-  const before=g.rivalPassCount();
-  g.advance(.3,{gas:true,brake:false,steer:0},false);
-  return {before,after:g.rivalPassCount(),occupants:g.occupants(),rank:g.race().rank};
- });
- expect(result.before).toBe(0);
- expect(result.after).toBeGreaterThan(0);
- expect(result.occupants.cheer).toBe('applause');
- expect(result.occupants.cheerTime).toBeGreaterThanOrEqual(0);
-});

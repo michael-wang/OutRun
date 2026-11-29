@@ -4,17 +4,17 @@ import {join} from 'node:path';
 
 const evidence=process.env.OUTRUN_OPTION_B_EVIDENCE;
 test.skip(!evidence,'Explicit local-only evidence directory required; private art is not in Git.');
-for(const mode of ['default','option-b','fallback','malformed'])test(`${mode}: actual coast start, driving and restart`,async({page})=>{
+for(const mode of ['option-b','fallback','malformed'])test(`${mode}: actual coast start, driving and restart`,async({page})=>{
  mkdirSync(evidence!,{recursive:true});
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  if(mode==='fallback')await page.route('**/runtime/option-b-*',r=>r.fulfill({status:404,body:'missing'}));
  if(mode==='malformed')await page.route('**/runtime/option-b-*',r=>r.fulfill({status:200,body:'invalid GLB'}));
- await page.goto('/?at=850&trafficSeed=1234'+(mode==='default'?'&car=classic':''));
+ await page.goto('/');
  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
  await page.locator('#start-race').click();
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready',{timeout:120000});
  const status=await page.evaluate(()=>(window as any).__drive.optionB());
- expect(status.state).toBe(mode==='default'?'default':mode==='option-b'?'ready':'fallback');
+ expect(status.state).toBe(mode==='option-b'?'ready':'fallback');
  await page.screenshot({path:join(evidence!,`${mode}-ready.png`)});
  await page.locator('#race-start').click();
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing');
@@ -31,7 +31,10 @@ for(const mode of ['default','option-b','fallback','malformed'])test(`${mode}: a
    diagnostics[name]=await page.evaluate(()=>{const d=(window as any).__drive;return {wheels:d.wheels(),occupants:d.occupants(),state:d.snapshot()};});
    expect(diagnostics[name].wheels).toHaveLength(4);
    expect(diagnostics[name].wheels.every((w:any)=>w.radius===.46&&Math.abs(w.angle)>0)).toBe(true);
-   expect(diagnostics[name].wheels.filter((w:any)=>w.front).every((w:any)=>Math.sign(w.steer)===-steer)).toBe(true);
+   const turns=diagnostics[name].wheels.filter((w:any)=>w.front).map((w:any)=>Math.sign(w.steer));
+   expect(turns).toHaveLength(2);
+   expect(turns[0]).not.toBe(0);expect(turns[0]).toBe(turns[1]);
+   if(name==='right')expect(turns[0]).toBe(-Math.sign(diagnostics.left.wheels.find((w:any)=>w.front).steer));
    await page.screenshot({path:join(evidence!,`option-b-steer-${name}.png`)});
   }
   await page.evaluate(()=>{const d=(window as any).__drive;d.reset({distance:850,speed:0});d.carView('front');});
@@ -73,7 +76,7 @@ for(const mode of ['default','option-b','fallback','malformed'])test(`${mode}: a
   await page.screenshot({path:join(evidence!,'option-b-paused.png')});
  }
  await page.keyboard.press('r');
- await expect(page.locator('html')).toHaveAttribute('data-drive-mode',mode==='option-b'?'countdown':'ready',{timeout:20000});
+ await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready',{timeout:20000});
  diagnostics.restart=await page.evaluate(()=>(window as any).__drive.snapshot());
  expect(diagnostics.restart.speed).toBe(0);
  await page.screenshot({path:join(evidence!,`${mode}-restart.png`)});

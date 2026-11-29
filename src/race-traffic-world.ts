@@ -6,7 +6,7 @@ import {sweptContact} from './traffic-impact';
 /** Course-wide traffic truth. Rendering/streaming are only consumers of this state.
  * A racer cannot drive into an easier world by leaving the player's camera. */
 export interface TrafficWorldRecipe {
- id:number;type:number;distance:number;speed:number;group:number;member?:number;
+ id:number;type:number;distance:number;speed:number;group:number;member?:number;startLane?:number;
  stationary?:boolean;stopSide?:number;stopLane?:number;stopYaw?:number;stopOffset?:number;incidentId?:'A4'|number;
 }
 /** Stable road-driver personality, independent of rendering or vehicle model. */
@@ -78,14 +78,14 @@ export class RaceTrafficWorld {
  private nextId=2000000;
  constructor(recipes:readonly TrafficWorldRecipe[],private seed:number,
   private length:number,private halfAt:(distance:number)=>number,
-  private dimensions:(type:number)=>{width:number;length:number},private racing=false,
+  private dimensions:(type:number,id:number)=>{width:number;length:number},private racing=false,
    private readonly entryTraffic=true,private readonly courseLanes?:(distance:number)=>number[]){
   this.cars=recipes.map(row=>{
    const half=this.halfAt(row.distance);
    const lateral=row.stationary
     ?breakdownLaneLateral(row.stopLane,row.stopSide,half)+(row.stopOffset??0)
-    :plannedTrafficLateral(seed,row.group,row.member??0,half);
-   const d=this.dimensions(row.type),yaw=row.stationary?(row.stopYaw??0):0;
+    :row.startLane===undefined?plannedTrafficLateral(seed,row.group,row.member??0,half):breakdownLaneLateral(row.startLane,undefined,half);
+   const d=this.dimensions(row.type,row.id),yaw=row.stationary?(row.stopYaw??0):0;
    // The traffic AI sees the projected footprint of each angled wreck.
    const width=Math.abs(d.width*Math.cos(yaw))+Math.abs(d.length*Math.sin(yaw));
    const length=Math.abs(d.length*Math.cos(yaw))+Math.abs(d.width*Math.sin(yaw));
@@ -122,7 +122,7 @@ export class RaceTrafficWorld {
   c.lateral=clamp(c.lateral+m.side*dt,-bound,bound);
   c.targetLateral=c.lateral;
   c.stopYaw=clamp((c.stopYaw??0)+m.spin*dt,-.62,.62);
-  const spec=this.dimensions(c.type),yaw=c.stopYaw;
+  const spec=this.dimensions(c.type,c.id),yaw=c.stopYaw;
   c.width=Math.abs(spec.width*Math.cos(yaw))+Math.abs(spec.length*Math.sin(yaw));
   c.length=Math.abs(spec.length*Math.cos(yaw))+Math.abs(spec.width*Math.sin(yaw));
   m.forward*=Math.exp(-3.2*dt);m.side*=Math.exp(-4*dt);m.spin*=Math.exp(-4*dt);
@@ -141,7 +141,7 @@ export class RaceTrafficWorld {
    const crowded=this.cars.some(car=>!car.finished&&Math.abs(car.distance-300)<15&&
      Math.abs(car.lateral-lateral)<(car.width+2.6)*.5+.4);
    if(!crowded){
-    const shape=this.dimensions(type),speed=coastRaceCruise(this.seed,id,type);
+    const shape=this.dimensions(type,id),speed=coastRaceCruise(this.seed,id,type);
     const car:TrafficWorldCar={id,type,group:10000+index,member:0,distance:300,speed,
      driverStyle:trafficDriverStyle(this.seed,id),
      cruiseSpeed:speed,targetSpeed:speed,lateral,targetLateral:lateral,width:shape.width,length:shape.length,
@@ -385,5 +385,5 @@ export class RaceTrafficWorld {
   this.sorted.length=0;this.users.length=0;
  }
  inspect(){return {time:this.time,total:this.cars.length,active:this.cars.filter(c=>!c.finished).length,
-  finished:this.cars.filter(c=>c.finished).length,rows:this.cars.map(c=>({id:c.id,distance:c.distance,speed:c.speed,lateral:c.lateral,targetLateral:c.targetLateral,driverStyle:c.driverStyle,laneChanges:c.laneChanges,escapeCount:c.escapeCount,blockedFor:c.blockedFor,reverseLeft:c.reverseLeft,escapeUntil:c.escapeUntil,stationary:!!c.stationary,finished:c.finished}))};}
+  finished:this.cars.filter(c=>c.finished).length,rows:this.cars.map(c=>({id:c.id,distance:c.distance,speed:c.speed,width:c.width,length:c.length,lateral:c.lateral,targetLateral:c.targetLateral,driverStyle:c.driverStyle,laneChanges:c.laneChanges,escapeCount:c.escapeCount,blockedFor:c.blockedFor,reverseLeft:c.reverseLeft,escapeUntil:c.escapeUntil,stationary:!!c.stationary,finished:c.finished}))};}
 }

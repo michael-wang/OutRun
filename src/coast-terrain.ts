@@ -1,9 +1,10 @@
+import {coastalFold,kentingCut,inlandSpur} from './coast-folds';
 import {kentingReference} from './kenting-installation';
 import {fbm2,ridged2,smoothstep} from './vendor/procedural-terrains/cpuNoise.js';
 import {beach2,kentingGroundBlend} from './beach2-profile';
 import {macroMountainBlend} from './beach-macro';
 import {COAST_DISTRICTS} from './coast-layout';
-import {FARM_ZONES,farmPlainMask,farmTerraceHeight} from './coast-farm-layout';
+import {FARM_HOMES,FARM_ZONES,farmPlainMask,farmTerraceHeight} from './coast-farm-layout';
 import {meadowRelief} from './coast-meadow-layout';
 
 export const COAST_HILL_STRIPS=[13,18,23,29,36,48,51,53,55,58,70,88,94,97,99,101,104,125,140,146,149,151,153,156,180,198,201,203,205,208,220,250,252,270,340,450] as const;
@@ -59,13 +60,27 @@ export function beachApproachWeight(d:number){
 
 // Retain the accepted ridge and terrace profiles inside the installed scene.
 // Its two skirts mix heights instead of warping noise through many metres at once.
+function plantedFold(x:number,station:number){
+ // Preserve the worked benches and existing house footings in the same sampled surface.
+ let fold=coastalFold(x,station)+inlandSpur(x,station);
+ if(fold){
+  const inhabited=coastWildness(station);
+  fold*=Math.max(inhabited,smoothstep(120,205,x))*(1-farmPlainMask(x,station));
+  for(const yard of FARM_HOMES){
+   const beyond=Math.max(Math.abs(station-yard.d)-27,Math.abs(x-yard.x)-21);
+   if(beyond<42)fold*=smoothstep(0,42,beyond);
+  }
+ }
+ return fold;
+}
 export function coastHillHeight(x:number,station:number){
  const extension=macroMountainBlend(station),approach=beachApproachWeight(station);
  const blend=kentingGroundBlend(station);
- if(!blend)return hillAt(x,station,extension,approach);
- const fitted=hillAt(x,kentingReference(station),extension,approach);
+ const local=(d:number)=>hillAt(x,d,extension,approach)+plantedFold(x,d);
+ if(!blend)return local(station);
+ const fitted=local(kentingReference(station));
  if(blend===1)return fitted;
- const ordinary=hillAt(x,station,extension,approach);
+ const ordinary=local(station);
  return ordinary+(fitted-ordinary)*blend;
 }
 function hillAt(x:number,d:number,extension:number,approach:number){
@@ -99,5 +114,5 @@ function hillAt(x:number,d:number,extension:number,approach:number){
  const fingers=shoulder*(3.1+2.6*Math.cos((d-4460)/36))
   +second*(2.2+2.1*Math.sin((d-4520)/56));
  const gully=Math.exp(-(((x-spurAxis-20)/18)**2));
- return hills*(1-mask*(.20+.19*gully))+mask*fingers+farm*bench+grassland;
+ return hills*(1-mask*(.20+.19*gully))+mask*fingers+farm*bench+grassland+approach*kentingCut(x,d);
 }

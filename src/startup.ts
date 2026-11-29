@@ -27,7 +27,7 @@ window.addEventListener('popstate',()=>{
  armNavigationGuard();
  window.dispatchEvent(new Event('outrun:back-attempt'));
 });
-async function enter(stage: RacingStage,recovery?:RaceCheckpoint) {
+async function enter(stage:RacingStage,recovery?:RaceCheckpoint) {
  activeRace=true;
  armNavigationGuard();
   if (!stage.enter || !stage.loading) return;

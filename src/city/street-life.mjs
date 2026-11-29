@@ -2,41 +2,58 @@
 // Local +x is toward the player's left. Figure positions are in metres.
 export function addStreetLife({site,M,edge,roadsideEdge,pose,grade,physicalPos}){
  const cloth=[0x376b7b,0xd08858,0x8e5255,0x57734d,0xc49b52,0x6a6583];
- function person({box,brace,panel},x,y,z,angle,pose,look){
+ function person({box,roundLink,oval},x,y,z,angle,pose,look){
   const c=Math.cos(angle),s=Math.sin(angle),turn=([a,b,d])=>[x+a*c+d*s,y+b,z-a*s+d*c];
-  const coat=cloth[look%cloth.length],skin=[0xc49b79,0xcba783,0xad866d][look%3];
-  const limb=(a,b,w,color)=>brace(turn(a),turn(b),w,M.enamel,color);
-  const head=(center,r,h,color)=>{const ring=(i,r,b)=>turn([center[0]+Math.cos(i*Math.PI/3)*r,center[1]+b,center[2]+Math.sin(i*Math.PI/3)*r]);
-   for(let i=0;i<6;i++){
-    panel(ring(i,r,-h*.39),ring(i+1,r,-h*.39),ring(i+1,r,h*.32),ring(i,r,h*.32),M.enamel,color);
-    panel(ring(i,r,h*.32),ring(i+1,r,h*.32),ring(i+1,r*.42,h*.52),ring(i,r*.42,h*.52),M.enamel,0x594c43);
-   }};
+  const coat=cloth[look%cloth.length],skin=[0xc49b79,0xd2ac8a,0xa67f64,0xc18c76][look%4];
+  const hair=[0x242731,0x493c37,0x4f4345,0x30282c][look%4],pants=[0x394d56,0x536471,0x54604e][look%3];
+  const limb=(a,b,w,color,depth=w)=>roundLink(turn(a),turn(b),w,depth,M.enamel,color);
+  const detail=(p,w,h,d,color)=>oval(...turn(p),w,h,d,M.enamel,color,angle);
   const seated=pose==='sit',walking=pose==='walk',reaching=pose==='serve'||pose==='cart',hip=seated?.61:.98;
   for(const side of [-1,1]){
-   const foot=seated?.42:walking?side*.31:side*.06;
-   const knee=[side*.142,seated?.60:.55,seated?.43:foot*.48];
-   limb([side*.12,hip,.01],knee,.187,0x43565d);limb(knee,[side*.143,.13,foot],.139,0x43565d);
-   limb([side*.143,.105,foot-.06],[side*.143,.095,foot+.146],.145,0x3b4040);
+   const foot=seated?.42:walking?side*.29:side*.06;
+   const knee=[side*.128,seated?.53:.54,seated?.39:foot*.47];
+   limb([side*.112,hip,.01],knee,.174,pants,.18);
+   limb(knee,[side*.133,.106,foot],.123,pants,.14);
+   detail([side*.133,.06,foot+.047],.156,.120,.258,0x303638);
   }
-  const shoulder=hip+.47;
-  limb([0,hip-.03,0],[0,shoulder,.045],.35,coat);
-  const arm=(side,elbow,wrist)=>{limb([side*.23,shoulder,.045],elbow,.14,coat);limb(elbow,wrist,.096,skin);};
+  const shoulder=hip+.46;
+  detail([0,hip+.035,.01],.34,.26,.257,pants);
+  detail([0,hip+.259,.023],.418,.515,.286,coat);
+  detail([0,shoulder+.054,.042],.102,.161,.110,skin);
   for(const side of [-1,1]){
-   const forward=reaching||seated?.32:walking?side*.19:.10;
-   arm(side,[side*.29,shoulder-.22,.07],[side*.25,shoulder-(reaching?.26:.43),forward]);
+   const forward=reaching||seated?.37:walking?-side*.20:.102;
+   const upper=[side*.158,shoulder-.048,.046],elbow=[side*(reaching?.235:.205),shoulder-.220,.09+forward*.23];
+   const hand=[side*(reaching?.164:.217),shoulder-(reaching?.255:.405),forward];
+   limb(upper,elbow,.131,coat);limb(elbow,hand,.083,skin);
+   detail(hand,.086,.112,.073,skin);
   }
-  head([0,shoulder+.214,.055],.151,.34,skin);
+  const head=shoulder+.207;
+  detail([0,head,.054],.196,.268,.208,skin);
+  detail([0,head+.075,.030],.206,.178,.225,hair);
+  if(look%3===1)detail([0,head-.012,-.043],.194,.266,.13,hair);
+  for(const side of [-1,1]){
+   detail([side*.041,head+.007,.148],.020,.011,.011,0x342726);
+   detail([side*.092,head-.017,.043],.026,.050,.029,skin);
+  }
+  detail([0,head-.030,.154],.033,.039,.038,skin);
   if(pose==='serve'||pose==='cart'){
-   const p=turn([0,shoulder+.34,.09]);box(p[0],p[1],p[2],.34,.09,.38,M.enamel,0xe5bb78);
-   if(pose==='serve')limb([0,hip+.03,.19],[0,hip+.38,.20],.26,0xe6d3a8);
+   detail([0,head+.121,.048],.237,.083,.235,0xe5bb78);
+   detail([0,head+.090,.127],.184,.032,.156,0xe5bb78);
+   if(pose==='serve')detail([0,hip+.177,.16],.28,.37,.054,0xe6d3a8);
   }
-  if(pose==='wait'&&look%2===0){const p=turn([.33,.12,.08]);box(p[0],p[1],p[2],.22,.63,.36,M.graphite,0xd1aa85);}
+  if(pose==='wait'&&look%2===0){const p=turn([.32,.04,.08]);box(p[0],p[1],p[2],.22,.62,.35,M.graphite,0xd1aa85);}
  }
- function dog(tools,x,y,z){
-  const {box,brace}=tools;box(x,y+.33,z,.34,.32,.78,M.enamel,0xc38750);
-  for(const side of [-1,1])for(const f of [-1,1])brace([x+side*.12,y+.36,z+f*.27],[x+side*.13,y+.045,z+f*.34],.088,M.enamel,0x92623a);
-  box(x,y+.55,z+.38,.31,.31,.34,M.enamel,0xc99358);box(x,y+.57,z+.60,.25,.16,.18,M.enamel,0x795638);
-  box(x,y+.49,z+.28,.33,.09,.16,M.enamel,0x9d4835);brace([x,y+.53,z-.34],[x+.08,y+.82,z-.66],.094,M.enamel,0xc38750);
+ function dog({oval,roundLink},x,y,z){
+  const brown=0xc48a54,dark=0x92623a,o=(a,b,c,w,h,l,t)=>oval(x+a,y+b,z+c,w,h,l,M.enamel,t);
+  const leg=(a,b,w,t)=>roundLink([x+a[0],y+a[1],z+a[2]],[x+b[0],y+b[1],z+b[2]],w,w,M.enamel,t);
+  o(0,.345,0,.30,.34,.70,brown);
+  for(const side of [-1,1])for(const f of [-1,1])leg([side*.103,.29,f*.22],[side*.126,.06,f*.28],.089,dark);
+  leg([0,.32,.25],[0,.49,.34],.195,brown);
+  o(0,.52,.378,.267,.274,.30,brown);o(0,.48,.51,.178,.138,.22,0xbb865c);
+  o(0,.49,.607,.100,.072,.072,0x463835);
+  for(const sign of [-1,1])o(sign*.111,.51,.312,.070,.192,.112,dark);
+  leg([0,.46,.31],[0,.46,.367],.204,0x954037);
+  leg([0,.43,-.28],[.04,.58,-.48],.082,brown);leg([.04,.58,-.48],[.085,.69,-.55],.060,brown);
  }
  function vehicle(tools,x,z,type){
   const {box,panel}=tools,bus=type==='bus',truck=type==='truck',len=bus?8.95:truck?5.45:4.38,width=bus?2.47:truck?2.14:1.76;
@@ -141,6 +158,10 @@ export function addStreetLife({site,M,edge,roadsideEdge,pose,grade,physicalPos})
  });
  site(6977,-22.3,'arrivals',t=>{for(let i=0;i<5;i++)person(t,1.1*Math.cos(i),.26,i*1.9,i%2*.9,'walk',i);});
 
+ // The old park/river/terminal silhouettes use the same detailed pedestrian kit.
+ for(const [at,x,look] of [[1448,-16,1],[1450,-16.9,3],[1471,-17.3,2],[1526,-18.7,5],
+  [5907,19,3],[5910,18.2,1],[5943,18,4],[5977,39,2],[7010,-22,1],[7012,-23,4],[7061,-24,2]])
+  site(at,x,'sidewalk-figure',t=>person(t,0,.37,0,look*.67,'walk',look));
  // Width and kerb come from the same roadside surface that is used by the street builder.
  // Short contiguous lengths follow the curve; the tactile strip stays on the pavement.
  const footways=[

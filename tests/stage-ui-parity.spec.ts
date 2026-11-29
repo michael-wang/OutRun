@@ -1,0 +1,43 @@
+import {expect,test} from '@playwright/test';
+
+test('both race stages share the pause dock, stored music volume and visible section HUD',async({context,baseURL})=>{
+ test.setTimeout(150000);
+ for(const stage of ['city','coast'] as const){
+  const page=await context.newPage();
+  await page.setViewportSize({width:1200,height:700});
+  await page.goto(baseURL!,{waitUntil:'domcontentloaded'});
+  await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
+  const boot=page.locator('#boot-enter');if(await boot.isVisible())await boot.click();
+  await page.locator('[data-stage='+stage+']').click();
+  await page.locator('#start-race').click();
+  const city=stage==='city',root=city?page.locator('#city-stage'):page;
+  const start=root.locator(city?'#go':'#race-start');
+  await start.waitFor({state:'visible',timeout:85000});
+  await page.locator('#game-loading').waitFor({state:'hidden',timeout:85000});
+  await start.evaluate((button:HTMLButtonElement)=>button.click());
+  const segment=root.locator(city?'#beat':'#race-segment');
+  await expect(segment).toBeVisible();await expect(segment).not.toHaveText('');
+  await expect(root.locator('#cityLayers,#citySnapshot,#cityMusic')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const dock=root.locator('#trip-pause-dock');
+  await expect(dock).toBeVisible();
+  await expect(dock.locator('#tp-resume')).toBeVisible();
+  await expect(dock.locator('#tp-restart')).toBeVisible();
+  await expect(dock.locator('#tp-exit')).toBeVisible();
+  const timer=root.locator(city?'#raceTimer':'#coast-timer');
+  await expect(timer).toBeVisible();await expect(segment).toBeVisible();
+  await dock.locator('#tp-more').click();
+  const volume=dock.locator('#tp-music');await expect(volume).toBeVisible();
+  if(city){await volume.fill('35');await expect.poll(()=>page.evaluate(()=>localStorage.getItem('outrun.musicLevel'))).toBe('0.35');}
+  else await expect(volume).toHaveValue('35');
+  await dock.locator('#tp-settings').click();
+  await expect(root.locator('#preferences')).toBeVisible();
+  await root.locator('#close-settings').click();
+  await expect(volume).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dock.locator('#tp-exit')).toBeVisible();
+  if(city){await dock.locator('#tp-exit').click();await expect(page.locator('#start-race')).toBeVisible();}
+  else{await dock.locator('#tp-resume').click();await expect(dock).toBeHidden();}
+  await page.close();
+ }
+});

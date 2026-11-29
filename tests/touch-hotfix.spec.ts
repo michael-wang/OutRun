@@ -20,6 +20,10 @@ test('mobile long holds retain independent pointers and suppress only gameplay b
   const client = await context.newCDPSession(page);
   const point = (control: string, id: number) => controlPoint(page,control,id);
   const gas = await point('gas', 1), left = await point('left', 2);
+  async function holdLeft(){
+    await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[gas,{...left,x:left.x+70}]});
+    await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[gas,left]});
+  }
   const trace: any[] = [];
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas] });
   const started = Date.now();
@@ -31,7 +35,7 @@ test('mobile long holds retain independent pointers and suppress only gameplay b
     expect(state.speed).toBeGreaterThan(0);
   }
   expect(Date.now() - started).toBeGreaterThanOrEqual(15000);
-  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas, left] });
+  await holdLeft();
   for (let i = 0; i < 15; i++) {
     await page.waitForTimeout(1000);
     const state = await snapshot(page); trace.push({ phase: 'gas+left', ...state });
@@ -52,12 +56,12 @@ test('mobile long holds retain independent pointers and suppress only gameplay b
   // CDP touchEnd lists the contacts being released, not the contacts remaining.
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [left] });
   expect((await snapshot(page)).inputs).toEqual({ gas: true, brake: false, steer: 0 });
-  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas, left] });
+  await holdLeft();
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [gas] });
   expect((await snapshot(page)).inputs).toEqual({ gas: false, brake: false, steer: -1 });
   await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
   expect((await snapshot(page)).inputs).toEqual({ gas: false, brake: false, steer: 0 });
-  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [gas, left] });
+  await holdLeft();
   // Activate pending capture before deliberately releasing it.
   await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [gas, { ...left, x: left.x + 1 }] });
   await page.locator('#steering-strip').evaluate(button => button.releasePointerCapture((window as any).controlPointers.steering));

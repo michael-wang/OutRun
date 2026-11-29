@@ -13,7 +13,7 @@ export function createHeroinePerformance(root:THREE.Group,clips:THREE.AnimationC
  function evaluate(dt:number){head.quaternion.copy(animatedHead);mixer.update(dt);animatedHead.copy(head.quaternion);}
  let name:HeroineClip|undefined,elapsed=0,active:THREE.AnimationAction|undefined;
  function reset(){head.quaternion.copy(animatedHead);mixer.stopAllAction();animatedHead.copy(head.quaternion);name=undefined;elapsed=0;active=actions.get('wave')!;active.reset().play();active.paused=true;active.time=0;evaluate(0);}
- function start(action:HeroineClip){if(name&&action!=='victory')return false;const next=actions.get(action);if(!next)return false;head.quaternion.copy(animatedHead);mixer.stopAllAction();animatedHead.copy(head.quaternion);active=next.reset().setLoop(THREE.LoopOnce,1);active.clampWhenFinished=true;active.play();name=action;elapsed=0;evaluate(0);return true;}
+ function start(action:HeroineClip,replace=false){if(name&&action!=='victory'&&(!replace||name==='victory'))return false;const next=actions.get(action);if(!next)return false;head.quaternion.copy(animatedHead);mixer.stopAllAction();animatedHead.copy(head.quaternion);active=next.reset().setLoop(THREE.LoopOnce,1);active.clampWhenFinished=true;active.play();name=action;elapsed=0;evaluate(0);return true;}
  reset();
  return {start,reset,get active(){return name;},
   advance(dt:number){if(!Number.isFinite(dt)||dt<=0)return;if(dt>.25){reset();return;}evaluate(dt);if(name){elapsed+=dt;if(elapsed>=active!.getClip().duration)reset();}},

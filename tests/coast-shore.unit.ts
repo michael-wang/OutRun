@@ -21,16 +21,16 @@ function field(x:number,z:number,channel=0){
 describe('coastal road stays above a real beach',()=>{
  it('drives a full sunset sprint with competitive bends and a clean final sprint',()=>{
   const final=COAST_STAGE.road.startDistance+COAST_STAGE.road.length;
-  expect(final).toBe(14550);
+  expect(final).toBe(10150);
   const heading=(d:number)=>track.sample(d).roadHeading;
-  expect(Math.abs(heading(10980)-heading(10720))).toBeGreaterThan(.3);
-  expect(Math.abs(heading(13900)-heading(13550))).toBeGreaterThan(.5);
-  for(let d=13900;d<=final;d+=10)
+  expect(Math.abs(heading(8715)-heading(8553))).toBeGreaterThan(.8);
+  expect(Math.abs(heading(9510)-heading(9320))).toBeGreaterThan(.2);
+  for(let d=9930;d<=final;d+=10)
    expect(Math.abs(track.sample(d).curvature)).toBeLessThan(1e-6);
-  expect(Math.abs(heading(final)-heading(13900))).toBeLessThan(.001);
+  expect(Math.abs(heading(final)-heading(9650))).toBeLessThan(.001);
  });
  it('varies the waterline on each long straight and turns the baked surf with the sand points',()=>{
-  for(const [start,end] of [[1000,2100],[2750,3150],[3800,4900],[5550,5850],[6500,7350],[8000,8300]]){
+  for(const [start,end] of [[1000,2100],[2750,3150],[3800,4900],[5550,5850],[6500,7350],[7750,8500]]){
    const offsets=[];
    for(let d=start;d<=end;d+=10)offsets.push(coastBeachX(COAST_SHORE_OFFSET,d));
    expect(Math.max(...offsets)-Math.min(...offsets)).toBeGreaterThan(25);
@@ -97,7 +97,13 @@ describe('coastal road stays above a real beach',()=>{
    .toEqual(Array.from(original.indices));
   expect(coastPaved.positions.length).toBeGreaterThan(original.positions.length);
   const sandA=a.find(m=>m.kind==='sand')!,sandB=b.find(m=>m.kind==='sand')!,stride=41*6;
-  // Every beach strip uses physical metres even while shoulder widths taper.
-  for(let i=0;i<7;i++)expect(Array.from(sandA.positions.slice((i+1)*stride-6,(i+1)*stride))).toEqual(Array.from(sandB.positions.slice(i*stride,i*stride+6)));
+  // At the seam, new runoff vertices collapse to the existing edge, so
+  // mesh topology can differ without a step or tear. The first six legacy
+  // strip edges still match point-for-point.
+  const at=(m:typeof sandA,n:number)=>Array.from(m.positions.slice(n,n+3));
+  for(let i=0;i<6;i++){
+   expect(at(sandA,(i+1)*stride-6)).toEqual(at(sandB,i*stride));
+   expect(at(sandA,(i+1)*stride-3)).toEqual(at(sandB,i*stride+3));
+  }
  });
 });

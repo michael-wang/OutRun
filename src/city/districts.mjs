@@ -79,16 +79,5 @@ export function composeDistricts({T,box,grade,edge,grove,physicalPos,pose,scene,
  poster(5936,kx,1.1,4.4,2.6,'mall');
  poster(5786,-edge(5786,-1)-7,2,6.8,3.25,'mall');poster(6094,-edge(6094,-1)-8.6,3.5,8.4,4.05,'mall');
  poster(6398,-edge(6398,-1)-7.3,1.25,4.2,2.5,'quay');
- // End the perspective beyond the racing/timing line. Low wings frame a
- // recessed, clerestoried train hall. The usable roadway stays clear to finish.
- for(const [d,x,w,len,h] of [[7179,-39,28,35,16],[7190,39,26,36,19],[7222,0,72,27,14]]){
-  const y=grade(d);box(d,x,y-.1,w,h,len,'plinth',0x9b8f80);
-  box(d,x,y+h-.5,w+2,.85,len+2,'trim',0xd4c5a8);
-  for(let j=-w/2+3;j<w/2-1;j+=5.8){
-   box(d-len*.5-.26,x+j,y+1.0,4.8,h-3.6,.45,'metal',0x536c70);
-   box(d-len*.5-.52,x+j,y+h*.49,4.9,.38,.44,'trim',0xc3b08e);
-  }
-  if(x===0){box(d+2,x,y+h,w*.73,4.85,18,'loft',0x99aaa5);box(d+2,x,y+h+4.6,w*.76,.65,20,'canopy',0x526662);}
- }
  poster(7016,-edge(7016,-1)-10,2.0,5.4,2.7,'rail');
 }

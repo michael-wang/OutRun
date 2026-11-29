@@ -82,9 +82,9 @@ export function modernLamps(body:THREE.Mesh,front:THREE.MeshStandardMaterial,rea
  return root;
 }
 
-export function optionBLighting(front:THREE.MeshStandardMaterial,rear:THREE.MeshStandardMaterial,dusk:boolean){
+export function optionBLighting(front:THREE.MeshStandardMaterial,rear:THREE.MeshStandardMaterial,dusk:boolean,lightCore:THREE.MeshStandardMaterial){
  let headlightsEnabled=dusk,braking=false;
- const update=()=>{front.emissiveIntensity=headlightsEnabled?2.4:0;front.color.set(headlightsEnabled?'#eff7ff':'#76838c');rear.emissiveIntensity=braking?1.7:headlightsEnabled?.55:0;rear.color.set('#7d111c');};update();
+ const update=()=>{front.emissiveIntensity=headlightsEnabled?2.4:0;front.color.set(headlightsEnabled?'#eff7ff':'#76838c');rear.emissiveIntensity=braking?1.7:headlightsEnabled?.55:0;rear.color.set('#a31224');rear.emissive.set('#ff3821');lightCore.emissiveIntensity=braking?2.6:headlightsEnabled?.88:0;};update();
  return {set(value:boolean){braking=value;update();},reset(){braking=false;update();},setHeadlights(value:boolean){headlightsEnabled=value;update();},
   inspect:()=>({headlightsEnabled,tailRunningEnabled:headlightsEnabled,braking,emissiveIntensity:rear.emissiveIntensity,frontEmissiveIntensity:front.emissiveIntensity})};
 }

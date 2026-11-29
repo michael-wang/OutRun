@@ -6,6 +6,8 @@ import {LANE_WIDTH} from '../road-profile';
  * remains a rendering detail until R2's fixed-road migration. */
 export interface AuthoredTurn{
  shape:'sweep';
+ /** Red approach boards for a bend needing intervention at its normal entry pace. */
+ warnOnApproach?:boolean;
  start:number;
  end:number;
  /** Signed steering demand; positive/negative selects bend direction. */
@@ -35,6 +37,7 @@ export interface AuthoredRoad{
  length:number;
  lanes:2|4|5|6|8;
  baseHeight:number;
+ initialHeadingDegrees?:number;
  turns:AuthoredTurn[];
  elevations:AuthoredElevation[];
  banks?:AuthoredBank[];

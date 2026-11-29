@@ -2,8 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Common passenger-car silhouettes. Service vehicles have distinct physical footprints.
-export const cityFleet=['taxi','parcel-van','crossover','dropside','saloon','hatch','parcel-van','saloon'];
-export function civilianCar(kind,bodyColour){
+export function civilianGeometry(kind,bodyColour){
  const parts=[],rubber=0x262d30,alloy=0xc2c3b9,glass=0x526c76,trim=0x424d50;
  const paint=kind==='taxi'?0xe5b345:kind==='parcel-van'?0xe6deba:kind==='dropside'?0x4d8b8c:bodyColour;
  function part(geo,colour,x=0,y=0,z=0){
@@ -116,12 +115,17 @@ export function civilianCar(kind,bodyColour){
  box(.66,.11,.05,trim,0,.54,nose+.008);
  }
  const geometry=mergeGeometries(parts);for(const p of parts)p.dispose();
- const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.53,metalness:.12});
+ return geometry;
+}
+export const civilianMaterial=()=>new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.53,metalness:.12});
+export function civilianCar(kind,bodyColour){
+ const geometry=civilianGeometry(kind,bodyColour),mat=civilianMaterial();
  const car=new T.Mesh(geometry,mat);car.name='city-civilian-'+kind;
  const group=new T.Group();group.add(car);
  // A soft contact under the chassis keeps the tyre patches legible in the sun. One small unlit quad per visible car.
  const canvas=document.createElement('canvas');canvas.width=canvas.height=32;const ctx=canvas.getContext('2d');
  const shadow=ctx.createRadialGradient(16,16,5,16,16,16);shadow.addColorStop(0,'rgba(29,34,37,.53)');shadow.addColorStop(.65,'rgba(31,36,38,.37)');shadow.addColorStop(1,'rgba(35,38,38,0)');ctx.fillStyle=shadow;ctx.fillRect(0,0,32,32);
+ const service=kind==='bus'||kind==='ambulance';
  const decal=new T.Mesh(new T.PlaneGeometry(service?(kind==='bus'?2.7:2.3):2.28,service?(kind==='bus'?10.85:5.9):4.56),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
  decal.rotation.x=-Math.PI/2;decal.position.y=.027;group.add(decal);group.userData.bodyType=kind;return group;
 }

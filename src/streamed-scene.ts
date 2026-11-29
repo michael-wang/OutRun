@@ -1,4 +1,5 @@
-import {beachMacro} from './beach-macro';
+import {CoastGravelStones,type PreparedGravelBand} from './coast-gravel-stones';
+
 import {visitContactRows} from './wheel-contact-patch';
 import {makeCoastGroundShadowMaterial} from './coast-dusk-shadows';
 import {coastShadowTechniqueEnabled} from './coast-shadow-techniques';
@@ -6,10 +7,12 @@ import {lightCoastMaterial} from './coast-lamp-lighting';
 import {waffleSignTexture} from './vehicle-model';
 import {makeCoastDrainWaterMaterial,type CoastCanalFftUniforms} from './coast-drain-water';
 import type {NatureBatch} from './coast-nature';
+import {CoastVisibleInstances} from './coast-visible-instances';
 import {natureVisible} from './coast-performance';
 import {shadeMeadowGround,vergeBladeMaterial} from './coast-meadow-material';
 import {markCoastShadowCaster} from './coast-shadow-layers';
 import * as THREE from 'three';
+import {COAST_FARM_REFLECTION_LAYER} from './coast-farm-reflection-layer';
 import type {BankStrength} from './banking';
 import type {CoastRuntimeStage} from './content/coast-worker-road';
 import type {RoadMeshData} from './road-chunk';
@@ -41,9 +44,22 @@ export class StreamedScene {
   for(const c of this.chunks.values())for(const o of c.objects)if(o.name==='mobile-static-sunset-shadows')count++;
   return count;
  }
- readonly chunkLength=1000;readonly ahead=5000;readonly behind=1000;
+ readonly chunkLength=1000;readonly behind=1000;
+ // Retain the 1.4 km mobile view, its scenery lead and the fixed driving
+ // safety window without keeping two additional invisible kilometres live.
+ get ahead(){return this.mobile?3000:5000;}
  readonly groups:Record<string,THREE.Group>={};
  readonly history:{kind:string;index:number;ms:number}[]=[];
+ private readonly mobileNature=new WeakMap<Chunk,{mesh:THREE.InstancedMesh;batch:CoastVisibleInstances}[]>();
+ private readonly natureFrustum=new THREE.Frustum();
+ private readonly viewProjection=new THREE.Matrix4();
+ updateNatureView(camera:THREE.PerspectiveCamera,shadowPass:boolean){
+  camera.updateWorldMatrix(true,false);
+  this.natureFrustum.setFromProjectionMatrix(this.viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  for(const chunk of this.chunks.values())for(const {mesh,batch} of this.mobileNature.get(chunk)??[]){
+   if(mesh.visible||shadowPass)batch.update(this.natureFrustum,shadowPass);
+  }
+ }
  private worker!:Worker;private bank?:BankStrength;private pending?:{kind:string;index:number;since:number};private retries=0;private failures:{message:string;kind:string;index:number;at:number}[]=[];private testFaults={delayMs:0,fromIndex:0,fail:false};private chunks=new Map<number,Chunk>();private desired=new Set<number>();private work:Work[]=[];
  private retiring:Work[]=[];
   private staticShadowRevision=0;
@@ -112,6 +128,7 @@ export class StreamedScene {
  private uploadOwners=new WeakMap<object,number>();
  private generation=1;private errorMessage='';
  private farmWorkerPrepared={chunks:0,plots:0,workerCpuMs:0,lastChunk:-1,lastMs:0,missingPlots:0};
+ private coastGravel?:CoastGravelStones;
  private farmAssets?:FarmAssets;private farms=new Map<number,FarmPatch[]>();private disposed=false;private farmGpuWarmed=false;private farmWarmTask?:Promise<void>;
  private farmWarmIds=new Set<number>();
  private farmWarmStartedAt=0;
@@ -146,7 +163,7 @@ export class StreamedScene {
  get sceneTaskSpikes(){return this.taskProfiler?.recentSlowTasks()??[];}
  constructor(private scene:THREE.Scene,private stage:CoastRuntimeStage,private length:number,private roadMaterials:Record<RoadMeshData['kind'],THREE.Material>,private annotations:SceneAnnotation[]=[],bank?:BankStrength,private blenderArt=false,private farmSample?:Parameters<typeof createFarmPlot>[1],ridgeMeadow?:THREE.Uniform<THREE.Texture|null>){
   this.markerMaterials=[roadMaterials.rail,roadMaterials.line,new THREE.MeshStandardMaterial({color:'#f5a53c',roughness:1}),new THREE.MeshStandardMaterial({color:'#263d43',roughness:1})];
-  for(const name of ['driving-surface','shoulder','terrain','road-detail','road-support','lane-markings','scenery']){const group=new THREE.Group();group.name=name;this.groups[name]=group;scene.add(group);}
+  for(const name of ['driving-surface','shoulder','terrain','road-detail','road-support','lane-markings','scenery']){const group=new THREE.Group();group.name=name;this.groups[name]=group;group.matrixAutoUpdate=false;scene.add(group);}
   this.bank=bank;
   if(this.farmSample)loadCoastFarm().then(assets=>{if(this.disposed){assets.dispose();return;}this.farmAssets=assets;if(ridgeMeadow)ridgeMeadow.value=assets.meadowTile;shadeMeadowGround(this.roadMaterials.grass,assets);this.launch();}).catch(e=>{this.errorMessage=`Farm assets failed: ${String(e)}`;console.error(this.errorMessage);});else this.launch();
   this.update(350);
@@ -163,7 +180,8 @@ export class StreamedScene {
     // Worker resolves the same authored stage ID without cloning its contents.
     coastStage:'coast' as const,
     bank:this.bank,mobileShadows:this.mobile&&!!this.farmSample,blenderArt:this.blenderArt,
-    bakedFarmGround:beachMacro()==='none'&&this.bank===undefined&&!this.blenderArt,
+    // The farm-ground bake runs the same authored Kenting setup as this worker.
+    bakedFarmGround:this.bank===undefined&&!this.blenderArt,
     ...(import.meta.env.DEV?{faults:this.testFaults}:{})});
   }catch(error){this.fail('Worker launch failed: '+String(error));}
  }
@@ -189,9 +207,14 @@ export class StreamedScene {
    if(Array.isArray(o.material))o.material.forEach(m=>lightCoastMaterial(this.scene,m));
    else lightCoastMaterial(this.scene,o.material,!!o.userData.roadKind||!!o.userData.lampGround);
   }});
-  if(this.clippingPlanes.length)this.clipMaterial(object);let group=c.groups[name];if(!group){group=new THREE.Group();group.name=`chunk-${c.index}-${name}`;group.userData.chunkIndex=c.index;c.groups[name]=group;this.groups[name].add(group);}group.add(object);c.objects.push(object);}
+  if(this.clippingPlanes.length)this.clipMaterial(object);let group=c.groups[name];if(!group){group=new THREE.Group();group.name=`chunk-${c.index}-${name}`;group.userData.chunkIndex=c.index;group.matrixAutoUpdate=false;c.groups[name]=group;this.groups[name].add(group);}
+  // Streamed meshes and crop roots are static in world space. Shader wind,
+  // visibility LOD and instance uploads do not change the Object3D transform.
+  if(this.mobile)object.traverse(node=>{if(node.matrixAutoUpdate){node.updateMatrix();node.matrixAutoUpdate=false;}});
+  group.add(object);c.objects.push(object);}
  // At most one additional camera window, independent of the player's safety window.
  spectatorDistance:number|null=null;
+ private visibilityStation=NaN;private visibilityObserver:number|null=null;
  spectatorReady(distance:number){
   for(const d of [distance-25,distance,distance+350,distance+850,distance+1300])
    if(!this.roadReady(d)||!this.sceneryReady(d))return false;
@@ -199,8 +222,12 @@ export class StreamedScene {
  }
  update(distance:number){
   this.position=Math.max(0,Math.min(this.length,distance));const first=Math.floor(Math.max(0,this.position-this.behind)/this.chunkLength),last=Math.min(Math.ceil(this.length/this.chunkLength)-1,Math.floor((this.position+this.ahead)/this.chunkLength));
-  for(const c of this.chunks.values())for(const o of c.objects){const n=o.userData.nature as NatureBatch|undefined;if(n)o.visible=natureVisible(n,this.spectatorDistance??this.position,this.mobile);}
   const observer=this.spectatorDistance;
+  const visualStation=observer??this.position;
+  if(!this.mobile||!Number.isFinite(this.visibilityStation)||Math.abs(visualStation-this.visibilityStation)>=5||(observer===null)!==(this.visibilityObserver===null)){
+   this.visibilityStation=visualStation;this.visibilityObserver=observer;
+   for(const c of this.chunks.values())for(const o of c.objects){const n=o.userData.nature as NatureBatch|undefined;if(n)o.visible=natureVisible(n,visualStation,this.mobile);if(o.userData.gravelBand)this.cullGravel(o);}
+  }
   const viewFirst=observer===null?-1:Math.floor(Math.max(0,observer-80)/this.chunkLength);
   const viewLast=observer===null?-1:Math.min(Math.ceil(this.length/this.chunkLength)-1,Math.floor((observer+1500)/this.chunkLength));
   const bounds=observer===null?first+':'+last:[first,last,viewFirst,viewLast].join(':');if(bounds===this.bounds){this.dispatch();return;}this.bounds=bounds;
@@ -251,6 +278,11 @@ export class StreamedScene {
   this.note(road?'road-cpu':'scenery-cpu',data.index,data.cpuMs);
   if(record&&!road)record.generatedInstances=data.instances.reduce((n:number,i:Instance)=>n+i.matrices.length/16,0);this.activeRecord=undefined;
   const tasks=road?this.roadWork(c,data.meshes,data.roadside):this.sceneryWork(c,data.definitions,data.instances,data.farmPreps);
+  const roadTaskCount=tasks.length;
+  if(road&&this.farmSample)for(const band of (data.gravel??[]) as PreparedGravelBand[])tasks.push(()=>{
+   const mesh=(this.coastGravel??=new CoastGravelStones()).attachBand(band);
+   this.cullGravel(mesh);this.attach(c,'road-detail',mesh);
+  });
   if(data.essentialProjection)tasks.push(()=>{
    const {positions,alpha,index}=data.essentialProjection;
    const g=new THREE.BufferGeometry();
@@ -267,7 +299,7 @@ export class StreamedScene {
    ?farmPlotsInChunk(c.index*this.chunkLength,(c.index+1)*this.chunkLength):[];
   for(const [taskIndex,task] of tasks.entries()){
    const kind:SceneTaskKind=road
-    ?taskIndex<data.meshes.length?'road-geometry':taskIndex<data.meshes.length+data.roadside.length?'roadside-instances':'road-annotation'
+    ?taskIndex<data.meshes.length?'road-geometry':taskIndex<data.meshes.length+data.roadside.length?'roadside-instances':taskIndex<roadTaskCount?'road-annotation':'road-gravel'
     :taskIndex<data.definitions.length||(data.essentialProjection&&taskIndex===tasks.length-1)?'scenery-geometry':taskIndex<data.definitions.length+data.instances.length?'scenery-instances':'scenery-field';
    const plot=kind==='scenery-field'?taskPlots[taskIndex-data.definitions.length-data.instances.length]:undefined;
    this.work.push({index:c.index,priority:road?0:1,record,kind,run:task,
@@ -278,6 +310,12 @@ export class StreamedScene {
     if(this.farmSample)this.staticShadowRevision++;
     if(record)record.readyAt=performance.now();
    }});this.busy=false;this.pending=undefined;this.dispatch();
+ }
+ private cullGravel(object:THREE.Object3D){
+  const {from,to}=object.userData.gravelBand as {from:number;to:number};
+  const d=this.spectatorDistance??this.position;
+  // At this distance we're culling subpixel pebbles, not the dirt surface.
+  object.visible=d>=from-(this.mobile?105:160)&&d<=to+45;
  }
  private roadWork(c:Chunk,meshes:RoadData[],roadside:Float32Array[]){const tasks=meshes.map(m=>()=>{
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(m.positions,3));g.setAttribute('normal',new THREE.BufferAttribute(m.normals,3));if(m.uvs.length)g.setAttribute('uv',new THREE.BufferAttribute(m.uvs,2));if(m.colors.length)g.setAttribute('color',new THREE.BufferAttribute(m.colors,3));g.setIndex(new THREE.BufferAttribute(m.indices,1));
@@ -321,7 +359,14 @@ export class StreamedScene {
    mesh.receiveShadow=!data.nature&&!data.coastDrainWater&&!data.noShadowGround;
    mesh.castShadow=!!this.farmSample&&!data.coastDrainWater&&!data.noShadowGround;
    if(mesh.castShadow)markCoastShadowCaster(mesh,'static',data.shadowGroup??(data.nature?'vegetation':'other'));
+   if(this.farmSample&&(data.shadowGroup==='buildings'||data.shadowGroup==='lamps'))
+    mesh.layers.enable(COAST_FARM_REFLECTION_LAYER);
    if(data.nature){mesh.userData.nature=data.nature;mesh.name='coast-nature';mesh.visible=natureVisible(data.nature,this.position,this.mobile);}
+   const faces=(geometry.index?.count??geometry.getAttribute('position').count)/3;
+   if(this.mobile&&data.nature&&mesh.count>=4&&faces*mesh.count>=4000){
+    const list=this.mobileNature.get(c)??[];
+    list.push({mesh,batch:new CoastVisibleInstances(mesh,data.matrices)});this.mobileNature.set(c,list);
+   }
    if(data.coastDrainWater){mesh.name='coast-drain-flowing-water';mesh.userData.coastDrainWater=true;}
    if(data.lampGround)mesh.userData.lampGround=true;
    if(data.noShadowGround){mesh.name='coast-inland-ground-detail';mesh.userData.noShadowGround=true;}
@@ -391,7 +436,7 @@ export class StreamedScene {
    queuedMainTasks:this.work.length,blockers,backgroundTasks,fatal:this.errorMessage,
   };
  }
- // Complete the visible neighbourhood first; the full 5 km window continues in background.
+ // Complete the visible neighbourhood first; the device's wider window continues in background.
  get nearby(){const first=Math.floor(Math.max(0,this.position-80)/this.chunkLength),last=Math.min(Math.ceil(this.length/this.chunkLength)-1,Math.floor((this.position+1200)/this.chunkLength));return Array.from({length:last-first+1},(_,i)=>first+i);}
  get ready(){
   // Driving starts when the nearby road and scenery are ready; distant farms stream in the background.
@@ -441,7 +486,7 @@ export class StreamedScene {
   return {enabled:this.diagnostics,recordLimit:256,records,distributions,distributionScope:'retained requests; incomplete requests excluded from ready latency',roadAheadM:roadAhead,roadHeadroomSeconds:travelSpeed>0?roadAhead/travelSpeed:null,travelSpeedMps:travelSpeed,nearby:chunks.filter(c=>this.nearby.includes(c.index)),chunks,queues:{road:this.work.filter(w=>w.priority===0).length,scenery:this.work.filter(w=>w.priority===1).length,retirement:this.retiring.length,workerPending:this.pending?1:0,roadUnrequested:[...this.desired].filter(i=>!this.chunks.get(i)||this.chunks.get(i)?.road==='missing').length,sceneryUnrequested:[...this.desired].filter(i=>!this.chunks.get(i)||this.chunks.get(i)?.scenery==='missing').length},discardedResponses:this.discardedResponses,discardedTasks:this.discardedTasks,gpuCompletion:null,visiblePixelCount:null,submissionMeaning:'Instances in meshes submitted within 250ms; not GPU completion, per-instance visibility or occlusion'};
  }
  get stats(){return {retries:this.retries,errors:[...this.failures],fatal:this.errorMessage,pending:this.pending?{...this.pending,ageMs:performance.now()-this.pending.since}:null,currentRoad:this.roadReady(this.position),nextRoad:this.roadReady(this.position+this.chunkLength),nearby:this.nearby,fullyReady:this.fullyReady,sceneryCounts:[...this.sceneryCounts].map(([index,counts])=>({index,...counts})),desired:[...this.desired],chunks:[...this.chunks.values()].map(c=>({index:c.index,road:c.road,scenery:c.scenery})),queued:this.work.length,retiring:this.retiring.length,busy:this.busy,history:[...this.history]};}
- dispose(){this.essentialMaterial?.dispose();this.waffleTexture?.dispose();this.disposed=true;for(const patches of this.farms.values())for(const p of patches)p.dispose();this.farms.clear();this.farmAssets?.dispose();for(const material of new Set([...Object.values(this.roadMaterials),...this.annotationMaterials])){for(const value of Object.values(material))if(value instanceof THREE.Texture)value.dispose();material.dispose();}this.annotationMaterials.clear();this.generation++;this.worker?.terminate();for(const task of this.retiring)task.run();this.retiring=[];for(const c of this.chunks.values()){for(const group of Object.values(c.groups))group?.removeFromParent();for(const o of c.objects)if(o instanceof THREE.InstancedMesh)o.dispose();for(const g of c.geometries)g.dispose();}for(const t of this.natureTextures.values())t.dispose();this.natureTextures.clear();for(const m of this.materials.values()){
+ dispose(){this.coastGravel?.dispose();this.essentialMaterial?.dispose();this.waffleTexture?.dispose();this.disposed=true;for(const patches of this.farms.values())for(const p of patches)p.dispose();this.farms.clear();this.farmAssets?.dispose();for(const material of new Set([...Object.values(this.roadMaterials),...this.annotationMaterials])){for(const value of Object.values(material))if(value instanceof THREE.Texture)value.dispose();material.dispose();}this.annotationMaterials.clear();this.generation++;this.worker?.terminate();for(const task of this.retiring)task.run();this.retiring=[];for(const c of this.chunks.values()){for(const group of Object.values(c.groups))group?.removeFromParent();for(const o of c.objects)if(o instanceof THREE.InstancedMesh)o.dispose();for(const g of c.geometries)g.dispose();}for(const t of this.natureTextures.values())t.dispose();this.natureTextures.clear();for(const m of this.materials.values()){
   const localAtlas=m.userData.coastCanalReflectionTexture as THREE.Texture|undefined;
   localAtlas?.dispose();
   m.dispose();

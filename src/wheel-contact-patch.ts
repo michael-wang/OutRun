@@ -12,7 +12,10 @@ export function visitContactRows(ranges:RayRange[],distance:number,visit:(start:
  }
 }
 
+const WHEEL_FACE_CACHE_SLOTS=1024;
+
 class ContactTriangle {
+ sourceIndex=-1;
  readonly a=new THREE.Vector3();
  readonly b=new THREE.Vector3();
  readonly c=new THREE.Vector3();
@@ -25,6 +28,9 @@ class ContactTriangle {
  * static ribbons every frame so chunk replacement and exact-distance ties keep mesh order. */
 export class WheelContactPatch {
  private readonly triangles:ContactTriangle[]=[];
+ private readonly scratch:ContactTriangle[]=[];
+ private readonly derived=new WeakMap<THREE.Mesh,{positions:THREE.BufferAttribute;index:THREE.BufferAttribute;pv:number;iv:number;rows:ContactTriangle[]}>();
+ constructor(private readonly reuseStaticRows=false){}
  private count=0;
  private readonly identity=new THREE.Matrix4();
  private readonly intersection=new THREE.Vector3();
@@ -43,15 +49,32 @@ export class WheelContactPatch {
    const {index,attributes}=mesh.geometry,positions=attributes.position;
    if(!index||!positions)return false;
    const side=mesh.material.side;
+   let cached:ContactTriangle[]|undefined;
+   if(this.reuseStaticRows&&mesh.userData.chunkIndex!==undefined&&positions instanceof THREE.BufferAttribute){
+    let entry=this.derived.get(mesh);
+    if(!entry||entry.positions!==positions||entry.index!==index||entry.pv!==positions.version||entry.iv!==index.version){
+     entry={positions,index,pv:positions.version,iv:index.version,rows:[]};this.derived.set(mesh,entry);
+    }
+    cached=entry.rows;
+   }
    visitContactRows(ranges,distance,(start,count)=>{
     for(let i=start;i<start+count;i+=3){
-     const t=this.triangles[this.count]??(this.triangles[this.count]=new ContactTriangle());
-     this.count++;
-     t.a.fromBufferAttribute(positions,index.getX(i));
-     t.b.fromBufferAttribute(positions,index.getX(i+1));
-     t.c.fromBufferAttribute(positions,index.getX(i+2));
-     t.minX=Math.min(t.a.x,t.b.x,t.c.x);t.maxX=Math.max(t.a.x,t.b.x,t.c.x);
-     t.minZ=Math.min(t.a.z,t.b.z,t.c.z);t.maxZ=Math.max(t.a.z,t.b.z,t.c.z);
+     const key=i/3;
+     // The car only revisits a small strip. Bound retention even if a full kilometre
+     // of high-resolution shoulder stays resident. A collision replaces the slot,
+     // never mutating another triangle referenced by the current four wheel probes.
+     const slot=key%WHEEL_FACE_CACHE_SLOTS;
+     let t=cached?.[slot];
+     if(!t||t.sourceIndex!==key){
+      t=cached?new ContactTriangle():(this.scratch[this.count]??=new ContactTriangle());
+      if(cached){t.sourceIndex=key;cached[slot]=t;}
+      t.a.fromBufferAttribute(positions,index.getX(i));
+      t.b.fromBufferAttribute(positions,index.getX(i+1));
+      t.c.fromBufferAttribute(positions,index.getX(i+2));
+      t.minX=Math.min(t.a.x,t.b.x,t.c.x);t.maxX=Math.max(t.a.x,t.b.x,t.c.x);
+      t.minZ=Math.min(t.a.z,t.b.z,t.c.z);t.maxZ=Math.max(t.a.z,t.b.z,t.c.z);
+     }
+     this.triangles[this.count++]=t;
      t.side=side;t.onRoad=mesh.name==='driving-surface';
     }
    });

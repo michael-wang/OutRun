@@ -20,3 +20,14 @@ https://www.patreon.com/quaternius
 -------------------------------------------------------
 Join the Discord Server:
 https://discord.gg/vJqnRUYRfT
+
+Coast Line 02 — tidal apron, src/assets/coast-line-02.glb
+Rob Tuytel and Rico Cilliers, Poly Haven. CC0 1.0 Universal.
+Source: https://polyhaven.com/a/coast_line_02
+License: https://polyhaven.com/license
+The local 5316 trial reduced the mesh and atlas. The game fits this derivative
+to its own coastal cross-sections. The original scan is separate from the
+Quaternius nature kit listed above.
+
+sediment-grain.png is an original procedural texture. Regenerate with
+node scripts/generate-coast-lithology.mjs from the repository root.

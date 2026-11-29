@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {RICE_ROW_PITCH,RICE_HILL_PITCH,RICE_FIRST_HILL} from './coast-rice-layout';
+import {seededRandom} from './vendor/three-stylized/utils';
 import {coastNatureGround} from './coast-nature';
 import {FARM_SCARECROWS,flowerCoverage,flowerPlotColor,farmFlowerDetail,farmPlotEdges,type FarmPlot} from './coast-farm-layout';
 import {riceCanopyGeometry} from './coast-rice-canopy';
@@ -37,11 +39,13 @@ type NumericCanopy={
 export type PreparedFarmPlot={
  id:number;
  ground:Float32Array;
+ riceHeads?:Float32Array;
  canopy?:NumericCanopy;
  meadow?:{blades:Float32Array;flowers:Float32Array;flowerInstances?:PreparedFlowerInstances};
 };
 export function farmPrepTransferables(plot:PreparedFarmPlot):Transferable[]{
  const buffers:ArrayBuffer[]=[plot.ground.buffer as ArrayBuffer];
+ if(plot.riceHeads)buffers.push(plot.riceHeads.buffer as ArrayBuffer);
  if(plot.canopy)for(const a of [plot.canopy.position,plot.canopy.uv,plot.canopy.color,plot.canopy.normal,plot.canopy.index])if(a)buffers.push(a.buffer as ArrayBuffer);
  if(plot.meadow){
   for(const a of [plot.meadow.blades,plot.meadow.flowers])buffers.push(a.buffer as ArrayBuffer);
@@ -52,6 +56,24 @@ export function farmPrepTransferables(plot:PreparedFarmPlot):Transferable[]{
   ])buffers.push(a.buffer as ArrayBuffer);
  }
  return buffers;
+}
+
+// Construct the same surveyed rows and scale variation off the rendering thread.
+export function prepareRiceHeads(plot:FarmPlot,sample:Sample,position:(d:number,x:number,lift:number)=>THREE.Vector3,clearPath:(d:number,x:number)=>boolean){
+  const rand=seededRandom(7300+plot.id),matrices:number[]=[],dummy=new THREE.Object3D();
+  for(let d=plot.start+RICE_FIRST_HILL+RICE_HILL_PITCH;d<plot.end-RICE_HILL_PITCH;d+=3*RICE_HILL_PITCH){
+   const right=sample(d).right,yaw=Math.atan2(-right.z,right.x);
+   const fore=farmPlotEdges(plot,d+RICE_HILL_PITCH),aft=farmPlotEdges(plot,d-RICE_HILL_PITCH);
+   const left=Math.max(fore.left,aft.left)+RICE_ROW_PITCH*.5+.35;
+   const outer=Math.min(fore.right,aft.right)-RICE_ROW_PITCH*.5-.35;
+   for(let x=plot.left+RICE_FIRST_HILL+.5*RICE_ROW_PITCH;x<plot.right-RICE_ROW_PITCH*.5;x+=2*RICE_ROW_PITCH){
+    if(x<left||x>outer||clearPath(d,x))continue;
+    dummy.position.copy(position(d,x,.025));dummy.rotation.set(0,yaw,0);
+    dummy.scale.set(1,.95+rand()*.10,1);
+    dummy.updateMatrix();dummy.matrix.toArray(matrices,matrices.length);
+   }
+  }
+ return new Float32Array(matrices);
 }
 
 /** Precompute only data that was previously regenerated in every main-thread
@@ -72,6 +94,7 @@ export function prepareFarmPlot(plot:FarmPlot,sample:Sample,ground=sampleFarmGro
  const residentScarecrows=FARM_SCARECROWS.filter(s=>s.d>=plot.start&&s.d<plot.end&&s.x>plot.left&&s.x<plot.right);
  const clearPath=(d:number,x:number)=>residentScarecrows.some(s=>Math.abs(d-s.d)<2.2&&Math.abs(x-s.x)<3);
  const result:PreparedFarmPlot={id:plot.id,ground};
+ if(plot.kind==="rice"&&plot.band===0)result.riceHeads=prepareRiceHeads(plot,sample,position,clearPath);
  {
   const g=(plot.kind==='rice'?riceCanopyGeometry:flowerCanopyGeometry)(plot,position,clearPath);
   result.canopy={

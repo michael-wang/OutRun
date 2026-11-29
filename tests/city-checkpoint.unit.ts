@@ -5,7 +5,7 @@ import {CityTraffic,cityVehicleSize,rivalStart} from '../src/city/city-traffic.m
 const rivals=(a:number,b:number)=>[a,b].map((d,id)=>({id,from:d,to:d}));
 describe('City race clock',()=>{
  it('seeds each bookmark in its own remaining sector',()=>{
-  expect(checkpointRace().deadline).toBe(26);
+  expect(checkpointRace().deadline).toBe(30);
   expect(checkpointRace(1035)).toMatchObject({next:1,deadline:38,awards:0});
   expect(checkpointRace(3009)).toMatchObject({next:1,deadline:8});
   expect(checkpointRace(6620)).toMatchObject({next:4,deadline:11});
@@ -13,15 +13,15 @@ describe('City race clock',()=>{
  it('uses the crossing time within the frame, including an exact tie',()=>{
   for(const late of [0,.002]){
    const s=checkpointRace();
-   const e=advanceCheckpoints(s,1034,1036,25.98+late,26.02+late,rivals(1037,1040));
-   expect(e.kind).toBe(late?'timeout':'gate');expect(e.time).toBeCloseTo(26);
-   if(!late)expect(s.deadline).toBe(64);
+   const e=advanceCheckpoints(s,1034,1036,29.98+late,30.02+late,rivals(1037,1040));
+   expect(e.kind).toBe(late?'timeout':'gate');expect(e.time).toBeCloseTo(30);
+   if(!late)expect(s.deadline).toBe(68);
   }
  });
  it('never credits a gate after an expired run',()=>{
   const s=checkpointRace();
-  expect(advanceCheckpoints(s,1000,1034,25.98,26,rivals(0,0)).kind).toBe('timeout');
-  expect(advanceCheckpoints(s,1034,1036,26,26.03,rivals(0,0))).toBeUndefined();
+  expect(advanceCheckpoints(s,1000,1034,29.98,30,rivals(0,0)).kind).toBe('timeout');
+  expect(advanceCheckpoints(s,1034,1036,30,30.03,rivals(0,0))).toBeUndefined();
   expect(s.events).toHaveLength(0);expect(s.awards).toBe(0);
  });
  it('interpolates the two rivals independently, caps carry, and pays each only once',()=>{

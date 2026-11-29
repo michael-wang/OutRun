@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {coastBeachX} from './coast-layout';
 import {COAST_SEA_LEVEL,COAST_SHORE_OFFSET,coastBeachHeight} from './scenery-cross-section';
 import {WORKING_HARBOUR as h,harbourRockWeight} from './working-harbour-profile';
+import {galleryBeacon} from './lighthouse-beacon';
 import {addWorkingHarbourLighthouse} from './working-harbour-lighthouse';
 
 type Sample=(station:number)=>{position:THREE.Vector3;right:THREE.Vector3};
@@ -9,8 +10,8 @@ type Piece={position:THREE.Vector3;size:THREE.Vector3;yaw:number;color:string;ro
 const vec=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
 const sea=COAST_SEA_LEVEL;
 
-/** Proxy masses only. All plan positions are metres along/across this installation;
- * nothing depends on frame rate, procedural world changes or new asset downloads. */
+/** Plan positions are metres along/across this installation;
+ * finished work-shed details share the existing static batch and placement. */
 export function addWorkingHarbourMacro(scene:THREE.Scene,sample:Sample){
  const root=new THREE.Group();root.name='working-harbour-whitebox';scene.add(root);
  const blocks:Piece[]=[],stones:Piece[]=[],hulls:Piece[]=[],scrub:Piece[]=[];
@@ -128,7 +129,38 @@ export function addWorkingHarbourMacro(scene:THREE.Scene,sample:Sample){
  for(const [s,out,w,l,cladding,roof] of sheds){
   const y=angle(place(s-2,out,sea),place(s+2,out,sea));
   piece(blocks,place(s,out,quayTop+2.5),vec(w,5,l),y,cladding);
-  piece(blocks,place(s,out,quayTop+5.15),vec(w+1.1,.55,l+1.3),y,roof);
+  if(s!==-58&&s!==179){piece(blocks,place(s,out,quayTop+5.15),vec(w+1.1,.55,l+1.3),y,roof);continue;}
+  // The blue ice house and green gear store remain on the locked quay. Give
+  // each a ridge, fascia, loading openings and broad colour breaks at road speed.
+  const ice=s===-58,wall=ice?'#c4c8bc':'#aea482',skirt=ice?'#617c7d':'#706d54';
+  const trim=ice?'#e5dbc6':'#d6b89a',opening=ice?'#48656c':'#4f5545';
+  const center=place(s,out,quayTop);
+  const local=(x:number,z:number,level:number)=>center.clone().add(vec(x*Math.cos(y)+z*Math.sin(y),level,-x*Math.sin(y)+z*Math.cos(y)));
+  const panel=(x:number,z:number,level:number,sw:number,sh:number,sl:number,c:string,roll=0)=>
+   piece(blocks,local(x,z,level),vec(sw,sh,sl),y,c,roll);
+  const half=(w+.85)/2,pitch=.19;
+  for(const side of [-1,1]){
+   panel(side*half/2,0,5.38,half+.06,.24,l+1.2,roof,-side*pitch);
+   panel(side*(w/2+.105),0,.55,.22,1.1,l,skirt);
+   panel(side*(w/2+.16),0,4.87,.22,.24,l+1.12,trim);
+   for(const z of [-l*.36,l*.36]){
+    panel(side*(w/2+.14),z,2.1,.28,3.76,3.76,trim);
+    panel(side*(w/2+.30),z,2.03,.11,3.37,3.29,opening);
+    for(const h of [1.12,1.89,2.66,3.43])panel(side*(w/2+.37),z,h,.05,.064,3.27,skirt);
+   }
+   for(const z of [-l*.13,l*.13]){
+    panel(side*(w/2+.17),z,3.22,.35,.93,2.12,trim);
+    panel(side*(w/2+.38),z,3.22,.09,.62,1.78,opening);
+   }
+  }
+  for(const z of [-l/2,l/2]){
+   panel(0,z,5.08,w*.86,.36,.22,wall);
+   panel(0,z,5.36,w*.62,.33,.22,wall);
+   panel(0,z,5.61,w*.34,.24,.22,wall);
+   panel(0,z*1.006,3.95,w*.27,.65,.12,opening);
+   panel(0,z*1.02,4.77,w,.22,.24,trim);
+  }
+  panel(0,0,5.94,.44,.22,l+1.28,trim);
  }
  // The first working beat is a blue ice shed with a short unloading canopy.
  // Keep the apron open; two intentionally uneven stacks show scale and use.
@@ -167,11 +199,13 @@ export function addWorkingHarbourMacro(scene:THREE.Scene,sample:Sample){
  const lightMaterial=new THREE.MeshBasicMaterial({color:'#ff9e78'});
  const light=new THREE.Mesh(new THREE.SphereGeometry(.61,8,6),lightMaterial);
  light.position.copy(beacon).add(vec(0,3.17,0));root.add(light);
- // Reuse the full-size, red-roofed gallery tower on the end headland.
+ // The harbour uses the same gallery and optic as the bathing beach.
  const [towerS,towerAcross]=h.lighthouse;
  const towerStation=h.entry+towerS;
  const towerLateral=THREE.MathUtils.lerp(coastBeachX(COAST_SHORE_OFFSET,towerStation),-13,towerAcross);
  const lighthouse=addWorkingHarbourLighthouse(root,sample,towerStation,towerLateral);
+ const mount=new THREE.Group();mount.position.fromArray(lighthouse.base);root.add(mount);
+ const gallery=galleryBeacon(mount);
  const mesh=(g:THREE.BufferGeometry,p:Piece[])=>{
   const m=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({roughness:.88}),p.length);
   const o=new THREE.Object3D();
@@ -191,6 +225,7 @@ export function addWorkingHarbourMacro(scene:THREE.Scene,sample:Sample){
   lighthouse,composition:[{kind:'ice-shed',station:h.entry+iceS,anchor:place(iceS,apronOut,quayTop).toArray()},
    {kind:'loading-berth',station:h.entry+loaderS,anchor:loaderBase.toArray()}]},update:(station:number,time:number)=>{
   root.visible=station>=h.rockStart-450&&station<=h.rockEnd+100;
+  if(root.visible)gallery.userData.update(time);
   const pulse=Math.pow(Math.max(0,Math.cos(time*Math.PI*.72)),7);
   lightMaterial.color.setRGB(.54+pulse*.46,.10+pulse*.52,.06+pulse*.28);
  }};

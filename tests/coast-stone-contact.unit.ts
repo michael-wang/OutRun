@@ -41,7 +41,7 @@ it('never hits where a stone does not physically exist, or before that scenery i
  const ready=new CoastStoneContact(half,1.15,2.1);
  const inLane=car();inLane.lateral=7;
  expect(ready.update(inLane,{distance:stone.d-6,lateral:7},.12,1)).toBeUndefined();
- for(const d of [3990,8550]){
+ for(const d of [3990,8700]){
   const safelyOvertaking=car();safelyOvertaking.distance=d+6;
   expect(coastBarrierStyle(d,1)).toBe('none');
   expect(ready.update(safelyOvertaking,{distance:d-6,lateral:8.7},.12,2)).toBeUndefined();
@@ -63,7 +63,7 @@ it('gives nearly every metre of the inland coast the same drainage corridor, wit
  expect(coastDrainCovered(850)).toBe(false);
 });
 
-it('uses actual water geometry above the floor and a one-clock reverse-flow shader, without white glint stripes',()=>{
+it('uses actual water geometry above the floor and a one-clock downhill flow shader, without white glint stripes',()=>{
  const staticGeometry=buildCoastRoadsideDrain(track.sample,800,900)!;
  const flow=buildCoastRoadsideWater(track.sample,800,900)!;
  expect(flow.name).toBe('coast-roadside-flowing-water');
@@ -82,7 +82,7 @@ it('uses actual water geometry above the floor and a one-clock reverse-flow shad
   fragmentShader:'#include <common>\n#include <color_fragment>'};
  m.onBeforeCompile(shader,{} as any);
  expect(shader.fragmentShader).toContain('uCoastFlowTime');
- expect(shader.fragmentShader).toContain('vCoastFlowUV.y+travel');
+ expect(shader.fragmentShader).toContain('vCoastFlowUV.y+travel*sign(grade)');
  expect(shader.fragmentShader).toContain(COAST_DRAIN_FLOW_METRES_PER_SECOND.toFixed(1));
  expect(shader.vertexShader).toContain('vCoastFlowUV=uv');
  expect(shader.fragmentShader).toContain('uCoastSlope0');
@@ -93,11 +93,17 @@ it('uses actual water geometry above the floor and a one-clock reverse-flow shad
  expect(Array.from({length:colors.count},(_,i)=>
   Math.abs(colors.getX(i)-oldGlint.r)+Math.abs(colors.getY(i)-oldGlint.g)+Math.abs(colors.getZ(i)-oldGlint.b))
   .every(v=>v>.01)).toBe(true);
- const frame=track.sample(850);
- const floor=frame.position.y+frame.right.y*11.1-1.12-.1;
- const midY=position.getY(Math.floor(position.count/2));
- expect(midY).toBeGreaterThan(floor-.7);
- expect(midY).toBeLessThan(frame.position.y+1.0);
+ // Shoot from just below the actual water row, including under a covered
+ // section. Banking of the asphalt no longer defines the concrete floor.
+ const i=Math.floor(position.count/4)*2;
+ const mid=new THREE.Vector3().fromBufferAttribute(position,i)
+  .lerp(new THREE.Vector3().fromBufferAttribute(position,i+1),.5);
+ mid.y-=.01;
+ const ray=new THREE.Raycaster(mid,new THREE.Vector3(0,-1,0));
+ const hit=ray.intersectObject(new THREE.Mesh(staticGeometry,m))[0];
+ expect(hit).toBeDefined();
+ expect(hit.distance).toBeGreaterThan(.4);
+ expect(hit.distance).toBeLessThan(.85);
  expect(m.fog).toBe(true);
  m.dispose();flow.dispose();staticGeometry.dispose();
 });

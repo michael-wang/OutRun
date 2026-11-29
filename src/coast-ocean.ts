@@ -1,5 +1,5 @@
 import {macroReefDistance} from './beach-macro';
-import {COAST_SUN,COAST_SKY_GLSL,COAST_SHADOW_STRETCH} from './coast-dusk';
+import {COAST_SUN,coastTwilight,COAST_SKY_GLSL,COAST_SHADOW_STRETCH} from './coast-dusk';
 import {COAST_EFFECTS,oceanVisualSettings,coastShadowSettings,type OceanStageEffects} from './content/coast-effects';
 import {shoreGLSL,surfaceGLSL,waterRings} from './coast-water-surface';
 import {addCoastSwimmers} from './coast-swimmers';
@@ -7,7 +7,7 @@ import {coastReefRocks,coastRocks,coastRockX,coastBeachX} from './coast-layout';
 import * as THREE from 'three';
 import {loadCoastShore,type unpackCoastShore} from './coast-shore-asset';
 import {COAST_SEA_LEVEL} from './scenery-cross-section';
-import {OceanCadence} from './coast-performance';
+import {COAST_MOBILE_OCEAN_HZ,OceanCadence} from './coast-performance';
 import {harbourWaterUniforms} from './working-harbour-water';
 import {CoastBoatShadow,BOAT_SHADOW_GLSL} from './coast-boat-shadow';
 // MIT-licensed upstream simulation, with configurable FFT size for mobile.
@@ -141,7 +141,14 @@ void main(){
  // The shared foam loop still runs when the separate rock-shade math is off.
  for(int i=0;i<10;i++){
   vec2 delta=vWorld.xz-uRocks[i].xy;
-  float r=uRocks[i].z,dist=length(delta);
+  float r=uRocks[i].z;
+  #ifdef COAST_PHONE
+   // Beyond this disk both hard occlusion and projected shadow are zero,
+   // and the Gaussian wash is below half-float / displayed-colour precision.
+   float reach=max(r+9.,76.+r*1.45);
+   if(dot(delta,delta)>reach*reach)continue;
+  #endif
+  float dist=length(delta);
   if(dist<r*.52)discard;
   // Match the dry-sand ribbon's rock-height / sunset-elevation projection.
   // Keep this in the existing 10-rock water loop; no extra shadow pass.
@@ -168,7 +175,7 @@ void main(){
  color*=1.0-uRockShadowStrength*rockShadow*.80;
  // The parent game uses a bright coastal horizon; blend distant water into it.
  float fog=1.0-exp(-vDistance*.00038);
- color=mix(color,vec3(.52,.38,.36),clamp(fog,0.0,.94));
+ color=mix(color,mix(vec3(.52,.38,.36),vec3(.29,.34,.41),uCoastTwilight),clamp(fog,0.0,.94));
  outColor=vec4(color,1.0);
 }`;
 
@@ -176,7 +183,7 @@ export class UltraCoastOcean {
  readonly mesh:THREE.Mesh;
  private readonly sim:any;
  private readonly uniforms:Record<string,THREE.IUniform>;
- private readonly cadence=new OceanCadence(30);
+ private readonly cadence=new OceanCadence(COAST_MOBILE_OCEAN_HZ);
  private updates=0;
  private readonly mobile:boolean;
  private readonly renderer:THREE.WebGLRenderer;
@@ -212,15 +219,16 @@ export class UltraCoastOcean {
   };
   const start=waterline(reef.start),axis=waterline(reef.end).sub(start),reefLength=axis.length();
   axis.normalize();
-  const segments=this.mobile?128:192,radii=waterRings(segments);
+  const segments=this.mobile?96:192,radii=waterRings(segments);
   this.uniforms={
+   uCoastTwilight:coastTwilight,
    uLastRings:{value:new THREE.Vector2(radii[radii.indexOf(1)-1],radii[radii.length-2])},
    ...this.boatShadow.uniforms,
    ...harbourWaterUniforms(coast.sample),
    uDisp0:{value:null},uDisp1:{value:null},uDisp2:{value:null},
    uSlope0:{value:null},uSlope1:{value:null},uSlope2:{value:null},uSlope3:{value:null},
    uGridOrigin:{value:new THREE.Vector2()},
-   uSpacing:{value:2*Math.PI/(this.mobile?128:192)},
+   uSpacing:{value:2*Math.PI/segments},
    uResolution:{value:this.sim.resolution},
    uSun:{value:COAST_SUN.clone()},
    uRockShadowStrength:{value:this.boatShadow.enabled?1:0},
@@ -230,7 +238,7 @@ export class UltraCoastOcean {
    uShore:{value:shore.texture},uShoreBounds:{value:shore.bounds},
   };
   const material=new THREE.ShaderMaterial({
-   uniforms:this.uniforms,vertexShader:vertex,fragmentShader:fragment,
+   defines:this.mobile?{COAST_PHONE:1}:{},uniforms:this.uniforms,vertexShader:vertex,fragmentShader:fragment,
    glslVersion:THREE.GLSL3,side:THREE.DoubleSide,depthTest:true,depthWrite:true,
   });
   this.mesh=new THREE.Mesh(polarGrid(segments,radii),material);
@@ -302,7 +310,7 @@ export class UltraCoastOcean {
   for(const m of [this.sim.initMat,this.sim.evolveMat,this.sim.fftMat,this.sim.assembleMat])m.dispose();
  }
  setRockSunShadows(enabled:boolean){this.uniforms.uRockShadowStrength.value=enabled?1:0;}
- get stats(){return {resolution:this.sim.resolution,simulationHz:this.mobile?30:'display',updates:this.updates,boatShadow:this.boatShadow.stats,rockSunShadows:this.uniforms.uRockShadowStrength.value>.5};}
+ get stats(){return {resolution:this.sim.resolution,simulationHz:this.mobile?COAST_MOBILE_OCEAN_HZ:'display',updates:this.updates,boatShadow:this.boatShadow.stats,rockSunShadows:this.uniforms.uRockShadowStrength.value>.5};}
  /** Read-only bindings for decorative hulls/contact patches; simulation stays here. */
  get boatSurfaceUniforms():Readonly<Record<string,THREE.IUniform>>{return this.uniforms;}
  update(camera:THREE.Camera,dt:number){

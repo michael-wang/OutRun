@@ -4,6 +4,7 @@ import {COAST_STAGE} from '../src/content/coast-stage';
 import {trafficRecipe,Traffic} from '../src/traffic';
 import {breakdownLayout} from '../src/breakdowns';
 import {worldSpeed} from '../src/rival-race';
+import {coastPassingTraffic} from '../src/coast-passing-traffic';
 
 const plan=COAST_STAGE.onboarding;
 const sample=(d:number)=>({
@@ -33,13 +34,13 @@ it('R5a: the race intro does not spawn new civilian cars at the 300m entry',()=>
   const bus=before.rows.find(row=>row.id===0)!;
   expect(trafficRecipe(seed,10950,plan.traffic)[0].type).toBe(1);
   expect(bus.speed).toBeCloseTo(worldSpeed(plan.traffic.firstCruiseKmh/3.6));
-  expect(before.total).toBe(trafficRecipe(seed,10950,plan.traffic).length);
+  expect(before.total).toBe(trafficRecipe(seed,10950,plan.traffic).length+coastPassingTraffic(seed,10950).length);
   traffic.update(25,350,0,0);
   const after=traffic.inspectWorld();
   expect(after.rows.some(r=>r.id>=2000000)).toBe(false);
   expect(after.total).toBe(before.total);
   traffic.reset(17);
-  expect(traffic.inspectWorld().total).toBe(trafficRecipe(seed^17,10950,plan.traffic).length);
+  expect(traffic.inspectWorld().total).toBe(trafficRecipe(seed^17,10950,plan.traffic).length+coastPassingTraffic(seed^17,10950).length);
  }finally{traffic.dispose();}
 });
 
@@ -66,7 +67,8 @@ it("R5a.1: tutorial's first car is curated, but later highway encounters remain 
 it('R5b: guided traffic ends before drift lessons, then highway is seeded random',()=>{
  const {driftLessons,traffic}=plan;
  expect(traffic.firstCivilianDistance).toBeGreaterThan(plan.lessons[1].start);
- expect(traffic.nextWaveDistance).toBeGreaterThan(driftLessons[1].end+300);
+ expect(traffic.nextWaveDistance).toBeGreaterThanOrEqual(plan.accident.end);
+ expect(traffic.nextWaveDistance).toBeLessThan(driftLessons[0].start);
  for(const seed of [1,17,804]){
   const schedule=trafficRecipe(seed,10950,traffic);
   expect(schedule.filter(x=>x.group===0)).toHaveLength(1);

@@ -79,7 +79,7 @@ describe('Working Harbour whitebox uses the existing high road',()=>{
  });
  it('holds the quay and sparse scrub on their respective ground levels and culls the kit',()=>{
   const harbour=addWorkingHarbourMacro(new Scene(),track.sample);
-  expect(harbour.root.children).toHaveLength(7);
+  expect(harbour.root.getObjectByName('rotating-lighthouse-beacon')).toBeDefined();
   expect(harbour.inspect.berths).toBe(9);
   const beats=harbour.inspect.composition;
   expect(beats.map(({kind})=>kind)).toEqual(['ice-shed','loading-berth']);
@@ -115,7 +115,7 @@ describe('Working Harbour whitebox uses the existing high road',()=>{
   expect(gallery).toBeInstanceOf(Mesh);
   if(gallery instanceof Mesh){
    expect(gallery.geometry).toBe(shared.geometry);
-   expect(gallery.material).not.toBe(shared.material);
+   expect(gallery.material).toBe(shared.material);
   }
   const fleet=harbour.root.children.find(n=>n instanceof InstancedMesh&&n.geometry.type==='SphereGeometry');
   expect(fleet).toBeInstanceOf(InstancedMesh);

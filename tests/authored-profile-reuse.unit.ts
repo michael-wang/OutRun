@@ -10,7 +10,7 @@ import {generatedBank,seamlessBank} from '../src/banking';
 it('preserves every scalar/vector pose, normalized endpoint, and bank around route seams',()=>{
  const road=COAST_STAGE.road,identity={id:'authored-coast',name:'Coast',sceneryAct:0};
  const course=authoredRoadCourse(road,identity);
- const old=createTrack({course,loop:false,banking:true,smoothBank:true,
+ const old=createTrack({course,initialHeading:(road.initialHeadingDegrees??0)*Math.PI/180,loop:false,banking:true,smoothBank:true,
   heightAt:d=>profile.sampleAuthoredRoad(road,d),
   demandAt:d=>profile.sampleAuthoredRoad(road,d).demand,
   bankAt:seamlessBank(course.at(-1)!.end,

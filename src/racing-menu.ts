@@ -5,7 +5,7 @@ import { InputLatch } from './input';
 import { renderMiniatures } from './racing-miniatures';
 import { stages, type RacingStage } from './racing-stages';
 
-export async function mountMenu(enter: (stage: RacingStage) => void, waitForEntry: () => Promise<void>) {
+export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry: () => Promise<void>) {
   const menu=document.createElement('main');
   menu.id='racing-menu';
   menu.innerHTML=`
@@ -25,7 +25,7 @@ export async function mountMenu(enter: (stage: RacingStage) => void, waitForEntr
     <footer class="cabinet-footer"><div class="stage-index" aria-hidden="true"><i></i><b>01</b> / 03</div>
       <button id="start-race" type="button"><span>開始競速</span><em aria-hidden="true">»</em></button>
     </footer>
-    <span class="racing-sr" role="status" aria-live="polite"></span>`;
+    <a class="music-credits" href="${import.meta.env.BASE_URL}music-credits.html" target="_blank" rel="noopener">音樂製作</a><span class="racing-sr" role="status" aria-live="polite"></span>`;
   const buttons=Array.from(menu.querySelectorAll<HTMLButtonElement>('.mini-stage'));
   renderMiniatures(stages,buttons.map(button=>button.querySelector('canvas')!));
   await waitForEntry();
@@ -84,7 +84,8 @@ export async function mountMenu(enter: (stage: RacingStage) => void, waitForEntr
   for(const event of ['gamepadconnected','gamepaddisconnected'])window.addEventListener(event,syncGamepads,{signal:events.signal});
   document.addEventListener('visibilitychange',syncGamepads,{signal:events.signal});
   window.addEventListener('keydown',e=>{
-    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape'].includes(e.key)||e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape'].includes(e.key))return;
     if(e.key==='Enter' && (e.target as HTMLElement)?.closest('.landscape-control'))return;
     e.preventDefault();
     if(!e.repeat)navigate(e.key==='Enter'?'confirm':e.key==='Escape'?'back':e.key==='ArrowLeft'||e.key==='ArrowUp'?'left':'right');

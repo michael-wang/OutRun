@@ -1,3 +1,4 @@
+import {allowsBeachLeisure} from './coast-folds';
 import * as THREE from 'three';
 import {coastShadowLength,coastShadowOffset,coastShadowYaw,makeCoastShadowMaterial} from './coast-sun-shadow';
 export {coastShadowLength,coastShadowOffset} from './coast-sun-shadow';
@@ -42,6 +43,7 @@ export function coastBeachShadowAnchors(seed=0):CoastShadowAnchor[]{
   anchors.push({d:site.d,x:site.x,width:10,length:coastShadowLength(7.5),kind:'home'});
  }
  for(const bay of COAST_BEACHES){
+  if(!allowsBeachLeisure(bay.distance))continue;
   const half=Math.min(370,bay.radius*.7),count=Math.floor(half*2/33)+1;
   for(let j=0;j<count;j++){
    // scenery.ts uses the unseeded rand() for beach umbrella locations.
@@ -59,7 +61,7 @@ export function coastBeachShadowAnchors(seed=0):CoastShadowAnchor[]{
  // these optional footprints only show where rock surfaces touch dry ground.
  for(const rock of coastRocks())
   anchors.push({d:rock.d,x:coastRockX(rock),width:rock.r*1.4,length:coastShadowLength(rock.r*.82),kind:'rock'});
- return anchors.filter(a=>!(a.x<0&&macroHidePreRevealBeach(a.d)&&['umbrella','visitor','bench','shop'].includes(a.kind??'')));
+ return anchors.filter(a=>!(a.x<0&&(!allowsBeachLeisure(a.d)||macroHidePreRevealBeach(a.d))&&['umbrella','visitor','bench','shop'].includes(a.kind??'')));
 }
 
 /** Match coast-resort.ts's real 12m cadence. Each rail section has THREE
@@ -70,7 +72,15 @@ export function coastBarrierShadowAnchors(length:number,halfAt:(d:number)=>numbe
  for(let d=0;d<length;d+=12){
   for(const side of [-1,1] as const){
    const style=coastVisibleBarrierStyle(d,side);if(style==='opening'||style==='none'||style==='rock')continue;
-   if(style==='block'||style==='stone-post'){
+   if(style==='farm-fence'){
+    for(const offset of [-4,0,4]){
+     const beam=d+offset,post=beam-2;
+     if(beam>=0&&beam<length)anchors.push({d:beam,x:-(halfAt(beam)+coastBarrierClearance(beam,-1)),
+      width:3.9,length:coastShadowLength(.48),kind:'rail-beam'});
+     if(post>=0&&post<length)anchors.push({d:post,x:-(halfAt(post)+coastBarrierClearance(post,-1)),
+      width:.48,length:coastShadowLength(.60),kind:'rail'});
+    }
+   }else if(style==='block'||style==='stone-post'){
     const stone=coastBarrierStoneAt(d,side);
     const x=side*(halfAt(stone.d)+coastBarrierClearance(stone.d,side));
     anchors.push({d:stone.d,x,width:1.25,length:coastShadowLength(stone.height),kind:'concrete'});

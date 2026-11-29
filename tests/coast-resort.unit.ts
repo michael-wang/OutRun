@@ -4,6 +4,7 @@ import {coastWorkerRoad} from '../src/content/coast-worker-road';
 import {COAST_STAGE} from '../src/content/coast-stage';
 import {prepareRoadChunk} from '../src/road-chunk';
 import {shoulderProfile} from '../src/road-profile';
+import {coastRunoffWidth} from '../src/coast-runoff';
 import {COAST_CROSSWALKS,coastDistrictAt,coastBarrierStyle,coastBarrierStoneAt,coastBarrierClearance,coastDriveBounds,COAST_BEACHES} from '../src/coast-layout';
 import {addCoastResort} from '../src/coast-resort';
 import {addCoastMountains} from '../src/coast-mountains';
@@ -92,13 +93,13 @@ it('protects the entire sea-side with low visible rails and linked promenade blo
   const half=Math.min(440,bay.radius*.70);
   for(let d=Math.ceil((bay.distance-half+24)/12)*12;d<bay.distance+half-24;d+=12)
    if(!COAST_CROSSWALKS.some(at=>Math.abs(d-at)<14))
-    expect(coastBarrierStyle(d,-1)).toBe('block');
+    expect(coastBarrierStyle(d,-1)).toBe(coastRunoffWidth(d)>0?'rail':'block');
  }
  for(let d=240;d<=1740;d+=12)
   expect(coastBarrierStyle(d,-1)).toBe('rail');
  expect(coastBarrierStyle(4100,1)).toBe('none'); // covered town drain; no rail
  expect(coastBarrierStyle(850,1)).toBe('block'); // rural concrete stones
- expect(coastBarrierStyle(8550,1)).toBe('none'); // unguarded fishing countryside
+ expect(coastBarrierStyle(8700,1)).toBe('none'); // unguarded fishing countryside
  expect(coastBarrierStyle(5500,1)).toBe('none'); // covered town drains have no metal rail
  expect(coastBarrierStyle(3300,1)).toBe('none'); // open visitor-coast drainage
  expect(coastBarrierStyle(2740,1)).toBe('none'); // visitor-coast gutter with no railing

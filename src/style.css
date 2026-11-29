@@ -1,3 +1,4 @@
+@import './driving-control-ink.css';
 :root{font-family:Arial,Helvetica,sans-serif;color:#fff9e9;background:#7fc6df;font-synthesis:none}*{box-sizing:border-box}body{margin:0;overflow:hidden}button{font:inherit;cursor:pointer;border:1px solid #ffffff65;background:#173d41d9;color:#fff9e9;border-radius:7px;padding:11px 17px;font-weight:700;touch-action:manipulation}button:hover{background:#246069}button:focus-visible{outline:3px solid #ffe5a2;outline-offset:3px}button:active,button.pressed,button.active{background:#ffc980;color:#153c40;transform:translateY(1px)}[hidden]{display:none!important}#view,canvas{position:fixed;inset:0;width:100%;height:100%}.vignette{position:fixed;inset:0;pointer-events:none;background:linear-gradient(#092f3b38,transparent 25%,transparent 70%,#082f3544)}header{position:fixed;top:max(22px,env(safe-area-inset-top));left:max(28px,env(safe-area-inset-left));right:max(28px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center;gap:10px}.wordmark{font-weight:900;letter-spacing:3px;font-size:18px;text-shadow:0 2px 12px #14494b}.wordmark small{display:block;font-size:9px;letter-spacing:2px;margin-top:6px}nav{display:flex;gap:7px}nav button{font-size:12px;background:#163f459e;backdrop-filter:blur(8px)}.panel{position:fixed;top:50%;left:7%;transform:translateY(-45%);padding:32px 38px;background:#123e43ed;border:1px solid #a5d1c669;border-radius:12px;box-shadow:0 20px 90px #133a4230;width:min(460px,86vw)}.eyebrow{color:#f4cc8d;font-size:10px;font-weight:bold;letter-spacing:2px}h1{font-size:clamp(36px,4.7vw,64px);line-height:1.02;letter-spacing:-2.5px;margin:22px 0}h2{font-size:34px}p{font-size:14px;line-height:1.65;color:#d5e6df}.primary{display:flex;justify-content:space-between;width:100%;background:#ffd297;color:#173e40;border:0;padding:16px 22px;margin:22px 0;font-size:18px}.primary:hover{background:#ffe4b9}.keys{font-size:12px;line-height:1.9}.panel>small{font-size:9px;letter-spacing:1.7px;color:#9dbdb8}.setting{display:flex;align-items:center;gap:12px;font-size:18px}.setting input{width:24px;height:24px;accent-color:#ffc980}#touch{display:none;position:fixed;bottom:max(20px,env(safe-area-inset-bottom));left:max(22px,env(safe-area-inset-left));right:max(22px,env(safe-area-inset-right));pointer-events:none;justify-content:space-between;align-items:flex-end}#touch button{pointer-events:auto;min-width:76px;min-height:65px;backdrop-filter:blur(6px);background:#163f459e;border:1px solid #efffeab3;font-size:24px}#touch button.pressed,#touch button.active{background:#ffd297;color:#123e43}#touch .steering{display:flex;gap:10px}#touch .pedals{display:flex;flex-direction:column;gap:8px}#touch .pedals button{font-size:13px;width:100px}#touch [data-control=gas]{background:#23665bc9}#touch.swapped{flex-direction:row-reverse}#rotate{display:none} @media(pointer:coarse),(max-width:950px){#touch.active{display:flex}header{top:12px;left:18px;right:18px}.wordmark{font-size:14px;letter-spacing:2px}.wordmark small{font-size:8px}nav button{padding:9px 12px;font-size:11px}.panel{padding:22px 28px;width:390px;left:7%;transform:translateY(-42%)}h1{font-size:40px;margin:14px 0}.panel p{margin:8px 0;font-size:12px}.primary{padding:12px 18px;margin:13px 0}.panel .keys{font-size:10px}.eyebrow{font-size:9px}.panel>small{font-size:8px}} @media(max-width:600px) and (orientation:portrait){#rotate{position:fixed;inset:0;background:#123e43f7;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;text-align:center;font-size:22px;z-index:20}#rotate span{font-size:60px;color:#ffd297}#rotate small{font-size:13px;color:#c3ded5}}
 
 /* History overscroll is suppressible in some engines, but not all iOS Safari gestures. */
@@ -71,7 +72,6 @@ html:not([data-qa="true"]) #l2-hud,html:not([data-qa="true"]) #l2-feedback-bar,h
 #gear{position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);padding:1px 5px;border:1px solid;border-radius:4px;color:#a4f2ff;font:800 clamp(12px,calc(var(--dial-size)*.1),16px)/1 Arial,sans-serif;white-space:nowrap}
 @media(pointer:coarse),(max-width:1000px){
  #speed{--dial-size:clamp(104px,29dvh,124px);left:calc(max(24px,env(safe-area-inset-left)) + 72px + clamp(24px,6vw,56px) - var(--dial-size)/2);right:auto;top:auto;bottom:calc(max(24px,env(safe-area-inset-bottom)) + 72px)}
- #app:has(#touch.swapped) #speed{left:auto;right:calc(max(24px,env(safe-area-inset-right)) + 72px + clamp(24px,6vw,56px) - var(--dial-size)/2)}
  #steering-strip{height:48px}
 }
 @media(max-width:740px){
@@ -728,29 +728,6 @@ html[data-player-ui="true"] #drive-hud{display:none!important}
 #race-start:active::before{visibility:hidden}
 /* The chevrons grow toward full lock. Light the matching side from the
  * neutral diamond outward using the same effective input as the car. */
-#touch .steer-directions{
- position:absolute;left:4%;top:50%;width:92%;height:auto;transform:translateY(-50%);
- pointer-events:none;fill:#fff0d3;stroke:#352a28;stroke-width:1.5;paint-order:stroke fill;
-}
-.steer-left{--amount:calc(-1 * var(--effective-steer,0))}
-.steer-right{--amount:var(--effective-steer,0)}
-.steer-directions g path{
- fill:color-mix(in srgb,#f8e5c7,#ffb64d clamp(0%,calc((var(--amount) - var(--threshold)) * 500%),100%));
-}
-.steer-directions .inner{--threshold:0;opacity:.78}
-.steer-directions .middle{--threshold:.3;opacity:.9}
-.steer-directions .outer{--threshold:.65}
-.steer-cursor{
- position:absolute;bottom:3px;left:clamp(6px,calc(50% + var(--steer)*50%),calc(100% - 6px));
- transform:translateX(-50%);border-inline:4px solid transparent;border-bottom:5px solid #ffc76f;
- pointer-events:none;visibility:hidden;
-}
-#steering-strip.pressed .steer-cursor{visibility:visible}
-#touch .pedals button{position:relative;display:grid;place-items:center}
-#touch .pedal-symbol{width:38px;height:30px;pointer-events:none;fill:#fff1d9;stroke:#302b2a;stroke-width:1.4;paint-order:stroke fill}
-#touch [data-control="brake"] .pedal-symbol{transform:rotate(180deg)}
-#touch .pedal-tail{fill:var(--touch-cue)}
-#touch .pressed .pedal-symbol{fill:var(--touch-cue)}
 #app #touch .pedals button::after{
  position:absolute;right:5px;bottom:3px;min-width:0;margin:0;padding:0 2px;
  font-size:9px;line-height:11px;font-weight:650;border:0;background:none;color:#e9e3d8;
@@ -809,14 +786,5 @@ html[data-race-paused-phase="countdown"] #touch.race-tutorial .control-cue{
  white-space: nowrap;
 }
 #unlock-audio[hidden] { display: none; }
-
-/* The driving header already clears the top/left safe area. Keep the location
-   below the pause control without intercepting touches or widening the race clock. */
-#race-segment{
- position:absolute;left:0;top:calc(100% + 6px);pointer-events:none;
- color:#fff3dc;font:650 clamp(12px,1.1vw,15px)/1.35 system-ui,"Microsoft JhengHei",sans-serif;
- text-shadow:0 1px 3px #101b26,0 0 5px #101b26;white-space:nowrap;
-}
-@media(orientation:portrait){
- #race-segment{top:calc(100% + 50px)}
-}
+html[data-player-ui="true"] header nav{margin-left:auto;margin-right:75px}
+@media(pointer:coarse),(max-height:500px){html[data-player-ui="true"] header nav{margin-right:75px}}

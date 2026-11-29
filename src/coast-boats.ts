@@ -3,7 +3,7 @@ import {boatDeferred,COAST_WORKING_HARBOUR_BOATS} from './content/kenting-neighb
 import {KENTING_INSTALLATION,kentingReference} from './kenting-installation';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {fishingBoatSource} from './coast-fishing-boat';
 import {coastBeachX} from './coast-layout';
 import {COAST_SEA_LEVEL,COAST_SHORE_OFFSET} from './scenery-cross-section';
 import type {CoastBoatShadow} from './coast-boat-shadow';
@@ -14,8 +14,8 @@ export type Boat={id:string;kind:'sail'|'yacht'|'fishing';distance:number;offsho
  * in the current layout. Original/relocated remain historical QA fixtures.
  * Offsets are from the beach core and the shared wet/dry shoreline. */
 const kentingSailPatrols:Readonly<Record<string,readonly [number,number]>>={
- 'bay-sail-entry':[250,179], 'bay-sail-inlet':[460,231],
- 'bay-sail-west':[690,188], 'bay-sail-east':[930,215], 'bay-sail-point':[1200,199],
+ 'bay-sail-entry':[380,177], 'bay-sail-inlet':[570,182],
+ 'bay-sail-west':[780,179], 'bay-sail-east':[1000,181], 'bay-sail-point':[1250,179],
 };
 /** Five nearshore sailing patrols lead the driver through the bay.
  * Working boats use shorter patrols near the quay and open water beyond the bay. */
@@ -72,62 +72,9 @@ export function coastBoatPosition(boat:Boat,time:number,sample:Sample){
  return {distance,offshore,position:road.position.clone().addScaledVector(out,lateral).setY(COAST_SEA_LEVEL)};
 }
 
-/** A recognizable working fishing craft, not a luxury yacht painted grey.
- * A compact low-poly hull, sheltered wheelhouse, outriggers, crates and mast.
- * One shared source geometry set is cloned across the fishing fleet.
- */
-function fishingBoatSource(){
- const root=new THREE.Group();root.name='fishing-boat';
- const hull=new THREE.MeshStandardMaterial({color:'#446d75',roughness:.88});
- const trim=new THREE.MeshStandardMaterial({color:'#b47c4e',roughness:.90});
- const cabin=new THREE.MeshStandardMaterial({color:'#e0d1ae',roughness:.9});
- const glass=new THREE.MeshStandardMaterial({color:'#5c8792',roughness:.55});
- const metal=new THREE.MeshStandardMaterial({color:'#666e70',roughness:.80});
- const rope=new THREE.MeshStandardMaterial({color:'#bc9e77',roughness:1});
- function box(w:number,h:number,l:number,x:number,y:number,z:number,m:THREE.Material){
-  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),m);
-  mesh.position.set(x,y,z);root.add(mesh);return mesh;
- }
- function pole(r:number,h:number,x:number,y:number,z:number,m:THREE.Material,angle=0){
-  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,6),m);
-  mesh.position.set(x,y,z);mesh.rotation.z=angle;root.add(mesh);
- }
- box(3.8,1.05,8.5,0,.66,0,hull);
- // Narrow bows and stern caps with no translucent or custom shader passes.
- const bow=new THREE.Mesh(new THREE.ConeGeometry(1.9,2.5,4),hull);
- bow.rotation.x=Math.PI/2;bow.position.set(0,.66,5.0);root.add(bow);
- box(3.9,.16,8.4,0,1.25,0,trim);
- box(2.5,2.2,2.65,0,2.4,-.9,cabin);
- box(2.62,.2,2.84,0,3.55,-.9,trim);
- box(2.57,.87,.08,0,2.75,.49,glass);
- for(const side of [-1,1]){
-  box(.08,.78,1.1,side*1.31,2.72,-.9,glass);
-  pole(.065,3.0,side*1.55,3.52,-1.6,metal,side*.35);
-  box(.25,.2,1.6,side*2.1,3.5,-1.6,metal);
-  box(.62,.58,.68,side*.95,1.65,-3.0,rope);
- }
- pole(.09,3.5,0,4.62,-1.35,metal);
- box(2.6,.18,1.0,0,1.55,-3.45,rope);
- for(const z of [-3.1,-2.25])box(.8,.45,.75,0,1.78,z,trim);
- // Merge the complete hull/deck/rigging by the six shared paint materials.
- // Working boats must not become hundreds of tiny WebGL draw calls.
- const buckets=new Map<THREE.Material,THREE.BufferGeometry[]>();
- for(const child of root.children){
-  if(!(child instanceof THREE.Mesh))continue;
-  child.updateMatrix();
-  const geometry=child.geometry.clone().applyMatrix4(child.matrix);
-  const arr=buckets.get(child.material as THREE.Material)??[];
-  arr.push(geometry);buckets.set(child.material as THREE.Material,arr);
-  child.geometry.dispose();
- }
- const batched=new THREE.Group();batched.name='fishing-boat';
- for(const [material,geometries] of buckets){
-  const geometry=mergeGeometries(geometries);
-  if(!geometry)throw Error('Cannot batch coastal fishing craft');
-  geometries.forEach(g=>g.dispose());
-  batched.add(new THREE.Mesh(geometry,material));
- }
- return batched;
+/** Bounded response to real patrol displacement. Decorative wake never changes route/water physics. */
+export function coastBoatWake(speed:number,kind:Boat['kind']){
+ return THREE.MathUtils.smoothstep(speed,.12,1.36)*(kind==='sail'?.68:kind==='fishing'?.86:1);
 }
 
 const files={sail:'boat-sail-a.glb',yacht:'flybridge-yacht.glb'};
@@ -173,25 +120,30 @@ export async function addCoastBoats(scene:THREE.Scene,sample:Sample,water?:Reado
      .replace('#include <project_vertex>',`vec4 mvPosition=modelViewMatrix*vec4(transformed,1.0);mvPosition.xyz+=mat3(viewMatrix)*boatWater(uBoatAnchor.xz);gl_Position=projectionMatrix*mvPosition;`);
    };m.customProgramCacheKey=()=> 'coast-boat-shadow-fft-v1';
   });
-  const contact=boatContact(spec,anchor,forward,water);root.add(contact);
+  const wake={value:0},clock={value:0};
+  const contact=boatContact(spec,anchor,forward,wake,clock,water);root.add(contact);
   const reflection=boatReflection(model,anchor,water);root.add(reflection);
-  return {spec,group,contact,reflection,anchor,forward};
+  return {spec,group,contact,reflection,anchor,forward,wake,clock};
  });
  // Clones own only their inexpensive materials. Geometry and palette are shared.
  materials.forEach(m=>m.dispose());
  scene.add(root);
  function update(time:number,camera?:THREE.Camera){
-  for(const {spec,group,contact,reflection,anchor,forward} of vessels){
+  for(const {spec,group,contact,reflection,anchor,forward,wake,clock} of vessels){
    const at=coastBoatPosition(spec,time,sample),next=coastBoatPosition(spec,time+.25,sample),v=next.position.sub(at.position);
    group.position.copy(at.position);group.position.y+=.025*Math.sin(time*.68+spec.phase);
-   const yaw=Math.atan2(v.x,v.z);group.rotation.set(.005*Math.sin(time*.47+spec.phase*2),yaw,.009*Math.sin(time*.57+spec.phase),'YXZ');
+   const scale=spec.kind==='sail'?1.17:spec.kind==='fishing'?.79:.60;
+   const yaw=Math.atan2(v.x,v.z),wave=time*.86+spec.phase*2.31;
+   group.rotation.set(scale*(.018*Math.sin(wave)+.008*Math.sin(wave*.58)),yaw,
+    scale*(.022*Math.sin(wave*.76+1.4)+.010*Math.sin(wave*1.45-spec.phase)),'YXZ');
+   wake.value=coastBoatWake(Math.hypot(v.x,v.z)*4,spec.kind);clock.value=time;
    anchor.value.copy(at.position);forward.value.set(Math.sin(yaw),Math.cos(yaw));contact.position.copy(at.position);
    reflection.position.copy(group.position);reflection.rotation.copy(group.rotation);
    if(camera){const d=camera.position.distanceTo(group.position);reflection.visible=d<750;contact.visible=d<1100;}
   }
  }
  update(0);
- return {root,update,inspect:(time:number)=>vessels.map(({spec,group})=>({...spec,...coastBoatPosition(spec,time,sample),position:group.position.toArray(),rotation:group.rotation.toArray()}))};
+ return {root,update,inspect:(time:number)=>vessels.map(({spec,group,wake})=>({...spec,...coastBoatPosition(spec,time,sample),position:group.position.toArray(),rotation:group.rotation.toArray(),wake:wake.value}))};
 }
 
 /** Reuse source triangles as a faded, wave-broken mirror projected onto the
@@ -214,15 +166,16 @@ function boatReflection(model:THREE.Object3D,anchor:THREE.IUniform<THREE.Vector3
 
 /** Small wave-conforming hull contact and broken stern wake. Directional
  * silhouettes are received by the water from the separate floater depth map. */
-function boatContact(spec:Boat,anchor:THREE.IUniform<THREE.Vector3>,forward:THREE.IUniform<THREE.Vector2>,water?:Readonly<Record<string,THREE.IUniform>>){
+function boatContact(spec:Boat,anchor:THREE.IUniform<THREE.Vector3>,forward:THREE.IUniform<THREE.Vector2>,wake:THREE.IUniform<number>,clock:THREE.IUniform<number>,water?:Readonly<Record<string,THREE.IUniform>>){
  const g=new THREE.PlaneGeometry(spec.length*3,spec.length*3,8,8);g.rotateX(-Math.PI/2);
- const m=new THREE.ShaderMaterial({uniforms:{...water,uBoatAnchor:anchor,uForward:forward,uLength:{value:spec.length},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)},transparent:true,depthWrite:false,fog:true,clipping:true,
+ const m=new THREE.ShaderMaterial({uniforms:{...water,uBoatAnchor:anchor,uForward:forward,uWake:wake,uWakeClock:clock,uLength:{value:spec.length},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)},transparent:true,depthWrite:false,fog:true,clipping:true,
  vertexShader:`#include <fog_pars_vertex>\n#include <clipping_planes_pars_vertex>\n${water?waterVertex:'vec3 boatWater(vec2 xz){return vec3(0.0);}'}\nvarying vec2 vPlan;void main(){vec4 w=modelMatrix*vec4(position,1.0);vPlan=w.xz;w.xyz+=boatWater(w.xz);w.y+=.055;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n#include <clipping_planes_vertex>\n}`,
- fragmentShader:`#include <fog_pars_fragment>\n#include <clipping_planes_pars_fragment>\nuniform vec3 uBoatAnchor;uniform vec2 uForward;uniform float uLength;varying vec2 vPlan;
+ fragmentShader:`#include <fog_pars_fragment>\n#include <clipping_planes_pars_fragment>\nuniform vec3 uBoatAnchor;uniform vec2 uForward;uniform float uLength,uWake,uWakeClock;varying vec2 vPlan;
  void main(){\n#include <clipping_planes_fragment>\nvec2 p=(vPlan-uBoatAnchor.xz)/uLength;float along=dot(p,uForward),across=dot(p,vec2(uForward.y,-uForward.x));
- float contact=exp(-pow(across/.23,2.0)-pow(along/.48,4.0))*.32;
- float aft=-along;float wake=smoothstep(.25,.5,aft)*(1.0-smoothstep(.65,1.4,aft))*exp(-pow((abs(across)-aft*.22)*42.0,2.0))*.27;
- wake*=.55+.45*sin(aft*95.0+across*36.0);float alpha=contact+wake;if(alpha<.008)discard;
+ float beam=across/.23,hull=along/.48;float contact=exp(-beam*beam-hull*hull*hull*hull)*.32;
+ float aft=-along,edge=(abs(across)-aft*.22)*42.0;
+ float wake=smoothstep(.25,.5,aft)*(1.0-smoothstep(.65,1.4,aft))*exp(-edge*edge)*.27;
+ wake*=uWake*(.55+.45*sin(aft*95.0+across*36.0-uWakeClock*1.5));float alpha=contact+wake;if(alpha<.008)discard;
  gl_FragColor=vec4(mix(vec3(.035,.065,.07),vec3(.82,.63,.35),wake/max(alpha,.001)),min(alpha,.4));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <fog_fragment>\n}`});
  const mesh=new THREE.Mesh(g,m);mesh.name='boat-water-contact';mesh.renderOrder=2;return mesh;
 }

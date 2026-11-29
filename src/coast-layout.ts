@@ -1,10 +1,13 @@
-import {kentingPlaced,kentingReference,kentingRoadsideStation,kentingTransitionReference} from './kenting-installation';
+import {tidalReach,strikeShoreWidth} from './coast-folds';
+import {KENTING_INSTALLATION,kentingPlaced,kentingReference,kentingRoadsideStation,kentingTransitionReference} from './kenting-installation';
 import {COAST_WORKING_HARBOUR_LANDINGS} from './content/kenting-neighbours';
 import {beach2,BEACH2,beach2Weight,beach2Shore,kentingGroundBlend} from './beach2-profile';
 import {beachZoneBlend} from './beach-zone-layout';
 import {beachRailHidden,macroBeachExtra,macroReefDistance,beachFlow,macroCoastRise,macroCoastCloseBlend} from './beach-macro';
 import {coastDrainAt,coastDrainCovered,COAST_DRAIN_X} from './coast-roadside-layout';
+import {coastFarmVergeAt} from './coast-farm-verge';
 import {harbourShoreWidth} from './working-harbour-profile';
+import {coastRunoffWidth,coastSeaGuardClearance} from './coast-runoff';
 
 /** Coast-only visitor beaches: a large relaxed second act, two lively
  * bays beside town, and just two quiet pockets on the fishing coast.
@@ -61,7 +64,8 @@ export function coastBeachExtra(d:number){
  // Low beach activity stays broad but within a readable near/midground band.
  const zone=beachZoneBlend(d),beachWidth=55+5*Math.sin(ref*.006);
  const old=coast+(Math.min(coast,beachWidth)-coast)*zone;
- return harbourShoreWidth(d,old+(-26-beach2Shore(d)-old)*beach2Weight(d));
+ const shoreWidth=old+(strikeShoreWidth(d)-old)*tidalReach(d);
+ return harbourShoreWidth(d,shoreWidth+(-26-beach2Shore(d)-old)*beach2Weight(d));
 }
 /** Remap the old cross-section, preserving the inner dry shoulder exactly. */
 export function coastBeachX(x:number,d:number){
@@ -122,14 +126,25 @@ export const coastCrosswalkNear=(d:number,margin=8)=>COAST_CROSSWALKS.some(at=>M
  * frontage. All boundaries are authored in absolute route metres.
  */
 export type CoastBarrierStyle='opening'|'block'|'rail'|'rock'|'none';
+// Protect the high outside of the exposed left bends. The rail replaces the
+// former invisible ditch stop, not usable pavement. Rail module centers are
+// on the existing 12m grid and stop well clear of access slabs.
+const OUTSIDE_DRAIN_RAILS=[
+ {start:4200,end:4380}, // saddle descent
+ {start:6192,end:6300}, // tidepool notch
+ {start:8484,end:8640}, // slate gorge
+] as const;
+const outsideDrainRailAt=(d:number,pad=0)=>KENTING_INSTALLATION.mode==='immediate'&&OUTSIDE_DRAIN_RAILS.some(r=>d>=r.start-pad&&d<=r.end+pad);
+const OUTSIDE_DRAIN_RAIL_CLEARANCE=1.43;
 /** Physical distance from the asphalt edge, not the former highway shoulder.
  * Rural stone blocks sit immediately BEFORE the open ditch; covered drains
  * and the deliberately unguarded fishing section have NO visible barrier.
  */
 export function coastBarrierClearance(d:number,side:-1|1=-1){
- // The seaward rail and tourist bollards sit just OUTSIDE the -11m
- // asphalt apron; previously they stood beyond the sand at -12.63m.
- if(side===-1)return 2.40;
+ // Ordinarily the rail and tourist bollards sit beside the -11m asphalt.
+ // Engineered sand bays move the visible rail and hit boundary together.
+ if(side===-1)return coastSeaGuardClearance(d);
+ if(outsideDrainRailAt(d,7))return OUTSIDE_DRAIN_RAIL_CLEARANCE;
  return coastDrainAt(d)?.kind==='open'?1.05:TRIP_BARRIER_INNER_FALLBACK;
 }
 const TRIP_BARRIER_INNER_FALLBACK=3.6+.28;
@@ -139,11 +154,13 @@ export function coastBarrierStyle(d:number,side:-1|1=-1):CoastBarrierStyle {
   // Continuous, low visible protection lets the player understand why
   // they cannot leave the coastal highway without blocking the sea view.
   // Promenades get concrete/steel posts and a low linking beam.
+  if(coastRunoffWidth(d)>0)return 'rail';
   const ordinary=kentingGroundBlend(d)>=.5?kentingReference(d):d;
   if(COAST_BEACHES.some(b=>Math.abs((b.distance===marketBay?d:ordinary)-b.distance)<Math.min(440,b.radius*.70)))return 'block';
   return 'rail';
  }
  if(coastCrosswalkNear(d,14))return 'opening';
+ if(outsideDrainRailAt(d,5))return 'rail';
  if(side===1){
   const drain=coastDrainAt(d);
   if(drain){
@@ -154,7 +171,9 @@ export function coastBarrierStyle(d:number,side:-1|1=-1):CoastBarrierStyle {
  return coastDistrictAt(d)!==undefined||coastCrosswalkNear(d,65)?'block':'rail';
 }
 /** Visual treatment only. The physics sampler keeps its original barrier style. */
-export function coastVisibleBarrierStyle(d:number,side:-1|1):CoastBarrierStyle|'stone-post' {
+export function coastVisibleBarrierStyle(d:number,side:-1|1):CoastBarrierStyle|'stone-post'|'farm-fence' {
+ if(side===-1&&coastFarmVergeAt(d))return 'farm-fence';
+ if(side===-1&&coastRunoffWidth(d)>0)return 'rail';
  if(!beachRailHidden(d,side))return coastBarrierStyle(d,side);
  if(!beach2())return 'none';
  // Leave the three beach approaches and the cape path accessible on foot.
@@ -174,7 +193,8 @@ export function coastDriveBounds(d:number,half:number){
  const seaRailCentre=half+coastBarrierClearance(d,-1);
  const left=sea==='rail'?-seaRailCentre+.05
   :sea==='block'?-seaRailCentre-.38:-11.0;
- const right=inland==='block'?COAST_DRAIN_X.leftLip+.06
+ const right=inland==='rail'&&outsideDrainRailAt(d,5)?half+OUTSIDE_DRAIN_RAIL_CLEARANCE-.06
+  :inland==='block'?COAST_DRAIN_X.leftLip+.06
   :coastDrainAt(d)?COAST_DRAIN_X.outerRoad:half+.15;
  return {left,right};
 }

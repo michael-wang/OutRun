@@ -1,5 +1,5 @@
 import {configureKentingCoast} from '../src/beach-macro';
-import {BEACH2,beach2RoadHeight} from '../src/beach2-profile';
+import {COAST_STAGE} from '../src/content/coast-stage';
 import {coastWorkerRoad} from '../src/content/coast-worker-road';
 import {KENTING_INSTALLATION} from '../src/kenting-installation';
 
@@ -12,12 +12,9 @@ export {sampleFarmGround} from '../src/coast-farm-prep';
 /** One SSR import graph owns both the coast flags and their consumers. A file
  * edit during an offline bake must never switch one of them to a new module. */
 export function prepareBakeTracks(){
-  const referenceFarmTrack=coastWorkerRoad().track;
+
   configureKentingCoast();
   const track=coastWorkerRoad().track;
-  for(const s of [0,650,1170]){
-    const y=track.sample(BEACH2.core+s).position.y;
-    if(Math.abs(y-beach2RoadHeight(s))>1e-7)throw Error('Shore bake loaded a road without the installed Kenting profile.');
-  }
-  return {track,farmTrack:KENTING_INSTALLATION.shifted?track:referenceFarmTrack};
+ if(track.length!==COAST_STAGE.road.startDistance+COAST_STAGE.road.length+600)throw Error("Coast bake and race length disagree");
+ return {track,farmTrack:track};
 }

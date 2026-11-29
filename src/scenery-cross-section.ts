@@ -1,3 +1,5 @@
+import {coastRunoffGround} from './coast-runoff';
+import {tidalGround} from './coast-folds';
 import {kentingTransitionReference} from './kenting-installation';
 import {beach2Weight,beach2Ground} from './beach2-profile';
 import {macroLandHeight,beachFlow,macroCoastRise} from './beach-macro';
@@ -115,8 +117,13 @@ export const COAST_SHORE_OFFSET=-26;
 export function coastBeachHeight(x:number,roadY:number,rightY:number,distance?:number):number{
  const original=legacyCoastBeachHeight(x,roadY,rightY,distance);
  if(distance===undefined)return original;
- if(beach2Weight(distance)>0)return beach2Ground(x,distance,roadY,rightY,original,coastBeachX(-26,distance));
- return harbourGround(distance,x,coastBeachX(COAST_SHORE_OFFSET,distance),COAST_SEA_LEVEL,roadY,rightY,original);
+ if(beach2Weight(distance)>0){
+  const shore=beach2Ground(x,distance,roadY,rightY,original,coastBeachX(-26,distance));
+  return coastRunoffGround(distance,x,roadY,rightY,shore);
+ }
+ const shore=coastBeachX(COAST_SHORE_OFFSET,distance);
+ const foreland=tidalGround(x,distance,shore,roadY-13*rightY-.28,original);
+ return coastRunoffGround(distance,x,roadY,rightY,harbourGround(distance,x,shore,COAST_SEA_LEVEL,roadY,rightY,foreland));
 }
 function legacyCoastBeachHeight(x:number,roadY:number,rightY:number,distance?:number):number{
  const base=baseBeachHeight(x,roadY,rightY,distance);

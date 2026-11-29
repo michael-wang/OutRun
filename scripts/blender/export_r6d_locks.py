@@ -14,8 +14,8 @@ def load(path):
         a=doc['accessors'][index];v=doc['bufferViews'][a['bufferView']]
         return np.frombuffer(binary,dtype={5126:np.float32,5123:np.uint16,5121:np.uint8}[a['componentType']],count=a['count']*{'VEC3':3,'VEC4':4,'MAT4':16,'SCALAR':1}[a['type']],offset=v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(a['count'],-1).copy()
     return doc,read
-doc,read=load('public/assets/characters/coast-blonde-r6b.glb')
-r6c,read_c=load('public/assets/characters/coast-blonde-r6b-upper.glb')
+doc,read=load('art/source/characters/inputs/coast-blonde-r6b.glb')
+r6c,read_c=load('art/source/characters/inputs/coast-blonde-r6b-upper.glb')
 p=doc['meshes'][0]['primitives'][0]
 arrays={name:read(index) for name,index in p['attributes'].items()}
 core=arrays['POSITION'].copy();faces=read(p['indices']).reshape(-1,3)

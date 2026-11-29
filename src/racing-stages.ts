@@ -5,7 +5,7 @@ export interface RacingStage {
   english: string;
   preview: 'coast' | 'city' | 'canyon';
   loading?: { landscape: string; portrait: string };
-  enter?: (onExit: () => void, recovery?: RaceCheckpoint) => Promise<void>;
+  enter?: (onExit: () => void, recovery: RaceCheckpoint|undefined) => Promise<void>;
 }
 
 export const stages: readonly RacingStage[] = [

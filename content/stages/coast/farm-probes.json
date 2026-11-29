@@ -1,0 +1,105 @@
+{
+  "size": 384,
+  "zones": [
+    {
+      "id": "seaward",
+      "station": 9285,
+      "lateral": 0.55,
+      "puddles": [
+        9228,
+        9261,
+        9308
+      ],
+      "halfBox": [
+        15,
+        12,
+        49
+      ]
+    },
+    {
+      "id": "sunset-turn",
+      "station": 9393,
+      "lateral": -2.45,
+      "puddles": [
+        9390,
+        9397
+      ],
+      "halfBox": [
+        15,
+        12,
+        32
+      ]
+    },
+    {
+      "id": "farm-mid",
+      "station": 9532,
+      "lateral": 1.85,
+      "puddles": [
+        9532
+      ],
+      "halfBox": [
+        12,
+        12,
+        29
+      ],
+      "size": 192
+    },
+    {
+      "id": "beach-farm",
+      "station": 9662,
+      "lateral": -3.78,
+      "puddles": [
+        9662,
+        9707
+      ],
+      "halfBox": [
+        11,
+        12,
+        31
+      ]
+    },
+    {
+      "id": "paired-ruts",
+      "station": 9775,
+      "lateral": -0.35,
+      "puddles": [
+        9772,
+        9779
+      ],
+      "halfBox": [
+        12,
+        12,
+        32
+      ]
+    },
+    {
+      "id": "farm-finish-approach",
+      "station": 9942,
+      "lateral": 1.54,
+      "puddles": [
+        9942
+      ],
+      "halfBox": [
+        12,
+        12,
+        32
+      ],
+      "size": 192
+    },
+    {
+      "id": "finish-runout",
+      "station": 10148,
+      "lateral": 0,
+      "puddles": [
+        10131,
+        10174
+      ],
+      "halfBox": [
+        13,
+        12,
+        38
+      ],
+      "size": 192
+    }
+  ]
+}

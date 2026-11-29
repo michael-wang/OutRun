@@ -1,3 +1,5 @@
+import {bindTouchPedals} from './touch-pedals';
+import {arcadeAxis,relativeTouchAxis,touchTravel} from './city/steer-bar.mjs';
 import type { InputState } from './handling';
 import {quantizeSteering,STEERING_STEPS} from './steering';
 export type Control = 'left' | 'right' | 'gas' | 'brake';
@@ -12,6 +14,7 @@ export class InputLatch {
   private analogSource:string|null=null;
   steeringTarget=0;
   effectiveSteer=0;
+  get arcadeAxis(){return arcadeAxis(this.held('left'),this.held('right'),this.analogSource===null?0:this.steeringTarget);}
   press(source: string, control: Control) {
     if(this.sources.get(source)===control)return false;
     this.sources.set(source,control);
@@ -46,12 +49,19 @@ export class InputLatch {
     const values = [...this.sources.values()];
     return { gas: values.includes('gas'), brake: values.includes('brake'), steer: this.effectiveSteer };
   }
+  pedal(control: 'gas'|'brake', analog: number) {
+    for (const [source, held] of this.sources) {
+      if (held === control && !source.startsWith('pad:')) return 1;
+    }
+    return analog;
+  }
   held(control: Control) { return [...this.sources.values()].includes(control); }
 }
 
 export class InputController extends InputLatch {
   private buttons: HTMLElement[];
   private strip:HTMLElement|null;
+  private touchPedals?:ReturnType<typeof bindTouchPedals>;
   private steeringPointer:number|null=null;
   constructor(root: Document | HTMLElement = document, isDriving:()=>boolean=()=>true, signal?:AbortSignal) {
     super();
@@ -67,29 +77,23 @@ export class InputController extends InputLatch {
     // A cleared hold must require a fresh press after a pause or feedback dialog.
     window.addEventListener('keydown', event => { const control = keyControls[event.code]; if (control&&isDriving()&&!event.isComposing&&!editing(event.target)) { event.preventDefault(); if(!event.repeat)this.press(`key:${event.code}`, control); paint(); } },{signal});
     window.addEventListener('keyup', event => { if(keyControls[event.code]&&isDriving()&&!editing(event.target))event.preventDefault();this.release(`key:${event.code}`); paint(); },{signal});
-    this.buttons.forEach(button => {
-      button.addEventListener('pointerdown', event => { if(!isDriving())return;event.preventDefault(); button.setPointerCapture(event.pointerId); this.press(`pointer:${event.pointerId}`, button.dataset.control as Control); paint(); });
-      const release = (event: PointerEvent) => { this.release(`pointer:${event.pointerId}`); paint(); };
-      button.addEventListener('pointerup', release);
-      button.addEventListener('pointercancel', release);
-      button.addEventListener('lostpointercapture', release);
-      button.addEventListener('contextmenu', event => event.preventDefault());
-      button.addEventListener('selectstart', event => event.preventDefault());
-      button.addEventListener('dragstart', event => event.preventDefault());
-      // Android's long-press recognizer can run independently of pointer defaults.
-      // Cancel native touch behavior here, retaining pointer-ID based game input.
-      button.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
-    });
+    const pedals=root.querySelector<HTMLElement>('[data-touch-pedals]');
+    if(pedals)this.touchPedals=bindTouchPedals(pedals,pedal=>{
+      if(pedal)this.press('touch:pedal',pedal);else this.release('touch:pedal');
+      paint();
+    },isDriving,signal);
     const strip=this.strip;
     if(strip){
+      let origin=0,travel=54;
       const move=(event:PointerEvent)=>{
         if(event.pointerId!==this.steeringPointer)return;
-        const box=strip.getBoundingClientRect(),raw=Math.max(-1,Math.min(1,2*(event.clientX-box.left)/box.width-1));
+        const raw=relativeTouchAxis(event.clientX-origin,travel);
         this.setAnalog(`steering:${event.pointerId}`,raw);this.paintSteering();
       };
       strip.addEventListener('pointerdown',event=>{
         if(!isDriving()||this.steeringPointer!==null)return;
-        event.preventDefault();this.steeringPointer=event.pointerId;strip.setPointerCapture(event.pointerId);move(event);paint();
+        event.preventDefault();origin=event.clientX;travel=touchTravel(strip.getBoundingClientRect().width);
+        this.steeringPointer=event.pointerId;strip.setPointerCapture(event.pointerId);move(event);paint();
       });
       strip.addEventListener('pointermove',move);
       const release=(event:PointerEvent)=>{if(event.pointerId!==this.steeringPointer)return;this.release(`steering:${event.pointerId}`);this.steeringPointer=null;this.paintSteering();paint();};
@@ -118,5 +122,5 @@ export class InputController extends InputLatch {
     return changed;
   }
   override update(dt:number){super.update(dt);this.paintSteering();}
-  override clear() { super.clear();this.steeringPointer=null;this.paintSteering();this.buttons?.forEach(button => button.classList.remove('pressed'));this.strip?.classList.remove('pressed'); }
+  override clear() { this.touchPedals?.clear();super.clear();this.steeringPointer=null;this.paintSteering();this.buttons?.forEach(button => button.classList.remove('pressed'));this.strip?.classList.remove('pressed'); }
 }

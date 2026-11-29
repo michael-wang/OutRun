@@ -13,7 +13,7 @@ function memoryStore(){
 function stub():RaceCheckpointData{
  return {stage:'coast',elapsed:84,trafficSessionVariation:42,
   player:{...createState(),distance:4800,speed:62},
-  race:{time:84,playerFinish:null,rivals:Array.from({length:7},(_,i)=>({id:'RIVAL '+(i+1)}))} as RaceCheckpointData['race'],
+  race:{time:84,playerFinish:null,duels:{next:2,passed:['RIVAL 1'],escaped:[],active:'RIVAL 2'},rivals:[{id:'RIVAL 2'}]} as RaceCheckpointData['race'],
   traffic:{time:84,trafficSeed:42,world:{cars:[]}} as RaceCheckpointData['traffic'],
   cones:null,triangles:null,stats:{speedMetres:300,peak:82,collisions:2},rivalPassCount:3};
 }

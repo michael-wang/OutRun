@@ -14,11 +14,13 @@ const {road,direction}=COAST_STAGE;
 const rt=coastWorkerRoad(),track=rt.track;
 const finish=road.startDistance+road.length;
 
-it('stays within five metres of the sea except for a single short headland',()=>{
+it('connects low fields and coves to a dry raised port and bounded ridge crests',()=>{
  for(let d=road.startDistance;d<=finish;d+=10){
   const clearance=track.sample(d).position.y-COAST_SEA_LEVEL;
   expect(clearance).toBeGreaterThan(0);
-  expect(clearance).toBeLessThanOrEqual(d>=10690&&d<=11230?8.1:5);
+  expect(clearance).toBeLessThanOrEqual(34);
+  if(d>=4900&&d<=5350)expect(clearance).toBeLessThan(7);
+  if(d>=7100&&d<=7520)expect(clearance).toBeGreaterThan(29);
  }
 });
 
@@ -29,13 +31,13 @@ it('keeps the low sun offshore and clear of both ridges throughout the teaching 
  const ray=new THREE.Raycaster(),sea=new THREE.Vector3();
  let forwardViews=0,samples=0;
  try{
-  for(let d=road.startDistance;d<=COAST_STAGE.onboarding.driftLessons[1].end;d+=25){
+  for(let d=road.startDistance;d<=COAST_STAGE.onboarding.lessons[3].end;d+=25){
    const p=track.sample(d);
    sea.copy(p.right).setY(0).normalize().negate();
    expect(sea.dot(COAST_SUN),`inland sun at ${d}m`).toBeGreaterThan(0);
    ray.set(p.position.clone().add(new THREE.Vector3(0,3,0)),COAST_SUN);
    expect(ray.intersectObjects(scene.children),`ridge hides sun at ${d}m`).toHaveLength(0);
-   if(p.tangent.dot(COAST_SUN)>Math.cos(43*Math.PI/180))forwardViews++;
+   if(p.tangent.dot(COAST_SUN)>0)forwardViews++;
    samples++;
   }
   expect(forwardViews/samples).toBeGreaterThan(.8);
@@ -48,16 +50,13 @@ it('keeps the low sun offshore and clear of both ridges throughout the teaching 
 
 it('R5c: the sunset sprint reaches its finish beyond all seven teaching windows',()=>{
  expect(()=>validateCoastStage(COAST_STAGE)).not.toThrow();
- expect(road.length).toBe(14200);
- expect(finish).toBe(14550);
+ expect(road.length).toBe(9800);
+ expect(finish).toBe(10150);
  expect(track.length).toBe(finish+600);
- expect(road.turns).toHaveLength(26);
- expect(road.turns.slice(0,6).map(t=>[t.start,t.end,t.steer])).toEqual([
-  [780,1480,.20],[1820,2245,-.36],[2245,2645,.38],
-  [2735,3125,-.30],[3305,3650,.78],[4000,4350,-.93],
- ]);
- expect(track.sample(finish).position.y).toBeCloseTo(track.sample(13900).position.y);
- expect(road.banks).toHaveLength(5);
+ expect(road.turns).toHaveLength(31);
+ expect(road.turns.slice(0,6).map(t=>[t.start,t.end,t.steer])).toEqual([[455,715,0.47],[800,1000,-0.5],[1000,1250,0.42],[1315,1650,-0.37],[1840,2100,0.78],[2500,2760,-0.95]]);
+ expect(track.sample(finish).position.y).toBeCloseTo(track.sample(9850).position.y);
+ expect(road.banks).toHaveLength(8);
  for(let d=road.startDistance;d<=finish;d+=127){
   const p=track.sample(d);
   expect(p.position.toArray().every(Number.isFinite)).toBe(true);
@@ -72,20 +71,14 @@ it('R5c: the sunset sprint reaches its finish beyond all seven teaching windows'
 it('R5c: the map director alternates scenic, pressure and the last sprint',()=>{
  expect(()=>validateCoastDirection(direction,road)).not.toThrow();
  expect(COAST_SCENIC_ACTS).toEqual(direction.chapters);
- expect(direction.chapters.map(ch=>ch.role)).toEqual([
-  'onboarding','onboarding','onboarding','vista','pressure','vista',
-  'pressure','vista','pressure','finish',
- ]);
+ expect(direction.chapters.map(ch=>ch.role)).toEqual(["onboarding","pressure","vista","pressure","vista","pressure","vista","pressure","finish"]);
  expect(direction.chapters.at(-1)?.end).toBe(road.length);
- expect(direction.heroSlots.map(h=>h.id)).toEqual([
-  'working-harbour','coastal-woods','beach-market','boulder-surf',
-  'bay-entrance','sea-cliff','rice-plateau','sunset-seawall','finish-beacon',
- ]);
+ expect(direction.heroSlots.map(h=>h.id)).toEqual(["canal-village","strike-cape","pass","beach-market","boulder-surf","bay-entrance","sea-cliff","finish-beacon"]);
  expect(direction.contestGates).toHaveLength(3);
  for(const hero of direction.heroSlots){
   const target=track.sample(hero.distance);
   expect(target.position.toArray().every(Number.isFinite)).toBe(true);
-  expect(hero.distance-hero.lookAheadM).toBeGreaterThanOrEqual(COAST_STAGE.onboarding.driftLessons[1].end);
+  expect(hero.distance-hero.lookAheadM).toBeGreaterThanOrEqual(road.startDistance);
  }
  // Runtime lookup excludes deferred legacy slots and follows installed positions.
  for(const hero of COAST_INSTALLED_HEROES)expect(coastHeroNear(hero.distance)?.id).toBe(hero.id);
@@ -96,11 +89,11 @@ it('R5c: the map director alternates scenic, pressure and the last sprint',()=>{
 });
 
 it('R5c: difficult sections genuinely require braking at 280km/h, without rubber-band logic',()=>{
- for(const d of [8620,10850,13710]){
+ for(const d of [1970,2630,8610]){
   const steering=requiredSteering(track.sample(d).curvature,280/3.6);
   expect(Math.abs(steering),`risk gate at ${d}`).toBeGreaterThan(1);
  }
- for(let d=13900;d<=finish;d+=20)
+ for(let d=9930;d<=finish;d+=20)
   expect(Math.abs(track.sample(d).curvature),`clean sprint at ${d}`).toBeLessThan(1e-6);
 });
 

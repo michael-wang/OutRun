@@ -7,7 +7,7 @@ import {BEACH2,beach2Shore} from './beach2-profile';
 import {coastBeachHeight} from './scenery-cross-section';
 import {beachSurfacePaint,parasolGround,coral,cream,teal} from './beach2-phase-b-art';
 import {capeWalk} from './kenting-cape-walk';
-import {addLighthouseBeacon} from './lighthouse-beacon';
+import {galleryBeacon} from './lighthouse-beacon';
 import {beachSupport,type BeachPose,type SupportProp} from './assets/kenting-support';
 import {kentingHero} from './assets/kenting-hero-kit';
 import {kentingReef} from './assets/kenting-reef';
@@ -210,10 +210,19 @@ export function addBeach2Macro(scene:THREE.Scene,sample:ReturnType<typeof create
   const plant=place(s,x,'coastal-pandanus');plant.rotateY(angle);
   const crown=kentingHero('coastal-pandanus');crown.scale.setScalar(size);plant.add(crown);
  }
- // Low vegetation follows the same absolute-height field as the Worker grass.
- for(const [i,[s,x]] of [[-375,38],[-319,56],[-269,33],[-226,43],[-169,49],[-120,31]].entries()){
-  for(let j=0;j<3;j++){const g=place(s+j*4.6,x+Math.sin(i+j)*3.3,'foothill-scrub');
-   part(g,ball,glow+1,0,.49,0,1.55+j*.35,.85+j*.12,1.48);}
+ // Small sheltered groups follow the cuts down the entrance hillside. The
+ // leaning stems and divided crowns remain recognizable against the skyline.
+ const hillsideGroves=[[-375,31,2],[-341,60,1],[-281,38,3],[-221,48,1],[-156,33,2],[-114,59,2]];
+ for(const [i,[station,offset,count]] of hillsideGroves.entries()){
+  for(let j=0;j<count;j++){
+   const along=station+j*(4.1+i%3),across=offset+2.7*Math.sin(i*1.6+j*2.3);
+   const g=place(along,across,'foothill-scrub');
+   const crown=kentingHero('coastal-pandanus');
+   const scale=.69+.36*(.5+.5*Math.sin(i*2.9+j));
+   crown.scale.set(scale*1.17,scale*(.8+.12*(i%2)),scale);
+   crown.rotation.y=i*1.89+j*.64;crown.position.y=-.24;
+   g.add(crown);
+  }
  }
  // The walk rises with the cape. Each tread overlaps the next riser and enters
  // the ground on both sides. The top opens onto the visitor landing.
@@ -249,7 +258,7 @@ export function addBeach2Macro(scene:THREE.Scene,sample:ReturnType<typeof create
  }
  root.add(actors);
  const beaconMount=new THREE.Group();beaconMount.position.copy(tower.position);beaconMount.rotation.copy(tower.rotation);root.add(beaconMount);
- const beacon=addLighthouseBeacon(beaconMount);beacon.position.y=28.66;beacon.scale.set(1.45,1.12,1.45);
+ const beacon=galleryBeacon(beaconMount);
  root.userData={scope:'Beach arrival, hillside and lighthouse walk.',beacon:beacon.userData,update:beacon.userData.update,walk:walk.profile,poses,anchor:BEACH2.core,tower:{...tower.userData,world:tower.position.clone()},waterActors,swimmers:waterActors.filter(a=>!a.pod),shoreActivity:{placements,pockets,waterGroups,quietFrom:BEACH2.core+950,village:BEACH2_VILLAGE,clearIntervals:[[kentingStation(950),kentingStation(1140)]]}};
  return root;
 }

@@ -18,6 +18,7 @@ function stageDirection(pad:Gamepad){
 function buttonDown(button:GamepadButton){return button.pressed||button.value>.5;}
 /** Standard mapping: button actions are edges; orbitAxis is continuous. */
 export class GamepadInput {
+ analogDrive=false; throttle=0; braking=0;
  orbitAxis=0;
  private preferredIndex:number|undefined;
  private stickDirection=0;
@@ -36,7 +37,7 @@ export class GamepadInput {
   this.stickDirection=inherited&&Math.max(Math.abs(inherited.x),Math.abs(inherited.y))>.55?Math.sign(Math.abs(inherited.x)>=Math.abs(inherited.y)?inherited.x:inherited.y):0;
   this.padIdentity=inherited?.id??'';
  }
- private releaseDrive(){this.orbitAxis=0;this.input.release('pad:axis');this.input.release('pad:gas');this.input.release('pad:brake');}
+ private releaseDrive(){this.throttle=0;this.braking=0;this.orbitAxis=0;this.input.release('pad:axis');this.input.release('pad:gas');this.input.release('pad:brake');}
  neutralize(){this.releaseDrive();const pad=connectedPad();this.menuNavigation.capture(pad?.axes[0]??0,pad?.axes[1]??0,pad?.buttons.map(buttonDown)??[]);this.needsNeutral=true;}
  private release(){this.resync=true;this.releaseDrive();this.orbitAxis=0;this.previous=[];this.stickDirection=0;this.axisActive=false;this.meaningfulAxis=0;this.needsNeutral=true;}
  private textUnsupported(){this.status.textContent='Gamepad connected · unsupported mapping';}
@@ -52,7 +53,7 @@ export class GamepadInput {
  if(driving)this.menuNavigation.capture(pad.axes[0]??0,pad.axes[1]??0,pressed);
  const b=(i:number)=>!!pressed[i],edge=(i:number)=>pressed[i]&&!this.previous[i];const changed=pressed.flatMap((v,i)=>v!==!!this.previous[i]?[`${i}:${v?'down':'up'}`]:[]);if(changed.length)this.lastChanged=changed.join(', ');if(diagnostic)diagnostic.textContent=`${pad.id || 'Gamepad'} · mapping: ${pad.mapping || 'nonstandard'} · ${pad.buttons.length} buttons · changed: ${this.lastChanged}`;
  if(pad.mapping!=='standard'&&driving!=='stage-menu'){this.releaseDrive();this.needsNeutral=true;this.textUnsupported();this.disconnected();this.previous=pressed;return;}
- const cameraKey=pad.buttons.length>17?'TOUCHPAD':'L3';
+ const cameraKey=pad.buttons.length>17&&!this.analogDrive?'TOUCHPAD':'L3';
  const photoButton=document.getElementById('photo-button');
  if(photoButton&&photoButton.dataset.padHint!==cameraKey)photoButton.dataset.padHint=cameraKey;
  this.status.textContent=(driving?`standard · L1/R1 切換對手視角 · ${cameraKey} 截圖 · OPTIONS 暫停`:`standard · L1/R1 切換對手視角 · OPTIONS 開始/繼續 · SHARE 全螢幕 · ${cameraKey} 截圖`)+(qaAvailable?' · △ 場景 QA':'');
@@ -66,14 +67,15 @@ export class GamepadInput {
   else if(edge(13)||edge(15)||(direction===1&&this.stickDirection!==1))this.action('right');
   this.stickDirection=direction;
   const face=menuFaceButtons(pad);
-  if(face&&edge(face.confirm))this.action('confirm');else if(face&&edge(face.back))this.action('back');
+  if(face&&edge(face.confirm))this.action('confirm');
+  else if(face&&edge(face.back))this.action('back');
   this.previous=pressed;return;
  }
  if(edge(8))this.action('fullscreen');
  this.status.textContent+=' · 右搖桿 環視 · R3 追車';
  // Track-praise and issue reporting are retired from live gamepad controls.
  if(qaAvailable&&edge(3)){this.releaseDrive();this.needsNeutral=true;this.previous=pressed;this.action('qa');return;}
- if(edge(pad.buttons.length>17?17:10))this.action('photo');
+ if(edge(pad.buttons.length>17&&!this.analogDrive?17:10))this.action('photo');
  if(edge(11))this.action('camera-reset');
  // L1/R1 select the previous or next observed racer, without releasing throttle.
  if(edge(4))this.action('camera-prev');
@@ -88,7 +90,8 @@ export class GamepadInput {
  // Menu inputs were already released above; held triggers should work
  // on the FIRST drive frame, not after several additional presses.
  this.needsNeutral=false;
- const axis=Math.abs(pad.axes[0]??0)>.16?pad.axes[0]:0,steer=Number(b(15))-Number(b(14))||axis;if(steer)this.input.setAnalog('pad:axis',steer);else this.input.release('pad:axis');if(b(7))this.input.press('pad:gas','gas');else this.input.release('pad:gas');if(b(6))this.input.press('pad:brake','brake');else this.input.release('pad:brake');}
+ this.throttle=pad.buttons[7]?.value??0;this.braking=pad.buttons[6]?.value??0;
+ const axis=Math.abs(pad.axes[0]??0)>(this.analogDrive?.08:.16)?pad.axes[0]:0,steer=Number(b(15))-Number(b(14))||axis;if(steer)this.input.setAnalog('pad:axis',steer);else this.input.release('pad:axis');if(b(7))this.input.press('pad:gas','gas');else this.input.release('pad:gas');if(b(6))this.input.press('pad:brake','brake');else this.input.release('pad:brake');}
  this.orbitAxis=Number.isFinite(pad.axes[2])?pad.axes[2]:0;
  this.previous=pressed;
  }

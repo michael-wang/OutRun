@@ -1,11 +1,11 @@
 // The static plate is rasterized once. Only the coloured hand moves with road speed.
-export function citySpeedDial(canvas){
- const size=256,centre=128,rad=104,angle=v=>(135+270*Math.min(300,Math.max(0,v))/300)*Math.PI/180;
+export function citySpeedDial(canvas,maximum=300){
+ const size=256,centre=128,rad=104,angle=v=>(135+270*Math.min(maximum,Math.max(0,v))/maximum)*Math.PI/180;
  const plate=document.createElement('canvas');plate.width=plate.height=size;
  const ctx=plate.getContext('2d');
  ctx.fillStyle='rgba(19,32,40,.88)';ctx.beginPath();ctx.arc(centre,centre,124,0,2*Math.PI);ctx.fill();
  ctx.lineWidth=2;ctx.strokeStyle='#7c9396';ctx.stroke();
- for(let v=0;v<=300;v+=5){
+ for(let v=0;v<=maximum;v+=5){
   const a=angle(v),major=v%50===0,length=major?15:v%10===0?8:4,c=Math.cos(a),s=Math.sin(a);
   ctx.beginPath();ctx.moveTo(centre+c*(rad-length),centre+s*(rad-length));ctx.lineTo(centre+c*rad,centre+s*rad);
   ctx.strokeStyle=v>=250?'#f4a267':major?'#fff3d9':'#98a7aa';ctx.lineWidth=major?3:2;ctx.stroke();

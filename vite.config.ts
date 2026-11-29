@@ -60,14 +60,14 @@ function offlineCoast():Plugin {
   const files=new Set(Object.keys(bundle));
   for(const path of await readdir(dir,{recursive:true})){
    const name=path.split(sep).join('/');
-   if(/^(icons|ui)\/.*\.png$|^assets\/coast-(boats|nature|props)\/.*\.(glb|png)$/.test(name))files.add(name);
+   if(/^(icons|ui)\/.*\.png$|^assets\/coast-(boats|nature|props)\/.*\.(glb|png)$|^assets\/coast-farm-probes\/[^/]+\.cube$/.test(name))files.add(name);
   }
   const mode=process.env.VITE_KENTING_INSTALLATION;
   const relocated=mode==='relocated';
   if(relocated)files.add('generated/coast-farm-ground-r1.bin');
   const shore=relocated?'generated/coast-shore-beach2-r1.shore':
    mode==='original'?'generated/coast-shore.shore':'generated/coast-shore-working-harbour.shore';
-  for(const name of ['index.html','manifest.webmanifest','ui/city-loading.jpg',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb','assets/characters/coast-heroine-r7h-race.glb','assets/characters/coast-heroine-r7a.glb','assets/characters/coast-blonde-r6d.glb','assets/characters/coast-blonde-r6b-upper.glb','assets/characters/coast-blonde-bob.glb'])files.add(name);
+  for(const name of ['index.html','manifest.webmanifest','ui/city-loading.jpg',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-nature/sediment-grain.png','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb','assets/characters/coast-heroine-r7h-race.glb','assets/characters/coast-heroine-r7a.glb','assets/characters/coast-blonde-r6d.glb','assets/characters/coast-blonde-bob.glb'])files.add(name);
   const paths=[...files].sort(),hash=createHash('sha256');
   for(const name of paths)hash.update(name).update('\0').update(await readFile(join(dir,name)));
   const template=await readFile('public/sw.js','utf8');
@@ -80,4 +80,4 @@ function buildCommit(){
  try{return execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','ignore']}).trim();}
  catch{return null;}
 }
-export default defineConfig({define:{'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit())},base:process.env.OUTRUN_SITE_BASE??'/',plugins:[optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});
+export default defineConfig({define:{'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',plugins:[optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});

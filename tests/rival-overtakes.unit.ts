@@ -1,4 +1,4 @@
-import {it,expect} from 'vitest';
+import {it,expect,vi} from 'vitest';
 import {RivalOvertakes,RIVAL_PASS_CLEARANCE} from '../src/rival-overtakes';
 import {createOccupantMotion} from '../src/occupants';
 
@@ -32,18 +32,21 @@ it('does not applaud a rival finishing, jumping, or appearing behind on reset',(
  expect(tracker.update(21,cars)).toEqual([]);
 });
 
-it('applauds the first rival pass and ignores all overtakes during the gesture',()=>{
+it('draws one fresh gesture for each new pass without leaving an animation queued',()=>{
  const motion=createOccupantMotion([]);
- expect(motion.onRivalPass()).toBe('applause');
- expect(motion.inspect()).toMatchObject({cheer:'applause',cheerTime:0});
- expect(motion.onRivalPass()).toBeUndefined();
- expect(motion.onRivalPass()).toBeUndefined();
- motion.advance(0,0,1.7);
- expect(motion.inspect().cheerTime).toBe(-1);
- // No queued applause after the animation has ended.
- motion.advance(0,0,2.0);
- expect(motion.inspect().cheerTime).toBe(-1);
- expect(motion.onRivalPass()).toBe('applause');
- motion.reset();
- expect(motion.inspect().cheerTime).toBe(-1);
+ const random=vi.spyOn(Math,'random').mockReturnValueOnce(.17).mockReturnValueOnce(.83);
+ try{
+  expect(motion.inspect().cheerTime).toBe(-1);
+  expect(motion.onRivalPass()).toBe('applause');
+  expect(motion.inspect()).toMatchObject({cheer:'applause',cheerTime:0});
+  expect(motion.onRivalPass()).toBe('wave');
+  expect(motion.inspect()).toMatchObject({cheer:'wave',cheerTime:0});
+  expect(random).toHaveBeenCalledTimes(2);
+  motion.advance(0,0,1.7);
+  expect(motion.inspect().cheerTime).toBe(-1);
+  motion.advance(0,0,2.0);
+  expect(motion.inspect().cheerTime).toBe(-1);
+  motion.reset();
+  expect(motion.inspect().cheerTime).toBe(-1);
+ }finally{random.mockRestore();}
 });

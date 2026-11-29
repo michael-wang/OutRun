@@ -33,9 +33,12 @@ export function addCityStreetKit({scene,cityChunks,pose,physicalPos,grade,edge,f
  const districtAtlas=new T.TextureLoader().load(neighbourhoodURL);districtAtlas.colorSpace=T.SRGBColorSpace;districtAtlas.anisotropy=4;
  const districtMaterial=new T.MeshStandardMaterial({map:districtAtlas,roughness:.84,side:T.DoubleSide,vertexColors:true});
  const shopBatches=new Map();
+ const sphere=new T.SphereGeometry(.5,9,6).toNonIndexed();
+ const capsule=new T.CapsuleGeometry(.5,.5,3,7).toNonIndexed();
+ capsule.scale(1,1/1.5,1);
  function site(at,offset,name,build){
   const origin=physicalPos(at,offset,grade(at)),angle=pose(at)[2],cs=Math.cos(angle),sn=Math.sin(angle);
-  const positions=[],uv=[],colors=[];
+  const positions=[],uv=[],colors=[],smooth=[];
   function panel(a,b,c,d,tile,tint=0xffffff){
    const col=new T.Color(tint),u=tile%4*.25,v=(7-(tile>>2))*.125,lo=.004,hi=.246;
    for(const [p,s,t] of [[a,lo,lo],[b,hi,lo],[c,hi,hi],[a,lo,lo],[c,hi,hi],[d,lo,hi]]){
@@ -62,23 +65,47 @@ export function addCityStreetKit({scene,cityChunks,pose,physicalPos,grade,edge,f
    for(let i=0;i<4;i++){const j=(i+1)%4;panel(near[i],near[j],far[j],far[i],tile,tint);}
    panel(...far,tile,tint);panel(...near,tile,tint);
   }
-  build({panel,box,brace});
+  const obj=new T.Object3D(), normal=new T.Vector3(), point=new T.Vector3(), up=new T.Vector3(0,1,0);
+  const normalMatrix=new T.Matrix3();
+  function shape(geometry,originLocal,size,rotation,tile,tint){
+   const p=geometry.getAttribute('position'),n=geometry.getAttribute('normal'),gUv=geometry.getAttribute('uv');
+   const col=new T.Color(tint),u=tile%4*.25,v=(7-(tile>>2))*.125;
+   obj.position.fromArray(originLocal);obj.scale.fromArray(size);obj.quaternion.copy(rotation);obj.updateMatrix();
+   normalMatrix.getNormalMatrix(obj.matrix);const first=positions.length/3,normals=[];
+   for(let i=0;i<p.count;i++){
+    point.fromBufferAttribute(p,i).applyMatrix4(obj.matrix);
+    normal.fromBufferAttribute(n,i).applyNormalMatrix(normalMatrix);
+    positions.push(origin[0]+cs*point.x+sn*point.z,origin[1]+point.y,origin[2]-sn*point.x+cs*point.z);
+    normals.push(cs*normal.x+sn*normal.z,normal.y,-sn*normal.x+cs*normal.z);
+    uv.push(u+.008+.232*gUv.getX(i),v+.004+.117*gUv.getY(i));colors.push(col.r,col.g,col.b);
+   }
+   smooth.push({first,normals});
+  }
+  function oval(x,y,z,w,h,l,tile,tint,yaw=0){
+   shape(sphere,[x,y,z],[w,h,l],new T.Quaternion().setFromAxisAngle(up,yaw),tile,tint);
+  }
+  function roundLink(a,b,w,depth,tile,tint){
+   const start=new T.Vector3(...a),end=new T.Vector3(...b),delta=end.clone().sub(start);
+   const q=new T.Quaternion().setFromUnitVectors(up,delta.clone().normalize());
+   shape(capsule,start.lerp(end,.5).toArray(),[w,delta.length()+w*.54,depth],q,tile,tint);
+  }
+  build({panel,box,brace,oval,roundLink});
   const group={layer:'mid', first:0,last:positions.length/3,yaw:angle};
   // Group shops on the same side and streaming cell while keeping review bounds per lot.
   if(['arcade-shop','address','upper-floors','neighbourhood','promenade'].includes(name)){
    const tower=name==='upper-floors';
    const family=tower?'upper-floors':name==='neighbourhood'?name:'arcade-shop';
    const key=family+'-'+(Math.floor(at/95)*2+Number(offset>0));
-   if(!shopBatches.has(key))shopBatches.set(key,{at,family,positions:[],uv:[],colors:[],groups:[]});
+   if(!shopBatches.has(key))shopBatches.set(key,{at,family,positions:[],uv:[],colors:[],groups:[],smooth:[]});
    const batch=shopBatches.get(key),first=batch.positions.length/3;
-   batch.groups.push({...group,first,last:first+group.last});
+   batch.groups.push({...group,first,last:first+group.last}); for(const row of smooth)batch.smooth.push({...row,first:row.first+first});
    for(const [dest,src] of [[batch.positions,positions],[batch.uv,uv],[batch.colors,colors]])for(const v of src)dest.push(v);
-  }else return emit(at,name,positions,uv,colors,[group]);
+  }else return emit(at,name,positions,uv,colors,[group],smooth);
  }
- function emit(at,name,positions,uv,colors,groups){
+ function emit(at,name,positions,uv,colors,groups,smooth=[]){
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  geo.computeVertexNormals();geo.computeBoundingSphere();
+  geo.computeVertexNormals();for(const row of smooth)geo.getAttribute('normal').array.set(row.normals,row.first*3);geo.computeBoundingSphere();
   const mesh=new T.Mesh(geo,name==='upper-floors'?towerMaterial:name==='neighbourhood'?districtMaterial:material);mesh.name='city-interior-kit-'+name+'-'+at;
   mesh.userData.reviewGroups=groups;
   mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);cityChunks.push({at,mesh});return mesh;
@@ -201,28 +228,6 @@ export function addCityStreetKit({scene,cityChunks,pose,physicalPos,grade,edge,f
    }
   });
  }
- // The timing line is 98 m before this facade. The station's glazed fanlight
- // sits against its actual terminal hall; the projecting canopy shades doors.
- function terminalFront(){
-  site(7207,0,'headhouse',({panel,box,brace})=>{
-   const arch=t=>[-24*Math.cos(t),9.45+13*Math.sin(t),-.48];
-   for(let i=0;i<16;i++){
-    const a=arch(Math.PI*i/16),b=arch(Math.PI*(i+1)/16);
-    panel([a[0],8.9,-.48],[b[0],8.9,-.48],b,a,M.glazing);
-    brace(a,b,.74,M.enamel);if(i%2===1)brace([0,9,-.68],[b[0],b[1],-.68],.33,M.steel);
-    panel(a,b,[b[0],b[1],12],[a[0],a[1],12],M.zinc);
-   }
-   for(let i=-4;i<=4;i++){
-    const x=i*7.05;
-    box(x,0,-.1,6.92,9.0,1.15,M.stone);
-    box(x,.28,-.80,5.85,6.91,.4,M.glazing);
-    box(x,5.7,-1.04,5.95,.48,.25,M.light);
-    box(x+3.29,.12,-3,.46,6.77,.49,M.steel);
-    panel([x-3.5,7.0,-5.2],[x+3.5,7,-5.2],[x+3.5,8.12,-.1],[x-3.5,8.12,-.1],M.enamel);
-   }
-   box(0,7.08,-5.23,13.3,2.9,.46,M.steel,0xffffff,M.rail);
-  });
- }
  // The parcels wing joins the station's curbside shelter behind the taxi bays.
  function parcelsWing(){
   site(7040,-31,'parcels',({box,panel})=>{
@@ -290,8 +295,8 @@ export function addCityStreetKit({scene,cityChunks,pose,physicalPos,grade,edge,f
   });
  }
  const updateWalkers=addStreetLife({site,M,edge,roadsideEdge,pose,grade,physicalPos});
- for(const b of shopBatches.values())emit(b.at,b.family,b.positions,b.uv,b.colors,b.groups);
- wholesale(3723,5);wholesale(3805,4);parcelsWing();terminalFront();
+ for(const b of shopBatches.values())emit(b.at,b.family,b.positions,b.uv,b.colors,b.groups,b.smooth);
+ wholesale(3723,5);wholesale(3805,4);parcelsWing();
 
 
  return updateWalkers;

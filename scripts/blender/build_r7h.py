@@ -344,7 +344,7 @@ def export(path,selected):
  for o in selected:o.select_set(True)
  bpy.context.view_layer.objects.active=rig
  bpy.ops.export_scene.gltf(filepath=str(path),use_selection=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_skins=True,export_morph=True,export_extras=True)
-export(ROOT/'public/assets/characters/coast-heroine-r7h-full.glb',objects+[rig]+hair_objects)
+export(ROOT/'art/source/characters/preview/coast-heroine-r7h-full.glb',objects+[rig]+hair_objects)
 # Race profile strips leg vertices and shoes, shares ALL visible source surfaces.
 saved_keys={key.name:{tuple(round(x,7) for x in v.co):key.data[i].co.copy() for i,v in enumerate(body.data.vertices)} for key in body.data.shape_keys.key_blocks}
 saved_actions=[(t.name,t.strips[0].action) for t in body.data.shape_keys.animation_data.nla_tracks]

@@ -214,21 +214,6 @@ export function finishCityDistricts({site,M,edge,frontages}){
    }
   });
  }
- // The arched headhouse beyond the timing line is the driver's final vanishing point.
- // Fan ribs stand proud of its existing glazing, with a copper sunrise keystone.
- site(7207,0,'terminus-sunburst',t=>{
-  const arc=(a,r,z)=>[24*r*Math.cos(a),9.45+13*r*Math.sin(a),z];
-  for(let i=0;i<20;i++){
-   const a=i*Math.PI/20,b=(i+1)*Math.PI/20;
-   t.panel(arc(a,1.012,-1.0),arc(b,1.012,-1.0),arc(b,1.14,-1.28),arc(a,1.14,-1.28),i%4?tile.brick:M.stone);
-   if(i>0&&i%2===0)t.brace(arc(a,.27,-1.16),arc(a,.99,-1.16),.31,M.enamel);
-  }
-  for(const x of [-25,25]){
-   t.box(x,1.9,-.55,3.05,10.1,2.30,tile.brick);
-   t.box(x,12,-.55,3.8,.64,3.1,M.stone);
-  }
-  t.box(0,22.0,-.7,4.4,2.39,2.55,M.stone);t.box(0,24.37,-.72,2.36,1.35,1.95,tile.patina);
- });
  site(7036,-24,'clock-lantern',t=>{
   for(const x of [-4.67,4.67]){
    t.box(x,9,0,.85,35,11.45,tile.patina);

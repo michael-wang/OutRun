@@ -9,50 +9,19 @@ async function segmentName(site:'original'|'relocated'|'immediate'){
 }
 afterEach(()=>vi.unstubAllEnvs());
 
-it('selects the entering segment at each installed road port in either travel direction',async()=>{
- const name=await segmentName('relocated');
- for(const [port,before,after] of [
-  [4350,'教學 · 小鎮與夜市','海灘入口連接道'],
-  [5000,'海灘入口連接道','墾丁海水浴場'],
-  [7450,'墾丁海水浴場','海岬出口連接道'],
-  [8450,'海岬出口連接道','岬口搶位'],
- ] as const){
-  expect(name(port-.01)).toBe(before);
-  expect(name(port)).toBe(after);
-  expect(name(port+.01)).toBe(after);
-  expect(name(port-.01)).toBe(before);
+it('reports all nine chapter boundaries in HUD metres in both unshifted installations',async()=>{
+ for(const mode of ['original','immediate'] as const){
+  const name=await segmentName(mode);
+  const segments=[[350,1250,"教學 · 潮埕起跑"],[1250,2800,"斜層岩鼻"],[2800,3820,"河谷聚落"],[3820,4860,"迎風鞍部"],[4860,6070,"墾丁海灣"],[6070,7100,"潮台斷層"],[7100,7800,"漁火港灣"],[7800,9100,"藍脊切通"],[9100,10150,"亮燈的田埂"]] as const;
+  for(const [start,end,label] of segments){
+   expect(name(start)).toBe(label);expect(name(end-.01)).toBe(label);
+  }
+  expect(name(10150)).toBe('亮燈的田埂');
  }
 });
-
-it('uses the full station for the installation and start-relative metres for authored chapter names',async()=>{
+it('maps the optional relocated Kenting installation only inside its ports',async()=>{
  const name=await segmentName('relocated');
- expect(name(350)).toBe('教學 · 海岸田園');
- expect(name(1819.99)).toBe('教學 · 海岸田園');
- expect(name(1820)).toBe('教學 · 悠閒沙灘');
- expect(name(4600)).toBe('海灘入口連接道');
- expect(name(9219.99)).toBe('岬口搶位');
- expect(name(9220)).toBe('花田到稻浪');
- expect(name(14550)).toBe('港口衝線');
- expect(name(350)).toBe('教學 · 海岸田園');
-});
-
-it('keeps the original beach footprint when the R1 connector pair is not installed',async()=>{
- const name=await segmentName('original');
- expect(name(4350)).toBe('墾丁海水浴場');
- expect(name(6799.99)).toBe('墾丁海水浴場');
- expect(name(6800)).toBe('漁港到帆船灣');
-});
-
-it('does not invent an entry connector when the Beach and A6 ports already coincide',async()=>{
- const name=await segmentName('immediate');
- expect(name(4349.99)).toContain('教學');
- expect(name(4350)).toBe('墾丁海水浴場');
- expect(name(4800)).toBe('墾丁海水浴場');
- expect(name(6799.99)).toBe('墾丁海水浴場');
- expect(name(6800)).toBe('海岬沿岸');
- expect(name(7099.99)).toBe('海岬沿岸');
- expect(name(7100)).toBe('工作漁港');
- expect(name(7539.99)).toBe('工作漁港');
- expect(name(7540)).toBe('海岬沿岸');
- expect(name(8450)).toBe('岬口搶位');
+ expect(name(4349.99)).toBe('迎風鞍部');expect(name(4350)).toBe('海灘入口連接道');
+ expect(name(5000)).toBe('墾丁海水浴場');expect(name(7450)).toBe('海岬出口連接道');
+ expect(name(8450)).toBe('藍脊切通');
 });

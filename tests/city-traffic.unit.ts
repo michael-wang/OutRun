@@ -92,3 +92,19 @@ describe('City physical traffic and seeded incident approaches',()=>{
   });
  }
 });
+
+it('does not hit the empty diagonal between a turning player and a civilian',()=>{
+ const director=new CityTraffic(5390,0,(d:number,x:number)=>[x,d,0]);
+ const actor=director.actors[1];
+ place(actor,800,0,29);
+ Object.assign(director.before[actor.id],{x:0,d:800,speed:29});
+ const clean={oldD:796.1,d:796.2,oldX:1.8,x:1.8,speed:43,vel:0,kick:0,heading:.45,width:2.2,length:4.84};
+ // The former axis-aligned 1.92 x 4.38 m car test calls this a hit.
+ expect(Math.abs(clean.x)).toBeLessThan((1.92+actor.width)/2);
+ expect(Math.abs(clean.d-800)).toBeLessThan((4.38+actor.length)/2);
+ expect(director.resolve(clean,actor)).toBeUndefined();
+ expect(clean.speed).toBe(43);
+ const nose={...clean,oldD:794,d:796.5,oldX:0,x:0,heading:0};
+ expect(director.resolve(nose,actor)?.kind).toBe('rear');
+ expect(nose.speed).toBeLessThan(43);
+});

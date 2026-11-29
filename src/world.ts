@@ -1,5 +1,6 @@
 import {addCanyonDawn,CANYON_DAWN_SUN} from './canyon-dawn';
 import {addCoastDusk,COAST_SUN} from './coast-dusk';
+import {coastDuskHazeColor} from './coast-dusk-haze';
 import {COAST_EFFECTS} from './content/coast-effects';
 import {configureCoastShadowLights,CoastShadowCache} from './coast-shadow-coverage';
 import {constrainCoastRoadShadowReceiver} from './coast-road-shadows';
@@ -12,12 +13,15 @@ import {bridgeSpan,bridgeShoulders,bridgeRailEdge,onBridge} from './bridge';
 import {rockySections,rockyAt} from './rocky-shoulder';
 import {CANYON_BEND,canyonBend} from './canyon-identity';
 import {breakdownLayout,breakdownAnnotations} from './breakdowns';
+import {coastAuthoredRoad} from './content/authored-road';
+import {bendGuides} from './arcade/bend-guides';
 import {turnWarnings,originalTurnWarnings,warningAnnotations} from './turn-warnings';
 import type {BankStrength} from './banking';
 import {roadObjectOffset,LANE_WIDTH,TRIP_BARRIER_INNER_M} from './road-profile';
 import * as THREE from 'three';
 import {asphaltTexture} from './asphalt-texture';
-import { createCar } from './car';
+import {addCoastalPavementWear} from './coast-pavement-wear';
+import { createCar,createArcadePlayerCar } from './car';
 import {ACTS,actWeights} from './acts';
 import {addJourneyScenery} from './scenery';
 import {interchangeRailOpening,interchangeWallVisible,RAMP_RETAINING_WALL_OFFSET,RAMP_WIDTH,type RoadInterchange} from './road-interchange';
@@ -29,14 +33,14 @@ import type {CoastRuntimeStage} from './content/coast-worker-road';
 import {coastAccidentLayout} from './content/coast-accident';
 import {coastFinish} from './content/coast-finish';
 import type {CoastAccident} from './content/coast-onboarding';
-import type {ScenerySection} from './scenery-cross-section';
+import {coastBeachHeight,type ScenerySection} from './scenery-cross-section';
 
 const hasModernShoulders=(v?:string)=>v==='designer-canyon-v1'||v==='canyon-roadlock-v1'||v==='v0.9-r7'||v==='v0.9-r8'||v==='v0.9-r9'||v==='v0.9-r10'||v==='v0.9-r11'||v==='v0.9-r12';
 
-export function createWorld(options:{track?:ReturnType<typeof createTrack>;theme?:number;seed?:number;trafficVariation?:number;breakdownStart?:number;breakdownProtectedView?:Readonly<{start:number;end:number}>;accident?:CoastAccident;roadWidth?:number;halfAt?:(d:number)=>number;narrowings?:number[];course?:typeof COURSE;notice?:{distance:number;text:string};weightsAt?:(d:number)=>number[];chunked?:boolean;streamStage?:CoastRuntimeStage;interchange?:RoadInterchange;bank?:BankStrength;blenderArt?:boolean;dawn?:boolean;deferCar?:boolean;previousHeroLook?:boolean;optionBPreview?:boolean}={}) {
+export function createWorld(options:{track?:ReturnType<typeof createTrack>;theme?:number;seed?:number;trafficVariation?:number;stalledTraffic?:{tutorialCars:number;additionalSites:number};breakdownStart?:number;breakdownProtectedView?:Readonly<{start:number;end:number}>;accident?:CoastAccident;roadWidth?:number;halfAt?:(d:number)=>number;narrowings?:number[];course?:typeof COURSE;notice?:{distance:number;text:string};weightsAt?:(d:number)=>number[];chunked?:boolean;streamStage?:CoastRuntimeStage;interchange?:RoadInterchange;bank?:BankStrength;blenderArt?:boolean;dawn?:boolean;arcadePlayer?:boolean;deferCar?:boolean;previousHeroLook?:boolean}={}) {
   const course=options.course??COURSE,half=(options.roadWidth??14)/2,halfAt=options.halfAt??(()=>half),shoulders=hasModernShoulders(options.streamStage?.generatorVersion)?(d:number)=>bridgeShoulders(d,options.seed??1,bridge):undefined,offsetAt=(d:number,o:number)=>roadObjectOffset(o,halfAt(d),shoulders?.(d));
   const weightsAt=(d:number)=>options.weightsAt?options.weightsAt(d):options.theme===undefined?actWeights(d):[0,1,2].map(i=>i===options.theme?1:0);
-  const scene=new THREE.Scene(); scene.background=new THREE.Color('#9bd8ea'); scene.fog=new THREE.Fog('#b7dce5',180,1100);
+  const scene=new THREE.Scene();scene.matrixAutoUpdate=false;scene.background=new THREE.Color('#9bd8ea'); scene.fog=new THREE.Fog('#b7dce5',180,1100);
   // Authored canyon backdrops reach beyond 1km. Change haze, not chase optics.
   if(options.blenderArt){scene.fog.near=450;scene.fog.far=2400;}
   const stageSections=(options.streamStage as {scenerySections?:readonly ScenerySection[]}|undefined)?.scenerySections;
@@ -68,6 +72,8 @@ export function createWorld(options:{track?:ReturnType<typeof createTrack>;theme
   const mountainRoad=options.streamStage?.generatorVersion==='canyon-roadlock-v1';
   const dusk=coastUltra?addCoastDusk(scene,sample):undefined;
   const ridgeMeadow=coastUltra?addCoastMountains(scene,sample,length):undefined;
+  const warmHaze=new THREE.Color();
+  const skyDay=new THREE.Color(COAST_EFFECTS.lighting.hemisphere.sky),skyLate=new THREE.Color('#bed4ef');
   if(dusk){
    const light=COAST_EFFECTS.lighting;
    hemisphere.color.set(light.hemisphere.sky);
@@ -76,7 +82,7 @@ export function createWorld(options:{track?:ReturnType<typeof createTrack>;theme
    sun.color.set(light.sun.color);sun.intensity=light.sun.nearIntensity;
    // Existing two-light split, same hue and total brightness as R4a.
    if(farSun){farSun.color.copy(sun.color);farSun.intensity=light.sun.farIntensity;}
-   scene.fog!.color.set(light.fog.color);
+   coastDuskHazeColor(scene.fog!.color,warmHaze,0,0,0);
    scene.fog!.near=light.fog.near;scene.fog!.far=light.fog.far;
   }
   if(options.dawn){addCanyonDawn(scene);hemisphere.color.set('#c2d7ed');hemisphere.groundColor.set('#9a7765');hemisphere.intensity=1.45;sun.color.set('#ffe0ad');sun.intensity=2.3;scene.fog!.near=450;scene.fog!.far=2600;}
@@ -100,7 +106,7 @@ export function createWorld(options:{track?:ReturnType<typeof createTrack>;theme
     const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); geo.setIndex(idx);if(colors.length){geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));(material as THREE.MeshStandardMaterial).vertexColors=true;} geo.computeVertexNormals();
     const mesh=new THREE.Mesh(geo,material);mesh.name=material===asphalt?'driving-surface':material===grass?'terrain':material===sand?'shoulder':'road-detail'; mesh.receiveShadow=true; scene.add(mesh); return mesh;
   }
-  asphalt.map=asphaltTexture();
+  if(!coastUltra)asphalt.map=asphaltTexture();
   const supportMaterial=new THREE.MeshStandardMaterial({color:'#c8aa7d',roughness:1,side:THREE.DoubleSide});
   const edgeMaterials=[line,mat('#b64b35')],surfMaterial=new THREE.MeshBasicMaterial({color:'#b8e2da',transparent:true,opacity:.72});
   if(coastUltra){
@@ -110,6 +116,7 @@ export function createWorld(options:{track?:ReturnType<typeof createTrack>;theme
    // but never sample the static/far map on the paved driving surface.
    for(const material of [asphalt,line,edgeMaterials[1]])
     constrainCoastRoadShadowReceiver(material);
+   addCoastalPavementWear(asphalt,line);
   }
   const dummy=new THREE.Object3D();
   function instances(geo:THREE.BufferGeometry,material:THREE.Material,poses:{p:THREE.Vector3;s?:THREE.Vector3;r?:THREE.Euler}[]) {
@@ -175,12 +182,12 @@ export function createWorld(options:{track?:ReturnType<typeof createTrack>;theme
   const rockSections=options.streamStage?.generatorVersion==='v0.9-r6'?rockySections(options.seed??1,length,weightsAt):[];
   // Coast hazards must be positioned relative to the REAL scenic finish,
   // not the extra 600m of track-generation relief used after credits.
-  const breakdowns=options.streamStage?.generatorVersion==='canyon-roadlock-v1'?[]:(options.streamStage?.generatorVersion==='v0.9-r5'||(options.streamStage?.generatorVersion==='v0.9-r6'||hasModernShoulders(options.streamStage?.generatorVersion)))?breakdownLayout(sample,halfAt,
+  const breakdowns=options.stalledTraffic?.additionalSites===0||options.streamStage?.generatorVersion==='canyon-roadlock-v1'?[]:(options.streamStage?.generatorVersion==='v0.9-r5'||(options.streamStage?.generatorVersion==='v0.9-r6'||hasModernShoulders(options.streamStage?.generatorVersion)))?breakdownLayout(sample,halfAt,
    coastUltra?(stageSections?.find(section=>section.id==='coast-ultra-left-sea')?.end??length):length,
    (options.seed??1)^(options.trafficVariation??0),!!coastUltra,options.breakdownStart,options.breakdownProtectedView):[];
   // A4 enters the same Traffic + rival collision world as regular stalled cars.
   if(options.accident)breakdowns.unshift(...coastAccidentLayout(
-   halfAt,options.accident,(options.seed??1)^(options.trafficVariation??0)));
+   halfAt,options.accident,(options.seed??1)^(options.trafficVariation??0)).slice(0,options.stalledTraffic?.tutorialCars));
   const annotations:SceneAnnotation[]=(options.streamStage?.generatorVersion==='v0.9-r6'||hasModernShoulders(options.streamStage?.generatorVersion))?[]:breakdownAnnotations(sample,halfAt,breakdowns);
   const coastSection=stageSections?.find(section=>section.id==='coast-ultra-left-sea');
   if(coastSection)annotations.push(coastFinish(coastSection.end,sample,halfAt(coastSection.end)));
@@ -209,9 +216,9 @@ export function createWorld(options:{track?:ReturnType<typeof createTrack>;theme
   }else{
     // Stage signs are recipes until their own road chunk is materialized.
     const signAt=(distance:number,material:THREE.Material,width:number,height:number,name=''):SceneAnnotation=>({distance:Math.max(0,Math.min(length-1e-6,distance)),create:()=>{const p=sample(distance),base=p.position.clone().addScaledVector(p.right,offsetAt(distance,15)),board=new THREE.Mesh(new THREE.PlaneGeometry(width,height),material);board.name=name;board.position.copy(base).add(new THREE.Vector3(0,4,0));board.rotation.y=Math.PI-p.roadHeading;const pole=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,4,6),rail);pole.position.copy(base).add(new THREE.Vector3(0,2,0));return [board,pole];}});
-    if((options.streamStage.generatorVersion==='v0.9-r6'||hasModernShoulders(options.streamStage.generatorVersion)))annotations.push(...warningAnnotations(sample,halfAt,originalTurnWarnings(course,sample),shoulders));
+    if(!coastUltra&&(options.streamStage.generatorVersion==='v0.9-r6'||hasModernShoulders(options.streamStage.generatorVersion)))annotations.push(...warningAnnotations(sample,halfAt,originalTurnWarnings(course,sample),shoulders));
     else if(options.streamStage.generatorVersion==='v0.9-r5')annotations.push(...warningAnnotations(sample,halfAt,turnWarnings(sample,length)));
-    else for(const extreme of course.filter(c=>Math.abs(c.targetRequiredSteering)>1))for(const lead of [300,160])annotations.push(signAt(extreme.start-lead,extreme.targetRequiredSteering<0?leftSign:signMaterial,5.2,2.6));
+    else if(!coastUltra)for(const extreme of course.filter(c=>Math.abs(c.targetRequiredSteering)>1))for(const lead of [300,160])annotations.push(signAt(extreme.start-lead,extreme.targetRequiredSteering<0?leftSign:signMaterial,5.2,2.6));
     if(options.narrowings?.length){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;const ctx=canvas.getContext('2d')!;ctx.fillStyle='#153e45';ctx.fillRect(0,0,512,256);ctx.strokeStyle='#ffd18b';ctx.lineWidth=12;ctx.strokeRect(8,8,496,240);ctx.fillStyle='#fff4d9';ctx.textAlign='center';ctx.font='bold 56px sans-serif';ctx.fillText('ROAD NARROWS',256,95);ctx.font='bold 45px sans-serif';ctx.fillText('MOVE TOWARD CENTER',256,185);const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;const material=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});for(const d of options.narrowings)annotations.push(signAt(d,material,6,3,'narrowing-warning'));}
     if(junction)for(const [which,d,label,sub] of [
      ['merge',junction.entry.start-335,'右側匯入','MERGE AHEAD'],
@@ -228,6 +235,13 @@ export function createWorld(options:{track?:ReturnType<typeof createTrack>;theme
      annotations.push(signAt(d,material,5.2,2.6,'road-junction-'+which));
     }
   }
+  const curveGuides=coastUltra?bendGuides(scene,coastAuthoredRoad.turns.filter(c=>c.warnOnApproach).map(c=>({
+    entry:c.start,length:c.end-c.start,right:sample((c.start+c.end)*.5).curvature>0
+  })),(d,side)=>{
+    const p=sample(d),offset=side*(halfAt(d)+3.25),base=p.position.clone().addScaledVector(p.right,offset);
+    if(side<0)base.y=coastBeachHeight(offset,p.position.y,p.right.y,d);
+    return base;
+  }):undefined;
   const sea=new THREE.Mesh(new THREE.PlaneGeometry(18000,18000),new THREE.MeshStandardMaterial({color:'#087eaa',metalness:.22,roughness:.42}));sea.name='default-coast-water';sea.rotation.x=-Math.PI/2;sea.position.y=-5;sea.visible=!['designer-canyon-v1','canyon-roadlock-v1'].includes(options.streamStage?.generatorVersion??'');scene.add(sea);
   // Thin pale surf lines make the shore readable without textures or external assets.
   if(!options.streamStage)ribbon(-29,-27,-10.9,-10.9,surfMaterial,0,length,10);
@@ -254,7 +268,7 @@ export function createWorld(options:{track?:ReturnType<typeof createTrack>;theme
   const clouds=[];for(let i=0;i<24;i++){const angle=i*2.4;for(let j=0;j<4;j++)clouds.push({p:new THREE.Vector3(400+Math.cos(angle)*1700+j*50,280+rand(i)*170,500+Math.sin(angle)*1700),s:new THREE.Vector3(70,18+rand(j+i)*15,35),r:new THREE.Euler()});}
   // These old low-altitude cloud blobs intersect the new high plateau vistas.
   if(!coastUltra&&!(mountainRoad&&options.blenderArt))instances(new THREE.SphereGeometry(1,10,6),new THREE.MeshBasicMaterial({color:'#f5f7e9',fog:false}),clouds);
-  const car=options.deferCar?new THREE.Group():createCar(!!dusk,'driving',options.previousHeroLook,options.optionBPreview);
+  const car=options.deferCar?new THREE.Group():options.arcadePlayer?createArcadePlayerCar():createCar(!!dusk,'driving',options.previousHeroLook);
   if(coastUltra)car.traverse(o=>{if(o instanceof THREE.Mesh&&o.castShadow)markCoastShadowCaster(o,'dynamic','player');});
   scene.add(car);
   // Keep the original contact mesh in the car's bounding box so collision
@@ -292,10 +306,16 @@ export function createWorld(options:{track?:ReturnType<typeof createTrack>;theme
       right:rockyAt(d,1,rockSections)?undefined:interchangeRailOpeningAt(d),
     };
   }:undefined;
-  return {bridge,junction,shoulders,boundaries,rockSections,breakdowns,scene,sample,length,car,scenery,streamer,shadowCache,half,halfAt,weightsAt,update:(_time:number,_speed:number,_slip:number,distance=0)=>{streamer?.update(distance);streamer?.pump();streamer?.updateFarm(_time);const weights=weightsAt(distance);(scene.background as THREE.Color).setRGB(0,0,0);scene.fog!.color.setRGB(0,0,0);for(let i=0;i<3;i++){(scene.background as THREE.Color).r+=skyColors[i].r*weights[i];(scene.background as THREE.Color).g+=skyColors[i].g*weights[i];(scene.background as THREE.Color).b+=skyColors[i].b*weights[i];scene.fog!.color.r+=fogColors[i].r*weights[i];scene.fog!.color.g+=fogColors[i].g*weights[i];scene.fog!.color.b+=fogColors[i].b*weights[i];}if(dusk&&shadowCache){
+  return {curveGuides,bridge,junction,shoulders,boundaries,rockSections,breakdowns,scene,sample,length,car,scenery,streamer,shadowCache,half,halfAt,weightsAt,update:(_time:number,_speed:number,_slip:number,distance=0,view?:THREE.Vector3)=>{curveGuides?.update(distance);streamer?.update(distance);streamer?.pump();streamer?.updateFarm(_time);const weights=weightsAt(distance);(scene.background as THREE.Color).setRGB(0,0,0);scene.fog!.color.setRGB(0,0,0);for(let i=0;i<3;i++){(scene.background as THREE.Color).r+=skyColors[i].r*weights[i];(scene.background as THREE.Color).g+=skyColors[i].g*weights[i];(scene.background as THREE.Color).b+=skyColors[i].b*weights[i];scene.fog!.color.r+=fogColors[i].r*weights[i];scene.fog!.color.g+=fogColors[i].g*weights[i];scene.fog!.color.b+=fogColors[i].b*weights[i];}if(dusk&&shadowCache){
    shadowCache.update(car.position,distance,streamer?.shadowRevision??0);
   }else{
    sun.target.position.copy(car.position);
    sun.position.copy(car.position).add(options.dawn?CANYON_DAWN_SUN.clone().multiplyScalar(120):new THREE.Vector3(-60,95,-45));
-  }if(dusk){dusk.update(distance);scene.fog!.color.set('#a8796e');}else if(options.dawn){scene.fog!.color.set('#c7b6ae');}}};
+  }if(dusk){
+   const t=dusk.update(distance),lighting=COAST_EFFECTS.lighting;
+   coastDuskHazeColor(scene.fog!.color,warmHaze,t,view?.x??0,view?.z??0);
+   hemisphere.color.lerpColors(skyDay,skyLate,t);hemisphere.intensity=lighting.hemisphere.intensity*(1-.12*t);
+   sun.intensity=lighting.sun.nearIntensity*(1-.36*t);
+   if(farSun)farSun.intensity=lighting.sun.farIntensity*(1-.36*t);
+  }else if(options.dawn){scene.fog!.color.set('#c7b6ae');}}};
 }

@@ -20,14 +20,14 @@ it('exposes authored-prefab QA only in development builds',()=>{
  expect(canonicalGameQuery(new URLSearchParams('r6=unknown')).has('r6')).toBe(false);
  for(const preset of ['baseline','dramatic','wild'])expect(canonicalGameQuery(new URLSearchParams('hairWind='+preset)).has('hairWind')).toBe(import.meta.env.DEV);
  expect(canonicalGameQuery(new URLSearchParams('hairWind=unknown')).has('hairWind')).toBe(false);
- expect(canonicalGameQuery(new URLSearchParams('hairMid=old')).has('hairMid')).toBe(import.meta.env.DEV);
+ expect(canonicalGameQuery(new URLSearchParams('hairMid=old')).has('hairMid')).toBe(false);
  expect(canonicalGameQuery(new URLSearchParams('hairMid=new')).has('hairMid')).toBe(false);
- expect(canonicalGameQuery(new URLSearchParams('hairUpper=old')).has('hairUpper')).toBe(import.meta.env.DEV);
+ expect(canonicalGameQuery(new URLSearchParams('hairUpper=old')).has('hairUpper')).toBe(false);
  expect(canonicalGameQuery(new URLSearchParams('hairUpper=invalid')).has('hairUpper')).toBe(false);
- expect(canonicalGameQuery(new URLSearchParams('hairStyle=r6c')).has('hairStyle')).toBe(import.meta.env.DEV);
- expect(canonicalGameQuery(new URLSearchParams('hairStyle=r6d')).has('hairStyle')).toBe(import.meta.env.DEV);
- expect(canonicalGameQuery(new URLSearchParams('hairStyle=r6f')).has('hairStyle')).toBe(import.meta.env.DEV);
- expect(canonicalGameQuery(new URLSearchParams('hairStyle=r6g')).has('hairStyle')).toBe(import.meta.env.DEV);
+ expect(canonicalGameQuery(new URLSearchParams('hairStyle=r6c')).has('hairStyle')).toBe(false);
+ expect(canonicalGameQuery(new URLSearchParams('hairStyle=r6d')).has('hairStyle')).toBe(false);
+ expect(canonicalGameQuery(new URLSearchParams('hairStyle=r6f')).has('hairStyle')).toBe(false);
+ expect(canonicalGameQuery(new URLSearchParams('hairStyle=r6g')).has('hairStyle')).toBe(false);
  expect(canonicalGameQuery(new URLSearchParams('hairStyle=invalid')).has('hairStyle')).toBe(false);
  expect(canonicalGameQuery(new URLSearchParams('heroine=previous')).has('heroine')).toBe(import.meta.env.DEV);
  expect(canonicalGameQuery(new URLSearchParams('heroine=invalid')).has('heroine')).toBe(false);
@@ -47,7 +47,7 @@ it('preserves explicit classic rollback and defaults all other values',()=>{expe
 it('auto-runs only effective, validated options in development',()=>{
  const selected=(query:string)=>isDevelopmentRace(canonicalGameQuery(new URLSearchParams(query)));
  for(const query of ['', 'beach2=1', 'utm_source=test&beach2=1', 'utm_source=test','hero3d=1','sunSide=left','at=0x1200','at=14550','at=1e3','fpsdiag=false','trafficSeed=-1'])expect(selected(query)).toBe(false);
- for(const query of ['at=350','at=4600.25','at=14549','trafficSeed=0','fpsdiag=1','beach2=1&at=4600','car=classic'])expect(selected(query)).toBe(import.meta.env.DEV);
+ for(const query of ['at=350','at=4600.25','at=10149','trafficSeed=0','fpsdiag=1','beach2=1&at=4600','car=classic'])expect(selected(query)).toBe(import.meta.env.DEV);
 });
 
 it('discards retired beach selectors without touching an independent valid shortcut',()=>{
@@ -55,4 +55,11 @@ it('discards retired beach selectors without touching an independent valid short
  expect(canonicalGameQuery(new URLSearchParams(legacy)).size).toBe(0);
  expect(canonicalGameQuery(new URLSearchParams(legacy+'&at=4600')).toString()).toBe('at=4600');
  expect(DEV_QUERY_KEYS).not.toContain('beach2');
+});
+
+it('ignores old handling comparison URLs',()=>{
+ for(const mode of ['classic','flow','easy']){
+  const options=canonicalGameQuery(new URLSearchParams('flowLab='+mode));
+  expect(options.size).toBe(0);expect(isDevelopmentRace(options)).toBe(false);
+ }
 });

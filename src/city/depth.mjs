@@ -3,12 +3,25 @@ import neighbourhoodURL from './assets/neighbourhood.png?url';
 import {backdrop} from './city-data.mjs';
 import {parkOccupies} from './ballpark.mjs';
 
+// The first rendered ridge slice has its foot 65 m in front of its crest.
+// Keep the entire town on the valley floor, not just the building origins.
+const RIDGE_FOOT=65,RIDGE_WAVE=150,RIDGE_WAVELENGTH=380;
+export function cityRidgeFront(u,limit,tier=0){
+ return limit+650+tier*430+Math.sin(u/RIDGE_WAVELENGTH+tier)*RIDGE_WAVE-RIDGE_FOOT;
+}
+export function citySkylineLotClearsRidge(u,v,radius,limit){
+ // Every slice has the same upper bound on longitudinal change per lateral metre.
+ const lowestRidge=cityRidgeFront(u,limit)-radius*RIDGE_WAVE/RIDGE_WAVELENGTH;
+ return v+radius+24<lowestRidge;
+}
+
 // All parcels are measured in metres in the same world frame as the carriageway.
 // The riverfront follows the actual bank, independently of the viaduct alignment.
 export function addCityDepth({scene,cityChunks,pose,grade,physicalPos,edge,bank,riverside,nearEnd,alongX,alongZ,parkTrees}){
  const finish=physicalPos(5650,0,0),span=(finish[0]-nearEnd[0])*alongX+(finish[2]-nearEnd[2])*alongZ;
  const road=[];
  for(let d=0;d<=7110;d+=10){const [x,z]=pose(d);road.push([x,z,Math.max(edge(d,1),edge(d,-1))]);}
+ const limit=Math.max(...road.map(([x,z])=>(x-nearEnd[0])*alongX+(z-nearEnd[2])*alongZ));
  const cube=new T.BoxGeometry().toNonIndexed();
  const atlas=new T.TextureLoader().load(neighbourhoodURL);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=2;
  const mat=new T.MeshLambertMaterial({map:atlas,vertexColors:true}),part=new T.Object3D(),p=new T.Vector3(),ink=new T.Color();
@@ -37,6 +50,7 @@ export function addCityDepth({scene,cityChunks,pose,grade,physicalPos,edge,bank,
   const dx=x-nearEnd[0],dz=z-nearEnd[2],u=dx*alongZ-dz*alongX,v=dx*alongX+dz*alongZ;
   if(Math.abs(u)<2000+r&&v>bank(u,false)-r*1.4&&v<bank(u,true)+r*1.4)return;
   if(parkOccupies(u,v-span,r))return;
+  if(layer==='far'&&!citySkylineLotClearsRidge(u,v,r,limit))return;
   const first=vertices.length/3;
   function box(a,b,bottom,w,h,l,col,skin){
    const tile=skin??(h>5.9&&Math.min(w,l)>7?16+(Math.abs(Math.round(w*2+l))%4):undefined);
@@ -203,15 +217,14 @@ export function addCityDepth({scene,cityChunks,pose,grade,physicalPos,edge,bank,
  }
  // Two fold lines at the landward edge of the basin provide a horizon behind the urban silhouettes.
  // Keep the low central valley behind the cable-stayed crossing open. Both strips are fixed in world space.
- const limit=Math.max(...road.map(([x,z])=>(x-nearEnd[0])*alongX+(z-nearEnd[2])*alongZ));
  const ridgePositions=[],ridgeColours=[],low=new T.Color(),high=new T.Color();
  for(let tier=1;tier>=0;tier--){
   const points=[];
   for(let u=-4000;u<=4000;u+=48){
    const valley=.16+.84*Math.min(1,Math.abs(u+105)/760);
    const ridge=(45+60*(.5+.5*Math.sin(u/325+tier))+23*Math.cos(u/123+tier*.9)+9*Math.sin(u/54))*valley;
-   const v=limit+650+tier*430+Math.sin(u/380+tier)*150;
-   points.push([riverside(u,v-65,-25),riverside(u,v,Math.max(3,ridge*(1+tier*.62)))]);
+   const v=cityRidgeFront(u,limit,tier);
+   points.push([riverside(u,v,-25),riverside(u,v+RIDGE_FOOT,Math.max(3,ridge*(1+tier*.62)))]);
   }
   low.setHex(tier?0xd2dad8:0xc7d2d1);high.setHex(tier?0xc8d1d1:0xb1c0bf);
   for(let n=1;n<points.length;n++)for(const [j,k] of [[n-1,0],[n,0],[n-1,1],[n-1,1],[n,0],[n,1]]){
