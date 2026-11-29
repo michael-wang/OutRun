@@ -7,6 +7,7 @@ export interface TripPauseActions {
  resume():void;restart():void;exitToMenu():void;settings():void;
  sound():void;
  music?:{level:number;change(value:number):void};
+ sfx?:{level:number;change(value:number):void};
 }
 export interface TripShadowAudit {onChange(technique:CoastShadowTechnique,enabled:boolean):void}
 export class TripPauseDock {
@@ -42,6 +43,7 @@ export class TripPauseDock {
      <button id="tp-settings" type="button">操作設定</button>
      <button id="tp-sound" type="button" aria-pressed="true">音效　開</button>
      ${actions.music?'<label class="tp-music">音樂音量 <input id="tp-music" type="range" min="0" max="100" step="5" aria-label="音樂音量"></label>':''}
+     ${actions.sfx?'<label class="tp-music">音效音量 <input id="tp-sfx" type="range" min="0" max="100" step="5" aria-label="音效音量"></label>':''}
      ${shadowMarkup}${actions.startFpsTest?'<button id="tp-fps-test" type="button">開始標準 FPS 測試 · 10＋20 秒</button>':''}
      <button id="tp-back" type="button">返回</button>
    </div>`;
@@ -66,7 +68,11 @@ export class TripPauseDock {
   this.controlsButton.onclick=actions.settings;
   button('tp-back').onclick=()=>{this.collapse();this.moreButton.focus();};
   button('tp-sound').onclick=actions.sound;
-  if(actions.music){const slider=element.querySelector<HTMLInputElement>('#tp-music')!;slider.value=String(Math.round(actions.music.level*100));slider.oninput=()=>actions.music?.change(Number(slider.value)/100);}
+  for(const [id,setting] of [['tp-music',actions.music],['tp-sfx',actions.sfx]] as const){
+   if(!setting)continue;
+   const slider=element.querySelector<HTMLInputElement>('#'+id)!;
+   slider.value=String(Math.round(setting.level*100));slider.oninput=()=>setting.change(Number(slider.value)/100);
+  }
   if(actions.startFpsTest)button('tp-fps-test').onclick=actions.startFpsTest;
   if(shadowAudit){
    const inputs=element.querySelectorAll<HTMLInputElement>('input[data-shadow-technique]');

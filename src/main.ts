@@ -104,6 +104,7 @@ import {canyonArchInspectionDistance} from './canyon-arch-preview';
 import {interchangeCenterOffset} from './road-interchange';
 import {TripPauseDock} from './trip-pause-dock';
 import {readStageMusicLevel,saveStageMusicLevel} from './stage-music-setting';
+import {readStageSfxLevel,saveStageSfxLevel} from './stage-sfx-setting';
 import './stage-segment-hud.css';
 import {markCoastShadowCaster} from './coast-shadow-layers';
 import {applyCoastShadowProfile,coastShadowTechniqueEnabled,coastShadowTechniqueSnapshot,setCoastShadowTechniqueEnabled,type CoastShadowTechnique} from './coast-shadow-techniques';
@@ -932,6 +933,8 @@ $('settings').onclick=()=>{if(mode==='playing'||mode==='countdown'){rememberRace
 $('close-settings').onclick=()=>{carPaintPicker.close();settingsOpen=false;ui();if(!mobile())(trip&&mode==='paused'&&!brickCompleted?tripPauseDock?.controlsButton:document.getElementById(playerUi?'player-options':'l2-settings'))?.focus();};
 const stageMusicLevel=readStageMusicLevel('outrun.coast.musicLevel',.59);
 sound.configureMusic(stageMusicLevel);
+const stageSfxLevel=readStageSfxLevel();
+sound.configureSfx(stageSfxLevel);
 $('swap').onchange=()=>{swapped=($('swap') as HTMLInputElement).checked;saveSwapped(swapped);applyLayout();};
 $('car-paint').onchange=()=>{
  const requested=($('car-paint') as HTMLSelectElement).value;
@@ -1621,6 +1624,7 @@ if(trip)tripPauseDock=new TripPauseDock($('app'),{
  resume:start,restart:restartFromGrid,exitToMenu:returnToMainMenu,
  settings:()=>{$('settings').click();},sound:()=>{$('sound').click();},
  music:{level:stageMusicLevel,change:level=>{saveStageMusicLevel(level);sound.configureMusic(level);}},
+ sfx:{level:stageSfxLevel,change:level=>{saveStageSfxLevel(level);sound.configureSfx(level);}},
 },coastUltraMode&&coastGeometryShadows()&&params.get('fpsdiag')==='1'?{onChange:applyShadowTechnique}:undefined);
 // A tab discarded during a phone call must reopen at the same place, paused.
 // Never simulate the missing background time or resume the gas pedal.

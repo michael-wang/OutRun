@@ -6,6 +6,7 @@ import {finishApplause} from './arcade/finish-applause';
 import {raceScore} from './arcade/race-score.mjs';
 import scoreUrl from './assets/music/sarsaparilla-outrun.ogg?url';
 import {resumeStageAudio, takeStageAudio} from './stage-audio';
+import {clampSfxLevel,createStageSfxBus} from './stage-sfx-setting';
 import type {RaceStartSignal} from './race-start-signals';
 import {PassBy,PASS_AUDIO,type PassActor} from './pass-by';
 import {RivalAudio,type RivalAudioState,type RivalAudioListener} from './rival-audio';
@@ -29,10 +30,13 @@ export class EngineSound {
   private readonly passActors:PassActor[]=[];
   private context?: AudioContext;
   private master?: GainNode;
+  private effects?:ReturnType<typeof createStageSfxBus>;
+  private sfxLevel=1;
+  configureSfx(level:number){this.sfxLevel=clampSfxLevel(level);this.effects?.setLevel(this.sfxLevel);}
   private score?:ReturnType<typeof raceScore>;
   private musicWanted=false;
   private endApplause?:()=>void;
-  celebrate(){if(this.context&&this.master&&!this.muted)this.endApplause=finishApplause(this.context,this.master);}
+  celebrate(){if(this.context&&this.effects&&!this.muted)this.endApplause=finishApplause(this.context,this.effects.bus);}
   private musicLevel=.59;
   musicScene(section:number){this.score?.scene(section);}
   configureMusic(level:number){this.musicLevel=Math.max(0,Math.min(1,level));this.score?.setLevel(this.musicLevel);}
@@ -63,7 +67,8 @@ export class EngineSound {
       const context = this.context = takeStageAudio() ?? new AudioContext();
       context.addEventListener('statechange', this.onContextStateChange);
       this.master = context.createGain();
-      this.aid=emergencyVoice(context,this.master);
+      const {bus}=this.effects=createStageSfxBus(context,this.master,this.sfxLevel);
+      this.aid=emergencyVoice(context,bus);
       this.score=raceScore(context,this.master,scoreUrl,'outrun.coast.musicLevel',this.musicLevel,null);
       if(this.musicWanted)this.score.start();
       this.master.gain.value = this.muted ? 0 : 0.35;
@@ -73,15 +78,15 @@ export class EngineSound {
       this.analyser.connect(context.destination);
       const buffer=context.createBuffer(1,context.sampleRate*2,context.sampleRate),data=buffer.getChannelData(0);
       let seed=19;for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1;}
-      // Leave music and the coast ambience on their existing .35 master.
-      this.playerVoice=rivieraVoice(context,this.master,buffer,.20/.35);
-      this.roadsideImpact=new RoadsideImpactAudio(context,this.master);
-      this.thump=context.createOscillator();this.thump.type='sine';this.thump.frequency.value=65;this.crashGain=context.createGain();this.crashGain.gain.value=0;this.thump.connect(this.crashGain);this.crashGain.connect(this.master);this.thump.start();
-      const crunch=context.createBufferSource();crunch.buffer=buffer;crunch.loop=true;this.crunchFilter=context.createBiquadFilter();this.crunchFilter.type='lowpass';this.crunchFilter.frequency.value=1400;this.crunchGain=context.createGain();this.crunchGain.gain.value=0;crunch.connect(this.crunchFilter);this.crunchFilter.connect(this.crunchGain);this.crunchGain.connect(this.master);crunch.start();
-      const gravel=context.createBufferSource();gravel.buffer=buffer;gravel.loop=true;gravel.playbackRate.value=.71;const gravelLow=context.createBiquadFilter(),gravelHigh=context.createBiquadFilter();gravelLow.type='lowpass';gravelLow.frequency.value=1250;gravelHigh.type='highpass';gravelHigh.frequency.value=125;this.gravelGain=context.createGain();this.gravelGain.gain.value=0;gravel.connect(gravelHigh);gravelHigh.connect(gravelLow);gravelLow.connect(this.gravelGain);this.gravelGain.connect(this.master);gravel.start();
+      // Preserve the original engine/music balance at 100% effects.
+      this.playerVoice=rivieraVoice(context,bus,buffer,.20/.35);
+      this.roadsideImpact=new RoadsideImpactAudio(context,bus);
+      this.thump=context.createOscillator();this.thump.type='sine';this.thump.frequency.value=65;this.crashGain=context.createGain();this.crashGain.gain.value=0;this.thump.connect(this.crashGain);this.crashGain.connect(bus);this.thump.start();
+      const crunch=context.createBufferSource();crunch.buffer=buffer;crunch.loop=true;this.crunchFilter=context.createBiquadFilter();this.crunchFilter.type='lowpass';this.crunchFilter.frequency.value=1400;this.crunchGain=context.createGain();this.crunchGain.gain.value=0;crunch.connect(this.crunchFilter);this.crunchFilter.connect(this.crunchGain);this.crunchGain.connect(bus);crunch.start();
+      const gravel=context.createBufferSource();gravel.buffer=buffer;gravel.loop=true;gravel.playbackRate.value=.71;const gravelLow=context.createBiquadFilter(),gravelHigh=context.createBiquadFilter();gravelLow.type='lowpass';gravelLow.frequency.value=1250;gravelHigh.type='highpass';gravelHigh.frequency.value=125;this.gravelGain=context.createGain();this.gravelGain.gain.value=0;gravel.connect(gravelHigh);gravelHigh.connect(gravelLow);gravelLow.connect(this.gravelGain);this.gravelGain.connect(bus);gravel.start();
       // Two persistent, silent-by-default noise voices. No sample copying or per-pass node allocation.
-      for(let i=0;i<2;i++){const source=context.createBufferSource(),high=context.createBiquadFilter(),low=context.createBiquadFilter(),gain=context.createGain(),pan=context.createStereoPanner();source.buffer=buffer;source.loop=true;high.type='highpass';high.frequency.value=220;low.type='lowpass';low.frequency.value=3200;gain.gain.value=0;source.connect(high);high.connect(low);low.connect(gain);gain.connect(pan);pan.connect(this.master);source.start(0,i*.37);this.passVoices.push({source,high,low,gain,pan});}
-      this.rivalAudio=new RivalAudio(context,this.master,buffer);
+      for(let i=0;i<2;i++){const source=context.createBufferSource(),high=context.createBiquadFilter(),low=context.createBiquadFilter(),gain=context.createGain(),pan=context.createStereoPanner();source.buffer=buffer;source.loop=true;high.type='highpass';high.frequency.value=220;low.type='lowpass';low.frequency.value=3200;gain.gain.value=0;source.connect(high);high.connect(low);low.connect(gain);gain.connect(pan);pan.connect(bus);source.start(0,i*.37);this.passVoices.push({source,high,low,gain,pan});}
+      this.rivalAudio=new RivalAudio(context,bus,buffer);
     }
     const context=this.context;
     for(const cue of Object.keys(passengerClips) as PassengerCue[]){
@@ -100,7 +105,7 @@ export class EngineSound {
    * Generated in Web Audio, so there are no new assets or per-frame audio work. */
   raceStartCue(signal:RaceStartSignal):boolean{
     if(this.muted)return true;
-    const ctx=this.context,master=this.master;
+    const ctx=this.context,master=this.effects?.bus;
     if(!ctx||!master||ctx.state!=='running')return false;
     const go=signal==='GO',now=ctx.currentTime;
     const duration=go?.45:.18,frequency=go?980:510;
@@ -127,7 +132,7 @@ export class EngineSound {
     return true;
   }
   checkpointCue(rivalBonus:boolean){
-    if(this.context&&this.master&&!this.muted)playCheckpointCue(this.context,this.master,rivalBonus);
+    if(this.context&&this.effects&&!this.muted)playCheckpointCue(this.context,this.effects.bus,rivalBonus);
   }
   resetRaceStartCues(){this.raceSignalHistory.length=0;}
   impact(strength:number,kind:'vehicle'|'guardrail'|'concrete'|'soft'='guardrail'){
@@ -210,8 +215,9 @@ export class EngineSound {
   resetPassBy(){this.passes.reset();this.silencePasses();}
   passengerCue(kind:PassengerCue,preview=false){
     const context=this.context,buffer=this.passengerBuffers.get(kind);
-    if(!context||!this.master||!buffer||this.muted||(!this.active&&!preview)||context.state!=='running')return;
-    const source=context.createBufferSource();source.buffer=buffer;source.connect(this.master);
+    const bus=this.effects?.bus;
+    if(!context||!bus||!buffer||this.muted||(!this.active&&!preview)||context.state!=='running')return;
+    const source=context.createBufferSource();source.buffer=buffer;source.connect(bus);
     this.passengerSources.add(source);
     source.onended=()=>{this.passengerSources.delete(source);source.disconnect();};source.start();
   }

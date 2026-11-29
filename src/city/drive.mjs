@@ -33,6 +33,7 @@ import {TripPauseDock} from '../trip-pause-dock';
 import pauseStyle from '../trip-pause-dock.css?inline';
 import segmentStyle from '../stage-segment-hud.css?inline';
 import {readStageMusicLevel,saveStageMusicLevel} from '../stage-music-setting';
+import {readStageSfxLevel,saveStageSfxLevel} from '../stage-sfx-setting';
 import {readSwapped,saveSwapped} from '../input';
 import {CAR_COLORS,CAR_PAINT_PRESETS,isCarColor,readCarColor,saveCarColor} from '../car-appearance';
 import {addCityInteriors} from './blocks.mjs';
@@ -711,7 +712,7 @@ teardown.push(()=>tileMaps.road.dispose());
 const gearbox=createPowertrain();
 const exhaustEffects=new ExhaustEffects(car.userData.exhaustOutlets);teardown.push(()=>exhaustEffects.dispose());
 let ac,volume,raceSound;
-let musicLevel=readStageMusicLevel('outrun.city.musicLevel',.65),muted=false;
+let musicLevel=readStageMusicLevel('outrun.city.musicLevel',.65),sfxLevel=readStageSfxLevel(),muted=false;
 function prepareSound(){
  try{
   if(!raceSound){
@@ -719,7 +720,7 @@ function prepareSound(){
    if(!primedAudio)teardown.push(()=>void ac.close().catch(()=>{}));
    volume=ac.createGain();volume.gain.value=.2;volume.connect(ac.destination);
    if(window.teaRecordAudio){window.teaAudio=ac.createMediaStreamDestination();volume.connect(window.teaAudio);}
-   raceSound=cityRaceAudio(ac,volume,musicLevel);
+   raceSound=cityRaceAudio(ac,volume,musicLevel,undefined,sfxLevel);
    teardown.push(()=>raceSound.dispose());
   }
  }catch(error){console.warn('City audio could not prepare',error);}
@@ -1071,6 +1072,7 @@ const dock=new TripPauseDock(ui,{
  settings:()=>{dock.update(false,muted);pauseOptions.hidden=false;$('close-settings').focus();},
  sound:()=>{muted=!muted;dock.update(true,muted);if(!muted)raceSound?.unlock();},
  music:{level:musicLevel,change:value=>{musicLevel=value;saveStageMusicLevel(value);raceSound?.setLevel(value);}},
+ sfx:{level:sfxLevel,change:value=>{sfxLevel=value;saveStageSfxLevel(value);raceSound?.setSfxLevel(value);}},
 });
 function closePause(){pauseOptions.hidden=true;dock.collapse();dock.update(false,muted);}
 function backPause(now){
