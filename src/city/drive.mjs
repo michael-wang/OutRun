@@ -75,8 +75,9 @@ export async function enterCity(onExit) {
  const host=document.createElement('section');host.id='city-stage';host.setAttribute('aria-label','城際快線');
  const ui=host.attachShadow({mode:'open'});ui.innerHTML='<style>'+styles+controlInk+dialLayout+checkpointStyle+touchPedalCss+pauseStyle+segmentStyle+'</style>'+markup;document.body.append(host);
  const events=new AbortController(),scope={signal:events.signal};
- let raf=0,closed=false;const teardown=[];
- function close(){if(closed)return;closed=true;cancelAnimationFrame(raf);events.abort();host.remove();for(const dispose of teardown.reverse())dispose();}
+ let raf=0,closed=false,resolveFirstRender;const teardown=[];
+ const firstRender=new Promise(resolve=>{resolveFirstRender=resolve;});
+ function close(){if(closed)return;closed=true;resolveFirstRender();cancelAnimationFrame(raf);events.abort();host.remove();for(const dispose of teardown.reverse())dispose();}
  function leave(){close();onExit();}
  try{
  const primedAudio=takeStageAudio();if(primedAudio)teardown.push(()=>void primedAudio.close().catch(()=>{}));
@@ -1189,8 +1190,13 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
 }
 
  window.addEventListener('outrun:back-attempt',()=>{if(phase==='drive'||phase==='arrival')pauseRace(performance.now());else if(phase!=='paused')leave();},scope);
- let last=performance.now();function frame(now){
- if(import.meta.env.DEV&&phase==='drive')window.teaFrames.push([d,now-last]);const dt=Math.min(.085,(now-last)/1000);last=now;
+ let last;function frame(now){
+ // rAF timestamps belong to the browser frame and can predate stage setup.
+ // Never feed a negative interval into the exponential camera smoothing.
+ const firstFrame=last===undefined,frameMs=firstFrame?0:Math.max(0,now-last);
+ last=firstFrame?now:Math.max(last,now);
+ if(import.meta.env.DEV&&phase==='drive')window.teaFrames.push([d,frameMs]);
+ const dt=Math.min(.085,frameMs/1000);
  const pad=drivingPad(),wasPaused=phase==='paused';controls(pad,now);if(host.dataset.race!==phase)host.dataset.race=phase;
  if(closed)return;
  if(phase==='paused'||wasPaused){if(!closed)raf=requestAnimationFrame(frame);return;}
@@ -1257,7 +1263,7 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
  exhaustEffects.update(now/1000,phase==='drive');
  if(enabled('camera')){
  const rig=arcadeChase(speed,x,headingError,slip,technical);
- cameraFov=followArcadeFov(cameraFov,rig.fov,dt);if(Math.abs(camera.fov-cameraFov)>.012){camera.fov=cameraFov;camera.updateProjectionMatrix();}
+ cameraFov=firstFrame?rig.fov:followArcadeFov(cameraFov,rig.fov,dt);if(Math.abs(camera.fov-cameraFov)>.012){camera.fov=cameraFov;camera.updateProjectionMatrix();}
  camera.position.fromArray(physicalPos(d-rig.behind,rig.eyeSide,grade(d-rig.behind)+rig.eyeHeight));
  orbitLook.fromArray(physicalPos(d+rig.ahead,rig.aimSide,grade(d+rig.ahead)+1.18));
  }else{const eye=new T.Vector3(...physicalPos(d-8.65,x*.89,grade(d-8.65)+3.08+impact*.13));camera.position.copy(eye);orbitLook.fromArray(physicalPos(d+33,x*.53+headingError*10,grade(d+33)+1.55));}
@@ -1281,7 +1287,7 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
  updateTireFeedback(brakeLock);
  // The results still render the celebration, but must not re-arm the voice's idle tone.
  if(phase==='drive'||phase==='arrival')raceSound?.update(speed,gas,gearbox.rpm,gearbox.tractionFactor,slip,nearMix,phase==='drive',brakeLock,d,phase==='arrival');
- renderer.render(scene,camera);if(!closed)raf=requestAnimationFrame(frame);}
+ renderer.render(scene,camera);resolveFirstRender();if(!closed)raf=requestAnimationFrame(frame);}
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}window.addEventListener("resize",resize,scope);resize();if(import.meta.env.DEV)window.cityDrive=()=>({orbit:orbit.angle,chaseFeel:{motion:{...chaseFeel.motion},target:chaseFeel.target},variant,bar:{...wheelBar},modules:[...activeModules],flowCount:densityMarks.filter(s=>s>=425&&s<=680).length,trafficSeed,bendGuides:curveGuides.inspect(),brakeLock,brakeSmoke:wheelSmoke.inspect().particles,tireEffects:wheelSmoke.inspect(),handlingProfile:EASY_HANDLING_PROFILE,velocityHeading:headingError,bodyHeading:headingError+slip,slideBlend:flowMotion.slideBlend,checkpoint:{next:clockRace.next,deadline:clockRace.deadline,outcome:clockRace.outcome,awards:clockRace.awards,events:[...clockRace.events]},metroCross:terminalLine.centre,traffic:pack.map((t,i)=>{const c=cityTraffic.actors[i];return {id:i,body:t.g.userData.bodyType,d:c.distance,x:c.lateral,speed:c.speed,stationary:!!c.stationary,visible:t.g.visible,opacity:1}}),rivals:cityTraffic.actors.slice(rivalStart).map(c=>({id:c.id,d:c.distance,x:c.lateral,speed:c.speed})),roadContacts:cityTraffic.contacts.slice(),rivalPassCount,mobileCueCount:mobileTrafficCue?.count??0,occupants:car.userData.motion.occupants(),passes:[...cityTraffic.passIds],transfers:[...transfers],fov:camera.fov,nearMix,audioNodes:!!raceSound,audio:raceSound?.state(),exhaust:exhaustEffects.inspect(),gear:gearbox.gear,rpm:gearbox.rpm,traction:gearbox.tractionFactor,phase,d,speed,x,vel,elapsed,edgeTime,splits:[...splits],best,leaderDistance:cityTraffic.actors[rivalStart+1].distance,ghostDistance:cityTraffic.actors[rivalStart].distance,ghostFinish:cityTraffic.finishedRivals.get(rivalStart)??null,curvature:bend(d),steering,slip,driftDir,driftEnds:[...driftEnds],hits:[...hits],impact});if(!closed)raf=requestAnimationFrame(frame);
 
  teardown.push(()=>{delete window.cityDrive;delete window.teaFrames;delete window.teaAudio;clearTimeout(phoneToastTimer);});
@@ -1295,6 +1301,7 @@ function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWi
    await Promise.all(launchFX.map(node=>{node.visible=true;return renderer.compileAsync(node,camera,scene);}));
   }finally{for(const [node,wasVisible] of visibility)node.visible=wasVisible;}
  }
- loadingFinished();
+ await firstRender;
+ if(!closed)loadingFinished();
  }catch(error){close();throw error;}
 }
