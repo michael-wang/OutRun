@@ -528,7 +528,7 @@ Never mark a source-only static audit as passing Vitest.
 
 ## Required beta and formal release procedure
 
-Before **every closed beta, open beta, or formal release**, follow [the beta release runbook](docs/BETA_RELEASE_RUNBOOK.md) and have the owner approve the exact candidate, audience, asset rights, both real-device routes, PWA checks and rollback plan. A dev push, local preview, or playtest approval is not publication authorization. Stop on failed release gates; never use the private-preview flag or publish private assets to bypass a distribution block.
+Before **every closed beta, open beta, or formal release**, follow [the beta release runbook](docs/BETA_RELEASE_RUNBOOK.md) and record the approved candidate, audience, applicable asset terms, both real-device routes, PWA checks and rollback plan. For the owner-approved private, noncommercial Taiwan friends-and-family beta, do not require separate written distribution permission when the existing terms cover the release scope. Keep access restricted to approved invitees in Taiwan; do not use public Pages. A dev push, local preview, or playtest approval is not publication authorization. Stop on failed release gates; never use the private-preview flag or publish private assets to bypass a distribution block.
 
 The Git gate is blocking: record the complete outputs of git branch, git branch -r, git worktree list, git status, git rev-parse HEAD, and git rev-parse origin/dev from the canonical candidate checkout. Reconcile each retained ref/worktree individually (full branch name, actual outcome, blocker, next plan), prove the exact SHA served at **both PC and LAN entry URLs**, and stop if evidence is missing or inconsistent. Do not force-push; never treat local acceptance as approval to publish.
 
