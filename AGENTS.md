@@ -521,9 +521,11 @@ Never mark a source-only static audit as passing Vitest.
 - **Scenery production work order:** [Coastal Scenery Production Plan](docs/COAST_SCENERY_PRODUCTION_PLAN.md) defines art/engineering ownership, phased gates, pilot anchors, visual/safety/performance acceptance and Codex usage protection. Start with approved pilots, not full-route prop scatter or speculative engines.
 - The active authored coast is **14,200m from HUD 350 to 14,550**, with ten chapter offsets, nine absolute-HUD hero slots and three pressure gates in `content/stages/coast/direction.json`. Historical 30km R5c documents are not a current road plan. Before touching Blender exports, use the current shared road guide and check existing visual masks; preserve road/Worker/AI/collision single source, visible seaward protection, and Pixel 8 budgets.
 
-## Required beta release procedure
+## Required beta and formal release procedure
 
-Before **every closed or open beta**, follow [the beta release runbook](docs/BETA_RELEASE_RUNBOOK.md) and have the owner approve the exact candidate, audience, asset rights, both real-device routes, PWA checks and rollback plan. A dev push, local preview, or playtest approval is not publication authorization. Stop on failed release gates; never use the private-preview flag or publish private assets to bypass a distribution block.
+Before **every closed beta, open beta, or formal release**, follow [the beta release runbook](docs/BETA_RELEASE_RUNBOOK.md) and have the owner approve the exact candidate, audience, asset rights, both real-device routes, PWA checks and rollback plan. A dev push, local preview, or playtest approval is not publication authorization. Stop on failed release gates; never use the private-preview flag or publish private assets to bypass a distribution block.
+
+The Git gate is blocking: record the complete outputs of git branch, git branch -r, git worktree list, git status, git rev-parse HEAD, and git rev-parse origin/dev from the canonical candidate checkout. Reconcile each retained ref/worktree individually (full branch name, actual outcome, blocker, next plan), prove the exact SHA served at **both PC and LAN entry URLs**, and stop if evidence is missing or inconsistent. Do not force-push; never treat local acceptance as approval to publish.
 
 ## Git branch lifecycle and playtest provenance
 

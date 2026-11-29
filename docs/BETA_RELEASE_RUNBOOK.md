@@ -51,10 +51,27 @@
 紀錄欄位：`version`、`channel`（`closed` 或 `open`）、`sourceDigest`、`ownerApproval`、`rights`、`rollback`（後三者為 HTTPS 證據連結）。封測另填 `accessControl`（HTTPS）。`runs` 下為 `pixel8`、`xperia10vi`，各含 `coast`、`city`，每筆填 `load`、`start`、`fps`、`pwa`（皆為 `pass`）及 HTTPS `evidence`。本機先跑 `node scripts/check-beta-evidence.mjs closed` 或 `open`。封測可在候選分支手動跑證據工作（不部署）；公開 Pages 在具備該工作流程的候選進入 main 後才執行公開放行檢查。
 GitHub 手動工作須先存在於預設分支才可觸發；在此之前，封測以本機指令輸出及人工覆核為準。
 
-## Git consistency gate (closed and open beta)
+## Git 一致性放行關卡（封測、公測、正式發布）
 
-- [ ] Inventory local and remote heads and all linked worktrees, including staged, unstaged, untracked and private/ignored files. Record the accepted baseline SHA and local/remote tips. Fetch current heads and tags; distinguish branch count from worktree count.
-- [ ] Compare the candidate's source with accepted changes and verify squash/cherry-pick by patch equivalence, path comparison and behavior, not solely by commit ancestry. Check both stages and shared gameplay regressions; unrelated experiments, old tracks, private assets and proof files must not appear in the result.
-- [ ] Verify `git rev-parse dev`, `git rev-parse origin/dev`, live GitHub `dev`, and the exact candidate source commit all agree. From that clean commit, confirm the version files and running build agree, and run the version check against the last delivered build. Give the owner branch, full SHA, version and the actual PC/LAN entry links. Require a fresh verification if the tree changes.
-- [ ] After confirmed integration, remove the corresponding temporary branches and clean worktrees using normal safe Git commands. Verify remote tips before any deletion. Preserve unique work and any dirty, unclear, or in-use worktree; record exceptions. Do not force-push or move release tags.
-- [ ] Keep `main` and external deployments untouched until the owner separately approves publication of this exact candidate.
+**封測、公測與正式發布都必須過此關；缺任何證據、SHA 不符或有未處置的例外即停止。此手冊不是發布授權，也不會放行目前的正式發布。**
+
+1. **先拉取遠端資訊、保留六條指令的原始輸出。** 在實際準備發布的正規工作目錄執行 `git fetch origin --prune --tags`（不合併或改寫本機分支），記錄執行時間、工作目錄、分支和遠端，然後執行：
+
+   ```text
+   git branch
+   git branch -r
+   git worktree list
+   git status
+   git rev-parse HEAD
+   git rev-parse origin/dev
+   ```
+
+   保留每條指令、完整標準輸出／錯誤與結束狀態，不能只寫「乾淨」或「已同步」。附上 `git rev-parse --show-toplevel`、`git rev-parse --git-common-dir`、`git rev-parse dev`、`git ls-remote --heads origin` 的結果，以區分同名複本、遠端追蹤參照及 GitHub 實際分支；未能查證的項目標示為未通過。原始紀錄留在核准的受控證據位置，不把私人路徑、憑證或素材貼到公開頁面。
+
+2. **核對接受內容及唯一候選。** 發布來源工作樹須乾淨，HEAD、當地 `dev`、`origin/dev`、GitHub 即時 `dev` 與完整候選 SHA 必須完全一致。比對原驗收底稿與實際送出的內容；squash／cherry-pick 用補丁等效、相關路徑差異及回歸測試查證，不能只看 ancestry。沒有驗收支持的舊路線、實驗、私有素材和證據檔不得混入成品。正式部署若經批准才核對實際 `main`／部署 SHA；若合併會產生不同的 SHA，先對部署提交重新驗證，不得拿前一個候選代替。
+
+3. **逐一結案或登錄保留例外。** 分別對照本機分支、即時遠端分支和每個 worktree，補查各工作樹的已暫存、未暫存、未追蹤及忽略檔（含 QA 證據與私有素材）。只移除經確認已整合或無獨有內容、未使用、且不會遺失資料的暫存分支與乾淨工作樹。對每一筆保留項目記錄：**完整分支名**（本機／遠端；detached 則記工作樹與 SHA）、**實際處置結果**（已整合、已封存、保留、待處理等）、**阻礙或理由**、**下一步計畫**（責任人、觸發條件、備份或可復原參照）。未完成的保留例外須逐筆覆核並獲接受，不能用「舊分支先留」概括；沒通過不得發布。清理後重跑六條指令，並核對遠端實際狀態。不得強制推送、重寫歷史、移動發布標籤或強刪未核對的資料。
+
+4. **實測 PC 與 LAN 各自服務的成品身分。** 從真實 PC 入口及另一台裝置的 LAN 入口開啟並確認遊戲可進；各記錄完整 URL、遊戲版號、實際由該入口載入的**完整建置 SHA**及證據（例如從該遊戲執行個體匯出的診斷 `buildCommit`）。兩者須與前述候選 SHA 和預期版號完全一致。不能用伺服器終端的 `git rev-parse`、開發資料夾名稱、畫面版號或只測 PC 推定 LAN 成品；缺 SHA、舊 PWA 快取或連到不同建置都不通過。確認 PC、LAN 與候選對得上後才交付連結；來源、建置或網址一變就重驗。正式對外站台上線後也從使用者入口確認實際成品，再公告。
+
+5. **最後取得該候選的獨立發布批准。** 保留六條原始輸出、例外處置、PC／LAN 建置身分及驗收結果；併入對應發布證據，再確認既有授權、雙賽道真機／PWA 與回復關卡。未取得針對該候選和受眾的明確發布批准，不推 `main`、不標籤、不部署、不公告。
