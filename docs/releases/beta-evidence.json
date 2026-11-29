@@ -1,0 +1,16 @@
+{
+  "version": "0.11.14",
+  "channel": "open",
+  "sourceDigest": "fa660c97e50793bfb9cfd747c3c4259f7597c5669236bac81c566b5ca86bbb31",
+  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/dev/docs/releases/beta-evidence.json#L10-L13",
+  "rights": "https://github.com/michael-wang/OutRun/commit/96d81bd9762a37846754c9fcc96f28e4af771966",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/bc22a1dee6151607e462f4defbbcc5ef18d54dfc",
+  "ownerPlaytest": {
+    "decision": "accepted",
+    "notes": "Project owner confirmed the tested v0.11.14 classic-shell candidate was playable from the LAN preview and explicitly approved publication. Device model, measured FPS, full-route mobile runs and mobile PWA behavior were not independently verified."
+  },
+  "candidate": "96d81bd9762a37846754c9fcc96f28e4af771966",
+  "publication": "GitHub Pages public endpoint; first beta announcement intended for friends and family. No access restriction is claimed.",
+  "technicalChecks": "Windows clean release checkout: production build, hygiene and version checks, 721 unit cases, P0 47, P1 50 and asset tests passed. Chrome production build started Coast and City with the classic shell and made no private model request. LAN response contained the exact candidate SHA. The distribution artifact contained no private Option B path or model bytes. Existing experimental refs and worktrees were left intact and excluded from this production build.",
+  "rollbackPlan": "Last deployed main: v0.9.43. If rollback is required, restore the approved previous game tree through a new versioned commit, rerun checks, then deploy. Do not rewrite main or move tags."
+}
