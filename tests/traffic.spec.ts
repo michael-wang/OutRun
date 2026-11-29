@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {stageReady} from './stage-ready';
-const root='docs/evidence/traffic-mvp';
+const root='test-results/evidence/traffic-mvp';
 test('moving traffic approach, overtake and later large vehicles on mobile',async({browser})=>{
  test.setTimeout(120000);mkdirSync(root,{recursive:true});
  const context=await browser.newContext({viewport:{width:915,height:412},deviceScaleFactor:2.625,isMobile:true,hasTouch:true,recordVideo:{dir:`${root}/raw`,size:{width:915,height:412}}}),page=await context.newPage();const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));

@@ -8,7 +8,7 @@
 
 - [正常追車](chase-comparison.jpg)、[正面 45°](front45-comparison.jpg)、[背後 45°](rear45-comparison.jpg)
 - [80 km/h](80-comparison.jpg)、[120 km/h](120-comparison.jpg)、[300 km/h](300-comparison.jpg)、[左彎](left-comparison.jpg)、[右彎](right-comparison.jpg)
-- [17.4 秒 wild 實際遊戲影片](wild-gameplay.mp4)
+- [17.4 秒 wild 實際遊戲影片](https://github.com/michael-wang/OutRun/blob/75b8d4d780f73500de0cb1f39ad88dd0add3720b/docs/art-review/r6f/wild-gameplay.mp4)
 
 左圖 R6d，右圖 R6f。PC Chrome／RTX 5070 Ti，實際 WebGL，1600×900、DPR 1，1.0 男女主角，原 8m 追車鏡頭，`trafficSeed=42`。45° 特寫僅在驗收頁暫時移動相機，同遊戲光線及裁切，正式追車相機未改。
 

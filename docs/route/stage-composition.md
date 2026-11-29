@@ -129,7 +129,7 @@ The full sky and Ultra Water reflection share continuous cylindrical cloud coord
 
 The accepted 5398 route measures 9.8 km from track station 350 to 10,150. In the 5400 candidate, START gives immediate control. The race clock records elapsed time through the finish. The coastal stage uses the City Riviera, analogue steering, lock-triggered drift, six-speed automatic and shared vehicle/barrier contact response. Civilian traffic, hazards and Ultra Water use the 5398 coast setup.
 
-Four individual challengers can join around HUD km 0.30, 2.51, 4.78 and 7.46. A challenger joins ahead in a free lane; the next can enter only after the current encounter clears. Overcoming a rival earns one result credit. Pause and interrupted-session recovery preserve progress. “Saltlight Run” is the original coastal score; its editable recipe lives in  `tools/audio/render-coast-saltlight.mjs` and the audio level is adjustable in Coast settings. Earlier local time budgets and grid counts below are historical. City retains its own timed race and “Neon Relay”.
+Four individual challengers can join around HUD km 0.30, 2.51, 4.78 and 7.46. A challenger joins ahead in a free lane; the next can enter only after the current encounter clears. Overcoming a rival earns one result credit. Pause and interrupted-session recovery preserve progress. “Saltlight Run” and “Neon Relay” were prototype scores; their generation recipes remain in tools/audio. The current Coastal and City tracks use Sarsaparilla and Contagion respectively (see the music credits). Earlier time budgets and grid counts in this document are historical.
 
 
 ## Local 5398 remake · Last Light Coast

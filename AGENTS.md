@@ -1,5 +1,10 @@
 # 極速漫遊 / OutRun — current project rules
 
+## Start here
+
+- Active race courses: 暮潮線 (Coast) and 城際線 (City). Read [repository hygiene](docs/REPO_HYGIENE.md) before cleanup and the [release runbook](docs/BETA_RELEASE_RUNBOOK.md) before any distribution. Test evidence belongs under ignored `test-results/evidence/`; approved art sources, licensing, and custody inputs are not disposable. An ordinary dev push never deploys.
+- Dated work orders and checkpoints below describe historical work, not current release authorization or an instruction to restart superseded experiments. Use current issues, owner direction, and the cross-stage and release rules.
+
 ## Mandatory cross-stage driving gate (owner decision, 2026-11-28)
 
 A player handling change applies to **every playable stage** in the ordinary main menu. Keep one shared player model; adapters may only account for route coordinate orientation, surface and collision integration. The approved default is Easy / 一把進彎: turn decisively toward a sharp bend at speed without a brake sequence; normal steering and straight braking must not initiate rear drift. Lift-and-reapply is optional mastery. The retired Flow and Classic experiments are not part of the shipped input path.

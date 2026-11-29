@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {stageReady} from './stage-ready';
-const root='docs/evidence/streaming-s1';
+const root='test-results/evidence/streaming-s1';
 test('delayed preparation distinguishes absent scenery from attached road',async({browser})=>{
  test.setTimeout(120000);mkdirSync(root,{recursive:true});
  const c=await browser.newContext({viewport:{width:960,height:432},deviceScaleFactor:2,isMobile:true,hasTouch:true}),p=await c.newPage();

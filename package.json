@@ -1,13 +1,13 @@
 {
   "name": "first-drive",
   "private": true,
-  "version": "0.11.9",
+  "version": "0.11.10",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "verify:dev": "npm run scenic:check && npm run scenic:test && npm run build && npm test",
+    "verify:dev": "npm run hygiene:check && npm run scenic:check && npm run scenic:test && npm run build && npm test",
     "r5:road-guide": "node scripts/r5-export-road-guide.mjs",
     "test:e2e": "npm run build && playwright test",
     "preview": "vite preview --host 127.0.0.1",
@@ -25,7 +25,8 @@
     "assets:source:audit": "node scripts/audit-source-custody.mjs",
     "assets:source:check": "node scripts/audit-source-custody.mjs --strict",
     "assets:source:test": "node --test scripts/test-asset-source-custody.mjs",
-    "version:check": "node scripts/check-game-version.mjs"
+    "version:check": "node scripts/check-game-version.mjs",
+    "hygiene:check": "node scripts/check-repo-hygiene.mjs"
   },
   "dependencies": {
     "@pixiv/three-vrm-springbone": "3.5.5",

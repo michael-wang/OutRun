@@ -6,9 +6,9 @@
 
 三片各約 22 秒，原生 1600×900、DPR 1、正常 8m 追車鏡頭，未放大角色、未改鏡頭或遊戲解析度策略。桌機 Chrome／RTX 5070 Ti 實際 WebGL 畫面，非 Blender 預渲染，非 Pixel 8 錄影。
 
-- [baseline.mp4](baseline.mp4)：原本 R6 Spring 風力。
-- [dramatic.mp4](dramatic.mp4)：較柔順、較容易維持造型。
-- [wild.mp4](wild.mp4)：本輪最接近「很亂但仍有型」的強風目標。
+- [baseline.mp4](https://github.com/michael-wang/OutRun/blob/75b8d4d780f73500de0cb1f39ad88dd0add3720b/docs/art-review/r6-wind/baseline.mp4)：原本 R6 Spring 風力。
+- [dramatic.mp4](https://github.com/michael-wang/OutRun/blob/75b8d4d780f73500de0cb1f39ad88dd0add3720b/docs/art-review/r6-wind/dramatic.mp4)：較柔順、較容易維持造型。
+- [wild.mp4](https://github.com/michael-wang/OutRun/blob/75b8d4d780f73500de0cb1f39ad88dd0add3720b/docs/art-review/r6-wind/wild.mp4)：本輪最接近「很亂但仍有型」的強風目標。
 
 每片順序相同：靜止 → 60 → 80 → 120 → 300 km/h 直線 → 約 280 km/h 左彎 → 右彎 → 煞車至靜止、回穩。片底標籤顯示實際車速與 HUD 公尺。各狀態間直接切換到相同測試位置，不是全程連續駕駛；煞車片段則直接接續右彎，沒有重設頭髮。
 

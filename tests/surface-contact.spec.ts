@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {stageReady} from './stage-ready';
-const before=process.env.SURFACE_BEFORE==='1',root='docs/evidence/surface-contact';
+const before=process.env.SURFACE_BEFORE==='1',root='test-results/evidence/surface-contact';
 test('asphalt shoulder and rail gameplay comparison',async({page})=>{
  const phase=before?'before':'after';mkdirSync(`${root}/${phase}`,{recursive:true});await page.setViewportSize({width:915,height:412});await page.goto('/');await stageReady(page);await page.locator('#l2-play').click();await page.evaluate(()=>(window as any).__drive.manual(true));const results=[];
  for(const [name,distance,lateral,speed,steer] of [['asphalt',500,0,70,0],['dust',1000,8.5,65,0],['hard',620,6.3,75,1],['gentle',620,6.4,25,.25]] as const){

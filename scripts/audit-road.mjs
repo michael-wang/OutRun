@@ -1,7 +1,7 @@
 import { createTrack } from '../src/track.ts';
 import { createState,step } from '../src/handling.ts';
 import { plannedSpeed,scriptedDriver } from '../tests/driver.ts';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 const track=createTrack(),runs=[];
 for(const careful of [false,true]){
  const state={...createState(),distance:1500,speed:65},driver=scriptedDriver(),trace=[];
@@ -32,6 +32,7 @@ for(const careful of [false,true]){
 }
 if(expertRuns[1].offRoadSeconds!==0||expertRuns[1].seconds>=expertRuns[0].seconds)throw new Error('Clean braking line did not outperform full throttle');
 const profile=Array.from({length:Math.ceil(track.length/5)},(_,i)=>{const s=track.sample(i*5);return {distance:i*5,height:s.position.y,curvature:s.curvature,grade:s.tangent.y};});
-writeFileSync('docs/evidence/v0.3/road-challenge.json',JSON.stringify({length:track.length,runs,expertRuns,profile},null,2));
+mkdirSync('test-results/evidence/v0.3',{recursive:true});
+writeFileSync('test-results/evidence/v0.3/road-challenge.json',JSON.stringify({length:track.length,runs,expertRuns,profile},null,2));
 console.log(runs.map(({trace,...summary})=>summary));
 console.log(expertRuns.map(({trace,...summary})=>summary));

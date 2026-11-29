@@ -20,7 +20,7 @@
 
 動態兩欄為 R6d → R6g：[80 km/h](80-comparison.jpg)、[120 km/h](120-comparison.jpg)、[300 km/h](300-comparison.jpg)、[左彎](left-comparison.jpg)、[右彎](right-comparison.jpg)。R6d保留了之前R6b中下段及髮尾方案，可用來檢查本次是否失去原先的飄動優點；本輪未額外聲稱做過R6b獨立實機驗收。
 
-[17.4秒 wild 實際遊戲影片](wild-gameplay.mp4)，1600×900，包含靜止、80／120直線、300高速、約280左右彎、煞車至靜止。這是遊戲WebGL實際錄影，非Blender動畫或生成影片。
+[17.4秒 wild 實際遊戲影片](https://github.com/michael-wang/OutRun/blob/75b8d4d780f73500de0cb1f39ad88dd0add3720b/docs/art-review/r6g/wild-gameplay.mp4)，1600×900，包含靜止、80／120直線、300高速、約280左右彎、煞車至靜止。這是遊戲WebGL實際錄影，非Blender動畫或生成影片。
 
 PC Chrome／RTX 5070 Ti，DPR 1，原追車鏡頭、1.0男女主角，`trafficSeed=42`。人物／車輛／場景照明相同。45°及側面僅在驗收頁暫時移動相機，兩側同裁切；正常追車保留完整畫面。錄影頁暫停隨機超車歡呼觸發以利比較，正式遊戲歡呼與動作系統未變。片段間用開發工具定位，非從起點一路駕駛；瀏覽器時序未逐幀鎖定。
 

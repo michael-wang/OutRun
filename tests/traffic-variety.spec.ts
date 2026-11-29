@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {stageReady} from './stage-ready';
-const root='docs/evidence/living-roads/b';
+const root='test-results/evidence/living-roads/b';
 test('living traffic clusters, fast pass, stereo overtake and rear impact gameplay',async({browser})=>{
  test.setTimeout(180000);mkdirSync(root,{recursive:true});const context=await browser.newContext({viewport:{width:960,height:432},deviceScaleFactor:2,isMobile:true,hasTouch:true}),page=await context.newPage();const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>{Object.defineProperty(HTMLElement.prototype,'requestFullscreen',{value:undefined,configurable:true});const connect=AudioNode.prototype.connect;(AudioNode.prototype as any).connect=function(d:any,...a:any[]){if(d instanceof AudioDestinationNode&&!(window as any).capture){const sink=this.context.createMediaStreamDestination();sink.channelCount=2;sink.channelCountMode='explicit';(window as any).capture=sink;connect.call(this,sink);}return (connect as any).call(this,d,...a);};});
  await page.goto('/?seed=1&perf=1');await stageReady(page);await page.locator('#l2-play').tap();await page.evaluate(()=>(window as any).__drive.manual(true));const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});

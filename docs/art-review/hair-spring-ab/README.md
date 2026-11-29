@@ -6,8 +6,8 @@
 
 ## 驗收媒體
 
-- [01 正常 8m 追車 A/B，13.3 秒](01-chase-ab.mp4)：左 A／右 B，每側原生 960×540，無局部放大。
-- [02 輔助側後方近照 A/B，13.3 秒](02-detail-ab.mp4)。
+- [01 正常 8m 追車 A/B，13.3 秒](https://github.com/michael-wang/OutRun/blob/75b8d4d780f73500de0cb1f39ad88dd0add3720b/docs/art-review/hair-spring-ab/01-chase-ab.mp4)：左 A／右 B，每側原生 960×540，無局部放大。
+- [02 輔助側後方近照 A/B，13.3 秒](https://github.com/michael-wang/OutRun/blob/75b8d4d780f73500de0cb1f39ad88dd0add3720b/docs/art-review/hair-spring-ab/02-detail-ab.mp4)。
 - [03 兩欄四列比較 JPG](03-comparison-2x4.jpg)：120、300、左彎、右彎。
 - [04 原始／局部收細後輪廓](04-tip-silhouette.jpg)：靜止，與物理比較分開。
 - [量測與資產紀錄](measurements.json)。

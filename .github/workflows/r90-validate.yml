@@ -29,6 +29,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Check repository hygiene
+        run: node scripts/check-repo-hygiene.mjs
       - name: Require approved public-release evidence
         run: node scripts/check-beta-evidence.mjs open
       - name: Verify unique stable release identity

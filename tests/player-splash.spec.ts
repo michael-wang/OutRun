@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
-const root='docs/evidence/player-splash';
+const root='test-results/evidence/player-splash';
 test.beforeAll(()=>mkdirSync(root,{recursive:true}));
 for(const [name,width,height] of [['desktop',1440,900],['portrait',390,844],['landscape',844,390]] as const){
  test(`${name}: approved image, minimal public UI and natural rotation`,async({browser})=>{

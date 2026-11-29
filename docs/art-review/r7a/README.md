@@ -83,6 +83,6 @@ SHA-256：
 
 ## 驗證與交接
 
-`npm run verify:dev`：scenic check／contract、TypeScript、Vite build 通過；**118 files／512 tests passed**。[本地完整輸出](verify-dev.log)。沒有刪除原有安全檢查。新測試涵蓋實際 GLB 邊界、權重、角色獨立表情、頭髮雜湊、轉頭／揮手／重設、wild 動作穩定、資源釋放及載入失敗回退。
+`npm run verify:dev`：scenic check／contract、TypeScript、Vite build 通過；**118 files／512 tests passed**。原始測試輸出不再保留於工作樹，結果如上。沒有刪除原有安全檢查。新測試涵蓋實際 GLB 邊界、權重、角色獨立表情、頭髮雜湊、轉頭／揮手／重設、wild 動作穩定、資源釋放及載入失敗回退。
 
 待 Julia／使用者驗收新臉與眼神、夕陽膚色、肩部與衣料接合；Pixel 8 效能待測。**本輪到此停止，不自動進行男主角、車體或下一輪髮型製作。**
