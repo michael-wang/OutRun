@@ -25,7 +25,7 @@ test('touch selection, portrait guide, results, replay and repeated menu returns
   await expect(page.locator('#rotate-launch-status')).toContainText('請手動橫放手機');
   await page.setViewportSize({width:915,height:412});
 
-  const results=page.getByRole('region',{name:'旅程結算'});
+  const results=page.locator('#race-standings');
   async function finish(){
     await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready',{timeout:90000});
     await page.locator('#race-start').tap();
@@ -38,7 +38,7 @@ test('touch selection, portrait guide, results, replay and repeated menu returns
   }
   await finish();
   await page.screenshot({path:test.info().outputPath('results.png')});
-  const button=results.getByRole('button',{name:'匯出 FPS 診斷 JSON'});
+  const button=page.locator('#drive-fps-diagnostic button');
   await expect(button).toBeInViewport({ratio:1});
   expect(await button.evaluate(el=>document.fullscreenElement?.contains(el))).toBe(true);
   const download=page.waitForEvent('download');
@@ -48,12 +48,12 @@ test('touch selection, portrait guide, results, replay and repeated menu returns
   expect(report.kind).toBe('outrun-drive-fps-diagnostic-v1');
   expect(report.seconds.length).toBeGreaterThan(0);
 
-  await results.getByRole('button',{name:'再玩一次'}).tap();
+  await results.locator('#result-replay').tap();
   await finish();
   for(let cycle=0;cycle<2;cycle++){
     const root=await page.evaluateHandle(()=>document.documentElement);
     const driveContext=await page.locator('#view canvas').evaluateHandle((canvas:HTMLCanvasElement)=>canvas.getContext('webgl2')!);
-    await results.getByRole('button',{name:'回到主選單'}).tap();
+    await results.locator('#result-menu').tap();
     await expect(menu).toBeVisible();
     await expect(page.locator('#view canvas')).toHaveCount(0);
     await expect(page.locator('#gamepad-status')).toHaveCount(1);
