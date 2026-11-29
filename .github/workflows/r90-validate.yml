@@ -29,6 +29,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Require approved public-release evidence
+        run: node scripts/check-beta-evidence.mjs open
       - name: Verify unique stable release identity
         if: github.event_name == 'push'
         uses: actions/github-script@v7

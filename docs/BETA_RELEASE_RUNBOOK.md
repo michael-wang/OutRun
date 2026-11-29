@@ -43,3 +43,10 @@
 - 私有候選通過 scenic 檢查、TypeScript／Vite 建置、714 項單元測試、P0 47 項、P1 50 項、資產清單驗證和版號檢查。資產清單驗證只代表結構與檔案正確，不代表授權或原始檔保管驗收。未授權的對外建置會照預期停止。
 - GitHub：[漁港 Macro／Composition #72](https://github.com/michael-wang/OutRun/issues/72) 已關閉；[手機效能 #32](https://github.com/michael-wang/OutRun/issues/32#issuecomment-7258527477) 與 [車體外部使用 #68](https://github.com/michael-wang/OutRun/issues/68#issuecomment-7258527690) 已更新並保留開啟。[精細資產 #67](https://github.com/michael-wang/OutRun/issues/67) 和 [髮型原始檔保管 #70](https://github.com/michael-wang/OutRun/issues/70) 各有未完成證據，不視為通過。
 - 下次先核對目標分支與候選差異，再依序處理兩個主要關卡：**外部分發與宣傳用圖的權利依據**、**最終同一版候選的手機實跑與 PWA 更新／回退**。待邀請範圍、發行地點與兩個關卡有明確結論，再完成部署和封測公告。
+
+## GitHub 放行紀錄
+
+先提交待測的完整候選程式，再執行 `node scripts/check-beta-evidence.mjs fingerprint`。建立 `docs/releases/beta-evidence.json`，**下一個提交只放該檔案**；驗證以已提交的 HEAD 樹雜湊排除該檔案。若候選有任何其他變動，重新驗證和更新紀錄。連結應指向已審閱的證據，禁止放邀請密碼、權利文件原件、私人檔案或個資。本檢查只驗證紀錄欄位與來源一致，不替代人工授權或 QA。
+
+紀錄欄位：`version`、`channel`（`closed` 或 `open`）、`sourceDigest`、`ownerApproval`、`rights`、`rollback`（後三者為 HTTPS 證據連結）。封測另填 `accessControl`（HTTPS）。`runs` 下為 `pixel8`、`xperia10vi`，各含 `coast`、`city`，每筆填 `load`、`start`、`fps`、`pwa`（皆為 `pass`）及 HTTPS `evidence`。本機先跑 `node scripts/check-beta-evidence.mjs closed` 或 `open`。封測可在候選分支手動跑證據工作（不部署）；公開 Pages 在具備該工作流程的候選進入 main 後才執行公開放行檢查。
+GitHub 手動工作須先存在於預設分支才可觸發；在此之前，封測以本機指令輸出及人工覆核為準。
