@@ -9,7 +9,7 @@ test('touch selection, portrait guide, results, replay and repeated menu returns
   test.setTimeout(300000);
   const errors:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(new URL('?at=10300&fpsdiag=1',site).href);
+  await page.goto(new URL('?at=10138&fpsdiag=1',site).href);
   await page.locator('#boot-enter').tap();
   const menu=page.locator('#racing-menu'),start=page.locator('#start-race');
   await expect(menu).toBeVisible();

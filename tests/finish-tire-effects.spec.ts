@@ -33,7 +33,7 @@ test('Coast automatic finish braking leaves smoke and marks without changing the
  expect(arrival.lock).toBeGreaterThan(.5);
  expect(arrival.fx.particles).toBeGreaterThan(0);
  expect(arrival.fx.segments).toBeGreaterThan(0);
- await page.evaluate(()=>(window as any).__drive.manual(false));
+ await page.evaluate(()=>{
  await expect(page.locator('#result-replay')).toBeVisible();
  await page.locator('#result-replay').click();
  await expect(page.locator('#race-start')).toBeVisible({timeout:40_000});
