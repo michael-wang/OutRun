@@ -36,6 +36,7 @@ async function enter(stage:RacingStage,recovery?:RaceCheckpoint) {
   surface.hidden = false;
   document.documentElement.dataset.loading = 'true';
   document.getElementById('stage-loading-name')!.textContent = stage.name;
+  surface.dataset.stage = stage.id;
   const art = document.getElementById('stage-art')!;
   art.querySelector('source')!.srcset = import.meta.env.BASE_URL + stage.loading.portrait;
   art.querySelector('img')!.src = import.meta.env.BASE_URL + stage.loading.landscape;

@@ -30,13 +30,13 @@ export function raceScore(context,master,scoreUrl,settingKey,startingLevel,bpm){
   stop();section=index;offset=overshoot%bar;play(true);
  }
  function load(){
-  if(score||pending||disposed)return;
-  pending=fetch(scoreUrl,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Race score '+r.status);return r.arrayBuffer();}).then(d=>context.decodeAudioData(d)).then(buf=>{if(!disposed){score=buf;play();}}).catch(e=>{if(!disposed)console.warn('Race score unavailable',e);}).finally(()=>pending=null);
+  if(score||pending||disposed)return pending;
+  pending=fetch(scoreUrl,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Race score '+r.status);return r.arrayBuffer();}).then(d=>context.decodeAudioData(d)).then(buf=>{if(!disposed){score=buf;play();}}).catch(e=>{if(!disposed)console.warn('Race score unavailable',e);}).finally(()=>pending=null); return pending;
  }
  function setLevel(value){level=Math.max(0,Math.min(1,value));volume();
   if(active&&level){load();play();}else if(!level)stop();
   try{localStorage.setItem(settingKey,String(level));}catch{}}
- return {start(){stop();offset=0;section=wanted=0;active=true;if(level){load();play();}},
+ return {preload(){return level?load():undefined;},start(){stop();offset=0;section=wanted=0;active=true;if(level){load();play();}},
   pause(){active=false;stop();},resume(){active=true;if(level){load();play();}},setLevel,scene,
   state:()=>({active,musicLoaded:!!score,musicPlaying:!!voice,level,section,wanted,offset:phase()}),
   dispose(){disposed=true;active=false;controller.abort();stop();for(const v of voices){v.src.stop();v.gain.disconnect();}output.disconnect();}};

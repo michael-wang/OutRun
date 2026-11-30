@@ -81,6 +81,7 @@
 #panel.race-ready :is(#title,#copy,#city-history){display:none}
 #panel[data-result] .race-ready-center{display:inline-block}
 
-:host(:not([data-race="drive"],[data-paused-from="drive"])) :is(#raceTimer,#info){display:none}
+:host(:not([data-race="ready"],[data-race="drive"],[data-paused-from="drive"])) #raceTimer,
+:host(:not([data-race="drive"],[data-paused-from="drive"])) #info{display:none}
 :host([data-race="ready"]) #info{display:block}
 #preferences .setting{display:flex;align-items:center;gap:8px;padding:6px 0}#preferences select,#preferences input{accent-color:#ffc092}

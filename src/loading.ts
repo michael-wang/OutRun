@@ -26,8 +26,7 @@ export function loadingProgress(value:number,title:string,detail:string){
  node('loading-fill').style.transform=`scaleX(${progress/100})`;
  node('loading-percent').textContent=`${progress}%`;
  const track=node('loading-track');
- if(progress)track.setAttribute('aria-valuenow',String(progress));
- else track.removeAttribute('aria-valuenow');
+ track.setAttribute('aria-valuenow',String(progress));
  track.setAttribute('aria-valuetext',progress ? `${title}，準備進度 ${progress}%` : title);
  if(node('loading-title').textContent!==title)node('loading-title').textContent=title;
  node('loading-detail').textContent=detail;

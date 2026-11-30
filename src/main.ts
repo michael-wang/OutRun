@@ -431,6 +431,8 @@ addEventListener('pointerdown',e=>{if(e.pointerType==='touch')setInputMode('touc
 let mode:'menu'|'ready'|'playing'|'paused'|'countdown'='menu';
 let readyEnabled=false;
 let raceStartConfirmed=false; // Ordinary races require an explicit press. Valid dev URLs opt in after preparation.
+// Restoring a checkpoint has no previously drawn scene or HUD to freeze.
+let recoveryFramePending=false;
 let pausedRacePhase:'countdown'|'playing'|null=null;
 const isFrozenCountdown=()=>mode==='paused'&&pausedRacePhase==='countdown';
 const isPausedRace=()=>mode==='paused'&&pausedRacePhase!==null&&!brickCompleted;
@@ -827,13 +829,15 @@ function ui(){
   // CSS animations and HUD remain at their paused countdown presentation.
   if(mode==='paused'&&pausedRacePhase)document.documentElement.dataset.racePausedPhase=pausedRacePhase;
   else delete document.documentElement.dataset.racePausedPhase;
-  positionHud.hidden=!(mode==='playing'||isPausedRace()&&pausedRacePhase==='playing')||gateClock.outcome!=='racing';
+  const readyVisible=mode==='ready'&&readyEnabled&&!settingsOpen;
+  positionHud.hidden=!(readyVisible||mode==='playing'||isPausedRace()&&pausedRacePhase==='playing')||gateClock.outcome!=='racing';
+  if(readyVisible)checkpointHud.update(gateClock,elapsed,state.distance,coastStart);
   positionHud.toggleAttribute('data-frozen',isPausedRace());
   refreshRaceHudSafeRect();
   director.hidden=!(debugRace||watching);
   backToResults.hidden=!(brickCompleted&&watching);
   if(mode!=='playing'||settingsOpen)driveFpsDiagnostics.cancelWindow('離開駕駛畫面');placeFpsExport(); tripPauseDock?.update(!!trip&&mode==='paused'&&!brickCompleted&&!settingsOpen,muted);$('preferences').classList.toggle('trip-settings-drawer',!!trip&&mode==='paused'&&settingsOpen); $('drive-hud').hidden=$('route-name').hidden=!raceOverlayActive(); const displayMode=mode==='countdown'?'playing':mode;l2UI?.update(displayMode,settingsOpen,brickCompleted,brick?(state.distance-BRICK_START)/brick.length:0,elapsed);$('menu').hidden=!!brick||mode!=='menu'||settingsOpen; $('paused').hidden=!!brick||mode!=='paused'||settingsOpen; $('preferences').hidden=!settingsOpen;
-  const readyVisible=mode==='ready'&&readyEnabled&&!settingsOpen;
+
   const countdownVisible=mode==='countdown'||isFrozenCountdown();
   $('race-ready').hidden=!readyVisible;
   const pausedDrive=mode==='paused'&&!brickCompleted&&!replayPreparing;
@@ -1154,7 +1158,7 @@ function groundHeight(height:number,lateral:number,rightY:number){
   return height+(Math.abs(lateral)>world.half?-.1:0);
 }
 function render(dt:number,draw=true){
-  if(isPausedRace()&&observed<0&&!inspectionView&&!bridgeInspection&&!macroOverhead){
+  if(isPausedRace()&&!recoveryFramePending&&observed<0&&!inspectionView&&!bridgeInspection&&!macroOverhead){
    // Render the last posed scene without advancing camera, particles or either HUD.
    if(draw&&!contextLost)renderer.render(world.scene,camera);
    return;
@@ -1327,6 +1331,7 @@ function render(dt:number,draw=true){
   if(deferTrafficDraw)world.streamer?.updateNatureView(camera,coastShadowTechniqueEnabled('staticMap')||coastShadowTechniqueEnabled('dynamicMap'));
   farmProbeTime.value=elapsed+ceremonyTime;
   renderer.render(world.scene,camera);
+  if(!contextLost)recoveryFramePending=false;
   world.scene.fog=savedFog;
   if(fpsProfiling){
    driveFpsDiagnostics.cpu('mainScene',performance.now()-sceneDrawBegin);
@@ -1491,7 +1496,7 @@ function loop(now:number){
     world.streamer.update(state.distance);
     world.streamer.pump(8);
   }else{
-    render(dt);
+    render(recoveryFramePending?0:dt);
   }
   if(mode==='playing'&&!manual&&now-lastCheckpointAt>5000){
    lastCheckpointAt=now;persistRace();
@@ -1542,7 +1547,7 @@ function loop(now:number){
   if(startupPending){
     const stream=world.streamer;
     if(stream?.error){if(startupDiagnostics.enabled)startupDiagnostics.sample(stream.startupDiagnosticState());revealReadyWhenLoaded=false;loadingFailed('前方道路載入失敗，請檢查連線後重新載入。');startupPending=false;}
-    else if((!stream||stream.ready)&&departurePreparation.state==='ready'){if(startupDiagnostics.enabled&&stream)startupDiagnostics.sample(stream.startupDiagnosticState());loadingFinished();startupPending=false;}
+    else if((!stream||stream.ready)&&departurePreparation.state==='ready'&&!recoveryFramePending){if(startupDiagnostics.enabled&&stream)startupDiagnostics.sample(stream.startupDiagnosticState());loadingFinished();startupPending=false;}
     else if(stream){
       const {nearby,chunks}=stream.stats;
       const done=chunks.filter(c=>nearby.includes(c.index)).reduce((n,c)=>n+Number(c.road==='ready')+Number(c.scenery==='ready'),0),total=nearby.length*2;
@@ -1652,7 +1657,7 @@ if(recovery){
 
   rivalOvertakes.reset(state.distance,race.rivals);
   rivalView.reset();rivalView.updateRanks(race.standings(state));
-  countdown=0;mode='paused';pausedRacePhase='playing';raceStartConfirmed=true;settingsOpen=false;
+  countdown=0;mode='paused';pausedRacePhase='playing';raceStartConfirmed=true;settingsOpen=false;recoveryFramePending=true;nextRaceHud=0;
   input.clear();pad.neutralize();sound.pause();world.streamer?.update(state.distance);
   ui();resize();
  }catch(error){

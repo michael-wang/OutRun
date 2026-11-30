@@ -37,7 +37,7 @@ export function cityRaceAudio(context,master,startingLevel,onState,sfxLevel=1){
  const changed=()=>onState?.(context.state);
  context.addEventListener('statechange',changed);changed();
  return {
-  checkpointCue(rivalBonus){playCheckpointCue(context,bus,rivalBonus);},
+  preloadMusic:music.preload,checkpointCue(rivalBonus){playCheckpointCue(context,bus,rivalBonus);},
   celebrate(){endApplause=finishApplause(context,bus);},start(){endApplause?.();endApplause=undefined;unlock();music.start();},responseVehicle,pause(){roadsideImpact.silence();player.silence();pass.gain.setTargetAtTime(0,context.currentTime,.025);responseVehicle(Infinity,0,0);music.pause();},resume(){unlock();music.resume();},unlock,setSfxLevel,setLevel:music.setLevel,scene:music.scene,
   update(v,gas,rpm,traction,slip,near,running,brakeLock=0,station=0,coasting=false){
    player.update(v,gas,rpm,traction,slip,running,brakeLock);

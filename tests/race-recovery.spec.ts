@@ -24,11 +24,16 @@ test('phone-call style reload restores race, traffic and time as a paused game',
  expect(saved.traffic.world.cars.length).toBeGreaterThan(0);
  await page.reload();
  await expect(page.locator('#trip-pause-dock')).toBeVisible({timeout:120000});
+ await expect(page.locator('#game-loading')).toBeHidden({timeout:120000});
  const recovered=await page.evaluate(()=>{
   const g=(window as any).__drive;
-  return {race:g.race(),state:g.driveState(),traffic:g.trafficWorld()};
+  const snap=g.snapshot();
+  return {race:g.race(),state:g.driveState(),traffic:g.trafficWorld(),cameraGap:Math.hypot(...snap.camera.position.map((v:number,i:number)=>v-snap.position[i])),cameraRise:snap.camera.position[1]-snap.position[1],timer:Number(document.querySelector('[data-cp-time]')?.textContent)};
  });
  expect(recovered.state.mode).toBe('paused');
+ expect(recovered.cameraGap).toBeGreaterThan(4);
+ expect(recovered.cameraRise).toBeGreaterThan(1);
+ expect(recovered.timer).toBeGreaterThan(0);
  expect(recovered.state.distance).toBeCloseTo(saved.player.distance,3);
  expect(recovered.race.time).toBeCloseTo(saved.race.time,3);
  expect(recovered.race.rivals.map((r:any)=>r.distance)).toEqual(saved.race.rivals.map((r:any)=>r.distance));
