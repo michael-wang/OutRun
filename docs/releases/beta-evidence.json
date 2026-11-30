@@ -1,16 +1,16 @@
 {
-  "version": "0.11.14",
+  "version": "0.11.15",
   "channel": "open",
-  "sourceDigest": "fa660c97e50793bfb9cfd747c3c4259f7597c5669236bac81c566b5ca86bbb31",
-  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/dev/docs/releases/beta-evidence.json#L10-L13",
-  "rights": "https://github.com/michael-wang/OutRun/commit/96d81bd9762a37846754c9fcc96f28e4af771966",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/bc22a1dee6151607e462f4defbbcc5ef18d54dfc",
+  "sourceDigest": "ea7728ded0d0c135ecf8cd06b9ce78091752565b2cf0a7b4f780cdbbac14e2b8",
+  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/dev/docs/releases/beta-evidence.json#L9-L12",
+  "rights": "https://github.com/michael-wang/OutRun/blob/dev/art/source/vehicles/riviera62/README.md",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/7fab935ca32db3b0817d9d14389704268269040a",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "Project owner confirmed the tested v0.11.14 classic-shell candidate was playable from the LAN preview and explicitly approved publication. Device model, measured FPS, full-route mobile runs and mobile PWA behavior were not independently verified."
+    "notes": "Michael explicitly accepted the local original Riviera 62 A/r6 playtest with the adjusted rear lamp profile, new loading screens, and City startup hitch fix and requested publication to the existing beta site. No new physical handset device, full-race FPS, or installed mobile PWA metrics were reported for this release."
   },
-  "candidate": "96d81bd9762a37846754c9fcc96f28e4af771966",
-  "publication": "GitHub Pages public endpoint; first beta announcement intended for friends and family. No access restriction is claimed.",
-  "technicalChecks": "Windows clean release checkout: production build, hygiene and version checks, 721 unit cases, P0 47, P1 50 and asset tests passed. Chrome production build started Coast and City with the classic shell and made no private model request. LAN response contained the exact candidate SHA. The distribution artifact contained no private Option B path or model bytes. Existing experimental refs and worktrees were left intact and excluded from this production build.",
-  "rollbackPlan": "Last deployed main: v0.9.43. If rollback is required, restore the approved previous game tree through a new versioned commit, rerun checks, then deploy. Do not rewrite main or move tags."
+  "candidate": "b8ee32cb3e6b4cce87af4007cfed63713d0d027e",
+  "publication": "Existing GitHub Pages beta endpoint is public and has no access restriction; no separate invitation or external announcement was sent.",
+  "technicalChecks": "Node 22 production build and TypeScript, hygiene, layout generation, 721 unit checks, P0 (47), P1 (50), and asset validation passed. Desktop Chrome started City and Coast on the same production preview with the r6 shell, timing HUD and v0.11.15 stamp. Published inputs exclude the previous private GLB. LAN HTTP responded on the build's base URL; not a physical phone test.",
+  "rollbackPlan": "Use the known v0.11.14 public snapshot through a new patch release if needed. Do not move tags or rewrite main."
 }
