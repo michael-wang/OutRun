@@ -6,7 +6,11 @@ import {KENTING_INSTALLATION} from './kenting-installation';
 // Preserve the tutorial, fixed visitor beaches and the inland drain profile.
 export const COAST_RUNOFF_BAYS=[
  {start:2832,full:2916,release:3084,end:3180,width:5.8},
- {start:6306,full:6402,release:6594,end:6690,width:6.4},
+ // At Saw Cut, allow the car to put two wheels onto sand and still steer
+ // back before the rail. Keep the tidal notch, harbour approach and apron fixed.
+ import.meta.env?.VITE_SHOULDER_LAB==='1'
+  ? {start:6306,full:6366,release:6594,end:6690,width:8.2}
+  : {start:6306,full:6402,release:6594,end:6690,width:6.4},
  {start:7992,full:8088,release:8316,end:8412,width:6.8},
 ] as const;
 

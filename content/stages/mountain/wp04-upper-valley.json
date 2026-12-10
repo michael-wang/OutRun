@@ -1,0 +1,28 @@
+{
+  "name": "WP04_UpperValleyRelief",
+  "rangeM": [4950, 5400],
+  "gridM": 3,
+  "anchorIds": ["ApproachToe", "LeftScourPocket", "RightWetBench", "PreFordBar"],
+  "units": [
+    {
+      "id": "InletFeeder", "side": "right", "profile": "feeder", "rangeM": [4950, 5034],
+      "knots": [[9,4959,15],[21,4972,25],[36,4984,23],[54,4992,21],[76,5012,18]],
+      "cutM": 3.9, "fillM": 2.7
+    },
+    {
+      "id": "ScourAmphitheatre", "side": "left", "profile": "hollow", "rangeM": [5188, 5278],
+      "knots": [[11,5222,25],[24,5220,33],[42,5230,36],[60,5245,33],[84,5252,27]],
+      "cutM": 7.6, "fillM": 6.2
+    },
+    {
+      "id": "ScourAmphitheatre_ReturnBank", "side": "right", "profile": "apron", "rangeM": [5216, 5267],
+      "knots": [[10,5240,13],[16,5242,21],[27,5245,22],[41,5252,17]],
+      "cutM": 1.0, "fillM": 2.0
+    },
+    {
+      "id": "RecedingSpur", "side": "left", "profile": "spur", "rangeM": [5310, 5399.9],
+      "knots": [[9,5311,17],[21,5318,22],[39,5333,28],[52,5350,27],[66,5364,24],[82,5379,21]],
+      "cutM": 4.0, "fillM": 4.9
+    }
+  ]
+}

@@ -8,25 +8,61 @@ export function touchPedalAt(x:number,y:number,box:Pick<DOMRect,'left'|'right'|'
  return y<seam?'gas':'brake';
 }
 
-/** One thumb owns the joined rocker; a slide switches the same input source. */
-export function bindTouchPedals(group:HTMLElement,change:(value:TouchPedal|null)=>void,enabled:()=>boolean,signal?:AbortSignal){
+export function touchPedalDemand(
+ y:number,gas:Pick<DOMRect,'top'|'bottom'>,brake:Pick<DOMRect,'top'|'bottom'>,
+):{pedal:TouchPedal|null;strength:number}{
+ if(y>=gas.bottom&&y<=brake.top)return {pedal:null,strength:0};
+ const pedal=y<gas.bottom?'gas':'brake';
+ const b=pedal==='gas'?gas:brake,depth=(pedal==='gas'?b.bottom-y:y-b.top)/Math.max(1,b.bottom-b.top);
+ // Keep gentle and partial control near the coast band, with a wider full-power target.
+ return {pedal,strength:depth>=.40?1:depth>=.18?.68:.35};
+}
+
+/** Paint the actual throttle/brake demand. Gamepad values stay continuous. */
+export function paintPedalDemand(control:HTMLElement|null|undefined,value:number){
+ if(!control)return;
+ const level=value<=.025?'0':value<.46?'1':value<.82?'2':'3';
+ if(control.dataset.pedalLevel!==level)control.dataset.pedalLevel=level;
+}
+
+/** One thumb owns the rocker, with an explicit coast band between pedals. */
+export function bindTouchPedals(group:HTMLElement,change:(value:TouchPedal|null,strength:number)=>void,enabled:()=>boolean,signal?:AbortSignal){
  const gas=group.querySelector<HTMLElement>('[data-control="gas"]')!;
- let id:number|null=null,value:TouchPedal|null=null;
- let box:DOMRect,seam=0;
- const select=(next:TouchPedal|null)=>{if(next!==value){value=next;change(next);}};
+ const brake=group.querySelector<HTMLElement>('[data-control="brake"]')!;
+ const neutral=document.createElement('span');
+ neutral.className='touch-pedal-neutral';neutral.setAttribute('aria-hidden','true');
+ neutral.textContent='—';gas.after(neutral);
+ let id:number|null=null,value:TouchPedal|null=null,strength=0,touch=false;
+ let box:DOMRect,gasBox:DOMRect,brakeBox:DOMRect;
+ const select=(next:TouchPedal|null,force:number)=>{
+  if(next!==value||force!==strength){value=next;strength=force;change(next,force);}
+ };
  const clear=()=>{
-  const held=id;id=null;select(null);
+  const held=id;id=null;delete group.dataset.coasting;select(null,0);
   if(held!==null&&group.hasPointerCapture(held))group.releasePointerCapture(held);
+ };
+ const move=(event:PointerEvent)=>{
+  const x=event.clientX,y=event.clientY;
+  if(x<box.left-24||x>box.right+24||y<box.top-20||y>box.bottom+20){delete group.dataset.coasting;select(null,0);return;}
+  if(touch&&brakeBox.top>gasBox.bottom){
+   const demand=touchPedalDemand(y,gasBox,brakeBox);
+   if(demand.pedal)delete group.dataset.coasting;else group.dataset.coasting='';
+   select(demand.pedal,demand.strength);
+  }else{
+   const pedal=touchPedalAt(x,y,box,gasBox.bottom,value);
+   select(pedal,pedal?1:0);
+  }
  };
  group.addEventListener('pointerdown',event=>{
   if(!enabled()||id!==null||event.button!==0)return;
-  event.preventDefault();id=event.pointerId;box=group.getBoundingClientRect();seam=gas.getBoundingClientRect().bottom;
-  group.setPointerCapture(id);select(touchPedalAt(event.clientX,event.clientY,box,seam,null));
+  event.preventDefault();id=event.pointerId;touch=event.pointerType==='touch';
+  box=group.getBoundingClientRect();gasBox=gas.getBoundingClientRect();brakeBox=brake.getBoundingClientRect();
+  group.setPointerCapture(id);move(event);
  },{signal});
  group.addEventListener('pointermove',event=>{
   if(event.pointerId!==id)return;
   if(!enabled()){clear();return;}
-  select(touchPedalAt(event.clientX,event.clientY,box,seam,value));
+  move(event);
  },{signal});
  for(const type of ['pointerup','pointercancel','lostpointercapture'] as const)
   group.addEventListener(type,event=>{if(event.pointerId===id)clear();},{signal});

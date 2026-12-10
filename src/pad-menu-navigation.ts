@@ -1,6 +1,9 @@
 /** Left stick and D-pad menu movement, with hysteresis and bounded repeat. */
 export type MenuDirection = 'up' | 'down' | 'left' | 'right';
 
+/** Share / View / Select in the Standard Gamepad layout. */
+export const PAD_FULLSCREEN_BUTTON=8;
+
 const neutral = .28;
 const activate = .55;
 const directions: readonly MenuDirection[] = ['up', 'down', 'left', 'right'];

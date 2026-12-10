@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {startCheckpointRace,type Clock,type Gate} from './arcade/race-rules.mjs';
 import type {createTrack} from './track';
+import {checkpointMarkers} from './arcade/checkpoint-markers';
 import './coast-arcade.css';
 
 // Absolute track stations. The timing allowance includes the grid launch;
@@ -22,23 +23,8 @@ export function coastClock(entry:number,start:number,elapsed=0,saved?:CoastClock
 }
 
 export function coastalGateMarkers(scene:T.Scene,sample:ReturnType<typeof createTrack>['sample'],halfAt:(d:number)=>number){
- const flag=new T.BufferGeometry(),vertices=[0,0,0, 1.45,.48,0, 1.60,3.1,0, 1.60,3.1,0, .46,4.15,0, 0,4.05,0, 0,4.05,0, 0,0,0, 1.60,3.1,0];
- flag.setAttribute('position',new T.Float32BufferAttribute(vertices,3));flag.computeVertexNormals();
- const mastGeometry=new T.CylinderGeometry(.056,.095,6.5,6);
- const mastMaterial=new T.MeshBasicMaterial({color:0xe8d6b1});
- const swatches=[0xed8556,0x467c78].map(color=>new T.MeshBasicMaterial({color,side:T.DoubleSide}));
- const stripeGeometry=new T.PlaneGeometry(1.22,.21),stripeMaterial=new T.MeshBasicMaterial({color:0xffe6b0,side:T.DoubleSide});
- const groups=COAST_GATES.slice(0,-1).map(({at})=>{
-  const p=sample(at),group=new T.Group();group.name='coastal-checkpoint';
-  for(const side of [-1,1]){
-   const post=new T.Group();post.position.copy(p.position).addScaledVector(p.right,side*(halfAt(at)+3.65));
-   post.rotation.y=Math.atan2(-p.tangent.x,-p.tangent.z);
-   const shaft=new T.Mesh(mastGeometry,mastMaterial);shaft.position.y=3.12;post.add(shaft);
-   const vane=new T.Mesh(flag,swatches[side<0?0:1]);vane.scale.x=-side;vane.position.y=2.35;post.add(vane);
-   for(const h of [4.27,4.72]){const stripe=new T.Mesh(stripeGeometry,stripeMaterial);stripe.position.set(-side*.75,h,.035);stripe.rotation.z=-side*.19;post.add(stripe);}
-   group.add(post);
-  }
-  scene.add(group);group.visible=false;return {at,group};
- });
- return (distance:number)=>{for(const {at,group} of groups)group.visible=distance>=at-420&&distance<at+55;};
+ return checkpointMarkers(scene,COAST_GATES.slice(0,-1).map(gate=>gate.at),{frame(at,side){
+  const p=sample(at);
+  return {position:p.position.clone().addScaledVector(p.right,side*(halfAt(at)+3.65)),heading:Math.atan2(-p.tangent.x,-p.tangent.z)};
+ }});
 }

@@ -2,8 +2,8 @@ import {serviceType,fleetModels} from '../arcade/civilian-fleet';
 import {RaceTrafficWorld} from '../race-traffic-world';
 import {plannedTrafficLane, nearestTrafficLane} from '../traffic-flow';
 import {sweptContact,sweptVehicleContact} from '../traffic-impact';
-import {rearImpactResponse} from '../arcade-contact';
-import {bend,edge,laneWidth,length as finish} from './route.mjs';
+import {trafficVehicleContactResponse,movingVehicleSeverity} from '../arcade-contact';
+import {bend,edge,drivableEdge,laneWidth,length as finish} from './route.mjs';
 
 export const incidents=[
  {distance:1618,side:1,yaw:-.13,body:'hatch'},
@@ -57,6 +57,34 @@ export class CityTraffic {
     if(nearby&&Math.sign(c.lateral)===nearby.side)c.lateral=c.targetLateral=lanes[nearestTrafficLane(-c.lateral,lanes)];
    }
   }
+ }
+ snapshot(){
+  return {world:this.world.snapshot(),contacts:this.contacts.map(e=>({...e})),
+   passIds:[...this.passIds],latched:[...this.latched],finishedRivals:[...this.finishedRivals]};
+ }
+ restore(saved){
+  const cars=saved?.world?.cars;
+  const ids=(rows,min,max)=>Array.isArray(rows)&&rows.length<=max-min&&rows.every(id=>Number.isInteger(id)&&id>=min&&id<max)&&new Set(rows).size===rows.length;
+  const times=(rows,valid,max)=>Array.isArray(rows)&&rows.length<=max&&rows.every(row=>Array.isArray(row)&&row.length===2&&valid(row[0])&&Number.isFinite(row[1])&&row[1]>=0&&row[1]<=saved.world.time)&&new Set(rows.map(row=>row[0])).size===rows.length;
+  if(!Array.isArray(cars)||cars.length!==this.actors.length||cars.some((c,id)=>!c||c.id!==id||c.type!==this.actors[id].type||
+    c.stationary!==this.actors[id].stationary||!['safe','normal','dangerous'].includes(c.driverStyle)||
+    !['distance','speed','cruiseSpeed','targetSpeed','lateral','targetLateral','width','length','sideVelocity','blockedFor','reverseLeft','escapeUntil','escapeCooldown','indicateUntil','laneChangeUntil','laneChanges','escapeCount'].every(key=>Number.isFinite(c[key]))||
+    c.width<=0||c.length<=0||typeof c.finished!=='boolean'||
+    c.incidentMotion&&!['forward','side','spin','hits','lastAt'].every(k=>Number.isFinite(c.incidentMotion[k])))||
+    !ids(saved.passIds,0,civilianCount)||!Array.isArray(saved.contacts)||saved.contacts.length>80||
+    saved.contacts.some(row=>!row||typeof row!=='object'||Array.isArray(row))||
+    !times(saved.latched,id=>Number.isInteger(id)&&id>=0&&id<playerID*128+cars.length,3000)||
+    !times(saved.finishedRivals,id=>Number.isInteger(id)&&id>=rivalStart&&id<cars.length,2)){
+   throw Error('Invalid City traffic checkpoint');
+  }
+  // A stopped flag is omitted in JSON for moving traffic; apply the saved
+  // snapshot to the existing array so all render/collider references agree.
+  this.world.restore(saved.world);
+  this.time=saved.world.time;
+  this.contacts=saved.contacts.map(e=>({...e}));
+  this.passIds=new Set(saved.passIds);
+  this.latched=new Map(saved.latched);
+  this.finishedRivals=new Map(saved.finishedRivals);
  }
  step(dt,p){
   if(!(dt>0))return;
@@ -129,22 +157,34 @@ export class CityTraffic {
   const oldX=(player?a.oldX:this.before[aid].x)-was.x,oldZ=(player?a.oldD:this.before[aid].d)-was.d;
   const cross=oriented?oriented.sweep():sweptContact(oldX,oldZ,dx,dz,halfW,halfL);if(!cross)return;
   const relative=Math.abs(a.speed-b.speed),sideSpeed=player?Math.abs(a.vel):Math.abs(((a.lateral-this.before[aid].x)-(b.lateral-was.x))/this.dt);
-  const force=clamp((cross.kind==='rear'?relative/37:sideSpeed/12),.10,1);
-  const impulse=rearImpactResponse(force),trailing=oldZ<=0;
+  const force=b.stationary?clamp((cross.kind==='rear'?relative/37:sideSpeed/12),.10,1):movingVehicleSeverity(cross.kind,relative,sideSpeed);
+  const trailing=oldZ<=0,response=trafficVehicleContactResponse(cross.kind,trailing,force);
   let sign=Math.sign(Math.abs(oldX)>.08?oldX:dx)||1;
   if(Math.abs(dx)<.6&&Math.abs(b.lateral)>4)sign=-Math.sign(b.lateral);
-  const before=a.speed,sideKick=(trailing?impulse.trailingSideSpeed:impulse.leadingSideSpeed)*sign;
-  const mult=cross.kind==='side'?1-(.035+.09*force):trailing?impulse.trailingSpeedMultiplier:impulse.leadingSpeedMultiplier;
+  const before=a.speed,sideKick=(b.stationary&&cross.kind==='side'?trafficVehicleContactResponse('rear',trailing,force).playerSideSpeed:response.playerSideSpeed)*sign;
+  const mult=b.stationary&&cross.kind==='side'?1-(.035+.09*force):response.playerSpeedMultiplier;
+  // The collision solve already provides the swept instant and normal. Read
+  // the contact before separation moves the player back off the target.
+  let sparkContact;
+  if(player&&oriented&&!b.stationary){
+   const at=a.oldD+(a.d-a.oldD)*cross.time;
+   const x=a.oldX+(a.x-a.oldX)*cross.time;
+   const [cx,cz,heading]=this.contactPose(at,x);
+   const yaw=heading+(a.heading??0),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+   const arm=(a.width??1.92)*.5*Math.abs(cross.normalX*rx+cross.normalZ*rz)
+    +(a.length??4.38)*.5*Math.abs(-cross.normalX*rz+cross.normalZ*rx);
+   sparkContact={at,x:cx-cross.normalX*arm,z:cz-cross.normalZ*arm,normalX:cross.normalX,normalZ:cross.normalZ};
+  }
   if(player){
    a.speed*=mult;
-   a.x=clamp(a.x+sign*Math.min(.55,halfW-Math.min(halfW,Math.abs(dx))),-edge(a.d,-1)+1,edge(a.d,1)-1);
+   a.x=clamp(a.x+sign*Math.min(.55,halfW-Math.min(halfW,Math.abs(dx))),-drivableEdge(a.d,-1)+1,drivableEdge(a.d,1)-1);
    if(trailing&&cross.kind==='rear'&&dz>-halfL)a.d=Math.min(a.d,b.distance-halfL);
    a.kick=sideKick;
   }else this.world.forceContact(a.id,mult,sideKick);
   if(b.stationary)this.world.bumpIncident(b.id,before,-sign);
-  else this.world.forceContact(b.id,cross.kind==='side'?mult:trailing?impulse.leadingSpeedMultiplier:impulse.trailingSpeedMultiplier,-sideKick);
+  else this.world.forceContact(b.id,response.targetSpeedMultiplier,-sign*response.targetSideSpeed);
   this.latched.set(key,this.time);
-  const event={time:this.time,a:player?'player':aid,b:b.id,type:b.stationary?'incident':b.id>=rivalStart?'rival':'civilian',kind:cross.kind,force,before,after:a.speed,d:player?a.d:a.distance};
+  const event={time:this.time,a:player?'player':aid,b:b.id,type:b.stationary?'incident':b.id>=rivalStart?'rival':'civilian',kind:cross.kind,force,before,after:a.speed,d:player?a.d:a.distance,...sparkContact&&{sparkContact}};
   if(this.contacts.length===80)this.contacts.shift();this.contacts.push(event);return event;
  }
 }

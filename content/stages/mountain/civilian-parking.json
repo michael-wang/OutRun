@@ -1,0 +1,5 @@
+[
+  {"startZ":321,"endZ":369,"side":1,"name":"Terrace meeting bay","vehicles":[{"fromStart":24.5,"slot":5}],"paving":[0.177,0.205,0.184]},
+  {"startZ":7480,"endZ":7529,"side":1,"name":"Upland farm deliveries","vehicles":[{"fromStart":16.6,"slot":6},{"fromStart":29.2,"slot":3}],"paving":[0.187,0.168,0.115]},
+  {"startZ":8584,"endZ":8635,"side":1,"name":"Wind gap recovery bay","vehicles":[{"fromStart":27.5,"slot":2}],"paving":[0.125,0.166,0.168]}
+]

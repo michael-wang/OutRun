@@ -6,6 +6,8 @@ export interface OvertakeRival {entry:{id:string};distance:number;finishTime:num
 /** Pure race-state observer; it never changes driving or opponent AI. */
 export class RivalOvertakes {
  private armed=new Map<string,boolean>();
+ snapshot(){return Array.from(this.armed);}
+ restore(rows:readonly [string,boolean][]):void{this.armed=new Map(rows);}
  reset(playerDistance:number,rivals:readonly OvertakeRival[]){
   this.armed.clear();
   for(const r of rivals)this.armed.set(r.entry.id,r.finishTime===null&&r.distance-playerDistance>=RIVAL_PASS_CLEARANCE);

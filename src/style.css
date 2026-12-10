@@ -526,52 +526,20 @@ html[data-player-ui="true"] #player-start[data-finished="true"] #results-menu{
 #ready-countdown{top:30%;border:0;border-bottom:3px solid #ff845a;border-radius:0;background:#171a215c;font:italic 900 clamp(38px,8vh,76px)/1 Arial,sans-serif;letter-spacing:-.06em;padding:.06em .3em;color:#fff0d7;pointer-events:none}
 #race-watch{min-height:40px;color:#ffccac;border:1px solid #e7af8d;background:#1e23268a}
 
-/* Racing R0.2b — left-side full-field results; scenery and player car stay central. */
-#race-standings{
- position:fixed;z-index:18;left:max(15px,env(safe-area-inset-left));top:50%;
- transform:translateY(-50%);width:min(292px,35vw);max-height:calc(100dvh - 36px);
- padding:13px 13px 11px;border:1px solid #ffe3aa9c;border-radius:9px;
- background:rgba(15,25,32,.70);color:#fff8e5;
- pointer-events:none;overflow-y:auto;text-shadow:0 1px 3px #06101a;
- font-family:system-ui,"PingFang TC",sans-serif;
-}
-#race-standings-title{
- padding:0 0 8px;margin-bottom:6px;border-bottom:1px solid #e9d4a272;
- font-weight:800;letter-spacing:.1em;font-size:15px;
-}
-#race-standings-list{display:grid;gap:3px;margin:0;padding:0;list-style:none}
-#race-standings-list li{
- display:grid;grid-template-columns:24px minmax(0,1fr) 91px;align-items:center;
- min-height:28px;gap:6px;padding:2px 5px 2px 7px;
- border-left:3px solid var(--racer-color,#f2d398);font-size:13px;
-}
-#race-standings-list li[data-player=true]{background:#ffc6742d}
-#race-standings-list .race-place{font-variant-numeric:tabular-nums;color:#ffda8f;font-weight:900}
-#race-standings-list .race-name{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#race-standings-list .race-time{font:650 12px/1.2 Arial,"PingFang TC",sans-serif;text-align:right;color:#fff4d6;white-space:nowrap;font-variant-numeric:tabular-nums}
-
 /* Road-lateral x position is calculated from the racer relative to the player.
    Marker nodes are reused and updated only at the existing 125ms HUD cadence. */
 #rear-rival-tags{position:fixed;z-index:16;left:0;right:0;bottom:max(9px,env(safe-area-inset-bottom));height:194px;pointer-events:none}
 .rear-rival-tag{
  position:absolute;transform:translateX(-50%);padding:4px 8px;
- border:1.5px solid #ffe59c;border-bottom:2px solid var(--rival-accent,#ffde83);
- border-radius:5px;background:rgba(18,23,28,.88);
- color:#fff6b9;white-space:nowrap;
+ border:1.5px solid #ff9690;border-bottom:2px solid #ff504c;
+ border-radius:5px;background:rgba(171,18,32,.95);
+ color:#fff;white-space:nowrap;
  font:800 13px/1.1 system-ui,"PingFang TC",sans-serif;
  text-shadow:0 1px 3px #000;box-shadow:0 2px 7px #080b10b3;
  transition:left .11s linear;
 }
 @media (orientation:landscape) and (max-height:500px){
- #race-standings{width:min(242px,35vw);left:max(9px,env(safe-area-inset-left));padding:8px 8px 7px}
- #race-standings-title{font-size:13px;padding-bottom:5px;margin-bottom:4px}
- #race-standings-list{gap:1px}
- #race-standings-list li{grid-template-columns:20px minmax(0,1fr) 72px;min-height:24px;font-size:11px;gap:4px;padding:1px 3px 1px 5px}
- #race-standings-list .race-time{font-size:10px}
  .rear-rival-tag{font-size:11px;padding:3px 6px}
-}
-@media (orientation:portrait){
- #race-standings{top:30%;width:min(292px,80vw);max-height:45dvh}
 }
 
 /* Racing R0.2e — one-results-panel arcade finish, always-on runtime metadata,
@@ -610,75 +578,6 @@ html[data-player-ui="true"] #drive-hud{display:none!important}
 #race-position .race-hud-rank em{font:700 12px/1 Arial,sans-serif;color:#c7d4d5;font-style:normal}
 #race-position #race-distance{font-size:clamp(11px,1.05vw,15px)}
 
-/* One restrained results board: finish order, times and exactly two actions. */
-#race-standings{
- z-index:24;left:max(18px,env(safe-area-inset-left));top:50%;
- transform:translateY(-50%);width:min(325px,37vw);
- max-height:calc(100dvh - 30px);
- padding:14px 14px 13px;
- border:1px solid #edc69a8c;border-top:3px solid #ff9160;
- border-radius:7px;background:rgba(10,23,30,.84);
- box-shadow:0 6px 22px #06101545;
- color:#fff5e6;pointer-events:auto;
- overflow-y:auto;scrollbar-width:thin;
- text-shadow:0 1px 2px #03121e;
-}
-#race-standings[hidden]{display:none!important}
-#race-standings .result-eyebrow{
- color:#ffad79;font:italic 800 9px/1.1 Arial,sans-serif;
- letter-spacing:.20em;margin-bottom:5px;
-}
-#race-standings .result-heading{
- display:flex;align-items:baseline;justify-content:space-between;gap:8px;
- padding-bottom:8px;margin-bottom:7px;
- border-bottom:1px solid #cdb99766;
-}
-#race-standings #race-standings-title{
- margin:0;padding:0;border:0;
- color:#fff0d6;font:800 20px/1.1 system-ui,"PingFang TC",sans-serif;
- letter-spacing:.09em;
-}
-#race-standings #result-player-rank{
- color:#ffbe76;font:italic 900 29px/1 Arial,sans-serif;letter-spacing:-.04em;
-}
-#race-standings #result-player-rank small{
- color:#b6c5c8;font:700 12px/1 Arial,sans-serif;letter-spacing:0;
-}
-#race-standings .result-columns{
- display:flex;justify-content:space-between;
- font:650 9px/1.2 system-ui,"PingFang TC",sans-serif;
- color:#cfcdc6;letter-spacing:.05em;padding:0 5px 4px 8px;
-}
-#race-standings-list{gap:2px}
-#race-standings-list li{
- min-height:26px;padding:2px 5px 2px 7px;gap:6px;
- border-left-width:3px;grid-template-columns:25px minmax(0,1fr) 73px;
- background:transparent;font-size:12px;
-}
-#race-standings-list li[data-player=true]{
- background:linear-gradient(90deg,#ffbd7738,transparent 95%);
- outline:1px solid #ffcb8655;outline-offset:-1px;
-}
-#race-standings-list .race-place{color:#ffbe7d;font:italic 900 13px/1 Arial,sans-serif}
-#race-standings-list .race-name{font:750 12px/1.2 system-ui,"PingFang TC",sans-serif}
-#race-standings-list .race-time{font:700 11px/1.2 Arial,"PingFang TC",sans-serif;color:#e3e9e8}
-#race-standings .result-actions{
- display:grid;grid-template-columns:1fr 1fr;gap:8px;
- border-top:1px solid #cfb99569;margin-top:10px;padding-top:12px;
-}
-#race-standings .result-actions button{
- min-width:0;min-height:43px;padding:7px 8px;
- border:1.5px solid #ead2aa8c;border-radius:5px;
- background:#18344081;color:#fff0d6;
- font:750 13px/1.25 system-ui,"PingFang TC",sans-serif;
- text-shadow:0 1px 2px #071018;
-}
-#race-standings .result-actions #result-replay{
- background:#ffc18129;border-color:#ffbe8b;color:#ffe2b6;
-}
-#race-standings .result-actions button:hover{background:#ffb6793d;border-color:#ffd8a5}
-#race-standings .result-actions button:focus-visible,#race-standings .result-actions button:focus{outline:2px solid #fff2cf;outline-offset:2px}
-#race-standings .result-actions button:active{background:#ffc18160;transform:translateY(1px)}
 @media(orientation:landscape) and (max-height:520px){
  #race-position{top:max(7px,env(safe-area-inset-top));padding:3px 3px 4px}
  #race-position .race-hud-cell{padding:0 10px}
@@ -686,27 +585,10 @@ html[data-player-ui="true"] #drive-hud{display:none!important}
  #race-position .race-hud-rank b{font-size:18px}
  #race-position .race-hud-cell>span,#race-position time{font-size:12px}
  #race-position #race-distance{font-size:11px}
- #race-standings{
-  width:min(284px,36vw);left:max(9px,env(safe-area-inset-left));
-  max-height:calc(100dvh - 16px);padding:8px 9px 9px;
- }
- #race-standings .result-eyebrow{font-size:8px;margin-bottom:3px}
- #race-standings .result-heading{padding-bottom:4px;margin-bottom:4px}
- #race-standings #race-standings-title{font-size:16px}
- #race-standings #result-player-rank{font-size:22px}
- #race-standings .result-columns{font-size:8px;padding-bottom:3px}
- #race-standings-list{gap:0}
- #race-standings-list li{min-height:23px;padding:1px 4px 1px 5px;grid-template-columns:20px minmax(0,1fr) 61px;gap:4px}
- #race-standings-list .race-name{font-size:11px}
- #race-standings-list .race-place{font-size:12px}
- #race-standings-list .race-time{font-size:10px}
- #race-standings .result-actions{margin-top:6px;padding-top:7px;gap:6px}
- #race-standings .result-actions button{min-height:42px;font-size:11px;padding:6px 5px}
 }
 @media(orientation:portrait){
  #race-position{top:max(55px,calc(env(safe-area-inset-top) + 48px))}
  #race-position .race-hud-cell{padding:0 8px}
- #race-standings{top:49%;width:min(300px,85vw);max-height:calc(100dvh - 100px)}
 }
 
 /* Racing R0.3 — voluntary start gate and control-local onboarding. */

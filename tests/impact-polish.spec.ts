@@ -33,7 +33,7 @@ test('mobile presentation recording with actual game audio',async({browser})=>{
   const rows=[];let shot=false;
   for(let i=0;i<(name==='clean'||name==='drift'?12:name==='dust'?16:24);i++){
    await page.waitForTimeout(100);const r=await page.evaluate(()=>{const g=(window as any).__drive,s=g.snapshot();return {time:s.elapsed,speed:s.speed,audio:s.audio,skid:s.audio.skidIntensity,tires:g.tireEffects(),surface:g.surfaceFeedback(),impact:g.trafficImpact(),impacts:g.traffic().impacts,ready:g.streaming().ready,perf:g.perf()};});rows.push(r);expect(r.ready).toBe(true);
-   if(!shot&&(name==='side'||name==='rear')&&r.impact.sparks.flash){await page.evaluate(()=>(window as any).__drive.manual(true));await page.screenshot({path:`${root}/after/${name}.png`,scale:'css'});await page.evaluate(()=>(window as any).__drive.manual(false));shot=true;}
+   if(!shot&&(name==='side'||name==='rear')&&r.impact.sparks.particles>0){await page.evaluate(()=>(window as any).__drive.manual(true));await page.screenshot({path:`${root}/after/${name}.png`,scale:'css'});await page.evaluate(()=>(window as any).__drive.manual(false));shot=true;}
   }
   await page.evaluate(()=>{clearInterval((window as any).driver);(window as any).__drive.manual(true);});
   if(name==='clean'){expect(rows.every(r=>r.impacts===0&&r.impact.sparks.particles===0&&r.audio.gravelLevel===0&&r.audio.impactCount===0)).toBe(true);}

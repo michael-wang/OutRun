@@ -1,0 +1,57 @@
+{
+  "units": "m",
+  "up": "+Y",
+  "houseOrigin": "body footprint centre at body floor; axes parallel to Crest",
+  "defaultRoadSide": "+X",
+  "candidateBinding": "Photo-based candidate; confirm by picking the visible wall in PC scene.",
+  "placements": [
+    {
+      "node": "UpperCableRack",
+      "candidateSourceMesh": "Ridge village massing",
+      "candidateBodyIndex0": 4,
+      "candidateBodyBoundsCrest": [
+        [
+          -23.262365341186523,
+          189.4407501220703,
+          1269
+        ],
+        [
+          -15.262364387512207,
+          194.4407501220703,
+          1275
+        ]
+      ],
+      "front": "-Z",
+      "eaveDropM": 0.26,
+      "anchorInHouseM": [
+        4.0,
+        4.74,
+        -3.0
+      ]
+    },
+    {
+      "node": "LowerPartsRack",
+      "candidateSourceMesh": "Ridge village massing",
+      "candidateBodyIndex0": 6,
+      "candidateBodyBoundsCrest": [
+        [
+          -38.04419708251953,
+          188.8397216796875,
+          1328.82861328125
+        ],
+        [
+          -30.044198989868164,
+          192.23973083496094,
+          1334.82861328125
+        ]
+      ],
+      "front": "-Z",
+      "eaveDropM": 0.22,
+      "anchorInHouseM": [
+        4.0,
+        3.18001,
+        -3.0
+      ]
+    }
+  ]
+}

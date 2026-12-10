@@ -1,4 +1,4 @@
-import {type MenuHandoff,menuFaceButtons,PadMenuNavigation} from './pad-menu-navigation';
+import {type MenuHandoff,menuFaceButtons,PadMenuNavigation,PAD_FULLSCREEN_BUTTON} from './pad-menu-navigation';
 import type {InputLatch} from './input';
 export type PadAction='confirm'|'back'|'pause'|'fullscreen'|'up'|'down'|'left'|'right'|'camera-prev'|'camera-next'|'camera-reset'|'photo'|'qa';
 function connectedPad(preferred?:number,stageMenu=false){
@@ -85,7 +85,7 @@ export class GamepadInput {
   if(confirm)this.action('confirm');else if(back)this.action('back');
   return;
  }
- if(edge(8))this.action('fullscreen');
+ if(edge(PAD_FULLSCREEN_BUTTON))this.action('fullscreen');
  this.status.textContent+=' · 右搖桿 環視 · R3 追車';
  // Track-praise and issue reporting are retired from live gamepad controls.
  if(qaAvailable&&edge(3)){this.releaseDrive();this.needsNeutral=true;this.previous=pressed;this.action('qa');return;}

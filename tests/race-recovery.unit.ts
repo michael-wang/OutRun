@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {CHECKPOINT_MAX_AGE_MS,RACE_CHECKPOINT_KEY,clearRaceCheckpoint,readRaceCheckpoint,saveRaceCheckpoint,type RaceCheckpointData} from '../src/race-recovery';
+import {CHECKPOINT_MAX_AGE_MS,RACE_CHECKPOINT_KEY,clearRaceCheckpoint,readAnyRaceCheckpoint,readRaceCheckpoint,saveRaceCheckpoint,saveStageRaceCheckpoint,type RaceCheckpointData} from '../src/race-recovery';
 import {createState} from '../src/handling';
 
 function memoryStore(){
@@ -56,4 +56,29 @@ it('starts a fresh natural race while preserving the previous pace checkpoint an
  clearRaceCheckpoint(storage);
  expect(storage.getItem(oldKey)).toBe(original);
  expect(storage.getItem('preference')).toBe('muted');
+});
+
+it('uses one active session across routes and still reads the existing Coast save',()=>{
+ const s=memoryStore();
+ expect(saveRaceCheckpoint(stub(),'build-a',s,1000)).toBe(true);
+ expect(readAnyRaceCheckpoint('build-a',s,1001)).toMatchObject({stage:'coast',schema:1,elapsed:84});
+ const session={position:2848,clock:{next:1,deadline:91,events:[{kind:'gate',gate:1}]}};
+ expect(saveStageRaceCheckpoint('canyon',46,session,'build-a',s,1100)).toBe(true);
+ expect(readAnyRaceCheckpoint('build-a',s,1200)).toMatchObject({stage:'canyon',schema:2,elapsed:46,session});
+ expect(saveStageRaceCheckpoint('city',21,{position:915},'build-a',s,1300)).toBe(true);
+ expect(readAnyRaceCheckpoint('build-a',s,1310)).toMatchObject({stage:'city',elapsed:21});
+ clearRaceCheckpoint(s);
+ expect(readAnyRaceCheckpoint('build-a',s,1400)).toBeNull();
+});
+it('ignores a zero-time save, mismatched builds, stale and corrupted stage data',()=>{
+ const s=memoryStore();
+ expect(saveStageRaceCheckpoint('city',0,{position:0},'build-a',s,1000)).toBe(false);
+ expect(saveStageRaceCheckpoint('canyon',24,[], 'build-a',s,1000)).toBe(false);
+ saveStageRaceCheckpoint('canyon',24,{position:720},'build-a',s,1000);
+ expect(readAnyRaceCheckpoint('build-b',s,1100)).toBeNull();
+ saveStageRaceCheckpoint('canyon',24,{position:720},'build-a',s,1000);
+ expect(readAnyRaceCheckpoint('build-a',s,1000+CHECKPOINT_MAX_AGE_MS)).toBeNull();
+ s.setItem(RACE_CHECKPOINT_KEY,'{invalid');
+ expect(readAnyRaceCheckpoint('build-a',s,1600)).toBeNull();
+ expect(s.getItem(RACE_CHECKPOINT_KEY)).toBeNull();
 });

@@ -1,3 +1,4 @@
+import {PassBy,PassByMixer} from '../pass-by';
 import {RoadsideImpactAudio} from '../arcade/roadside-impact-audio';
 import {emergencyVoice} from '../arcade/emergency-voice';
 import {rivieraVoice} from '../arcade/riviera-voice';
@@ -19,16 +20,10 @@ export function cityRaceAudio(context,master,startingLevel,onState,sfxLevel=1){
  const {bus,setLevel:setSfxLevel}=createStageSfxBus(context,master,sfxLevel);
  const gain=(to,value)=>{const g=context.createGain();g.gain.value=value;g.connect(to);return g;};
  const filter=(type,hz,q,to)=>{const f=context.createBiquadFilter();f.type=type;f.frequency.value=hz;f.Q.value=q;f.connect(to);return f;};
- const tone=(destination,partials)=>{
-  const osc=context.createOscillator();
-  osc.setPeriodicWave(context.createPeriodicWave(new Float32Array(partials.length),new Float32Array(partials)));
-  osc.connect(destination);osc.start();return osc;
- };
- const pass=gain(bus,0),passTone=tone(pass,[0,1,.18,.08]);
  const noise=context.createBuffer(1,context.sampleRate*2,context.sampleRate);
  const data=noise.getChannelData(0);let seed=19;
  for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1;}
- const player=rivieraVoice(context,bus,noise);
+ const player=rivieraVoice(context,bus,noise),passes=new PassBy(),passMixer=new PassByMixer(context,bus,noise);
  const roadsideImpact=new RoadsideImpactAudio(context,bus);let lastImpact;
  const aid=emergencyVoice(context,bus),responseVehicle=aid.responseVehicle;
  let endApplause;
@@ -38,11 +33,13 @@ export function cityRaceAudio(context,master,startingLevel,onState,sfxLevel=1){
  context.addEventListener('statechange',changed);changed();
  return {
   preloadMusic:music.preload,checkpointCue(rivalBonus){playCheckpointCue(context,bus,rivalBonus);},
-  celebrate(){endApplause=finishApplause(context,bus);},start(){endApplause?.();endApplause=undefined;unlock();music.start();},responseVehicle,pause(){roadsideImpact.silence();player.silence();pass.gain.setTargetAtTime(0,context.currentTime,.025);responseVehicle(Infinity,0,0);music.pause();},resume(){unlock();music.resume();},unlock,setSfxLevel,setLevel:music.setLevel,scene:music.scene,
-  update(v,gas,rpm,traction,slip,near,running,brakeLock=0,station=0,coasting=false){
+  celebrate(){endApplause=finishApplause(context,bus);},start(){endApplause?.();endApplause=undefined;unlock();music.start();},responseVehicle,pause(){roadsideImpact.silence();player.silence();passes.suspend();passMixer.silence();responseVehicle(Infinity,0,0);music.pause();},resume(){unlock();music.resume();},unlock,setSfxLevel,setLevel:music.setLevel,scene:music.scene,
+  resetPassBy(){passes.reset();passMixer.silence();},
+  silencePassBy(){if(passes.voices.some(Boolean)){passes.suspend();passMixer.silence();}},
+  passBy(time,distance,lateral,extent,actors,collisionId){passMixer.render(passes.update(time,distance,lateral,extent,actors,collisionId));},
+  update(v,gas,rpm,traction,slip,running,brakeLock=0,station=0,coasting=false,civicApron=0){
    player.update(v,gas,rpm,traction,slip,running,brakeLock);
-   const road=cityRoadRoll(station);player.road(v,running||coasting?1:0,0,road.concrete,road.joint);
-   pass.gain.setTargetAtTime(running?near*.095:0,context.currentTime,.04);passTone.frequency.setTargetAtTime(88+near*51,context.currentTime,.04);
+   const road=cityRoadRoll(station);player.road(v,running||coasting?1:0,0,Math.max(road.concrete,civicApron),road.joint);
   },
   impact(force,kind='vehicle'){
    lastImpact=kind;
@@ -52,8 +49,8 @@ export function cityRaceAudio(context,master,startingLevel,onState,sfxLevel=1){
    env.gain.setValueAtTime(.20+1.18*force,t);env.gain.exponentialRampToValueAtTime(.001,t+.10+.21*force);
    hit.connect(env);hit.onended=()=>{hit.disconnect();env.disconnect();bp.disconnect();};hit.start();hit.stop(t+.34);
   },
-  state:()=>({context:context.state,lastImpact,...player.state(),...aid.state(),...music.state()}),
+  state:()=>({context:context.state,lastImpact,passBy:passes.inspect(),...player.state(),...aid.state(),...music.state()}),
   dispose(){roadsideImpact.silence();endApplause?.();aid.dispose();player.dispose();music.dispose();context.removeEventListener('statechange',changed);
-   passTone.stop();passTone.disconnect();bus.disconnect();}
+   passMixer.dispose();bus.disconnect();}
  };
 }

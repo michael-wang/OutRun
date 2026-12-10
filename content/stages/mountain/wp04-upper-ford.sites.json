@@ -1,0 +1,71 @@
+{
+  "units": "m",
+  "up": "+Y",
+  "scopeM": [
+    4900,
+    5400
+  ],
+  "endBeforeM": 5320,
+  "sites": [
+    {
+      "id": "ApproachToe",
+      "role": "進渡右岸沖刷石腳",
+      "stationM": 4956,
+      "side": "right",
+      "offsetM": 3.6,
+      "lengthM": 25,
+      "widthM": 7.6,
+      "rockM": 1.3,
+      "shelfM": 0.72,
+      "flowSign": 1,
+      "seed": 119,
+      "plants": 1,
+      "variant": "scour"
+    },
+    {
+      "id": "LeftScourPocket",
+      "role": "5.20 km 左岸主石腳與回水礫窩",
+      "stationM": 5221,
+      "side": "left",
+      "offsetM": 4.3,
+      "lengthM": 36,
+      "widthM": 12,
+      "rockM": 2.6,
+      "shelfM": 1.14,
+      "flowSign": 1,
+      "seed": 427,
+      "plants": 3,
+      "variant": "scour"
+    },
+    {
+      "id": "RightWetBench",
+      "role": "河心右岸低濕礫棚",
+      "stationM": 5241,
+      "side": "right",
+      "offsetM": 3.1,
+      "lengthM": 28,
+      "widthM": 10.8,
+      "rockM": 0.96,
+      "shelfM": 0.88,
+      "flowSign": 1,
+      "seed": 716,
+      "plants": 1,
+      "variant": "bench"
+    },
+    {
+      "id": "PreFordBar",
+      "role": "第三渡前左岸退水礫舌",
+      "stationM": 5304,
+      "side": "left",
+      "offsetM": 5.0,
+      "lengthM": 23,
+      "widthM": 7.4,
+      "rockM": 1.02,
+      "shelfM": 0.66,
+      "flowSign": 1,
+      "seed": 935,
+      "plants": 2,
+      "variant": "bar"
+    }
+  ]
+}

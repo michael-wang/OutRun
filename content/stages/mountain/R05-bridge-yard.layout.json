@@ -1,0 +1,21 @@
+{
+  "units": "metres",
+  "up": "+Y",
+  "forward": "+Z",
+  "anchorCrestXZ": [-7.6, 1163.7],
+  "yawRadians": 0,
+  "minRoadEdgeClearanceM": 7,
+  "drapedMeshes": ["GravelApronsAndLink", "StoneRetainingLips"],
+  "fixtures": [
+    {
+      "body": "BridgeCableReel",
+      "support": "ReelSaddles",
+      "localAnchorXZ": [2.45, -8.1]
+    },
+    {
+      "body": "ServicePartsChest",
+      "support": "ChestFeet",
+      "localAnchorXZ": [-1.9, 7.65]
+    }
+  ]
+}

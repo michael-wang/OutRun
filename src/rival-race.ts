@@ -3,7 +3,7 @@ import {advancePowertrain,createPowertrain} from './powertrain';
 import {MAX_SPEED} from './handling';
 import {DEFAULT_PACE,effectivePace,worldSpeed} from './pace';
 import {sweptContact,type TrafficCollision} from './traffic-impact';
-import {rearImpactResponse} from './arcade-contact';
+import {rearImpactResponse,movingVehicleSeverity,trafficVehicleContactResponse} from './arcade-contact';
 import {CURVATURE_PER_STEER} from './challenges';
 
 export interface DriverProfile {
@@ -320,7 +320,7 @@ export class RivalRace {
         const contact=sweptContact(dx,dz,r.lateral-b.lateral,r.distance-b.distance,w,l);
         if(!contact)continue;
         const side=Math.sign(dx)||1;
-        const relative=Math.abs(r.speed-b.speed);
+        const relative=Math.abs(r.speed-b.speed),sideRate=((r.lateral-b.lateral)-dx)/Math.max(dt,.001);
         if(contact.kind==='rear'){
           if(dz<0)r.distance=Math.min(r.distance,b.distance-l-.002);
            else b.distance=Math.min(b.distance,r.distance-l-.002);
@@ -328,20 +328,11 @@ export class RivalRace {
         const key=i+'/'+j;
         if((this.contactTimes.get(key)??-10)>this.time-.95)continue;
         this.contactTimes.set(key,this.time);
-        const severity=clamp(.15+relative/40,.15,.8);
+        const severity=movingVehicleSeverity(contact.kind,relative,sideRate);
          const rSide=Math.abs(r.lateral)>r.half-r.entry.car.width*.5-.7?-Math.sign(r.lateral):side;
-         if(contact.kind==='rear'){
-          const response=rearImpactResponse(severity),rBehind=dz<0;
-          r.speed*=rBehind?response.trailingSpeedMultiplier:response.leadingSpeedMultiplier;
-          r.impulse=rSide*(rBehind?response.trailingSideSpeed:response.leadingSideSpeed);
-          if(other){
-           other.speed*=rBehind?response.leadingSpeedMultiplier:response.trailingSpeedMultiplier;
-           other.impulse=-rSide*(rBehind?response.leadingSideSpeed:response.trailingSideSpeed);
-          }
-         }else{
-          r.speed*=1-.08*severity;r.impulse=side*(1+severity*2);
-          if(other){other.speed*=1-.08*severity;other.impulse=-r.impulse;}
-         }
+         const response=trafficVehicleContactResponse(contact.kind,dz<0,severity);
+         r.speed*=response.playerSpeedMultiplier;r.impulse=rSide*response.playerSideSpeed;
+         if(other){other.speed*=response.targetSpeedMultiplier;other.impulse=-rSide*response.targetSideSpeed;}
          if(!other)hit={actorId:-100-i,type:0,kind:contact.kind,side:-side,severity,
           playerIsTrailing:contact.kind==='rear'?dz>0:undefined,
           distance:r.distance,lateral:(r.lateral+b.lateral)*.5};

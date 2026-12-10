@@ -10,10 +10,10 @@ const defaultShirts=[0xa94b3b,0x397d80,0xc29344,0x5b7f9d,0xd0c5af,0x785d75,0x587
 const trousers=[0x303d4c,0x555358,0x384846,0x5b5442,0x6e645a];
 const up=new THREE.Vector3(0,1,0);
 
-export type ExtraSpectator={at:number;x:number;role:'police'|'beach'|'fan';facing?:number};
+export type ExtraSpectator={at:number;x:number;role:'police'|'beach'|'fan';facing?:number;photo?:boolean};
 export type CrowdLayout={spectator:(d:number,side:number,i:number)=>number;rail:(d:number,side:number)=>number;
  ground:(x:number,f:Frame,d:number)=>number; shirts?:readonly number[];prefix?:string; extras?:readonly ExtraSpectator[];
- railPalette?:(d:number,side:number)=>readonly [post:number,beam:number]|null;};
+ includeStandard?:boolean;railPalette?:(d:number,side:number)=>readonly [post:number,beam:number]|null;};
 
 export function finishCrowdSlots(finish:number,sample:(d:number)=>Frame,layout:CrowdLayout){
  return groups.flatMap(([zone,count,side])=>Array.from({length:count},(_,i)=>{
@@ -57,20 +57,20 @@ export function finishSupporters(scene:THREE.Scene,finish:number,sample:(d:numbe
   part.scale.set(w,len,d);part.updateMatrix();
  }
  const slots=[
-  ...finishCrowdSlots(finish,sample,layout).map(s=>({...s,role:'fan',facing:0,backdrop:false})),
-  ...(layout.extras??[]).map(({at,x,role,facing=0},i)=>{
+  ...(layout.includeStandard===false?[]:finishCrowdSlots(finish,sample,layout)).map(s=>({...s,role:'fan',facing:0,backdrop:false,photo:false})),
+  ...(layout.extras??[]).map(({at,x,role,facing=0,photo=false},i)=>{
    const distance=finish+at,frame=sample(distance),p=frame.position.clone().addScaledVector(frame.right,x);
    p.y=layout.ground(x,frame,distance)+.037;
-   return {distance,x,side:Math.sign(x),p,i,zone:7+Math.floor(at),frame,role,facing,backdrop:role!=='police'};
+   return {distance,x,side:Math.sign(x),p,i,zone:7+Math.floor(at),frame,role,facing,photo,backdrop:role!=='police'};
   })
  ],shirts=layout.shirts??defaultShirts;
- const actors: {base:THREE.Matrix4;style:number;phase:number;shirt:number;skin:number;prop:number;reach:number}[]=[];
+ const actors: {base:THREE.Matrix4;style:number;phase:number;shirt:number;skin:number;prop:number;reach:number;photo:boolean}[]=[];
  const anchor=new THREE.Object3D(),id=new THREE.Matrix4();
  for(const s of slots){
   const orb=s.backdrop?distantSphere:sphere, limb=s.backdrop?distantCapsule:capsule;
-  const index=actors.length,choice=(n:number)=>((s.i*13+s.zone*7)%n),style=s.role==='police'?5:s.role==='beach'?6:choice(5);
-  const shirt=style===5?0x273d57:style===6?[0xf6cf61,0xe77767,0x61bebb,0xeae1bb][choice(4)]:shirts[choice(shirts.length)];
-  const face=skin[choice(skin.length)],coif=hair[choice(hair.length)],pants=style===5?0x253247:style===6?[0x618395,0xe0946f,0xb69a73][choice(3)]:trousers[(index*3+s.zone)%trousers.length];
+  const index=actors.length,choice=(n:number)=>THREE.MathUtils.euclideanModulo(s.i*13+s.zone*7,n),style=s.role==='police'?5:s.role==='beach'?6:choice(5);
+  const shirt=s.photo?0xb8814d:style===5?0x273d57:style===6?[0xf6cf61,0xe77767,0x61bebb,0xeae1bb][choice(4)]:shirts[choice(shirts.length)];
+  const face=skin[choice(skin.length)],coif=hair[choice(hair.length)],pants=style===5?0x253247:style===6?[0x618395,0xe0946f,0xb69a73][choice(3)]:trousers[THREE.MathUtils.euclideanModulo(index*3+s.zone,trousers.length)];
   const stature=.88+.23*(.5+.5*Math.sin(index*5.11+s.zone)),thickness=.90+.16*Math.cos(index*2.31),hue=choice(4);
   // Local +Z faces the road; add varied attention toward the approaching car.
   const yaw=Math.atan2(s.frame.right.x,s.frame.right.z)+(s.side>0?Math.PI:0)+s.side*(.22+.19*Math.sin(index*3.91))+s.facing;
@@ -112,11 +112,11 @@ export function finishSupporters(scene:THREE.Scene,finish:number,sample:(d:numbe
    if(hue===1||hue===2)put(limb,0,1.375,-.064,.182,.285,.102,coif,base,.03);
    if(hue===1)put(orb,0,1.488,-.102,.11,.125,.12,coif,base);
   }
-  actors.push({base,style,phase:index*1.91+.71*Math.sin(index*3.5),shirt,skin:face,prop:style===0?1:style===3&&index%2===0?2:0,reach:.94+.12*Math.sin(index)});
+  actors.push({base,style,phase:index*1.91+.71*Math.sin(index*3.5),shirt,skin:face,photo:s.photo,prop:s.photo?3:style===0?1:style===3&&index%2===0?2:0,reach:.94+.12*Math.sin(index)});
  }
  // Use physically dry ground beside the people; the inland rail sits just
  // beyond the channel rather than floating over its cut.
- for(const [zone,count,side] of groups){
+ for(const [zone,count,side] of (layout.includeStandard===false?[]:groups)){
   const palette=layout.railPalette?layout.railPalette(finish+zone,side):[0x8f9d9a,0xa9b7b4];
   if(!palette)continue;
   const beam:(d:number,y:number)=>THREE.Vector3=(d,y)=>{
@@ -145,17 +145,20 @@ export function finishSupporters(scene:THREE.Scene,finish:number,sample:(d:numbe
  props.name=(layout.prefix??'coast')+'-spectator-cheering-props';props.instanceMatrix.setUsage(THREE.DynamicDrawUsage);props.frustumCulled=false;
  group.add(fixed,arms,props);
  const shoulder=new THREE.Vector3(),elbow=new THREE.Vector3(),hand=new THREE.Vector3(),cuff=new THREE.Vector3(),mx=new THREE.Matrix4();
- let tick=-1;
+ let tick=-1,lastIntensity=-1;
  group.userData.people=actors.length;group.userData.grounded=slots.map(s=>({distance:s.distance,offset:s.x,foot:s.p.toArray()}));
- return (distance:number,time:number)=>{
+ return (distance:number,time:number,intensity=1)=>{
   group.visible=distance>=finish-525&&distance<=finish+100;
-  if(!group.visible||tick===Math.floor(time*20))return;
+  if(!group.visible||(tick===Math.floor(time*20)&&lastIntensity===intensity))return;lastIntensity=intensity;
   const paint=tick<0;tick=Math.floor(time*20);
   let j=0,k=0;
   for(const row of actors)for(const side of [-1,1]){
    const w=time*3.4+row.phase,wave=Math.sin(w),lift=Math.sin(w*.67),sign=side===1?1:-1;
    shoulder.set(sign*.181,1.253,.000);
-   if(row.style===5){
+   if(row.photo){
+    elbow.set(sign*.275,1.345,.14);
+    hand.set(sign*.096,1.53+.012*lift,.33);
+   }else if(row.style===5){
     elbow.set(sign*.245,1.097,.077);
     hand.set(sign*(side>0?.20:.285),side>0?1.264:.987,side>0?.204:.094);
    }else if(row.style===6){
@@ -168,6 +171,7 @@ export function finishSupporters(scene:THREE.Scene,finish:number,sample:(d:numbe
    else if(side>0){elbow.set(.298,1.119,.113);hand.set(.340+.05*wave,1.334+.05*lift,.287);}
    else{elbow.set(-.227,1.060,.034);hand.set(-.231,.875+.025*wave,.095);}
    hand.y=elbow.y+(hand.y-elbow.y)*row.reach;
+   if(intensity<1&&row.style!==5&&!row.photo){elbow.y=.99+(elbow.y-.99)*intensity;hand.y=.80+(hand.y-.80)*intensity;}
    cuff.copy(shoulder).lerp(elbow,.56);
    const append=(a:THREE.Vector3,b:THREE.Vector3,width:number,depth:number,tint:number)=>{
     link(a,b,width,depth);arms.setMatrixAt(j,mx.multiplyMatrices(row.base,part.matrix));
@@ -179,9 +183,10 @@ export function finishSupporters(scene:THREE.Scene,finish:number,sample:(d:numbe
    part.updateMatrix();arms.setMatrixAt(j,mx.multiplyMatrices(row.base,part.matrix));
    if(paint)arms.setColorAt(j,color.setHex(row.skin));j++;
    if(side>0&&row.prop){
-    part.position.copy(hand);part.position.y+=row.prop===1?.128:.055;
-    part.rotation.set(.02,.17+wave*.34,-.18+wave*.31);
-    part.scale.set(row.prop===1?.241:.085,row.prop===1?.172:.151,.018);
+    part.position.copy(hand);part.position.y+=row.prop===1?.128:row.photo?.025:.055;
+    if(row.photo)part.position.x=0;
+    part.rotation.set(.02,row.photo?0:.17+wave*.34,row.photo?0:-.18+wave*.31);
+    part.scale.set(row.photo?.216:row.prop===1?.241:.085,row.photo?.093:row.prop===1?.172:.151,row.photo?.072:.018);
     part.updateMatrix();props.setMatrixAt(k,mx.multiplyMatrices(row.base,part.matrix));
     if(paint)props.setColorAt(k,color.setHex(row.prop===1?0xe2ae57:0x384557));k++;
    }

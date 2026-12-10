@@ -3,6 +3,10 @@
 export interface RaceHudBounds {left:number;right:number;bottom:number}
 export const MOBILE_RIVAL_PLATE_WIDTH_PX=108;
 export const MOBILE_RIVAL_PLATE_HEIGHT_PX=72;
+/** World-space sprite scale for a non-attenuated plane rendered in CSS pixels. */
+export function rivalPlaquePixelUnit(projectionY:number,viewportHeight:number){
+ return 2/Math.abs(projectionY)/Math.max(1,viewportHeight);
+}
 const BADGE_CANVAS_HEIGHT=344;
 const BADGE_PLAQUE_TOP=21;
 const MAX_DOWN_PX=22;

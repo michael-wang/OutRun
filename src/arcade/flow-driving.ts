@@ -20,7 +20,7 @@ export function easySlideContact(s:FlowMotion,strength:number){
 }
 
 /** Shared Easy handling for both race stages. No automatic corner steering. */
-export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:number,brake:number,dt:number,curvature:number,aheadCurvature:number,slope:number,gravel:number,looseRoad=0){
+export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:number,brake:number,dt:number,curvature:number,aheadCurvature:number,slope:number,gravel:number,looseRoad=0,correctionYaw=0){
  const speed=s.speed;
  // A maintained loose road isn't the deep off-track material: reduce
  // lateral authority, not engine torque. Paved and City defaults are exact.
@@ -68,7 +68,7 @@ export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:
  const slideSteer=s.slideBlend*(43-6*gas)*grip*grip;
  const turnRate=s.steering*(front+(7.4*straight*grip)+slideSteer)/Math.max(9,s.speed)*sm(s.speed,0,7);
  const align=1.5+straight*(1.8+2.1*(1-sm(turn,.035,.25)));
- s.heading=clamp(s.heading+dt*(turnRate-curvature*advance-align*s.heading),-.55,.55);
+ s.heading=clamp(s.heading+dt*(turnRate+correctionYaw-curvature*advance-align*s.heading),-.55,.55);
  s.sideSpeed=s.speed*Math.sin(s.heading);
  s.lateral+=s.sideSpeed*dt;
  return {advance,front};

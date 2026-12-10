@@ -1,4 +1,5 @@
 import {GAME_VERSION} from './build-info';
+import {setRuntimeFps} from './runtime-fps';
 
 /** Persistent, inexpensive app readout: boot → stage select → loading → race.
  * Once the driving loop exists, its existing FPS counter owns the value. */
@@ -7,6 +8,8 @@ export function mountRuntimeReadout(){
  const version=document.getElementById('game-version');
  if(!fps||!version)return;
  version.textContent='v'+GAME_VERSION;
+ const commit=import.meta.env.VITE_BUILD_SHA;
+ if(commit)version.dataset.buildCommit=commit;
  let start=0,frames=0;
  const measure=(now:number)=>{
   if(!document.hidden){
@@ -14,7 +17,7 @@ export function mountRuntimeReadout(){
    frames++;
    if(now-start>=850){
     const gameplayActive=!!document.getElementById('view')&&document.documentElement.dataset.loading!=='true';
-    if(!gameplayActive)fps.textContent=Math.round(frames*1000/(now-start))+' FPS';
+    if(!gameplayActive)setRuntimeFps(fps,frames*1000/(now-start));
     frames=0;start=now;
    }
   }else{frames=0;start=now;}

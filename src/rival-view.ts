@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {arcadeRivalPaints,createArcadeRival} from './arcade-rival';
+import {createCompetitionRival} from './arcade-rival';
 import {distantRoadster} from './city/distant-roadster.mjs';
 import {TireEffects,driftTrailIntensity,type TireContact} from './tire-effects';
 import type {RivalRace,RaceStanding} from './rival-race';
@@ -25,37 +25,46 @@ function rivalAnchor(name:string,number:number){
 }
 export class RivalView {
   readonly group=new T.Group();
-  // The four coastal duels never overlap. Move one roadster between their identity anchors.
-  private readonly vehicle=createArcadeRival(arcadeRivalPaints[0]);
+  // The four coastal duels do not overlap. One display swaps the shared roster.
+  private readonly variants=[0,1,2].map(slot=>{
+    const vehicle=createCompetitionRival(slot);
+    return {vehicle,distant:matchMedia('(pointer:coarse)').matches?distantRoadster(vehicle.model,vehicle.paints) as T.Group|null:null};
+  });
+  private slot=0;
+  private get vehicle(){return this.variants[this.slot].vehicle;}
+  private get distant(){return this.variants[this.slot].distant;}
   private readonly display=new T.Group();
   private readonly rideBody=new T.Group();
-  private readonly distant:T.Group|null;
   private lastDistance=0;
   private lastTime=0;
   private readonly cars;
-  private readonly contacts:TireContact[]=[-1,1].map(side=>({name:'rear-wheel-'+side,onRoad:true,gap:0,surface:[0,0,0]}));
+  private readonly contacts:TireContact[]=[-1,1].map(side=>({name:'rear-wheel-'+side,onRoad:true,gap:0,surface:[0,0,0],normal:[0,1,0]}));
   private point=new T.Vector3();
+  private tireNormal=new T.Vector3();
   constructor(private race:RivalRace,scene:T.Scene,smoke:TireEffects,private sample:ReturnType<typeof createTrack>['sample']){
-    this.distant=matchMedia('(pointer:coarse)').matches?distantRoadster(this.vehicle.model,this.vehicle.paints):null;
     // Ground the shared coupe in the same banked plane as the former coastal rivals.
     const footprint=new T.CircleGeometry(1,24);
     footprint.rotateX(-Math.PI/2);footprint.scale(1.2,1,2.48);footprint.translate(0,.025,0);
     const shade=new T.MeshBasicMaterial({color:0x120f12,transparent:true,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
-    this.rideBody.add(this.vehicle.model);
+    for(const {vehicle,distant} of this.variants){this.rideBody.add(vehicle.model);if(distant){distant.visible=false;this.rideBody.add(distant);}}
+    this.selectVariant(0);
     this.display.add(this.rideBody,new T.Mesh(footprint,shade));
-    if(this.distant){this.distant.visible=false;this.rideBody.add(this.distant);}
     this.group.add(this.display);this.display.visible=false;
     scene.add(this.group);
     this.cars=race.entries.map((entry,i)=>{
       const car=rivalAnchor(entry.name,i+1);car.root.name=entry.id;car.root.visible=false;this.group.add(car.root);
       const effects=new TireEffects(scene,'smoke',smoke);
       effects.setEmitterSeed(i+1);
-      return {...car,entry,paint:arcadeRivalPaints[i%2],near:false,markerDropPx:0,markerHiddenForHud:false,effects};
+      return {...car,entry,slot:i%this.variants.length,near:false,markerDropPx:0,markerHiddenForHud:false,effects};
     });
+  }
+  private selectVariant(slot:number){
+    this.slot=slot;
+    this.variants.forEach(({vehicle,distant},i)=>{vehicle.model.visible=slot===i;if(distant)distant.visible=false;});
   }
   inspectEffects(){return this.cars.map((car,i)=>({...car.effects.inspect(),skidDemand:this.race.rivals.find(r=>r.entry===car.entry)?.slip??0,speed:this.race.rivals.find(r=>r.entry===car.entry)?.speed??0}));}
   inspectTags(){return this.cars.map((car,i)=>({
-    name:car.entry.name,rank:car.badgeRank,
+    name:car.entry.name,rank:car.badgeRank,modelVariant:this.variants[car.slot].vehicle.model.name,
     textureId:(car.label.material as T.SpriteMaterial).map?.uuid,
     visible:car.root.visible&&car.label.visible,
     sizeAttenuation:(car.label.material as T.SpriteMaterial).sizeAttenuation,
@@ -80,7 +89,7 @@ export class RivalView {
     this.vehicle.model.userData.motion.reset();
     for(const car of this.cars)car.effects.clear();
   }
-  dispose(){this.vehicle.model.userData.motion.dispose();for(const car of this.cars){car.effects.dispose();const mat=car.label.material as T.SpriteMaterial;mat.map?.dispose();mat.dispose();}}
+  dispose(){for(const {vehicle} of this.variants)vehicle.model.userData.motion.dispose();for(const car of this.cars){car.effects.dispose();const mat=car.label.material as T.SpriteMaterial;mat.map?.dispose();mat.dispose();}}
   update(focus:number,time:number,countdown:boolean,observed:number,ready:(d:number)=>boolean,camera:T.PerspectiveCamera,viewportHeight:number,mobileTags=false,hudBounds:RaceHudBounds|null=null){
     const pixelUnit=2*Math.tan(T.MathUtils.degToRad(camera.fov)*.5)/Math.max(1,viewportHeight);
     const tagWidth=(mobileTags?MOBILE_RIVAL_PLATE_WIDTH_PX:128)*pixelUnit;
@@ -95,7 +104,7 @@ export class RivalView {
       root.visible=true;
       if(this.display.parent!==root){
         root.add(this.display);
-        this.vehicle.setPaint(car.paint);
+        this.selectVariant(car.slot);
         this.vehicle.model.userData.motion.reset();
         this.lastDistance=r.distance;this.lastTime=time;
       }
@@ -138,7 +147,8 @@ export class RivalView {
       if(dist<240){
         car.near=true;
         root.updateMatrixWorld();
-        this.contacts.forEach((contact,j)=>{this.point.set(j?1:-1,0,-1.45).applyMatrix4(root.matrixWorld).toArray(contact.surface!);});
+        this.tireNormal.crossVectors(p.tangent,p.right).normalize();
+        this.contacts.forEach((contact,j)=>{this.point.set(j?1:-1,0,-1.45).applyMatrix4(root.matrixWorld).toArray(contact.surface!);this.tireNormal.toArray(contact.normal!);});
         const launchBurn=countdown?.50:
           this.race.time<4&&r.speed<7&&r.gearbox.driveForce>2
            ?.45*(1-r.speed/7):0;

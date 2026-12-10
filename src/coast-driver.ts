@@ -34,7 +34,7 @@ export class CoastDriver {
    s.rawSteer=raw;s.steeringTarget=raw;s.effectiveSteer=m.steering;s.steering=m.steering;s.appliedSteer=m.steering;
    s.requiredSteer=MathUtils.clamp(k*m.speed*m.speed/Math.max(1,front),-1,1);
    s.yawRate=dt>0?(s.heading-oldHeading)/dt:0;s.netAcceleration=dt>0?(s.speed-oldSpeed)/dt:0;
-   s.launchSlip=0;s.brakeSlip=brakeSkid(s.speed,brake);s.weightRoll=rivieraBodyRoll(-m.steering)*1.38;
+   s.launchSlip=0;s.brakeSlip=brakeSkid(s.speed,brake);s.weightRoll=rivieraBodyRoll(-m.steering);
    updateCoastFootprint(s,half);
  }
 }

@@ -20,7 +20,7 @@ import {sweptVehicleContact,type TrafficCollision} from './traffic-impact';
 import type {Obstacle,RivalState} from './rival-race';
 import {worldSpeed} from './pace';
 import {RaceTrafficWorld,breakdownLaneLateral,coastRaceCruise,type RaceRoadUser} from './race-traffic-world';
-import {rearImpactResponse} from './arcade-contact';
+import {rearImpactResponse,movingVehicleSeverity} from './arcade-contact';
 import {coastPassingTraffic} from './coast-passing-traffic';
 import type {DrivingState} from './handling';
 import type {createTrack} from './track';
@@ -609,8 +609,8 @@ export class Traffic {
    // Separation can move the player; recompute before testing another actor.
    playerPlane=undefined;
    if(r?.touching||r&&time-r.lastHit<2.6)continue; // avoid rapid repeat impact from the same AI car while both recover
-   const relative=Math.abs(closing),outward=Math.abs(s.lateral-previous.lateral)/Math.max(dt,.001);
-   const severity=THREE.MathUtils.clamp(kind==='rear'?relative/40:.15+outward/14,.12,1);
+   const relative=Math.abs(closing),outward=Math.abs(x-(previous.lateral-beforeX))/Math.max(dt,.001);
+   const severity=movingVehicleSeverity(kind,relative,outward);
    const effects=r?.effects??new TireEffects(this.scene);
    if(!r){effects.setSceneSmoke(this.smokeWorldWeights,this.dusk);effects.setWind(this.smokeWind);}
    const reaction=r??{offset:0,velocity:0,boost:0,yaw:0,roll:0,skid:new SkidFeedback(),effects,touching:false,lastHit:0,slide:0};

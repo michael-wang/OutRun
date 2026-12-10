@@ -2,6 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {TIRE_RADIUS,wheelRoll} from './wheels';
 import {createWheelBrow} from './hero-body';
+import {addRidgeCoachwork, ridgeRivals} from './arcade-rival-coachwork';
 import type {BrakeLightController} from './car';
 
 export const arcadeRivalPaints=[0x55dfef,0xffd34f] as const;
@@ -34,10 +35,11 @@ const box=(x:number,y:number,z:number,w:number,h:number,d:number)=>new T.BoxGeom
 
 /** A shared hardtop rival for Coast and City. No seat, driver, passenger,
  * skeleton, hair, transparent interior or player-car construction at any LOD. */
-export function createArcadeRival(color:number){
- const model=new T.Group();model.name='arcade-rival-fastback';model.userData.bodyType='hardtop-coupe';
+export function createArcadeRival(color:number,ridgeVariant?:number){
+ const spec=ridgeVariant===undefined?undefined:ridgeRivals[ridgeVariant]; if(spec)color=spec.paint;
+ const model=new T.Group();model.name=spec?.id??'arcade-rival-fastback';model.userData.bodyType=spec?.id??'hardtop-coupe';
   // A faint matching fill keeps liveries readable in sunset shadows without a glowing outline.
- const paint=new T.MeshStandardMaterial({color,roughness:.36,metalness:.19,emissive:color,emissiveIntensity:.10});
+ const paint=new T.MeshStandardMaterial({color,roughness:.36,metalness:.19,emissive:color,emissiveIntensity:spec?.22:.10});
  const rubber=new T.MeshStandardMaterial({color:0x1d252b,roughness:.86});
  const alloy=new T.MeshStandardMaterial({color:0x9ca9af,roughness:.4,metalness:.63});
  const glass=new T.MeshStandardMaterial({color:0x273d4a,roughness:.28,metalness:.30,side:T.DoubleSide});
@@ -53,6 +55,7 @@ export function createArcadeRival(color:number){
  }
  // The side windows meet the headers. Rear pillar and chamfered roof make the
  // silhouette unmistakably a fixed-roof coupe even at traffic distance.
+ if(spec){addRidgeCoachwork(model,spec,paint,rubber,rear,front,glass,alloy);}else{
  const windshield=(side:number):P=>[side*.81,.875,.98];
  const header=(side:number):P=>[side*.647,1.360,.41];
  const shoulder=(side:number):P=>[side*.672,1.348,-.82];
@@ -97,15 +100,17 @@ export function createArcadeRival(color:number){
   box(-.65,.331,-2.404,.205,.076,.083),box(.65,.331,-2.404,.205,.076,.083),box(0,.572,-2.410,.34,.104,.020),
  ],alloy);
 
- const tire=new T.CylinderGeometry(TIRE_RADIUS,TIRE_RADIUS,.26,16).rotateZ(Math.PI/2);
- const rim=new T.CylinderGeometry(.29,.29,.276,12).rotateZ(Math.PI/2);
+ }
+ const tireR=spec?.tireR??TIRE_RADIUS, wheelProfile=tireR/TIRE_RADIUS;
+ const tire=new T.CylinderGeometry(tireR,tireR,spec?.tireW??.26,16).rotateZ(Math.PI/2);
+ const rim=new T.CylinderGeometry(.29,.29,(spec?.tireW??.26)+.012,12).rotateZ(Math.PI/2).scale(1,wheelProfile,wheelProfile);
  const hubParts:T.BufferGeometry[]=[new T.CylinderGeometry(.127,.127,.292,8).rotateZ(Math.PI/2)];
  for(const sign of [-1,1])for(let i=0;i<5;i++)hubParts.push(box(sign*.146,.177,0,.01,.145,.046).rotateX(i*Math.PI*2/5));
- const disk=mergeGeometries(hubParts)!;for(const g of hubParts)g.dispose();
+ const disk=mergeGeometries(hubParts)!.scale(1,wheelProfile,wheelProfile);for(const g of hubParts)g.dispose();
  const wheels:{pivot:T.Group;rotor:T.Group;steering:boolean}[]=[];
- for(const side of [-1,1])for(const z of [-1.45,1.38]){
+ for(const side of [-1,1])for(const z of spec?[-spec.axle,spec.axle]:[-1.45,1.38]){
   const pivot=new T.Group(),rotor=new T.Group();
-  pivot.name=(z>0?'front':'rear')+'-wheel-'+side;pivot.position.set(side*1.055,TIRE_RADIUS,z);
+  pivot.name=(z>0?'front':'rear')+'-wheel-'+side;pivot.position.set(side*(spec?.wheelX??1.055),tireR,z);
   pivot.add(rotor);model.add(pivot);
   put('rival-tire',tire,rubber,rotor);put('rival-rim',rim,alloy,rotor);put('rival-wheel-hub',disk,rubber,rotor);
   wheels.push({pivot,rotor,steering:z>0});
@@ -119,7 +124,7 @@ export function createArcadeRival(color:number){
  model.userData.brakeLights=brakeLights;
  model.userData.motion={
   advance(ds:number,steer:number,dt:number){
-   angle=wheelRoll(angle,ds)%(2*Math.PI);
+   angle=(spec?angle+ds/tireR:wheelRoll(angle,ds))%(2*Math.PI);
    steering+=(-T.MathUtils.clamp(steer,-1,1)*.3-steering)*(1-Math.exp(-Math.max(0,dt)/.07));
    for(const {pivot,rotor,steering:front} of wheels){rotor.rotation.x=angle;if(front)pivot.rotation.y=steering;}
   },
@@ -128,3 +133,6 @@ export function createArcadeRival(color:number){
  };
  return {model,paints:new Set([paint]),setPaint(hex:number){paint.color.setHex(hex);paint.emissive.setHex(hex);}};
 }
+
+/** The recognizable opponent roster shared by all three stages. */
+export function createCompetitionRival(slot=0){return createArcadeRival(0,((slot%ridgeRivals.length)+ridgeRivals.length)%ridgeRivals.length);}

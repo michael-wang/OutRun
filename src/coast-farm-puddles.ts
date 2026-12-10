@@ -1,3 +1,4 @@
+import {farmBasinEdgeGLSL} from './gravel-surface-details';
 import doc from '../content/stages/coast/farm-puddles.json';
 import {coastSurfaceAt} from './coast-surface-profile';
 
@@ -111,12 +112,7 @@ const wetCells=(rows:readonly Required<FarmPuddle>[])=>rows.map(([s,x,r,w,k,powe
   wet=max(wet,vec2(1.-smoothstep(.71,1.015,edge+(sediment-.68)*.12),1.-smoothstep(.74,1.55,edge+(sediment-.68)*.53)));
  }`).join('\n ');
 export const coastPuddleGLSL=`
-float farmPuddleEdge(vec2 p,vec2 center,vec2 radii,float k,vec3 profile,float phase){
- float u=(p.x-center.x)/radii.x,t=clamp(u,-1.,1.);
- float v=((p.y-center.y-(p.x-center.x)*k)/radii.y-profile.z*.52*sin(t*3.1416))/(1.+profile.y*t+profile.z*(.5-t*t));
- float e=pow(abs(u),profile.x)+abs(v)+.045*sin(u*11.8+v*4.1+phase)*min(1.,length(vec2(u,v))*2.)+.024*sin(u*29.3-v*6.7);
- return e;
-}
+${farmBasinEdgeGLSL}
 // Visual masks: a feathered water edge and a wider, irregular wet-mud bank.
 // Wheel contact and the actual basin continue to use coastPuddleAt.
 vec2 coastFarmWetness(float d,float x,float sediment){

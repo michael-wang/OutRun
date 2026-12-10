@@ -5,8 +5,8 @@ import type {Traffic} from './traffic';
 import type {RoadCones} from './road-cones';
 import type {FinishStats} from './finish-stats';
 
-/** A timing rule change starts a new checkpoint namespace. Keep the old boosted
- * race intact for the build that recorded it, including its elapsed time and ranking. */
+/** Keep the existing Coast checkpoint key readable. There is one active race per
+ * browser origin; writing a checkpoint replaces the previous stage's session. */
 const baseKey='outrun-coast-race-checkpoint-easy-v1';
 export const RACE_CHECKPOINT_KEY=KENTING_INSTALLATION.relocated
  ? baseKey+'-kenting-r1-'+KENTING_INSTALLATION.delta : baseKey;
@@ -32,6 +32,15 @@ export interface RaceCheckpoint {
  rivalPassCount:number;
 }
 export type RaceCheckpointData=Omit<RaceCheckpoint,'schema'|'version'|'savedAt'>;
+export interface StageRaceCheckpoint {
+ schema:2;
+ version:string;
+ stage:'city'|'canyon';
+ savedAt:number;
+ elapsed:number;
+ session:unknown;
+}
+export type AnyRaceCheckpoint=RaceCheckpoint|StageRaceCheckpoint;
 type CheckpointStorage=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 
 export function saveRaceCheckpoint(data:RaceCheckpointData,version:string,
@@ -64,5 +73,26 @@ export function readRaceCheckpoint(version:string,storage?:CheckpointStorage,now
   if(valid)return saved;
   target.removeItem(RACE_CHECKPOINT_KEY);
  }catch{/* malformed data or blocked storage */}
+ return null;
+}
+
+export function saveStageRaceCheckpoint(stage:StageRaceCheckpoint['stage'],elapsed:number,session:unknown,version:string,storage?:CheckpointStorage,now=Date.now()):boolean{
+ if(!Number.isFinite(elapsed)||elapsed<=0||elapsed>=3600||!session||typeof session!=='object'||Array.isArray(session))return false;
+ try{(storage??localStorage).setItem(RACE_CHECKPOINT_KEY,JSON.stringify({schema:2,stage,elapsed,session,version,savedAt:now}));return true;}
+ catch{return false;}
+}
+
+export function readAnyRaceCheckpoint(version:string,storage?:CheckpointStorage,now=Date.now()):AnyRaceCheckpoint|null{
+ try{
+  const target=storage??localStorage,raw=target.getItem(RACE_CHECKPOINT_KEY);
+  if(!raw)return null;
+  const saved=JSON.parse(raw) as AnyRaceCheckpoint;
+  if(saved?.schema===1)return readRaceCheckpoint(version,target,now);
+  if(saved?.schema===2&&saved.version===version&&(saved.stage==='city'||saved.stage==='canyon')
+   &&Number.isFinite(saved.savedAt)&&now>=saved.savedAt&&now-saved.savedAt<CHECKPOINT_MAX_AGE_MS
+   &&Number.isFinite(saved.elapsed)&&saved.elapsed>0&&saved.elapsed<3600
+   &&saved.session&&typeof saved.session==='object'&&!Array.isArray(saved.session))return saved;
+  clearRaceCheckpoint(target);
+ }catch{clearRaceCheckpoint(storage);}
  return null;
 }

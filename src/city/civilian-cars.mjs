@@ -123,9 +123,14 @@ export function civilianCar(kind,bodyColour){
  const car=new T.Mesh(geometry,mat);car.name='city-civilian-'+kind;
  const group=new T.Group();group.add(car);
  // A soft contact under the chassis keeps the tyre patches legible in the sun. One small unlit quad per visible car.
- const canvas=document.createElement('canvas');canvas.width=canvas.height=32;const ctx=canvas.getContext('2d');
- const shadow=ctx.createRadialGradient(16,16,5,16,16,16);shadow.addColorStop(0,'rgba(29,34,37,.53)');shadow.addColorStop(.65,'rgba(31,36,38,.37)');shadow.addColorStop(1,'rgba(35,38,38,0)');ctx.fillStyle=shadow;ctx.fillRect(0,0,32,32);
+ const rgba=new Uint8Array(32*32*4);
+ for(let y=0;y<32;y++)for(let x=0;x<32;x++){
+  const i=(y*32+x)*4,t=T.MathUtils.clamp((Math.hypot(x+.5-16,y+.5-16)-5)/11,0,1);
+  rgba[i]=30;rgba[i+1]=35;rgba[i+2]=38;
+  rgba[i+3]=Math.round(255*(t<.65?T.MathUtils.lerp(.53,.37,t/.65):.37*(1-t)/.35));
+ }
+ const shadow=new T.DataTexture(rgba,32,32);shadow.colorSpace=T.SRGBColorSpace;shadow.magFilter=shadow.minFilter=T.LinearFilter;shadow.needsUpdate=true;
  const service=kind==='bus'||kind==='ambulance';
- const decal=new T.Mesh(new T.PlaneGeometry(service?(kind==='bus'?2.7:2.3):2.28,service?(kind==='bus'?10.85:5.9):4.56),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
+ const decal=new T.Mesh(new T.PlaneGeometry(service?(kind==='bus'?2.7:2.3):2.28,service?(kind==='bus'?10.85:5.9):4.56),new T.MeshBasicMaterial({map:shadow,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
  decal.rotation.x=-Math.PI/2;decal.position.y=.027;group.add(decal);group.userData.bodyType=kind;return group;
 }

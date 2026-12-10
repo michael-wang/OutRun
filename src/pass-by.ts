@@ -9,24 +9,25 @@ export function passGainFromRelativeSpeed(relativeSpeed:number,type:number,rival
  const heavy=rival ? .92 : type===1?PASS_AUDIO.heavyMultiplier:type===2?1.11:type===3?1.07:1;
  return Math.min(PASS_AUDIO.peakCap,(.09+.22*speed**1.3)*heavy);
 }
-export interface PassVoice {id:number;type:number;pan:number;gain:number;cutoff:number;rate:number;rival?:boolean}
-export interface PassActor {id:number;type:number;distance:number;lateral:number;visible:boolean;rival?:boolean}
-interface Pass {id:number;type:number;rival?:boolean;direction:number;side:number;started:number;lead:number;trail:number;peak:number}
+export type PassId=number|string;
+export interface PassVoice {id:PassId;type:number;pan:number;gain:number;cutoff:number;rate:number;rival?:boolean}
+export interface PassActor {id:PassId;type:number;distance:number;lateral:number;visible:boolean;rival?:boolean;width?:number}
+interface Pass {id:PassId;type:number;rival?:boolean;direction:number;side:number;started:number;lead:number;trail:number;peak:number}
 /** Audio presentation only. Measured relative travel includes the game's arcade pace. */
 export class PassBy {
  readonly voices:(PassVoice|undefined)[]=[undefined,undefined];
- private active:(Pass|undefined)[]=[undefined,undefined];private previous=new Map<number,number>();private played=new Set<number>();
- private time?:number;private nextStart=0;private blockedUntil=0;starts=0;crossings=0;private crossed=new Set<number>();
+ private active:(Pass|undefined)[]=[undefined,undefined];private previous=new Map<PassId,number>();private played=new Set<PassId>();
+ private time?:number;private nextStart=0;private blockedUntil=0;starts=0;crossings=0;private crossed=new Set<PassId>();
  reset(){this.suspend();this.played.clear();this.crossed.clear();this.starts=this.crossings=this.nextStart=this.blockedUntil=0;}
  suspend(){this.active.fill(undefined);this.voices.fill(undefined);this.previous.clear();this.time=undefined;}
- update(time:number,distance:number,lateral:number,extent:number,actors:readonly PassActor[],collisionId?:number){
+ update(time:number,distance:number,lateral:number,extent:number,actors:readonly PassActor[],collisionId?:PassId){
   if(this.time!==undefined&&time<this.time)this.reset();const dt=this.time===undefined?0:time-this.time;this.time=time;
   if(collisionId!==undefined){this.played.add(collisionId);this.blockedUntil=time+.8;this.active.fill(undefined);this.voices.fill(undefined);}
   const ids=new Set(actors.map(a=>a.id));for(const id of this.previous.keys())if(!ids.has(id))this.previous.delete(id);for(const id of this.played)if(!ids.has(id)){this.played.delete(id);this.crossed.delete(id);}
   let candidate:{actor:PassActor;rate:number;z:number;side:number}|undefined;
   for(const a of actors){
    const z=a.distance-distance,old=this.previous.get(a.id),rate=old!==undefined&&dt>0?(z-old)/dt:0,side=a.lateral-lateral;
-   this.previous.set(a.id,z);const width=a.rival?2.25:TRAFFIC_TYPES[a.type].width;
+   this.previous.set(a.id,z);const width=a.width??(a.rival?2.25:TRAFFIC_TYPES[a.type]?.width??1.8);
    const safe=a.visible&&Math.abs(side)>extent+width/2+.25&&Math.abs(side)<8;
    const slot=this.active.findIndex(p=>p?.id===a.id),speed=Math.abs(rate);
    if(slot>=0){
@@ -49,4 +50,28 @@ export class PassBy {
   return this.voices;
  }
  inspect(){return {starts:this.starts,crossings:this.crossings,active:this.voices.filter(Boolean).map(v=>({...v!})),tracked:this.previous.size,consumed:this.played.size};}
+}
+
+/** Equal two-voice stereo noise and relative-speed mix for every stage. */
+export class PassByMixer {
+ private readonly slots:{source:AudioBufferSourceNode;high:BiquadFilterNode;low:BiquadFilterNode;gain:GainNode;pan:StereoPannerNode}[]=[];
+ constructor(private readonly c:AudioContext,bus:AudioNode,noise:AudioBuffer){
+  for(let i=0;i<2;i++){
+   const source=c.createBufferSource(),high=c.createBiquadFilter(),low=c.createBiquadFilter(),gain=c.createGain(),pan=c.createStereoPanner();
+   source.buffer=noise;source.loop=true;high.type='highpass';high.frequency.value=220;low.type='lowpass';low.frequency.value=3200;gain.gain.value=0;
+   source.connect(high).connect(low).connect(gain).connect(pan).connect(bus);source.start(0,i*.37);
+   this.slots.push({source,high,low,gain,pan});
+  }
+ }
+ render(voices:readonly (PassVoice|undefined)[]){
+  const sum=voices.reduce((n,v)=>n+(v?.gain??0),0);
+  const mix=Math.min(1,PASS_AUDIO.totalVoiceCap/Math.max(.0001,sum)),now=this.c.currentTime;
+  this.slots.forEach((node,i)=>{
+   const v=voices[i];
+   node.gain.gain.setTargetAtTime(v?Math.min(PASS_AUDIO.peakCap,v.gain*mix):0,now,v&&v.gain>0?.018:.025);
+   if(v){node.pan.pan.setTargetAtTime(v.pan,now,.02);node.high.frequency.setTargetAtTime(v.type===0?220:75,now,.03);node.low.frequency.setTargetAtTime(v.cutoff,now,.02);node.source.playbackRate.setTargetAtTime(v.rate,now,.02);}
+  });
+ }
+ silence(){const now=this.c.currentTime;for(const {gain} of this.slots){gain.gain.cancelScheduledValues(now);gain.gain.setTargetAtTime(0,now,.015);}}
+ dispose(){for(const {source,high,low,gain,pan} of this.slots){source.stop();source.disconnect();high.disconnect();low.disconnect();gain.disconnect();pan.disconnect();}}
 }

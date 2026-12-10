@@ -1,4 +1,4 @@
-import {zones, edge, grade, laneWidth, smooth} from './route.mjs';
+import {civicShoulderWidth, zones, edge, grade, laneWidth, smooth} from './route.mjs';
 
 // Positive capacity zones have separate approach/exit courts. Negative zones
 // turn behind a local block. The later inlet comes from a different street.
@@ -148,7 +148,7 @@ export function roadsideEdge(d,side){
     const s=section(c,d);
     if(s.inner-s.race>5.6)return s.race;
   }
-  return streetEdge(d,side);
+  return streetEdge(d,side)+civicShoulderWidth(d,side);
 }
 export function drawConnections({quad,tri,roadUV,physicalPos}){
   const concrete=0x959991;

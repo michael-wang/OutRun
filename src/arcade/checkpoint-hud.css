@@ -59,3 +59,22 @@
  .checkpoint-hud:is([data-urgency="warning"],[data-urgency="critical"]) .cp-time b,.cp-card{animation:none}
 }
 .checkpoint-hud[data-frozen] :is(.cp-time b,.cp-card){animation-play-state:paused}
+
+/* Mobile awards stay entirely in the caption row of the existing clock. */
+.cp-time-delta{display:none}
+@media(pointer:coarse){
+ .checkpoint-hud .cp-feed{display:none}
+ .checkpoint-hud .cp-time{position:relative}
+ .checkpoint-hud[data-award] .cp-time-caption{visibility:hidden}
+ .checkpoint-hud .cp-time-delta:not([hidden]){
+  display:block;position:absolute;inset-inline:0;top:8px;text-align:center;
+  color:var(--cp-mint);font:900 12px/1 system-ui,sans-serif;white-space:nowrap;
+  text-shadow:0 0 8px #83f5d777;animation:cp-inline-award .25s ease-out both;
+ }
+ .checkpoint-hud[data-award="loss"] .cp-time-delta{color:#ff9981;text-shadow:none}
+ .checkpoint-hud[data-award="gain"] .cp-time b{text-shadow:0 0 12px #83f5d788,0 2px #121820}
+ .checkpoint-hud[data-frozen] .cp-time-delta{animation-play-state:paused}
+}
+@media(pointer:coarse) and (max-height:500px){.checkpoint-hud .cp-time-delta:not([hidden]){top:5px}}
+@media(prefers-reduced-motion:reduce){.checkpoint-hud .cp-time-delta:not([hidden]){animation:none}}
+@keyframes cp-inline-award{from{opacity:.3;transform:translateY(2px)}to{opacity:1;transform:none}}

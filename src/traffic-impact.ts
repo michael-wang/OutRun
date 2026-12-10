@@ -1,20 +1,15 @@
 import type {DrivingState} from './handling';
-import {rearImpactResponse} from './arcade-contact';
+import {trafficVehicleContactResponse} from './arcade-contact';
 export interface TrafficCollision {actorId:number;type:number;kind:'side'|'rear';side:number;distance:number;lateral:number;severity:number;relativeSpeed?:number;playerIsTrailing?:boolean}
 /** Short road-space impulse layered after the unchanged steering integrator. */
 export class TrafficImpact {
  velocity=0;yaw=0;roll=0;slide=0;flash=0;event?:TrafficCollision;
  reset(){this.velocity=this.yaw=this.roll=this.slide=this.flash=0;this.event=undefined;}
  kick(s:DrivingState,event:TrafficCollision){
-  this.event=event;const hard=event.kind==='rear',v=event.severity;
-  if(hard){
-   const kick=rearImpactResponse(v),behind=event.playerIsTrailing!==false;
-   s.speed*=behind?kick.trailingSpeedMultiplier:kick.leadingSpeedMultiplier;
-   this.velocity=event.side*(behind?kick.trailingSideSpeed:kick.leadingSideSpeed);
-  }else{
-   s.speed*=1-(.04+.16*v);
-   this.velocity=event.side*(2.2+3.5*v);
-  }
+  this.event=event;const v=event.severity;
+  const response=trafficVehicleContactResponse(event.kind,event.playerIsTrailing!==false,v);
+  s.speed*=response.playerSpeedMultiplier;
+  this.velocity=event.side*response.playerSideSpeed;
   this.flash=.12+.12*v;
  }
  update(s:DrivingState,dt:number,half:number){
@@ -39,20 +34,21 @@ export function sweptContact(x0:number,z0:number,x1:number,z1:number,width:numbe
  * this physics tick; their facing is taken from the current simulation pose.
  * Enclosing a turned car in a road-aligned box alone hits its empty corners. */
 export function sweptVehicleContact(x0:number,z0:number,x1:number,z1:number,
- aWidth:number,aLength:number,aYaw:number,bWidth:number,bLength:number,bYaw:number){
+ aWidth:number,aLength:number,aYaw:number,bWidth:number,bLength:number,bYaw:number):{time:number;kind:'side'|'rear';normalX:number;normalZ:number;remainingInset:number}|undefined{
  const ax=Math.cos(aYaw),az=-Math.sin(aYaw),bx=Math.cos(bYaw),bz=-Math.sin(bYaw);
- let enter=0,exit=1,kind:'side'|'rear'='rear',inside=-Infinity;
+ let enter=0,exit=1,kind:'side'|'rear'='rear',inside=-Infinity,normalX=0,normalZ=0,rebound=0;
  for(let i=0;i<4;i++){
   const nx=i===0?ax:i===1?-az:i===2?bx:-bz,nz=i===0?az:i===1?ax:i===2?bz:bx;
   const radius=aWidth*Math.abs(nx*ax+nz*az)+aLength*Math.abs(-nx*az+nz*ax)
     +bWidth*Math.abs(nx*bx+nz*bz)+bLength*Math.abs(-nx*bz+nz*bx);
   const from=x0*nx+z0*nz,to=x1*nx+z1*nz,delta=to-from;
   const face=i%2===0?'side':'rear';
-  if(enter===0&&Math.abs(from)-radius>inside){inside=Math.abs(from)-radius;kind=face;}
+  const remember=(at:number)=>{const sign=Math.sign(from+delta*at)||-Math.sign(delta)||1;kind=face;normalX=nx*sign;normalZ=nz*sign;rebound=radius;};
+  if(enter===0&&Math.abs(from)-radius>inside){inside=Math.abs(from)-radius;remember(0);}
   if(Math.abs(delta)<1e-9){if(Math.abs(from)>radius)return;continue;}
   const lo=Math.min((-radius-from)/delta,(radius-from)/delta),hi=Math.max((-radius-from)/delta,(radius-from)/delta);
-  if(lo>enter){enter=lo;kind=face;}
+  if(lo>enter){enter=lo;remember(lo);}
   exit=Math.min(exit,hi);if(enter>exit)return;
  }
- return {time:enter,kind};
+ return {time:enter,kind,normalX,normalZ,remainingInset:rebound-x1*normalX-z1*normalZ};
 }

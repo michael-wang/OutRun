@@ -21,6 +21,18 @@ export const zones=[[1120,1980,1,1],[2330,2890,-1,-1],[4230,5550,-1,1],[5950,643
 export const closures=zones.filter(z=>z[3]<0);
 export function widthChange(d,side){let n=0;for(const [a,b,s,delta] of zones)if(s===side&&a<d&&d<b)n+=delta*smooth(d,a,a+115)*(1-smooth(d,b-100,b));return n;}
 export function edge(d,side){return (2+widthChange(d,side))*laneWidth;}
+// The civic park has space for a flush emergency apron; preserve the lane and junction map.
+const shoulderLab = import.meta.env?.DEV === true && import.meta.env?.VITE_SHOULDER_LAB === '1';
+export function civicShoulderWidth(d,side,enabled=shoulderLab){
+ return enabled&&side===-1?2.30*smooth(d,1468,1500)*(1-smooth(d,1552,1584)):0;
+}
+export function drivableEdge(d,side,enabled=shoulderLab){
+ return edge(d,side)+civicShoulderWidth(d,side,enabled);
+}
+export function civicApronContact(d,offset,enabled=shoulderLab){
+ const side=Math.sign(offset),w=civicShoulderWidth(d,side,enabled),over=Math.abs(offset)-edge(d,side);
+ return w>.01&&over>0&&over<=w?smooth(over,0,.24):0;
+}
 export function trafficX(d,slot){
  const side=Math.sign(slot),rank=Math.abs(slot),change=widthChange(d,side);
  // An outer-lane driver merges into the continuing lane before the taper pinches.

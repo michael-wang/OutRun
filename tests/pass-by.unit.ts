@@ -30,3 +30,20 @@ it('keeps loudest possible pass-by below the engine mix cap with monotonic relat
  const heavy=pass(-4,120,1);
  expect(Math.max(...heavy.samples.map(s=>s.voice.gain))).toBeLessThanOrEqual(PASS_AUDIO.peakCap);
 });
+
+it('accepts the stage actor width and distinct string id without mixing collision suppression across sources',()=>{
+ const p=new PassBy();
+ const crossing=(n:number)=>[
+  {...actor(19-n*.5,1.95),id:'ridge-bicycle',width:.65},
+  {...actor(19-n*.5,-1.95),id:'ridge-bus',type:1,width:2.35},
+ ];
+ let active:string|number|undefined;
+ for(let i=0;i<75;i++){
+  const v=p.update(i/120,0,0,1.3,crossing(i));
+  active=v.find(Boolean)?.id??active;
+ }
+ expect(active).toBe('ridge-bicycle');expect(p.crossings).toBe(1);
+ p.reset();
+ for(let i=0;i<75;i++)p.update(i/120,0,0,1.3,crossing(i),i===10?'ridge-bicycle':undefined);
+ expect(p.crossings).toBe(0);
+});

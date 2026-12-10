@@ -87,17 +87,18 @@ it('keeps finish figures secondary, only when the driving session has completed'
  expect(css).not.toContain('#player-finish-stats{background:');
 });
 
-it('keeps the current eight-car results panel compact and off the main driving view',()=>{
+it('mounts the shared race history and keeps results off the driving view',()=>{
  const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
- const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
- const board=css.slice(css.indexOf('/* One restrained results board:'));
- expect(main).toContain('id="race-standings"');
- expect(main).toContain('id="race-standings-list"');
- expect(main).toContain("panel.setAttribute('aria-label',brickCompleted?'旅程結算':'開始駕駛')");
- expect(board).toContain('#race-standings');
+ const markup=readFileSync(new URL('../src/arcade/race-result.ts',import.meta.url),'utf8');
+ const board=readFileSync(new URL('../src/arcade/race-result.css',import.meta.url),'utf8');
+ expect(main).toContain('bindRaceResult,raceResultMarkup');
+ expect(main).toContain('raceResultMarkup}');
+ expect(markup).toContain('id="race-standings"');
+ expect(markup).toContain('id="race-standings-list"');
+ expect(markup).toMatch(/id="race-standings"[^>]*hidden/);
  expect(board).toContain('left:max(18px,env(safe-area-inset-left))');
  expect(board).toContain('width:min(325px,37vw)');
  expect(board).toContain('background:rgba(10,23,30,.84)');
  expect(board).toContain('#race-standings[hidden]{display:none!important}');
- expect(board).toContain('grid-template-columns:25px minmax(0,1fr) 73px');
+ expect(board).toContain('width:min(284px,36vw)');
 });

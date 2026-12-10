@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {CityTraffic,civilianCount,rivalStart,incidents,cityLanesAt} from '../src/city/city-traffic.mjs';
 import {edge} from '../src/city/route.mjs';
+import {trafficVehicleContactResponse} from '../src/arcade-contact';
 
 const dt=1/60;
 const away=()=>({d:-100,oldD:-100,x:0,oldX:0,speed:0,vel:0,kick:0});
@@ -107,4 +108,24 @@ it('does not hit the empty diagonal between a turning player and a civilian',()=
  const nose={...clean,oldD:794,d:796.5,oldX:0,x:0,heading:0};
  expect(director.resolve(nose,actor)?.kind).toBe('rear');
  expect(nose.speed).toBeLessThan(43);
+});
+
+it.each([
+ ['side',true,800,800,-3,-1,5.4],
+ ['rear',true,794,797,0,0,0],
+ ['rear',false,806,803,0,0,0],
+] as const)('uses the shared moving-vehicle response for %s / trailing %s', (kind,trailing,oldD,d,oldX,x,vel)=>{
+ for(const other of [0,rivalStart]){
+  const city=fixture([other]),actor=city.actors[other];
+  place(actor,800,0,24);
+  Object.assign(city.before[actor.id],{x:0,d:800,speed:24});
+  const p={d,oldD,x,oldX,speed:44,vel,kick:0};
+  const hit=city.resolve(p,actor);
+  expect(hit?.kind).toBe(kind);
+  const response=trafficVehicleContactResponse(kind,trailing,hit!.force);
+  expect(p.speed).toBeCloseTo(44*response.playerSpeedMultiplier,8);
+  expect(Math.abs(p.kick)).toBeCloseTo(response.playerSideSpeed,8);
+  expect(actor.speed).toBeCloseTo(24*response.targetSpeedMultiplier,8);
+  expect(actor.sideVelocity*Math.sign(p.kick)).toBeCloseTo(-response.targetSideSpeed,8);
+ }
 });

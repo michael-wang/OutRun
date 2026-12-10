@@ -1,8 +1,9 @@
 /** A brief original stereo bank of handclaps with two little crowd calls.
  * Generated only when a real finish arrives. All channels obey the stage master. */
+export const FINISH_APPLAUSE_SECONDS=2.05;
 export function finishApplause(context: AudioContext, master: AudioNode) {
  if(context.state!=='running')return ()=>{};
- const rate=16000,duration=2.05,buffer=context.createBuffer(2,Math.ceil(rate*duration),rate);
+ const rate=16000,duration=FINISH_APPLAUSE_SECONDS,buffer=context.createBuffer(2,Math.ceil(rate*duration),rate);
  let seed=89;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  for(let ch=0;ch<2;ch++){
   const pcm=buffer.getChannelData(ch);

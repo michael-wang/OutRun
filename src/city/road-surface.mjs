@@ -46,7 +46,12 @@ export function finishCityAsphalt(material, tile, zones, laneWidth) {
       float mineral=stone(skew*.64);
       float scatter=stone(st*vec2(.117,.093)+vec2(.31,.53));
       float weather=stone(skew*vec2(.033,.024)+vec2(.14,.78));
-      if(surfaceMetres.z>.5){
+      if(surfaceMetres.z>1.5){
+        // Flush civic concrete: tightly spaced surface brushing, with occasional slab seams.
+        float broom=1.-smoothstep(.18,.53,abs(fract(x*8.+d*.095)-.5));
+        float seam=1.-smoothstep(.028,.045+fwidth(d),abs(mod(d+2.,10.)-5.));
+        diffuseColor.rgb*=vec3(1.02,1.015,1.)*(.79+.52*scatter-.06*broom-.20*seam);
+      }else if(surfaceMetres.z>.5){
         float textureGain=clamp(1.+(mineral-.226)*2.65+(scatter-.226)*2.85+(weather-.226)*1.15,.52,1.62);
         float lane=mod(x+.12*sin(d*.038)+.32*(weather-.226),${laneWidth.toFixed(2)})-${(laneWidth/2).toFixed(2)};
         float tyre=1.-smoothstep(.18,.84,abs(abs(lane)-.96));

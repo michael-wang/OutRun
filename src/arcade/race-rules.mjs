@@ -13,7 +13,9 @@ export function advanceCheckpoints(s,from,to,begin,end,rivals){
  const fraction=crossed?(gate.at-from)/(to-from):1;
  const at=begin+(end-begin)*fraction;
  if((crossed&&at>s.deadline+1e-8)||(!crossed&&end>=s.deadline)){
-  s.outcome='timeout';return {kind:'timeout',time:s.deadline};
+  s.outcome='timeout';
+  const progress=end>begin?Math.max(0,Math.min(1,(s.deadline-begin)/(end-begin))):0;
+  return {kind:'timeout',time:s.deadline,at:from+(to-from)*progress};
  }
  if(!crossed)return;
  const ahead=rivals.filter(r=>r.from+(r.to-r.from)*fraction<gate.at-1e-6);

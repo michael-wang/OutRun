@@ -15,14 +15,14 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     </header>
     <div class="stage-heading"><h1 lang="en">STAGE SELECT</h1><span>選擇賽道</span></div>
     <div class="stage-grid" role="group" aria-label="賽道">
-      ${stages.map((s,i)=>`<button class="mini-stage" type="button" data-stage="${s.id}" aria-label="${s.name}，${s.enter?'可競速':'製作中'}">
-        <span class="model-view"><canvas aria-hidden="true"></canvas></span>
+      ${stages.map((s,i)=>`<button class="mini-stage" type="button" data-stage="${s.id}" data-playable="${Boolean(s.enter)}" aria-label="${s.name}${s.isNew ? `\uFF0C\u65B0\u8CFD\u9053` : ``}，${s.trial?'試駕':s.enter?'可競速':'製作中'}">
+        <span class="model-view"><canvas aria-hidden="true"></canvas>${s.isNew ? `<span class="stage-new" aria-hidden="true" lang="en">new!</span>` : ``}</span>
         <span class="stage-caption"><span class="serial">0${i+1}</span><span class="stage-names">
         <strong>${s.name}</strong><small lang="en">${s.english}</small></span></span>
-        <span class="stage-status">${s.enter?'可競速':'製作中'}</span>
+        <span class="stage-status">${s.trial?'試駕':s.enter?'可競速':'製作中'}</span>
       </button>`).join('')}
     </div>
-    <footer class="cabinet-footer"><div class="stage-index" aria-hidden="true"><i></i><b>01</b> / 03</div>
+    <footer class="cabinet-footer"><div class="stage-index" aria-hidden="true"><i></i><b>01</b> / ${String(stages.length).padStart(2,'0')}</div>
       <button id="start-race" type="button"><span>開始競速</span><em aria-hidden="true">»</em></button>
     </footer>
     <a class="music-credits" href="${import.meta.env.BASE_URL}music-credits.html" target="_blank" rel="noopener">音樂製作</a><span class="racing-sr" role="status" aria-live="polite"></span>`;
@@ -42,7 +42,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     });
     const stage=stages[selected];
     start.setAttribute('aria-disabled',String(!stage.enter));
-    start.querySelector('span')!.textContent=stage.enter?'開始競速':'製作中';
+    start.querySelector('span')!.textContent=stage.trial?'開始試駕':stage.enter?'開始競速':'製作中';
     menu.querySelector('.stage-index b')!.textContent=String(selected+1).padStart(2,'0');
     status.textContent='';
     if(focus)buttons[selected].focus({preventScroll:true});

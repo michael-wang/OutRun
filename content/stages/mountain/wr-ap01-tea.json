@@ -1,0 +1,18 @@
+{
+  "id": "tea-estate-upper-lower-switchback",
+  "source": "Agricultural reference only: https://www.tbrs.gov.tw/ws.php?id=4743",
+  "scenicPackage": {
+    "plots": [
+      {"x0":27,"x1":123,"rows":[236,241,246,251,256,261,266,271],"gap":73,"width":1.64,"phase":0},
+      {"x0":-109,"x1":-49,"rows":[257,264,271,278,285,292,299,306,313,320,327,334],"gap":-86,"width":1.87,"phase":1},
+      {"x0":-21,"x1":57,"rows":[265.4,270,274.8,279.9,285.1,290.2,295.1,300.2,305.3,311.6,323.8,329.0],"gap":19,"width":2.05,"phase":2}
+    ]
+  },
+  "stageLayout": {
+    "teaGroup": "Wild Ridge tea",
+    "turnZ": 2505,
+    "wallZ": [2481,2525],
+    "wallSide": -1,
+    "clearanceSampleZ": [2380,2685], "landmark": {"source": [-45,218],"at": [-23,335],"angle": -0.38,"scale":0.79,"padWidth":13.7,"padDepth":9.2}
+  }
+}

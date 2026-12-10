@@ -2,6 +2,7 @@ import {approachTrafficSpeed,roadLaneCenters,nearestTrafficLane,plannedTrafficLa
 import type {TrafficSlot} from './traffic-flow';
 import {worldSpeed} from './pace';
 import {sweptContact} from './traffic-impact';
+import {incidentContactImpulse} from './arcade-contact';
 
 /** Course-wide traffic truth. Rendering/streaming are only consumers of this state.
  * A racer cannot drive into an easier world by leaving the player's camera. */
@@ -106,11 +107,11 @@ export class RaceTrafficWorld {
   const c=this.byId.get(id);
   if(!c||!c.stationary||c.incidentId===undefined||c.finished||!Number.isFinite(sourceSpeed))return false;
   if(this.time-(c.incidentMotion?.lastAt??-Infinity)<.30)return false;
-  const push=clamp(Math.max(0,sourceSpeed)*.16,1.8,16),sign=side<0?-1:1;
+  const impulse=incidentContactImpulse(sourceSpeed,side);
   c.incidentMotion={
-   forward:Math.max(c.incidentMotion?.forward??0,push),
-   side:(c.incidentMotion?.side??0)+sign*clamp(push*.26,.45,3),
-   spin:(c.incidentMotion?.spin??0)+sign*clamp(push*.045,.13,.55),
+   forward:Math.max(c.incidentMotion?.forward??0,impulse.forward),
+   side:(c.incidentMotion?.side??0)+impulse.side,
+   spin:(c.incidentMotion?.spin??0)+impulse.spin,
    hits:(c.incidentMotion?.hits??0)+1,lastAt:this.time,
   };
   return true;

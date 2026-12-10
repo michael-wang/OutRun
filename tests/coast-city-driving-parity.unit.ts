@@ -32,7 +32,7 @@ it('keeps the seaward asphalt shoulder in grip and reserves brake lock for a har
 });
 
 it('makes the shared Easy model the default for every currently playable menu stage',()=>{
- expect(stages.filter(s=>s.enter).map(s=>s.id).sort()).toEqual(['city','coast']);
+ expect(stages.filter(s=>s.enter).map(s=>s.id).sort()).toEqual(['canyon','city','coast']);
  const coast=new CoastDriver(),car=createState(),city=createFlowMotion(),box=createPowertrain();
  car.speed=city.speed=60;
  const h=1/120;

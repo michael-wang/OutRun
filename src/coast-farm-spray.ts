@@ -6,11 +6,12 @@ type Hit=Readonly<{distance:number;x:number;surface:readonly number[];speed:numb
 type Frame=Readonly<{right:T.Vector3;tangent:T.Vector3}>;
 type Drop={x:number;y:number;z:number;u:number;v:number;w:number;born:number;flight:number;size:number;wetLanding:boolean;side:number;jet:boolean};
 const GRAVITY=15.5; // half of acceleration in the ballistic height equation
-export function sweptPuddle(from:Pick<Hit,'distance'|'x'>,to:Pick<Hit,'distance'|'x'>){
+type Wetness=(distance:number,x:number)=>number;
+export function sweptPuddle(from:Pick<Hit,'distance'|'x'>,to:Pick<Hit,'distance'|'x'>,wetness:Wetness=coastPuddleAt){
  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(to.distance-from.distance),Math.abs(to.x-from.x))/.54));
  let water=0,t=1;
  for(let i=1;i<=steps;i++){
-  const u=i/steps,value=coastPuddleAt(T.MathUtils.lerp(from.distance,to.distance,u),T.MathUtils.lerp(from.x,to.x,u));
+  const u=i/steps,value=wetness(T.MathUtils.lerp(from.distance,to.distance,u),T.MathUtils.lerp(from.x,to.x,u));
   if(value>=water){t=u;water=value;}
  }
  return {water,t};
@@ -26,7 +27,7 @@ export class CoastFarmSpray{
  private readonly latest=new Map<string,number>();
  private readonly mesh:T.Points;
  private slot=0;private seed=81277;private count=0;private landed=0;private bursts=0;private liveUntil=-1;
- constructor(scene:T.Scene,private readonly sample:(distance:number)=>Frame){
+ constructor(scene:T.Scene,private readonly sample:(distance:number)=>Frame,private readonly wetness:Wetness=coastPuddleAt,private readonly elevation?:Wetness){
   this.geometry.setAttribute('position',new T.BufferAttribute(this.positions,3).setUsage(T.DynamicDrawUsage));
   this.geometry.setAttribute('dropStyle',new T.BufferAttribute(this.styles,4).setUsage(T.DynamicDrawUsage));
   const material=new T.ShaderMaterial({transparent:true,depthWrite:false,
@@ -60,7 +61,7 @@ export class CoastFarmSpray{
     gl_FragColor=vec4(color,alpha*style.x);}`,
   });
   this.mesh=new T.Points(this.geometry,material);this.mesh.frustumCulled=false;this.mesh.visible=false;
-  this.mesh.renderOrder=4;this.mesh.name='coast-farm-wheel-spray';scene.add(this.mesh);
+  this.mesh.renderOrder=4;this.mesh.name=elevation?'wild-ridge-ford-wheel-spray':'coast-farm-wheel-spray';scene.add(this.mesh);
  }
  wheel(id:string,time:number,hit:Hit|null){
   if(!hit||hit.speed<5){this.previous.delete(id);return;}
@@ -68,11 +69,12 @@ export class CoastFarmSpray{
   const from=was&&Math.abs(was.distance-hit.distance)<12?was:hit;
   this.previous.set(id,hit);
   if(time-(this.latest.get(id)??-100)<.066)return;
-  const {water,t}=sweptPuddle(from,hit);
+  const {water,t}=sweptPuddle(from,hit,this.wetness);
   if(water<.35)return;
   this.latest.set(id,time);this.bursts++;this.liveUntil=time+1.0;
   const local=this.sample(T.MathUtils.lerp(from.distance,hit.distance,t));
   const p=hit.surface.map((v,i)=>T.MathUtils.lerp(from.surface[i],v,t));
+  if(this.elevation)p[1]=this.elevation(T.MathUtils.lerp(from.distance,hit.distance,t),T.MathUtils.lerp(from.x,hit.x,t));
   const rng=()=>{this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;};
   const strength=Math.min(1,hit.speed/47)*(.55+.45*water);
   const drops=Math.floor(11+strength*17);
@@ -91,7 +93,7 @@ export class CoastFarmSpray{
    drop.v=(3.8+fan*4.6+rng()*1.95)*(.57+.56*strength)*(rebound?.86:1.);
    drop.born=time;drop.flight=drop.v/GRAVITY;
    drop.size=i%3===0?.152+.095*rng():.059+.092*rng();
-   drop.wetLanding=coastPuddleAt(hit.distance+along*drop.flight,hit.x+out*drop.flight)>.42;
+   drop.wetLanding=this.wetness(hit.distance+along*drop.flight,hit.x+out*drop.flight)>.42;
    drop.side=side;drop.jet=!rebound&&i%4===0&&strength>.46;
   }
  }

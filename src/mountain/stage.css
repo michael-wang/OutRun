@@ -1,0 +1,41 @@
+#mountain-stage{position:fixed;inset:0;overflow:hidden;isolation:isolate;color:#fff5df;font:700 15px/1.25 system-ui,sans-serif;background:#657379;user-select:none}
+#mountain-stage [hidden]{display:none!important}
+#mountain-stage .mountain-canvas,#mountain-stage .mountain-canvas canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+#mountain-stage .mountain-segment{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));background:#161e26df;border-left:3px solid #fabe72;padding:6px 10px;border-radius:4px;text-shadow:0 1px 2px #111;display:grid;gap:2px}
+#mountain-stage .mountain-segment small,#mountain-stage .mountain-segment span{color:#fcddad;font-size:.65rem;font-weight:800}
+#mountain-stage .mountain-segment strong{font-size:1rem}
+#mountain-stage #mountain-notice{position:absolute;z-index:1;left:50%;transform:translateX(-50%);top:max(84px,calc(env(safe-area-inset-top) + 74px));font-size:clamp(.80rem,2.5vw,1.06rem);white-space:nowrap;color:#fff2dc;background:#812d23e8;border:1px solid #ffba7d;padding:6px 13px;border-radius:5px}
+#mountain-stage #touch{position:absolute;inset:0;pointer-events:none;display:flex;align-items:end;justify-content:space-between;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#mountain-stage #touch.swapped{flex-direction:row-reverse}
+#mountain-stage #touch .steering,#mountain-stage #touch .pedals button{pointer-events:auto;touch-action:none;border:1px solid #e5cfaa99;background:#17242a99;border-radius:7px;color:#fff7d9;position:relative}
+#mountain-stage #touch[inert] :is(.steering,.pedals button){pointer-events:none}
+#mountain-stage .steering{width:clamp(112px,29vw,238px);height:clamp(44px,12vh,68px);display:grid;place-items:center}
+
+
+#mountain-stage .pedals{display:flex;flex-direction:column;gap:0}
+#mountain-stage .pedals button{width:clamp(60px,13vw,94px);height:clamp(41px,13vh,65px)}
+
+
+
+#mountain-stage #touch .steering.pressed{background:#1b4356df}
+#mountain-stage #touch .pedals button[data-control=gas]{border-radius:9px 9px 0 0}
+#mountain-stage #touch .pedals button[data-control=brake]{border-radius:0 0 9px 9px;border-top:0}
+#mountain-stage #touch .pedals button[data-control=gas].pressed{background:#35f6b2;color:#08322a}
+#mountain-stage #touch .pedals button[data-control=brake].pressed{background:#ff5d4e;color:#401c18}
+@media(pointer:fine){#mountain-stage #touch{opacity:.82}}
+@media(orientation:portrait){#mountain-stage .mountain-segment{top:max(85px,env(safe-area-inset-top))}}
+@media(max-width:460px){#mountain-stage .checkpoint-hud{width:56vw}}
+
+#mountain-survey{position:absolute;z-index:12;left:max(15px,env(safe-area-inset-left));top:105px;border:1px solid #e1e6da;color:#f6f4e9;background:#243834e8;border-radius:6px;padding:8px 12px;font-weight:700}
+#mountain-survey-panel{position:absolute;z-index:100;left:16px;top:18px;max-width:calc(100vw - 32px);display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 16px;background:#263633eb;color:#f8f5e9;border:1px solid #f8f5e97d;border-radius:9px}
+#mountain-survey-panel[hidden]{display:none}
+#mountain-survey-panel strong{width:100%;font-size:16px;margin-bottom:4px}
+#mountain-survey-panel button{background:#f1ecd9;color:#253633;padding:8px 10px;border:0;border-radius:4px;font-weight:bold}
+#mountain-survey-panel span{font-size:13px;min-width:7em;text-align:center}
+#mountain-stage[data-survey] > :not(.mountain-canvas):not(#mountain-survey-panel){display:none!important}
+#mountain-stage #mountain-notice[data-route=ford]{color:#d6fff0;background:#102f2f80;border-color:#8ce4c69c;text-shadow:0 1px 2px #152522;pointer-events:none}
+
+@media(pointer:coarse) and (orientation:portrait){
+ #mountain-stage[data-phase="ready"] :is(#touch,#mountain-speed,#mountain-survey){display:none!important}
+}

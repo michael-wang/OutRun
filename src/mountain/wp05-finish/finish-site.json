@@ -1,0 +1,65 @@
+{
+  "units": "m",
+  "up": "+Y",
+  "frame": "Crest-local source bounds; fit deformation in world metres",
+  "sourceMesh": "Hill village plinths",
+  "nearIndex0": 4,
+  "farIndex0": 6,
+  "nearPlinth": [
+    [
+      -23.422365188598633,
+      181.4407501220703,
+      1268.699951171875
+    ],
+    [
+      -15.102364540100098,
+      189.4407501220703,
+      1275.300048828125
+    ]
+  ],
+  "farPlinth": [
+    [
+      -38.20419692993164,
+      180.8397216796875,
+      1328.528564453125
+    ],
+    [
+      -29.884197235107422,
+      188.8397216796875,
+      1335.1285400390625
+    ]
+  ],
+  "gridM": 0.95,
+  "maxFillM": 0.9,
+  "maxCutM": 0.65,
+  "sections": [
+    {
+      "aheadM": 0,
+      "acrossM": 0.8,
+      "inlandM": 3.4,
+      "roadwardM": 2.4,
+      "crownM": 0.16
+    },
+    {
+      "aheadM": 3.5,
+      "acrossM": 0.4,
+      "inlandM": 4.8,
+      "roadwardM": 3.35,
+      "crownM": 0.53
+    },
+    {
+      "aheadM": 9.0,
+      "acrossM": -1.2,
+      "inlandM": 4.15,
+      "roadwardM": 3.0,
+      "crownM": 0.34
+    },
+    {
+      "aheadM": 18.0,
+      "acrossM": -3.6,
+      "inlandM": 2.35,
+      "roadwardM": 1.55,
+      "crownM": 0
+    }
+  ]
+}

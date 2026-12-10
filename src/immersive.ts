@@ -5,6 +5,11 @@ export class Immersive {
   lockState: 'idle'|'locked'|'unsupported'|'denied' = 'idle';
   pending = false;
   private requestId = 0;
+  private toggling = false;
+  private toggleSettledAt = -Infinity;
+  // A browser can briefly move focus during a user-requested display change.
+  // A genuinely hidden page still pauses through each stage’s visibility handler.
+  get changingDisplay() { return this.toggling || performance.now() - this.toggleSettledAt < 200; }
   constructor(private root: HTMLElement, public changed: () => void) {
     document.addEventListener('fullscreenchange', () => {
       if(!document.fullscreenElement) {
@@ -66,11 +71,18 @@ export class Immersive {
     }
   }
   async toggle() {
-    if(this.active) {
-      try { await document.exitFullscreen(); screen.orientation?.unlock?.(); this.lockState='idle'; this.message=''; }
-      catch { this.message='Could not exit fullscreen. Use the browser Back or Escape control.'; }
-      this.changed();
-    } else await this.enter();
+    if(this.toggling) return;
+    this.toggling=true;
+    try {
+      if(this.active) {
+        try { await document.exitFullscreen(); screen.orientation?.unlock?.(); this.lockState='idle'; this.message=''; }
+        catch { this.message='Could not exit fullscreen. Use the browser Back or Escape control.'; }
+        this.changed();
+      } else await this.enter();
+    } finally {
+      this.toggleSettledAt=performance.now();
+      this.toggling=false;
+    }
   }
   snapshot(){return {active:this.active,installed:this.installed,lockState:this.lockState,pending:this.pending,message:this.message};}
 }

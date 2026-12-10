@@ -1,3 +1,4 @@
+import {arcadeSurfaceRide} from './arcade/chase-rig';
 import surfaceData from '../content/stages/coast/road-surfaces.json';
 
 export type CoastRoadSurface=Readonly<{id:string;start:number;end:number;blend:number}&
@@ -62,14 +63,7 @@ export function coastSurfaceAt(station:number,sections=COAST_ROAD_SURFACES,later
  return {gravel,concrete,joint};
 }
 
-export function coastSurfaceRide(station:number,speed:number,gravel:number,joint:number){
- const motion=smooth(3,55,speed);
- if(!motion||(!gravel&&!joint))return {heave:0,pitch:0};
- return {
-  heave:motion*(gravel*(.024*Math.sin(station*1.15)+.009*Math.sin(station*2.7))+.018*joint),
-  pitch:motion*(gravel*(.009*Math.cos(station*1.05)+.004*Math.sin(station*2.2))+.006*joint),
- };
-}
+export const coastSurfaceRide=arcadeSurfaceRide;
 
 /** Visual-only road response shared by the player and Coast traffic. */
 export function coastVehicleRide(station:number,lateral:number,speed:number){

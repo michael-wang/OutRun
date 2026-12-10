@@ -4,7 +4,7 @@ import { armStageAudio } from './stage-audio';
 import { immersive, landscapeControl } from './immersive';
 import {mountRuntimeReadout} from './runtime-readout';
 import {GAME_VERSION} from './build-info';
-import {readRaceCheckpoint,type RaceCheckpoint} from './race-recovery';
+import {readAnyRaceCheckpoint,type AnyRaceCheckpoint} from './race-recovery';
 import {canonicalGameQuery,isDevelopmentRace} from './runtime-query';
 import {revealStageSelect} from './stage-navigation';
 
@@ -27,7 +27,7 @@ window.addEventListener('popstate',()=>{
  armNavigationGuard();
  window.dispatchEvent(new Event('outrun:back-attempt'));
 });
-async function enter(stage:RacingStage,recovery?:RaceCheckpoint) {
+async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint) {
  activeRace=true;
  armNavigationGuard();
   if (!stage.enter || !stage.loading) return;
@@ -51,6 +51,14 @@ async function enter(stage:RacingStage,recovery?:RaceCheckpoint) {
     try { await stage.enter(() => {
       prepareMenuHandoff();
       activeRace=false;
+      if(import.meta.env.DEV&&stage.id==='canyon'){
+        // Returning to the real menu ends a designated-location practice.
+        const url=new URL(location.href);
+        if(url.searchParams.get('stage')==='canyon'&&url.searchParams.has('at')){
+          url.searchParams.delete('stage');url.searchParams.delete('at');
+          try{history.replaceState(history.state,'',url);}catch{/* Embedded history may be read-only. */}
+        }
+      }
       // The loading overlay is z-index 10000 and would hide the actual
       // stage selector (z-index 200) even though showMenu() re-mounted it.
       revealStageSelect(surface,document.documentElement);
@@ -76,18 +84,23 @@ async function bootMenu(firstEntry: boolean) {
     const city=stages.find(stage=>stage.id==='city');
     if(city){await enter(city);return;}
   }
-  if(firstEntry&&isDevelopmentRace(canonicalGameQuery(new URLSearchParams(location.search)))){
+  const launchQuery=new URLSearchParams(location.search);
+  if(firstEntry&&import.meta.env.DEV&&launchQuery.get('stage')==='canyon'&&launchQuery.has('at')){
+    const canyon=stages.find(stage=>stage.id==='canyon'&&stage.enter);
+    if(canyon){await enter(canyon);return;}
+  }
+  if(firstEntry&&isDevelopmentRace(canonicalGameQuery(launchQuery))){
     const coast=stages.find(stage=>stage.id==='coast'&&stage.enter);
     if(coast){await enter(coast);return;}
   }
-  const recovery=firstEntry ? readRaceCheckpoint(GAME_VERSION) : null;
+  const recovery=firstEntry ? readAnyRaceCheckpoint(GAME_VERSION) : null;
   const retry = stages.find(stage => stage.enter && stage.id === history.state?.retryStage);
   if (history.state?.retryStage) {
     const {retryStage: _, ...rest} = history.state;
     history.replaceState(rest, '');
   }
   if (firstEntry && retry) {
-    await enter(retry,recovery??undefined);
+    await enter(retry,recovery?.stage===retry.id?recovery:undefined);
     return;
   }
   if(firstEntry&&recovery){

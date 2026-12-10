@@ -1,4 +1,19 @@
-import type {Clock,Crossing} from './race-rules.mjs';
+import {advanceCheckpoints,type Clock,type Crossing} from './race-rules.mjs';
+
+/** Advance timing exactly once and deliver the shared HUD and audio feedback for a gate. */
+export function stepPresentedCheckpoint(
+ hud: Pick<ReturnType<typeof mountCheckpointHud>,'show'>,
+ cue: (bonus:boolean)=>void,
+ clock:Clock,from:number,to:number,begin:number,end:number,rivals:Parameters<typeof advanceCheckpoints>[5]
+){
+ const previousDeadline=clock.deadline;
+ const event=advanceCheckpoints(clock,from,to,begin,end,rivals);
+ if(event?.kind==='gate'){
+  hud.show(event,previousDeadline,clock.deadline);
+  cue(event.bonus>0);
+ }
+ return event;
+}
 
 export function checkpointAward(crossing:Crossing,previousDeadline:number,deadline:number){
  return {gate:crossing.gate,seconds:Math.round((deadline-previousDeadline-crossing.bonus)*10)/10,bonus:crossing.bonus};
@@ -7,13 +22,13 @@ const distanceLabel=(distance:number)=>distance>=1000?(distance/1000).toFixed(2)
 const secondsLabel=(seconds:number)=>(seconds>0?'+':seconds<0?'−':'')+Math.abs(seconds)+' s';
 const feedbackDuration=2.6;
 
-/** Both stages present the same rules clock. No independent countdown or award logic. */
+/** All racing stages present the same rules clock. No independent countdown or award logic. */
 export function mountCheckpointHud(root:HTMLElement,{practice=false}:{practice?:boolean}={}){
  root.classList.add('checkpoint-hud');
  root.setAttribute('aria-label',practice?'試駕計時':'檢查點倒數');
  root.innerHTML=`
   <div class="cp-panel">
-   <div class="cp-time"><small>${practice?'試駕用時':'剩餘時間'} <i class="cp-warning" aria-hidden="true">!</i></small><b data-cp-time>00<span>.0</span></b></div>
+   <div class="cp-time"><small class="cp-time-caption">${practice?'試駕用時':'剩餘時間'} <i class="cp-warning" aria-hidden="true">!</i></small><b data-cp-time>00<span>.0</span></b><span class="cp-time-delta" data-cp-delta role="status" aria-atomic="true" hidden></span></div>
    <div class="cp-target"><small data-cp-target>下一檢查點</small><b data-cp-distance></b><div class="cp-meter" aria-hidden="true"><i></i></div></div>
   </div>
   <div class="cp-feed" role="status" aria-atomic="true">
@@ -23,10 +38,10 @@ export function mountCheckpointHud(root:HTMLElement,{practice=false}:{practice?:
  const find=(key:string)=>root.querySelector<HTMLElement>('[data-cp-'+key+']')!;
  const time=find('time'),fraction=time.querySelector('span')!,whole=time.firstChild!,target=find('target'),distance=find('distance');
  const meter=root.querySelector<HTMLElement>('.cp-meter i')!,pass=find('pass'),rival=find('rival');
- const cleared=find('cleared'),adjust=find('adjust'),bonus=find('bonus');
+ const cleared=find('cleared'),adjust=find('adjust'),bonus=find('bonus'),delta=find('delta');
  let showUntil=-Infinity,lastTime=-1,lastProgress=-1;
  function put(el:HTMLElement,value:string){if(el.textContent!==value)el.textContent=value;}
- function dismiss(){pass.hidden=true;rival.hidden=true;showUntil=-Infinity;}
+ function dismiss(){pass.hidden=true;rival.hidden=true;delta.hidden=true;delete root.dataset.award;showUntil=-Infinity;}
  return {
   reset(){dismiss();delete root.dataset.urgency;lastTime=-1;lastProgress=-1;},
   show(crossing:Crossing,previousDeadline:number,deadline:number){
@@ -35,6 +50,10 @@ export function mountCheckpointHud(root:HTMLElement,{practice=false}:{practice?:
    put(cleared,'CP '+String(award.gate).padStart(2,'0'));
    put(adjust,secondsLabel(award.seconds));put(bonus,secondsLabel(award.bonus));
    pass.hidden=false;rival.hidden=award.bonus===0;
+   const change=Math.round((deadline-previousDeadline)*10)/10;
+   put(delta,(change>0?'+':change<0?'\u2212':'')+Math.abs(change).toFixed(1)+'s');
+   delta.hidden=change===0;
+   if(change===0)delete root.dataset.award; else root.dataset.award=change>0?'gain':'loss';
    showUntil=crossing.time+feedbackDuration;
   },
   update(clock:Clock,elapsed:number,distanceTraveled:number,start:number){

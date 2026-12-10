@@ -1,29 +1,11 @@
 import * as THREE from 'three';
+import {stoneGeometry} from './gravel-surface-details';
 import {gravelRutAt} from './coast-gravel-rut';
 import {coastPuddleAt} from './coast-farm-puddles';
 import type {RoadMeshData} from './road-chunk';
 import {coastSurfaceAt,COAST_GRAVEL_EDGE_REACH,COAST_ROAD_SURFACES,type CoastRoadSurface} from './coast-surface-profile';
 
 const tones=['#a6a69b','#8b8b81','#747f86','#77756d','#ab9480'].map(v=>new THREE.Color(v));
-function stoneGeometry(){
- // Shared chiseled pebble: buried skirt, uneven shoulder and off-centre crown.
- const outline=[[-.95,-.25],[-.58,-.84],[.39,-.91],[.96,-.18],[.69,.73],[-.41,.92]];
- const verts=[...outline.map(([x,z])=>[x,-.30,z]),
-  ...outline.map(([x,z],i)=>[x*.78+.08,.19+[.12,.27,.44,.09,.33,.21][i],z*.70-.09]),[.07,.89,.06]];
- const positions:number[]=[],colors:number[]=[];
- const triangle=(a:number,b:number,c:number)=>{
-  for(const i of [a,b,c]){positions.push(...verts[i]);const shade=i<6?.48:i===12?1.08:.92;colors.push(shade,shade,shade);}
- };
- for(let a=0;a<6;a++){
-  const b=(a+1)%6;
-  triangle(a,a+6,b);triangle(b,a+6,b+6);triangle(a+6,12,b+6);
- }
- const g=new THREE.BufferGeometry();
- g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
- g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- g.computeVertexNormals();return g;
-}
-
 export type PreparedGravelBand={
  from:number;to:number;exposedWet:number;matrices:Float32Array;colors:Float32Array;
  sphere:[number,number,number,number];
