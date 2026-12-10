@@ -1,16 +1,16 @@
 {
-  "version": "0.11.15",
+  "version": "0.12.0",
   "channel": "open",
-  "sourceDigest": "ea7728ded0d0c135ecf8cd06b9ce78091752565b2cf0a7b4f780cdbbac14e2b8",
-  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/dev/docs/releases/beta-evidence.json#L9-L12",
-  "rights": "https://github.com/michael-wang/OutRun/blob/dev/art/source/vehicles/riviera62/README.md",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/7fab935ca32db3b0817d9d14389704268269040a",
+  "sourceDigest": "c1571a8124ea29401997b9e12ef58dea2f43669f0fc04b1810742396a1edb93d",
+  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/main/docs/releases/beta-evidence.json#L9-L12",
+  "rights": "https://github.com/michael-wang/OutRun/blob/main/art/source/vehicles/riviera62/README.md",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/e6de615032692c9485f2ff09231e1ff352146c76",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "Michael explicitly accepted the local original Riviera 62 A/r6 playtest with the adjusted rear lamp profile, new loading screens, and City startup hitch fix and requested publication to the existing beta site. No new physical handset device, full-race FPS, or installed mobile PWA metrics were reported for this release."
+    "notes": "The project owner explicitly passed candidate 4680 and instructed publication of that version as the beta. No new device FPS metrics are inferred from that approval."
   },
-  "candidate": "b8ee32cb3e6b4cce87af4007cfed63713d0d027e",
-  "publication": "Existing GitHub Pages beta endpoint is public and has no access restriction; no separate invitation or external announcement was sent.",
-  "technicalChecks": "Node 22 production build and TypeScript, hygiene, layout generation, 721 unit checks, P0 (47), P1 (50), and asset validation passed. Desktop Chrome started City and Coast on the same production preview with the r6 shell, timing HUD and v0.11.15 stamp. Published inputs exclude the previous private GLB. LAN HTTP responded on the build's base URL; not a physical phone test.",
-  "rollbackPlan": "Use the known v0.11.14 public snapshot through a new patch release if needed. Do not move tags or rewrite main."
+  "candidate": "b5fdb1958906f4cbd46f364ec05c42a2dd952b81",
+  "publication": "Existing public GitHub Pages beta endpoint; no invitation list or separate announcement.",
+  "technicalChecks": "Local 4680: all three tracks tested with Chrome touch and standard gamepad simulation; fullscreen and resize checked on all three on the unchanged fullscreen implementation. Prior gameplay and device checks apply only to unchanged scope. P0 (47), P1 (52), asset checks and clean build.",
+  "rollbackPlan": "Restore the previous public v0.11.15 source and caches via the normal workflow with a new patch if needed; never rewrite main or move tags."
 }
