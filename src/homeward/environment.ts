@@ -4,17 +4,17 @@ import {lighting} from './day';
 import {OceanSim,defaultOceanParams} from '../ultra-water/water/OceanSim.js';
 const skyCode=`
  uniform vec3 sun,horizon,zenith;
- uniform float day;
+ uniform float day,cloudCover;
  vec3 sky(vec3 dir){
   float up=max(dir.y,0.);
   vec3 col=mix(horizon,zenith,smoothstep(0.,.44,up));
   float halo=clamp(dot(dir,sun),0.,1.);
-  col+=day*day*(vec3(.42,.23,.10)*pow(halo,8.)+vec3(.8,.52,.24)*pow(halo,400.));
-  return mix(col,vec3(1.,.99,.81),smoothstep(.99968,.99976,halo));
+  col+=(1.-cloudCover)*day*day*(vec3(.42,.23,.10)*pow(halo,8.)+vec3(.8,.52,.24)*pow(halo,400.));
+  return mix(col,vec3(1.,.99,.81),(1.-cloudCover)*smoothstep(.99968,.99976,halo));
  }`;
 export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
  const cycle=lighting(),{sun,horizon,zenith}=cycle;
- const shared={sun:{value:sun},horizon:{value:horizon},zenith:{value:zenith},day:{value:1}};
+ const shared={sun:{value:sun},horizon:{value:horizon},zenith:{value:zenith},day:{value:1},cloudCover:{value:0}};
  const sky=new T.Mesh(new T.SphereGeometry(9100,40,24),new T.ShaderMaterial({
   uniforms:shared,side:T.BackSide,depthWrite:false,
   vertexShader:`varying vec3 v;
@@ -30,7 +30,7 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
     vec3 d=normalize(v),col=sky(d);
     vec2 p=d.xz/max(.04,d.y)*vec2(.61,1.45);
     float cloud=n(p)*.56+n(p*2.32)*.24+n(p*4.6)*.12+n(p*11.)*.08;
-    col=mix(col,mix(zenith,mix(horizon,vec3(1.),.44),day),smoothstep(.53,.76,cloud)*.65*smoothstep(.035,.19,d.y));
+    col=mix(col,mix(zenith,mix(horizon,vec3(1.),.44),day),smoothstep(.53-.26*cloudCover,.76,cloud)*.65*smoothstep(.035,.19,d.y));
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
    }`
@@ -94,8 +94,9 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
  }));
  mesh.name='回帆灣 · Ultra Water';mesh.frustumCulled=false;scene.add(mesh);
  let clock=1;
- return (camera:T.Camera,dt:number,s:number)=>{
-  const {day,hemi:skyPower,direct,haze}=cycle.at(s);
+ return (camera:T.Camera,dt:number,s:number,showers:boolean)=>{
+  const {day,hemi:skyPower,direct,haze,cloud}=cycle.at(s,showers);
+  shared.cloudCover.value=cloud;
   shared.day.value=day;
   fog.color.copy(cycle.fog);fog.density=haze;
   light.color.copy(cycle.tint);light.intensity=direct;
@@ -111,5 +112,6 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
    for(let i=0;i<2;i++)uniforms['d'+i].value=sim.displacement[i];
    renderer.setRenderTarget(null);
   }
+  return cycle;
  };
 }

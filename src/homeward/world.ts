@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {kites} from './kites';
+import {reflectionLayer} from './shower';
 import {Kit,onRoad,type Label} from './kit';
 import {checkpoints,finish,opening,point,sample,turns} from './route';
 import {lanes,guard,rim,access,canopy,cycleway,bikeway,cycleWidth,crossingOpen,urbano} from './network';
@@ -21,6 +23,7 @@ export function batches(parts:ArrayLike<number>){
   if(!counts[i])return;
   const m=new T.InstancedMesh(g,i===4?sail:i===5?lit:clay,counts[i]);
   m.castShadow=i!==5;m.receiveShadow=i!==5;
+  m.layers.enable(reflectionLayer);
   root.add(m);counts[i]=0;return m;
  });
  for(let i=0;i<parts.length;i+=12){
@@ -49,7 +52,7 @@ function label(a:Label){
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
   m=new T.MeshBasicMaterial({map});faces.set(key,m);
  }
- const mesh=new T.Mesh(panel,m);mesh.position.set(a.x,a.y,a.z);mesh.scale.set(a.w,a.h,1);mesh.rotation.y=-a.angle;
+ const mesh=new T.Mesh(panel,m);mesh.position.set(a.x,a.y,a.z);mesh.scale.set(a.w,a.h,1);mesh.rotation.y=-a.angle;mesh.layers.enable(reflectionLayer);
  return mesh;
 }
 class Surface{
@@ -62,19 +65,20 @@ class Surface{
   this.v(a,col,m);this.v(b,col,m);this.v(c,col,m);this.v(d,col,m);
   this.t.push(i,i+1,i+2,i+2,i+1,i+3);
  }
- build(){
+ build(material=surfaces,uv?:number[]){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
   g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
+  if(uv)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setIndex(this.t);g.computeVertexNormals();g.computeBoundingSphere();
-  const mesh=new T.Mesh(g,surfaces);mesh.receiveShadow=true;return mesh;
+  const mesh=new T.Mesh(g,material);mesh.receiveShadow=true;return mesh;
  }
 }
-function roadway(scene:T.Scene){
+function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
  const signs:Label[]=[],props:number[]=[];
  const root=new Kit(v=>props.push(...v),undefined,0,t=>signs.push(t));
  for(let lo=-80;lo<finish+120;lo+=400){
-  const surface=new Surface();
+  const surface=new Surface(),wet=new Surface(),uv:number[]=[];
   for(let s=lo;s<Math.min(finish+120,lo+400);s+=4){
    const e=s+4;
    const deck=opening(s),town=urbano(s),node=crossingOpen(s);
@@ -82,7 +86,9 @@ function roadway(scene:T.Scene){
    const under=s>2524&&s<2552||s>=12960&&s<13230||s>=3896&&s<3920;
    const shade=under?.53:1;
    const strip=(a:number,b:number,c:number,d:number,y:number,col:number,dim=shade,z=y)=>{
-    surface.strip(point(s,a,y),point(s,b,z),point(e,c,y),point(e,d,z),col,dim);
+    const paved=s>=12000&&(col===0x535960||col===0x666868||col===0x666970);
+    if(paved)uv.push(s,a,s,b,e,c,e,d);
+    (paved?wet:surface).strip(point(s,a,y),point(s,b,z),point(e,c,y),point(e,d,z),col,dim);
    };
    const line=(d:number,f:number,w:number,c:number,y=.028)=>strip(d-w,d+w,f-w,f+w,y,c);
    const tree=canopy(s);
@@ -171,6 +177,7 @@ function roadway(scene:T.Scene){
    }
   }
   scene.add(surface.build());
+  if(uv.length)scene.add(wet.build(asphalt,uv));
  }
  for(const s of [...checkpoints,finish]){
   const a=onRoad(root,s),last=s===finish;
@@ -196,16 +203,35 @@ function roadway(scene:T.Scene){
  scene.add(batches(props));for(const a of signs)scene.add(label(a));
 }
 interface Tile{key:string;x:number;z:number;count:number}
-interface Atlas{tiles:Tile[];labels:Label[];river:number[][]}
+interface Atlas{tiles:Tile[];labels:Label[];river:number[][];rotors:number[][];anchors:number[]}
+function turbines(scene:T.Scene,rotors:number[][]){
+ const hubs=rotors.map(([x,y,z,angle,r])=>{
+  const frame=new T.Group();frame.position.set(x,y,z);frame.rotation.y=-angle;
+  const hub=model(k=>{
+   k.orb(0xf5efdd,0,0,0,5.8,5.8,5.8);
+   for(let i=0;i<3;i++){
+    const a=i*Math.PI*2/3;
+    const pt=(v:number)=>k.at(-r*Math.sin(a)*v,r*Math.cos(a)*v,.6*v);
+    k.beam(0xf4f3e8,pt(0),pt(.43),2.7,1.32);
+    k.beam(0xfbfbf2,pt(.42),pt(.91),1.75,.8);
+    k.beam(0xef633c,pt(.9),pt(1),1.32,.66);
+   }
+  });
+  frame.add(hub);scene.add(frame);return hub;
+ });
+ return (elapsed:number)=>hubs.forEach((hub,i)=>{hub.rotation.z=1.44*i-elapsed*(.81+.043*i)});
+}
 async function load(file:string){
  const r=await fetch(base+file,{cache:'no-store'});
  if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('找不到灰模資料 '+file+'，請先執行 node scripts/homeward/bake.mjs');
  return r;
 }
 async function binary(name:string){return new Float32Array(await (await load(name+'.bin')).arrayBuffer())}
-export async function world(scene:T.Scene){
+export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial){
  const [atlas,raw,far]=await Promise.all([load('atlas.json').then(r=>r.json() as Promise<Atlas>),binary('land'),binary('far')]);
- scene.add(batches(far));roadway(scene);
+ const wind=turbines(scene,atlas.rotors),festival=kites(scene,atlas.anchors);
+ const skyline=batches(far);skyline.traverse(m=>m.layers.disable(reflectionLayer));
+ scene.add(skyline);roadway(scene,asphalt);
  const river=new Surface();
  for(let j=1;j<atlas.river.length;j++){
   const [x,y,z,w]=atlas.river[j-1],[u,v,k,r]=atlas.river[j];
@@ -237,7 +263,8 @@ export async function world(scene:T.Scene){
    const p=point(s);
    await Promise.all(atlas.tiles.filter(t=>dist(t,p)<960).map(request));last=-1000;
   },
-  update(s:number){
+  update(s:number,elapsed:number){
+   wind(elapsed);festival(elapsed,s);
    if(Math.abs(s-last)<30)return;
    last=s;const p=point(s),ahead=point(s+410);
    for(const t of atlas.tiles){

@@ -3,7 +3,7 @@ import {Kit,vehicle,onRoad} from '../../src/homeward/kit';
 import {sample,tower,crossing} from '../../src/homeward/route';
 import {railway,lantern,spans,iron,red,pale,busStop} from '../../src/homeward/places';
 import {person} from './street';
-import {land,rand,creek,shore} from './land';
+import {land,rand,creek,outerShore as shore} from './land';
 const glass=0x2b5a67,cream=0xfff3d4;
 export function bridges(far:Kit,detail:Kit){
  const k=onRoad(far,tower);

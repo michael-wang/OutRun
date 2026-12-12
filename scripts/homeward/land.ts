@@ -42,7 +42,7 @@ function marina(x:number,n:number){
  const u=-.4695*dx-.8829*dn,v=.8829*dx-.4695*dn;
  return max(29-u,-v-314,v-166, u-403);
 }
-export function shore(x:number,n:number){
+export function outerShore(x:number,n:number){
  const ne=noise(x/189,n/167)*15+noise(n/63,x/78)*8+noise(x/20,n/19)*3;
  const isle=max(ellipse(x,n,-1990,2780,1040,540,-.27),ellipse(x,n,-1325,2480,582,521,.09),
   ellipse(x,n,-2620,2890,305,460,-.2),ellipse(x,n,-1110,2200,218,195,-.23),
@@ -86,8 +86,8 @@ export function railBed(x:number,n:number){
  const a=point(15150), dx=x-a.x,dn=n+a.z;
  return {d:dx*.6+dn*.8, along:dx*.8-dn*.6};
 }
-export function land(x:number,n:number,near=closest(x,n)){
- const {dist:d,s,high}=near,shoreline=shore(x,n);
+export function upland(x:number,n:number,near=closest(x,n)){
+ const {dist:d,s,high}=near,shoreline=outerShore(x,n);
  const a=noise(x/244,n/288),b=noise(n/99,x/118),c=noise(x/37,n/33);
  function ridge(cx:number,cy:number,w:number,h:number,tilt:number){
   return exp(-(((x-cx)/w)**2+((n-cy-(x-cx)*tilt+74*a+37*b)/h)**2));
@@ -187,4 +187,28 @@ export function land(x:number,n:number,near=closest(x,n)){
   if(lane!==undefined&&abs(d-lane)<11)y=min(y,high-.34+max(0,abs(d-lane)-5)*.28);
  }
  return y;
+}
+
+// Subtract the two sea-facing coves after grading. The same cut drives the terrain,
+// shoreline colours and boat placement. Preserve the road bench at the headlands.
+function cove(x:number,n:number,near:ReturnType<typeof closest>){
+ if(x>-1480||x< -3460||n<1550||n>3850)return 1000;
+ const coast=Math.max(
+  ellipse(x,n,-2630,3575,565,364,.09),ellipse(x,n,-3020,3000,316,545,-.14),
+  ellipse(x,n,-2520,2410,313,405,-.05),ellipse(x,n,-2000,1980,432,474,.02));
+ const r=noise(x/67,n/81)*12+noise(n/23,x/27)*4.8+noise(x/11,n/15)*1.6;
+ const shoulder=near.s>20200?31:42;
+ return Math.max(-coast+r,shoulder-near.dist+.52*r);
+}
+export function shore(x:number,n:number){
+ const edge=outerShore(x,n);
+ return x< -1480?Math.min(edge,cove(x,n,closest(x,n))):edge;
+}
+export function land(x:number,n:number,near=closest(x,n)){
+ const y=upland(x,n,near);
+ if(x> -1480||near.dist<=16)return y;
+ const edge=cove(x,n,near);
+ if(edge>44)return y;
+ const shoreHeight=Math.max(-12,Math.min(4.6,edge*.53));
+ return mix(Math.min(y,shoreHeight),y,1-smooth((42-edge)/42)*smooth((near.dist-16)/20));
 }

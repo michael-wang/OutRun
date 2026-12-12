@@ -27,9 +27,21 @@ const keys=[
  [20200,179,0xef7d71,0x56569d,0xd89ca5,0xffae83,1.4,1.23,.67,.25],
  [finish,187,0xbf7380,0x17265c,0x9b829b,0xffac84,1.16,.62,.33,.23],
 ];
+// A shower crossing the saddle, followed by wet streets on both shores.
+// The gallery cuts the rain without cutting the gathering cloud.
+export function rainfront(s:number,enabled=true){
+ if(!enabled)return {cloud:0,rain:0,wet:0};
+ const fade=(a:number,b:number)=>MathUtils.smoothstep(s,a,b);
+ const cover=1-fade(12922,12965)+fade(13222,13262);
+ const cloud=fade(11540,13260)*(1-fade(14330,15620));
+ const rain=(.41*fade(12100,12820)+.59*fade(13236,13600))*(1-fade(14240,15180))*cover;
+ const film=fade(12200,12896)*(1-.84*fade(12928,12977)+.84*fade(13210,13250));
+ const wet=film*(1-.47*fade(14840,16090)+.28*fade(17100,17620)-.81*fade(17940,18620)+.55*fade(20600,21360));
+ return {cloud,rain,wet};
+}
 export function lighting(){
  const horizon=new Color(),zenith=new Color(),fog=new Color(),tint=new Color(),next=new Color(),sun=new Vector3();
- return {sun,horizon,zenith,fog,tint,at(s:number){
+ return {sun,horizon,zenith,fog,tint,at(s:number,showers=false){
   let i=1;
   while(i<keys.length-1&&s>keys[i][0])i++;
   const a=keys[i-1],b=keys[i],t=MathUtils.smoothstep(s,a[0],b[0]);
@@ -38,6 +50,11 @@ export function lighting(){
   color(horizon,2);color(zenith,3);color(fog,4);color(tint,5);
   const angle=mix(1)*Math.PI/180;
   sun.set(Math.cos(angle),Math.sin(angle),.24).normalize();
-  return {hemi:mix(6),direct:mix(7),day:mix(8),haze:mix(9)/1000};
+  const {cloud}=rainfront(s,showers);
+  horizon.lerp(next.setHex(0x9db2c4),cloud);
+  zenith.lerp(next.setHex(0x465772),cloud);
+  fog.lerp(next.setHex(0xa2b6c6),cloud);
+  tint.lerp(next.setHex(0xedf4ff),cloud);
+  return {hemi:mix(6)*(1-.08*cloud),direct:mix(7)*(1-.81*cloud),day:mix(8)*(1-.32*cloud),haze:(mix(9)+.99*cloud)/1000,cloud};
  }};
 }

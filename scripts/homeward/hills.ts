@@ -103,3 +103,52 @@ export function hills(k:Kit){
   }
  }
 }
+
+// The shops face the farm lane at the back of the lamps and service wires.
+// Leave a break for every cottage, the cross-valley sight line and the tea fields.
+export function teaStreet(k:Kit){
+ const shops:[number,number,string,number][]=[
+  [13399,-1,'雲嶺茶行',3],[13416,-1,'',2],[13434,-1,'手工茶點',2],
+  [13501,-1,'',3],[13520,-1,'茶器',2],[13535,-1,'山泉豆花',3],
+  [13637,-1,'春茶直售',2],[13679,-1,'',2],[13698,-1,'製茶所',3],
+  [14002,1,'茶村食堂',3],[14021,1,'',2],[14038,1,'古早味',2],
+  [14101,1,'茗香茶莊',3],[14117,1,'',2],
+  [14180,-1,'雲海民宿',3],[14239,-1,'麵館',2],[14257,-1,'雜貨',3],
+  [14281,-1,'',2],[14307,-1,'高山烏龍',2],[14327,-1,'',3],[14346,-1,'紅茶冰',2],
+  [14366,-1,'',2],[14435,-1,'山海客棧',3],[14529,-1,'伴手禮',2]
+ ];
+ shops.forEach(([s,side,name,levels],i)=>{
+  const w=10+i%3,h=levels*3.52+.97;
+  const a=at(k,s,(30.4+(i%3)*.69)*side,side*Math.PI/2+.02*Math.sin(s));
+  a.p.y=at(k,s,side*21.7).p.y-.09;
+  const wall=[0xcd9075,0xdfd9bb,0xb3c4be,0xaba69d][i%4];
+  const color=[0x1b786b,0xb74c36,0xad4d22,0x28627a,0x766442][i%5];
+  a.box(0xb1a593,0,-2.69,1.94,w+.62,6,15.6);
+  a.box(wall,0,h/2,0,w,h,10.5);
+  a.box(0x395461,0,1.95,5.29,w-.96,3.28,.23);
+  for(const t of [-1,1]){
+   a.box(0xeeeddb,w*.46*t,2.1,8.38,.53,4.2,.52);
+   a.shape(5,0xffda89,w*.3*t,3.68,7.58,3.4,.17,.24);
+   for(let j=1;j<levels;j++){
+    a.box((j+i)%3?0x456273:0xe6b66f,t*w*.249,2.68+3.5*j,5.3,w*.41,1.96,.14);
+    a.box(wall,0,1.25+3.5*j,5.57,w+.6,.48,1.24);
+   }
+  }
+  a.box(wall,0,4.15,7,w,.5,4.76);
+  a.box(color,0,3.95,9.32,w,.82,.26);
+  if(i%3)tin(a,w+1,12,h+.46,i%2?0x428184:0x91462d);
+  else a.pole(0xa4beb7,-2,h+.89,2,1.58,2.08);
+  if(!name)return;
+  a.sign(name,color,0,4.2,9.5,w-.41,1.55);
+  const flag=a.child(-side*(w*.49-1),7.1,6.62,-side*Math.PI/2);
+  flag.box(color,0,0,0,2.6,5.5,.36);flag.sign(name,color,0,0,.21,2.57,5.44);
+  for(let j=0;j<3;j++){
+   person(a.child(-2+j*1.25,.32,6.52+Math.sin(j),j*.46),'stand');
+   vehicle(a.child(1.51+j*.94,.33,8.48,.42),'scooter',j%2?0xde7844:0x527683,false);
+  }
+  const b=a.child(-3,.35,9.55,.14);
+  person(b,'walk');
+  b.pole(0x364d51,.3,1.64,0,.04,1.27);
+  b.cone(i%2?0xf7b542:0xef6752,.18,2.21,0,1.95,.51);
+ });
+}

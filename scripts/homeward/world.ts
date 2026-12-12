@@ -1,4 +1,5 @@
 import {Kit,type Label} from '../../src/homeward/kit';
+import {island,outsidePlots,seaGate} from './island';
 import {uplands} from './uplands';
 import {fair} from './fair';
 import {district} from './district';
@@ -6,7 +7,7 @@ import {links} from './links';
 import {terrain} from './terrain';
 import {settlements,vegetation} from './settlement';
 import {waterfront} from './waterfront';
-import {hills} from './hills';
+import {hills,teaStreet} from './hills';
 import {views} from './detail';
 import {boats,bridges,trains} from './landmarks';
 import {creek,waterLevel,waterWidth,land,shore} from './land';
@@ -21,8 +22,12 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  },undefined,0,t=>labels.push(t));
  const main=new Kit(v=>far.push(...v),undefined,0,t=>labels.push(t));
  bridges(main,detail);boats(main,detail);trains(main,detail);
- settlements(main,detail);vegetation(main,detail);views(detail,main);
+ settlements(main,detail);
+ const wild=outsidePlots(detail);
+ vegetation(outsidePlots(main),wild);views(wild,main);
  waterfront(main,detail);hills(detail);links(main,detail);district(main,detail);fair(main,detail);uplands(main,detail);
+ const {rotors,anchors}=island(main,detail);
+ teaStreet(detail);
  const tiles=[...blocks].map(([key,v])=>{
   const [i,j]=key.split('_').map(Number);
   if(!v.every(Number.isFinite))throw new Error(key);
@@ -38,10 +43,11 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
   for(let i=0;i<vertices.length;i+=5)ground.push(...vertices.slice(i,i+4));
   for(const t of triangles)ground.push(t);
  }
+ seaGate(ground);
  const river=[];
  for(let x=-220;x<4460;x+=6)river.push([x,waterLevel(x)+.15,-creek(x),waterWidth(x)+1]);
  save('land.bin',new Uint8Array(new Float32Array(ground).buffer));
- save('atlas.json',JSON.stringify({tiles,labels,river}));
+ save('atlas.json',JSON.stringify({tiles,labels,river,rotors,anchors}));
  console.log({slots:tiles.length,local:tiles.reduce((s,t)=>s+t.count,0),permanent:far.length/12,labels:labels.length,landMB:ground.length*4/1e6});
  for(const [s,d] of [[under,0],[crossing,0],[tower,0],[finish,0],[21728,100],[15150,0],[3910,0],[5700,0]]){
   const p=point(s,d);console.log(s,'road, ground, dry margin',p.y.toFixed(1),land(p.x,-p.z).toFixed(1),shore(p.x,-p.z).toFixed(1));

@@ -44,7 +44,13 @@ export const traffic:[number,number,number,Kind,number][]=[
 export function actors(scene:T.Scene){
  const pool=traffic.map(([at,d,v,type,c])=>{
   const obj=model(k=>vehicle(k,type,c,true,type==='bike'&&v<5));obj.visible=false;scene.add(obj);
-  return {at,d,v,type,obj,s:0,active:false,passed:false};
+  const cape=type==='scooter'&&at>=12000&&at<15150?model(k=>{
+   const coat=at%2?0x78c5bd:0xffc32f;
+   k.cone(coat,0,1.12,.11,.96,1.09,1.32);
+   k.orb(coat,0,1.35,.02,.64,.56,.66);
+  }):null;
+  if(cape)obj.add(cape);
+  return {at,d,v,type,obj,cape,s:0,active:false,passed:false};
  });
  const bikes=[496,523,608,629,645,720,747,773,812,884,912,948,996,1060,1087,1138,1201,1224,1289,1378,1399,1452,1491,1550,1623,1650,1714,1763].map((at,i)=>{
   const local=i%3===1||i%7===0;
@@ -81,7 +87,8 @@ export function actors(scene:T.Scene){
  };
  let approach=-1,summit=-1;
  const axis=new T.Vector3(),bank=new T.Quaternion();
- function reset(){
+ function reset(showers=true){
+  for(const a of pool)if(a.cape)a.cape.visible=showers;
   approach=summit=-1;
   for(const a of pool){a.active=false;a.passed=false;a.obj.visible=false}
   for(const {obj} of [...bikes,...service])obj.visible=false;

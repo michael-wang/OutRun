@@ -3,7 +3,7 @@ import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
 import {person as people} from './street';
 import {sample} from '../../src/homeward/route';
 import {pale,iron,red,railway} from '../../src/homeward/places';
-import {rand,closest,creek,waterWidth,shore,land} from './land';
+import {rand,closest,creek,waterWidth,outerShore as shore,upland as land} from './land';
 
 function ground(root:Kit,x:number,n:number,heading=0){
  return new Kit(root.write,new Vector3(x,land(x,n),-n),heading,root.label);

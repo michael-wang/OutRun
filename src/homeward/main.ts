@@ -9,6 +9,7 @@ import {brakeSkid,rivieraBodyRoll} from '../arcade/motion';
 import {TireEffects,driftTrailIntensity} from '../tire-effects';
 import {bendGuides} from '../arcade/bend-guides';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
+import {shower} from './shower';
 import {environment} from './environment';
 import {world} from './world';
 import {point,road,sample,finish,sections,turns,gates} from './route';
@@ -39,7 +40,8 @@ async function main(){
  const ocean=environment(scene,renderer),celebrate=celebration(scene);
  const cheers=el('cheers') as HTMLInputElement;
  let audio:AudioContext|undefined,finale=-1;
- const [map]=await Promise.all([world(scene),preparePlayerCarPresentation(car,new AbortController().signal)]);
+ const weather=shower(scene,renderer),rain=el('rain') as HTMLInputElement;
+ const [map]=await Promise.all([world(scene,weather.mat),preparePlayerCarPresentation(car,new AbortController().signal)]);
  const traffic=actors(scene),tires=new TireEffects(scene);
  const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,side*(rim(s)+.25)));
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
@@ -92,7 +94,7 @@ async function main(){
   try{
    await map.ready(s);
    drive=newDrive(s);lastStart=s;
-   tires.clear();traffic.reset();chase.reset();car.userData.motion.reset();camera.fov=53;camera.updateProjectionMatrix();
+   weather.reset();tires.clear();traffic.reset(rain.checked);chase.reset();car.userData.motion.reset();camera.fov=53;camera.updateProjectionMatrix();
    menu.hidden=false;run();
   }catch(e){phase='ready';menu.hidden=false;bootError(e)}
  }
@@ -151,10 +153,13 @@ async function main(){
    const v=wheel.getWorldPosition(new T.Vector3());
    v.y=p.y+.032+p.bank*((v.x-p.x)*Math.cos(p.h)+(v.z-p.z)*Math.sin(p.h))+p.g*((v.x-p.x)*Math.sin(p.h)-(v.z-p.z)*Math.cos(p.h));
    const rear=wheel.position.z<0;
-   return {name:(rear?'rear':'front')+'-wheel-'+(wheel.position.x<0?'-1':'1'),gap:0,surface:v.toArray(),onRoad:true};
+   return {rear,side:wheel.position.x<0?-1:1,name:(rear?'rear':'front')+'-wheel-'+(wheel.position.x<0?'-1':'1'),gap:0,surface:v.toArray(),onRoad:true};
   });
   tires.update(elapsed,m.speed,lock,contacts,1,trail,trail,lock);
-  panels.update(s);map.update(s);ocean(camera,dt,s);celebrate(camera,dt,finale);
+  panels.update(s);map.update(s,elapsed+t);
+  const {sun,horizon}=ocean(camera,dt,s,rain.checked);
+  weather.update(camera,s,elapsed+t,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59),rain.checked,contacts,sun,horizon);
+  celebrate(camera,dt,finale);
   hud.update(m.speed*3.6,drive.gear.gear);
   el('place').textContent=[...sections].reverse().find(a=>s>=a[0])![1];
   el('distance').textContent=km(drive.s)+' / 21.60';el('watch').textContent=time(elapsed);
@@ -193,10 +198,10 @@ async function main(){
  render(.016,0);
  if(import.meta.env.DEV){
   Object.assign(window,{homewardReview:{
-   state:()=>({phase,...drive,start:lastStart,stream:map.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
+   state:()=>({phase,...drive,start:lastStart,stream:map.inspect(),weather:weather.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
    async view(s:number){
     phase='loading';finale=-1;await map.ready(s);drive=newDrive(s);
-    traffic.reset();traffic.update(drive,0);chase.reset();tires.clear();
+    weather.reset();traffic.reset(rain.checked);traffic.update(drive,0);chase.reset();tires.clear();
     phase='paused';el('hud').hidden=false;el('sheet').hidden=true;
     render(.017,0);
    },

@@ -4,7 +4,10 @@ import {tick,newDrive} from '../src/homeward/drive';
 import {street} from '../scripts/homeward/street';
 import {shore,land} from '../scripts/homeward/land';
 import {Kit,type Label} from '../src/homeward/kit';
-import {lighting} from '../src/homeward/day';
+import {lighting,rainfront} from '../src/homeward/day';
+import {depressions} from '../src/homeward/shower';
+import {sweptPuddle} from '../src/coast-farm-spray';
+import {seaGate} from '../scripts/homeward/island';
 import {access,branches,guard,cycleway,laneOffset,lanes,rim} from '../src/homeward/network';
 import {traffic} from '../src/homeward/traffic';
 import {lamp,lantern,cable,ropeway,shipPosition} from '../src/homeward/places';
@@ -127,6 +130,59 @@ describe('Homeward greybox',()=>{
   a.at(15730);expect(a.sun.x).toBeLessThan(-.8);
   expect(a.at(finish).day).toBeLessThan(.5);
   expect(a.at(13700)).toEqual(lighting().at(13700));
+ });
+ it('leaves the gallery sheltered, dries gradually, and supports a completely dry repeat',()=>{
+  const sky=lighting();
+  for(let s=0;s<=finish;s+=10){
+   const {cloud,rain,wet}=rainfront(s);
+   if(Math.min(cloud,rain,wet)<-1e-6||Math.max(cloud,rain,wet)>1.000001)
+    throw Error('invalid shower at '+s);
+  }
+  expect(rainfront(12650).rain).toBeGreaterThan(.2);
+  expect(rainfront(13040).rain).toBe(0);
+  expect(rainfront(13820).rain).toBe(1);
+  expect(rainfront(15200).rain).toBe(0);
+  expect(rainfront(17700).wet).toBeGreaterThan(.65);
+  expect(rainfront(19350).wet).toBeCloseTo(0);
+  expect(rainfront(21400).wet).toBeGreaterThan(.45);
+  expect(rainfront(13770,false)).toEqual({rain:0,cloud:0,wet:0});
+  expect(sky.at(13900,true).haze).toBeGreaterThan(sky.at(13900,false).haze);
+  expect(sky.at(15730,true)).toEqual(sky.at(15730,false));
+ });
+ it('samples actual ruts along a moving wheel even when both ends miss the puddle',()=>{
+  const mask=depressions();
+  let wet=0,skipped=0;
+  for(let s=13400;s<14900;s++){
+   const x=.86;
+   if(mask.at(s,x)>.5)wet++;
+   if(mask.at(s,x)||mask.at(s+10,x))continue;
+   const contact=sweptPuddle({distance:s,x},{distance:s+10,x},mask.at);
+   if(contact.water>=.35)skipped++;
+  }
+  expect(wet).toBeGreaterThan(10);expect(wet).toBeLessThan(450);
+  expect(skipped).toBeGreaterThan(0);
+  expect(mask.at(14000,-2)).toBe(mask.at(15024,-2));
+  expect(mask.at(14000,14)).toBe(0);
+ });
+ it('opens two island coves while preserving the road bench and the offshore arch',()=>{
+  for(const s of [19400,19700,20000,20500,20800]){
+   const p=point(s,120);
+   expect(shore(p.x,-p.z)).toBeLessThan(0);
+   expect(land(p.x,-p.z)).toBeLessThan(-1);
+  }
+  for(let s=17400;s<=21200;s+=8)for(const x of [-11,0,11]){
+   const p=point(s,x);
+   if(land(p.x,-p.z)>p.y-.1||shore(p.x,-p.z)<5)throw Error('road bench at '+s);
+  }
+  const data:number[]=[];seaGate(data);
+  const [count,indices]=data;
+  expect(data.length).toBe(2+count*4+indices);
+  expect(Math.max(...data.slice(2+4*count))).toBeLessThan(count);
+  let top=0,low=Infinity;
+  for(let i=2;i<2+4*count;i+=4){
+   top=Math.max(top,data[i+1]);low=Math.min(low,data[i+1]);
+  }
+  expect(top).toBeGreaterThan(75);expect(low).toBeLessThan(0);
  });
  it('keeps the lighthouse clear of the run-off and cuts real water beside the finish quay',()=>{
   expect(lamp.distanceTo(point(finish+128))).toBeCloseTo(100);

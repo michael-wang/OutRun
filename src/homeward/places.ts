@@ -1,6 +1,12 @@
 import {Kit} from './kit';
 import {point,sample} from './route';
 import {Vector3} from 'three';
+// Festival lawn anchor, flight elevation, half-span, colours and lateral flight offset.
+export const rays=[
+ [20442,-32,35,10,0xfab447,0xed5934,-30],[20521,-52,57,17,0x27c4c6,0x1f4585,3],
+ [20673,-37,42,10,0xf16b58,0x8b2869,-17],[20817,-47,48,14,0xf8c045,0xe24c37,-31],
+ [20931,-35,53,12,0x42cbd7,0x28559b,-10],
+] as const;
 export const pale=0xf0e4c7,iron=0x57696b,red=0xc74a31;
 export const rails=[
  {s:3910,h:Math.atan2(-.8,.6),y:25.8},

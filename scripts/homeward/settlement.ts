@@ -2,7 +2,7 @@ import {Vector3} from 'three';
 import {Kit,onRoad} from '../../src/homeward/kit';
 import {street} from './street';
 import {pale,iron} from '../../src/homeward/places';
-import {rand,shore,closest,land,waterWidth,creek} from './land';
+import {rand,outerShore as shore,closest,upland as land,waterWidth,creek} from './land';
 
 const walls=[0xe4cfb7,0xd2be95,0xafc5b9,0xd4a07a,0xd3b5a2,0xd1d2bd,0xbb9780];
 const pick=<T>(a:T[])=>a[Math.floor(rand()*a.length)];
