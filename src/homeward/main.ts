@@ -51,6 +51,7 @@ async function main(){
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,undefined,true);
  const pad=new GamepadInput(input,a=>{
+  if(a==='back'&&(phase==='ready'||phase==='finished'))el('home-return').click();
   if(a==='fullscreen')void fullscreen();
   if(a==='pause'||a==='back'&&phase==='paused')pause();
   if(a==='confirm'&&!playing()&&phase!=='loading'){

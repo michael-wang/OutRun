@@ -18,8 +18,11 @@ import {stages} from '../src/racing-stages';
 import {OVERSPEED_SAFETY_LIMIT} from '../src/arcade/flow-driving';
 
 describe('Homeward greybox',()=>{
- it('retains three ordinary entries and one isolated 21.6 km trial',()=>{
-  expect(stages.map(v=>v.id)).toEqual(['coast','city','canyon']);
+ it('shows the 21.6 km trial under construction without shipping the review build',()=>{
+  expect(stages.map(v=>v.id)).toEqual(['coast','city','canyon','homeward']);
+  expect(stages.filter(v=>v.enter).map(v=>v.id)).toEqual(['coast','city','canyon']);
+  expect(stages.filter(v=>v.underConstruction).map(v=>v.id)).toEqual(['homeward']);
+  expect(stages.find(v=>v.id==='canyon')?.trial).toBe(true);
   expect(finish*.85/OVERSPEED_SAFETY_LIMIT).toBeGreaterThan(180);
   expect(turns.length).toBe(44);
   let end=0;

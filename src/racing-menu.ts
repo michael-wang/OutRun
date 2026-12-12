@@ -9,27 +9,45 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
   const menu=document.createElement('main');
   menu.id='racing-menu';
   menu.innerHTML=`
+    <div class="stage-scenery" aria-hidden="true">${stages.map((s,i)=>
+      `<img src="${import.meta.env.BASE_URL}${s.loading.landscape}" alt="" fetchpriority="${i===0?'high':'low'}">`).join('')}
+    </div>
     <header class="cabinet-header">
       <div class="cabinet-logo"><strong lang="en">OUTRUN</strong><span>極速漫遊</span></div>
-      <div class="mode-mark"><i></i> ARCADE RACING</div>
     </header>
-    <div class="stage-heading"><h1 lang="en">STAGE SELECT</h1><span>選擇賽道</span></div>
-    <div class="stage-grid" role="group" aria-label="賽道">
-      ${stages.map((s,i)=>`<button class="mini-stage" type="button" data-stage="${s.id}" data-playable="${Boolean(s.enter)}" aria-label="${s.name}${s.isNew ? `\uFF0C\u65B0\u8CFD\u9053` : ``}，${s.trial?'試駕':s.enter?'可競速':'製作中'}">
-        <span class="model-view"><canvas aria-hidden="true"></canvas>${s.isNew ? `<span class="stage-new" aria-hidden="true" lang="en">new!</span>` : ``}</span>
-        <span class="stage-caption"><span class="serial">0${i+1}</span><span class="stage-names">
-        <strong>${s.name}</strong><small lang="en">${s.english}</small></span></span>
-        <span class="stage-status">${s.trial?'試駕':s.enter?'可競速':'製作中'}</span>
-      </button>`).join('')}
+    <section class="stage-hero" aria-label="目前路線">
+      <div class="stage-kicker" lang="en"><span></span><i></i><b></b></div>
+      <h1></h1>
+      <div class="stage-places"></div>
+    </section>
+    <div class="stage-picker">
+      <div class="stage-heading"><h2>選擇賽道</h2><span class="stage-index" aria-hidden="true"><b>01</b> / ${String(stages.length).padStart(2,'0')}</span></div>
+      <div class="stage-grid" role="group" aria-label="賽道">
+        ${stages.map(s=>{
+          const label=s.underConstruction?'施工中':s.trial?'試駕':'競速';
+          return `<button class="mini-stage" type="button" data-stage="${s.id}" data-playable="${Boolean(s.enter||s.localTrial)}" aria-label="${s.name}，${label}${s.localTrial?'，可試駕':''}">
+            <span class="stage-caption"><strong>${s.name}</strong>
+              <span class="stage-status${s.underConstruction?' stage-work':''}">${label}</span>
+            </span>
+            <span class="model-view"><canvas aria-hidden="true"></canvas></span>
+          </button>`;
+        }).join('')}
+      </div>
     </div>
-    <footer class="cabinet-footer"><div class="stage-index" aria-hidden="true"><i></i><b>01</b> / ${String(stages.length).padStart(2,'0')}</div>
-      <button id="start-race" type="button"><span>開始競速</span><em aria-hidden="true">»</em></button>
+    <footer class="cabinet-footer">
+      <div class="menu-tools">
+        <a class="music-credits" href="${import.meta.env.BASE_URL}music-credits.html" target="_blank" rel="noopener">
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5v10a4 3.2 0 1 0 2 2.7V9l10-2v6a4 3.2 0 1 0 2 2.7V2Z"/></svg>音樂製作</a>
+        <span class="menu-keys"><kbd>←</kbd><kbd>→</kbd> 選擇　<kbd>Enter</kbd> 確認</span>
+      </div>
+      <button id="start-race" type="button"><span>開始競速</span><em aria-hidden="true"></em></button>
     </footer>
-    <a class="music-credits" href="${import.meta.env.BASE_URL}music-credits.html" target="_blank" rel="noopener">音樂製作</a><span class="racing-sr" role="status" aria-live="polite"></span>`;
+    <span class="racing-sr" role="status" aria-live="polite"></span>`;
   const buttons=Array.from(menu.querySelectorAll<HTMLButtonElement>('.mini-stage'));
+  const art=menu.querySelectorAll<HTMLImageElement>('.stage-scenery img');
   renderMiniatures(stages,buttons.map(button=>button.querySelector('canvas')!));
   await waitForEntry();
-  menu.querySelector('.cabinet-footer')!.prepend(landscapeControl());
+  menu.querySelector('.menu-tools')!.prepend(landscapeControl());
   const start=menu.querySelector<HTMLButtonElement>('#start-race')!;
   const status=menu.querySelector<HTMLElement>('.racing-sr')!;
   const events=new AbortController();
@@ -39,21 +57,32 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     buttons.forEach((button,i)=>{
       button.setAttribute('aria-pressed',String(selected===i));
       button.tabIndex=selected===i?0:-1;
+      art[i].classList.toggle('current',selected===i);
     });
     const stage=stages[selected];
-    start.setAttribute('aria-disabled',String(!stage.enter));
-    start.querySelector('span')!.textContent=stage.trial?'開始試駕':stage.enter?'開始競速':'製作中';
-    menu.querySelector('.stage-index b')!.textContent=String(selected+1).padStart(2,'0');
-    status.textContent='';
+    menu.dataset.route=stage.id;
+    const serial=String(selected+1).padStart(2,'0');
+    menu.querySelector('.stage-kicker span')!.textContent='STAGE '+serial;
+    menu.querySelector('.stage-kicker b')!.textContent=stage.english;
+    menu.querySelector('h1')!.textContent=stage.name;
+    menu.querySelector('.stage-places')!.replaceChildren(...stage.highlights.map(text=>{
+      const place=document.createElement('span');place.textContent=text;return place;
+    }));
+    start.setAttribute('aria-disabled',String(!stage.enter&&!stage.localTrial));
+    start.querySelector('span')!.textContent=stage.localTrial?'灰模試駕':stage.trial?'開始試駕':stage.enter?'開始競速':'尚未開放';
+    menu.querySelector('.stage-index b')!.textContent=serial;
+    status.textContent=stage.name+(stage.underConstruction?'，施工中':'');
     if(focus)buttons[selected].focus({preventScroll:true});
   }
   function confirm() {
     if(closed)return;
     const stage=stages[selected];
+    if(stage.localTrial){
+      location.assign(stage.localTrial);
+      return;
+    }
     if(!stage.enter){
-      const message=stage.name+'製作中';
-      status.textContent=message;
-      start.querySelector('span')!.textContent=message;
+      status.textContent=stage.name+'施工中，尚未開放';
       return;
     }
     closed=true;
@@ -86,13 +115,14 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
   window.addEventListener('keydown',e=>{
     if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape'].includes(e.key))return;
-    if(e.key==='Enter' && (e.target as HTMLElement)?.closest('.landscape-control'))return;
+    if(e.key==='Enter' && (e.target as HTMLElement)?.closest('.landscape-control, .music-credits'))return;
     e.preventDefault();
     if(!e.repeat)navigate(e.key==='Enter'?'confirm':e.key==='Escape'?'back':e.key==='ArrowLeft'||e.key==='ArrowUp'?'left':'right');
   },{signal:events.signal});
   buttons.forEach((button,i)=>button.onclick=()=>select(i));
   start.onclick=confirm;
-  select(0);
+  const initial=stages.findIndex(s=>location.hash==='#'+s.id);
+  select(initial<0?0:initial);
   document.body.append(menu);
   syncGamepads();
 }

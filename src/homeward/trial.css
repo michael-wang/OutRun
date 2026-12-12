@@ -8,6 +8,12 @@ header{letter-spacing:.16em;font-size:14px;color:#9cd9cd;font-weight:700}header 
 h1{font-size:clamp(2.3rem,4vw,4rem);line-height:1.15;margin:13px 0;letter-spacing:.06em}
 #summary{font-variant-numeric:tabular-nums;color:#f7dfbe;white-space:pre-line}
 #menu{margin-top:18px}
+#home-return{position:fixed;z-index:3;top:var(--edge);right:calc(var(--edge) + 52px);padding:10px 14px;border:1px solid #d2eff044;background:var(--dark);color:inherit;text-decoration:none;border-radius:10px;font-size:14px;font-weight:700}
+#home-return:hover,#home-return:focus-visible{color:var(--sun)}
+body:has(#sheet[hidden]) #home-return{display:none}
+@media(max-width:590px) and (max-height:610px){
+ body:not(:has(.result)) #sheet{padding-top:64px}
+}
 .options{display:flex;gap:1em;flex-wrap:wrap}
 #menu .sound{display:flex;align-items:center;gap:.4em;margin:8px 0 4px;cursor:pointer}
 .sound input{accent-color:#de984c;width:18px;height:18px}label{font-size:14px;color:#b5d8d3;display:block;margin-bottom:6px}select{width:100%;background:#143d49}

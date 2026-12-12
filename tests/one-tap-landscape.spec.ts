@@ -104,9 +104,12 @@ for(const pending of ['fullscreen','orientation'] as const){
       await expect(page.locator('html')).toHaveAttribute('data-waiting-for',pending);
       await page.setViewportSize({width:915,height:412});
       await expect(page.locator('#boot')).toBeHidden();
-      await expect(page.locator('#racing-menu canvas')).toHaveCount(3);
+      await expect(page.locator('#racing-menu canvas')).toHaveCount(4);
       await page.locator('[data-stage=canyon]').tap();
-      await expect(page.locator('#start-race')).toHaveText(/製作中/);
+      await expect(page.locator('#start-race')).toHaveText(/開始試駕/);
+      await page.locator('[data-stage=homeward]').tap();
+      await expect(page.locator('.stage-work')).toHaveText('施工中');
+      await expect(page.locator('#start-race')).toHaveText(/灰模試駕|尚未開放/);
       await page.locator('[data-stage=coast]').tap();
       if(pending==='orientation'){
         await page.screenshot({path:test.info().outputPath('landscape-first-tap.png')});

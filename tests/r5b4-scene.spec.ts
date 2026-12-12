@@ -145,12 +145,12 @@ for(const input of ['gamepad','keyboard','mouse','touch'] as const){
   }else if(input==='keyboard')await exit.press('Enter');
   else if(input==='touch')await exit.tap();
   else await exit.click();
-  await expect(page.locator('.mini-stage:visible')).toHaveCount(3);
+  await expect(page.locator('.mini-stage:visible')).toHaveCount(4);
   await expect(page.locator('#game-loading')).toBeHidden();
   expect(await page.evaluate(()=>[history.state?.retryStage,!!(window as any).__drive,document.querySelector('#view canvas')!==null])).toEqual([undefined,false,false]);
   if(input==='gamepad'){
    await page.waitForTimeout(1100); // The acceptance interval for a continuously held Cross.
-   await expect(page.locator('.mini-stage:visible')).toHaveCount(3);
+   await expect(page.locator('.mini-stage:visible')).toHaveCount(4);
    await page.screenshot({path:info.outputPath('stage-select-held-cross.png')});
    await page.evaluate(async()=>{
     const b=(window as any).padButtons[0];b.pressed=false;

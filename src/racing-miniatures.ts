@@ -2,7 +2,7 @@ import * as T from 'three';
 import palm from './generated/menu-palm.json';
 import type { RacingStage } from './racing-stages';
 
-// The three tabletop models share primitive geometry and one vertex-coloured
+// The tabletop models share primitive geometry and one vertex-coloured
 // Lambert material. All geometry is local to the menu's short-lived renderer.
 type Point = [number, number, number];
 const cube = new T.BoxGeometry(1, 1, 1);
@@ -180,63 +180,80 @@ function city(m: Miniature) {
   }
   car(m,.31,.09,path(.31)+.23,-.4,'#f9ba46');
 }
-function mesa(m: Miniature,x:number,z:number,r:number,h:number,depth:number) {
-  const rings=[[0,1.04],[.18,.82],[.23,.87],[.36,.68],[.41,.72],[.47,.64],[.84,.60],[.87,.66],[1,.63]];
-  const colors=['#bf6949','#ec9b65','#cc754e','#f9b781','#ac5843','#e19869','#bc6a4d','#e5a579'];
-  const ring=(k:number,j:number):Point=>{
-    const a=j*2*Math.PI/8+.21;
-    // Unequal, nearly vertical faces with a resistant cap and sloping talus.
-    const angleIndex=j%8;
-    const irregular=1+.13*Math.sin(angleIndex*1.9+x*2);
-    const radius=r*rings[k][1]*irregular;
-    const dx=Math.cos(a), dz=Math.sin(a);
-    const y=.038+h*rings[k][0]*(1+.04*Math.sin(angleIndex*1.6+x));
-    return [x+Math.sign(dx)*Math.pow(Math.abs(dx),.66)*radius+.10*rings[k][0],y,
-      z+Math.sign(dz)*Math.pow(Math.abs(dz),.68)*radius*depth];
-  };
-  for(let j=0;j<8;j++){
-    for(let k=0;k<rings.length-1;k++)
-      m.quad(colors[k],ring(k,j+1),ring(k,j),ring(k+1,j),ring(k+1,j+1));
-    const k=rings.length-1;
-    m.quad('#f3bd89',[x,.038+h,z],ring(k,j+1),ring(k,j),[x,.038+h,z]);
-  }
-}
+// A tea hillside and an elevated road across a river cut.
 function canyon(m: Miniature) {
-  plinth(m,'#cc8b63','#aa5e47');
-  const path: Path=x=>.26+.65*Math.sin(x*1.25);
-  const height: Path=x=>.34+.31*(1+Math.sin(x*.72));
-  const river: Path=x=>1.2+.42*Math.sin(x*1.21+1.3);
-  strip(m,'#e4b586',x=>river(x)-.30,x=>river(x)+.30,()=>.046);
-  strip(m,'#68a9a3',x=>river(x)-.23,x=>river(x)+.23,()=>.056);
-  for(const [x,z,r,h,d] of [[-2.35,-1.54,1.13,1.78,.59],[-1.88,-1.65,.54,2.40,.56],[-.39,-1.67,.64,1.02,.83],[.73,-1.61,1.22,2.34,.49],[1.24,-1.74,.36,3.08,.95],[2.65,-1.54,.72,1.34,.7],[-2.71,1.73,.73,.60,.69],[2.5,1.55,.82,1.10,.71],[2.86,1.81,.31,1.47,.7]])
-    mesa(m,x,z,r,h,d);
-  for(let i=0;i<48;i++){
-    const a=-3.5+7*i/48,b=-3.5+7*(i+1)/48;
-    if(b<.1||a>1.65){
-      const za=path(a)+.56,zb=path(b)+.56;
-      m.quad('#b87251',[a,.035,za+.23],[b,.035,zb+.23],[b,height(b)-.18,zb],[a,height(a)-.18,za]);
-      m.quad('#d99a6d',[a,height(a)-.18,za],[b,height(b)-.18,zb],[b,height(b)-.05,-1.06],[a,height(a)-.05,-1.06]);
+  plinth(m,'#70954d','#795741');
+  const path: Path=x=>.66+.65*Math.sin(x*1.1);
+  const deck: Path=x=>.55+.12*Math.sin(x*.9);
+  const hill: Path=x=>1.3+.7*Math.cos(.98*x)+.32*Math.sin(x*2.2);
+  for(let i=0;i<7;i++){
+    const edge:Path=x=>-2.3+(.31+i*.31)*(1+.12*Math.sin(1.5*x));
+    const h:Path=x=>.09+hill(x)*(7-i)/7;
+    const rear:Path=x=>edge(x)-.32*(1+.12*Math.sin(1.5*x));
+    strip(m,i%2?'#9cbd4b':'#bed853',rear,edge,h);
+    for(let j=0;j<36;j++){
+      const x=-3.5+7*j/36,y=x+7/36;
+      m.quad('#386944',[x,h(x),edge(x)],[y,h(y),edge(y)],[y,.03,edge(y)],[x,.03,edge(x)]);
     }
-    for(const side of [-.56,.56])
-      m.quad('#bd896a',[a,height(a)-.22,path(a)+side],[b,height(b)-.22,path(b)+side],[b,height(b),path(b)+side],[a,height(a),path(a)+side]);
   }
-  for(let x=-3.42;x<3.5;x+=.79)
-    m.box('#ab7757',[x,height(x)*.5,path(x)],[.24,height(x),.88]);
-  road(m,path,height,.49);
-  for(let i=0;i<9;i++){
-    const x=.09+i*.195,next=x+.195,z=path(x)+.55,nz=path(next)+.55;
-    m.box('#e8bd85',[x,height(x)+.09,z],[.033,.18,.033]);
-    m.box('#f1cf94',[(x+next)/2,height(x)+.18,(z+nz)/2],[Math.hypot(.195,nz-z),.036,.039],-Math.atan2(nz-z,.195));
+  const river:Path=x=>1.68+.23*Math.sin(1.8*x);
+  strip(m,'#92d2bf',x=>river(x)-.34,x=>river(x)+.36,()=>.052);
+  strip(m,'#338f9e',x=>river(x)-.26,x=>river(x)+.30,()=>.062);
+  for(let x=-3.3;x<=3.5;x+=.85)m.box('#a69d8f',[x,deck(x)*.5,path(x)],[.22,deck(x),.78]);
+  strip(m,'#73695a',x=>path(x)-.5,x=>path(x)+.5,x=>deck(x)-.09);
+  road(m,path,deck,.44);
+  for(const [x,z,h] of [[-3,-1.5,1.63],[-2.5,-1.75,1.97],[-2,-1.3,1.2],[-1.7,-1.94,1.46],[1.65,-1.79,2.1],[2.3,-1.65,1.37],[2.97,-1.84,1.86],[3.19,-1.41,1.26],[-2,1.03,.99],[-2.72,.95,1.4],[2.62,.97,1.12]]){
+    const y=z<0?.14+hill(x)*(z< -1.68?.93:.77):.03;
+    m.cylinder('#754734',[x,y+.21,z],.06,.095,.4,6);
+    m.cylinder('#134e42',[x,y+.45*h,z],.05,.29*h,.7*h,7);
+    m.cylinder('#32835b',[x,y+.76*h,z],0,.22*h,.65*h,7);
   }
-  car(m,-.31,height(-.31)+.026,path(-.31)+.21,-.59,'#349dad');
+  car(m,.93,deck(.93)+.03,path(.93),-.35,'#ff823b');
 }
 
-const builders = {coast,city,canyon};
+function homeward(m: Miniature) {
+  plinth(m,'#1299aa','#13647d');
+  const axis:Path=x=>.08-.14*x;
+  const y=1.04,red='#ed4427';
+  for(let i=0;i<32;i++){
+    const x=-3.22+6.41*((i*.618)%1),z=-2.02+4.03*((i*.32)%1);
+    m.box(i%4?'#64dcd0':'#ffe8a2',[x,.05,z],[.18+i%4*.08,.018,.036]);
+  }
+  for(const x of [-3.15,-2.04,.02,2.1,3.23]){
+    m.box('#d3c5a7',[x,.5,axis(x)],[.23,.98,.86],.14);
+    m.box('#7c817d',[x,.12,axis(x)],[.36,.15,1],.14);
+  }
+  for(const side of [-1,1]){
+    const z:Path=x=>axis(x)+side*.6;
+    m.quad('#bb4029',[-3.5,y,z(-3.5)],[3.5,y,z(3.5)],[3.5,y-.19,z(3.5)],[-3.5,y-.19,z(-3.5)]);
+    m.box(red,[0,y+.06,z(0)],[7.07,.10,.055],.139);
+    const foot=z(0),head=axis(0)+side*.088;
+    for(const dir of [-1,1]){
+      const a=dir*.13;
+      m.quad(dir===1?'#b63321':red,[a,y,foot-.08],[a,y,foot+.08],[a*.72,4.05,head+.07],[a*.72,4.05,head-.07]);
+      m.quad(red,[-.13,y,foot+dir*.08],[.13,y,foot+dir*.08],[.095,4.05,head+dir*.07],[-.095,4.05,head+dir*.07]);
+      for(let i=0;i<6;i++){
+        const x=dir*(.89+i*.45),height=2.35+i*.3,top=foot+(head-foot)*(height-y)/(4.05-y);
+        m.quad('#fff5d2',[0,height,top],[0,height+.057,top],[x,y+.1,z(x)],[x-dir*.056,y+.1,z(x)]);
+      }
+    }
+  }
+  m.box(red,[0,4.03,.08],[.21,.12,.35]);
+  road(m,axis,()=>y,.505);
+  car(m,1.53,y+.03,axis(1.53)+.16,.14,'#ffab44');
+  for(const [x,z,h] of [[-2.28,1.76,.96],[2.43,1.45,.72]]){
+    m.cylinder('#a64322',[x,.133,z],.38,.25,.18,6,.48);
+    m.quad('#fff5db',[x-.35,.25,z],[x,h+.21,z],[x,.25,z],[x-.35,.25,z]);
+    m.quad('#ffbc61',[x+.05,.25,z],[x+.05,h-.03,z],[x+.3,.25,z],[x+.05,.25,z]);
+  }
+}
+
+const builders = {coast,city,canyon,homeward};
 export function renderMiniatures(stages: readonly RacingStage[], canvases: HTMLCanvasElement[]) {
   const renderer = new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
   const scene = new T.Scene();
   try {
-    renderer.setSize(768,602,false);
+    renderer.setSize(512,401,false);
     const camera=new T.OrthographicCamera(-4.64,4.64,4.14,-3.14,.1,50);
     camera.position.set(7.3,8.2,12.8);
     camera.lookAt(0,.88,0);
@@ -246,13 +263,13 @@ export function renderMiniatures(stages: readonly RacingStage[], canvases: HTMLC
     scene.add(key);
     stages.forEach((stage,i)=>{
       const model=new Miniature();
-      builders[stage.preview](model);
+      builders[stage.id](model);
       const mesh=model.mesh();
       scene.add(mesh);
       try {
         renderer.render(scene,camera);
         const canvas=canvases[i];
-        canvas.width=768;canvas.height=602;
+        canvas.width=512;canvas.height=401;
         const ctx=canvas.getContext('2d');
         if(!ctx)throw Error('Menu canvas unavailable');
         ctx.drawImage(renderer.domElement,0,0);

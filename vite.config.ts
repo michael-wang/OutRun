@@ -2,6 +2,7 @@ import {optionBPackaging} from './scripts/option-b-packaging';
 import {optionBLocalServer} from './scripts/option-b-local-server';
 import {defineConfig, type Plugin} from 'vite';
 import {mkdir, open, realpath, lstat, link, unlink, readdir, readFile, writeFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import {join,resolve,sep} from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
 import {execFileSync,spawn} from 'node:child_process';
@@ -67,7 +68,7 @@ function offlineCoast():Plugin {
   if(relocated)files.add('generated/coast-farm-ground-r1.bin');
   const shore=relocated?'generated/coast-shore-beach2-r1.shore':
    mode==='original'?'generated/coast-shore.shore':'generated/coast-shore-working-harbour.shore';
-  for(const name of ['index.html','manifest.webmanifest','ui/city-loading-cinematic.jpg','ui/coast-loading-sailboats.jpg','runtime/riviera62-rear-arch-r6.glb','runtime/riviera62-forged-wheel-r5.glb',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-nature/sediment-grain.png','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb','assets/characters/coast-heroine-r7h-race.glb','assets/characters/coast-heroine-r7a.glb','assets/characters/coast-blonde-r6d.glb','assets/characters/coast-blonde-bob.glb'])files.add(name);
+  for(const name of ['index.html','manifest.webmanifest','ui/city-loading-cinematic.jpg','ui/coast-loading-sailboats.jpg','ui/wild-ridge-dawn-tea.webp','ui/homeward-after-rain.webp','runtime/riviera62-rear-arch-r6.glb','runtime/riviera62-forged-wheel-r5.glb',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-nature/sediment-grain.png','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb','assets/characters/coast-heroine-r7h-race.glb','assets/characters/coast-heroine-r7a.glb','assets/characters/coast-blonde-r6d.glb','assets/characters/coast-blonde-bob.glb'])files.add(name);
   const paths=[...files].sort(),hash=createHash('sha256');
   for(const name of paths)hash.update(name).update('\0').update(await readFile(join(dir,name)));
   const template=await readFile('public/sw.js','utf8');
@@ -84,4 +85,6 @@ const wildRidgeProductionDefaults: Record<string,string> = Object.fromEntries(
   ["import.meta.env.VITE_WR_LOCAL_DEFAULT","import.meta.env.VITE_WR_MOBILE_TIMING","import.meta.env.VITE_WR_MOBILE_FAST","import.meta.env.VITE_WR_H3_GROUND_BAKE","import.meta.env.VITE_WR_CEDAR_BANK_BAKE","import.meta.env.VITE_WR_FORD_RELIEF_BAKE","import.meta.env.VITE_WR_UPPER_FORD_GROUND_BAKE","import.meta.env.VITE_WR_CREST_CANOPY_BAKED","import.meta.env.VITE_WR_WORKING_PASTURE_BAKE","import.meta.env.VITE_WR_RANCH_REFINE_BAKE","import.meta.env.VITE_WR_RANCH_SKIP_INTERMEDIATE_DERIVED","import.meta.env.VITE_WR_STAGED_LOAD","import.meta.env.VITE_WR_STAGED_TEA","import.meta.env.VITE_WR_STAGED_SHADOWS","import.meta.env.VITE_WR_LOWER_FORD_BAKED","import.meta.env.VITE_WR_PASTURE_LOCAL_GRID","import.meta.env.VITE_WR_UPPER_FORD_MESH_PACKET","import.meta.env.VITE_WR_RANCH_STONE_START_BAKE"]
     .map(key => [key, JSON.stringify("1")]),
 );
-export default defineConfig({cacheDir:'.vite-r11-review-cache',define:{...wildRidgeProductionDefaults,'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',plugins:[optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});
+const homewardBaked = ['atlas.json','land.bin','far.bin'].every(name =>
+  existsSync(join('test-results/evidence/homeward-greybox/data',name)));
+export default defineConfig({cacheDir:'.vite-r11-review-cache',define:{...wildRidgeProductionDefaults,'import.meta.env.HOMEWARD_BAKED':JSON.stringify(homewardBaked),'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',plugins:[optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});

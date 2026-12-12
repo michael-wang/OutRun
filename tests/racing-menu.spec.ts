@@ -4,7 +4,7 @@ const site=new URL(process.env.OUTRUN_SITE_BASE??'/','http://127.0.0.1:4173');
 const shot=(page:Page,name:string)=>page.screenshot({path:test.info().outputPath(name+'.png')});
 test.use({serviceWorkers:'block'});
 
-test('boot, three previews and input ownership before the coast module',async({page})=>{
+test('boot, four previews and input ownership before the coast module',async({page})=>{
   await page.setViewportSize({width:1440,height:850});
   const requests:string[]=[];
   page.on('request',req=>requests.push(req.url()));
@@ -26,7 +26,7 @@ test('boot, three previews and input ownership before the coast module',async({p
   await expect(page.locator('#game-version')).toHaveText(/^v\d+\.\d+\.\d+(?:-dev\.\d+)?$/);
   await shot(page,'boot');
   release();
-  const stage=(id:string)=>page.locator('[data-stage='+id+']');
+  const stage=(id:string)=>page.locator('.mini-stage[data-stage='+id+']');
   await expect(stage('coast')).toHaveAttribute('aria-pressed','true');
   await shot(page,'menu-coast');
   await page.evaluate(()=>{(window as any).menuPad.buttons[0].pressed=false;});
@@ -34,9 +34,18 @@ test('boot, three previews and input ownership before the coast module',async({p
   await expect(stage('city')).toBeFocused();
   await expect(page.locator('#start-race')).toHaveAttribute('aria-disabled','false');
   await page.keyboard.press('ArrowRight');
+  await expect(stage('canyon')).toHaveAccessibleName('野脊線，試駕');
+  await expect(stage('canyon')).not.toContainText(/new/i);
+  await expect(page.locator('#start-race')).toHaveText(/開始試駕/);
+  await page.keyboard.press('ArrowRight');
+  await expect(stage('homeward')).toBeFocused();
+  await expect(stage('homeward').locator('.stage-work')).toHaveText('施工中');
+  await expect(page.locator('.stage-hero h1')).toHaveText('回帆線');
   await page.keyboard.press('Enter');
   await expect(page.locator('#start-race')).toHaveAttribute('aria-disabled','true');
-  await expect(page.locator('.racing-sr')).toContainText('製作中');
+  await expect(page.locator('.racing-sr')).toContainText('施工中');
+  await expect(page.locator('#start-race')).toHaveText('尚未開放');
+  expect(requests.some(url=>url.includes('/src/homeward/')||url.includes('/homeward-greybox/'))).toBe(false);
   await stage('canyon').click();
   await page.waitForTimeout(260); // Capture the settled colour and scale.
   await shot(page,'menu-canyon');
@@ -60,6 +69,8 @@ test('boot, three previews and input ownership before the coast module',async({p
   await page.waitForTimeout(400);
   await expect(stage('canyon')).toHaveAttribute('aria-pressed','true');
   await axis(0);
+  await pulse(15);
+  await expect(stage('homeward')).toHaveAttribute('aria-pressed','true');
   await pulse(15);
   await expect(stage('coast')).toHaveAttribute('aria-pressed','true');
   expect(requests.some(url=>/main-.*\.js|road-worker|coast-shore|start-(portrait|landscape)\.png/.test(url))).toBe(false);
@@ -118,6 +129,7 @@ test('city enters through stage two, releases input and can re-enter',async({pag
 });
 
 test('stage selector discovers a standard pad beside an idle device and consumes held confirm once',async({page})=>{
+  await page.setViewportSize({width:844,height:390});
   await page.addInitScript(()=>{
     const make=(index:number,mapping:string)=>({index,id:'pad'+index,mapping,connected:true,axes:[0,0,0,0],
       buttons:Array.from({length:17},()=>({pressed:false,value:0}))});
@@ -130,9 +142,11 @@ test('stage selector discovers a standard pad beside an idle device and consumes
   await page.evaluate(()=>{(window as any).selectorPad.axes[1]=.9;});
   await expect(page.locator('[data-stage=city]')).toBeFocused();
   await page.evaluate(()=>{const pad=(window as any).selectorPad;pad.axes[1]=0;pad.buttons[0].pressed=true;});
+  await expect(page.locator('#city-stage')).toHaveAttribute('data-race-phase','ready',{timeout:90000});
   await expect(page.locator('#go')).toBeVisible();
-  await page.waitForTimeout(300);
+  // Count ready frames even on software WebGL where a frame can take longer than 300 ms.
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   await expect(page.locator('#go')).toBeVisible();
   await page.evaluate(()=>{const pad=(window as any).selectorPad;pad.buttons[0].pressed=false;pad.buttons[1].pressed=true;});
-  await expect(page.locator('[data-stage=coast]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.mini-stage[data-stage=coast]')).toHaveAttribute('aria-pressed','true',{timeout:30000});
 });

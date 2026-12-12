@@ -17,7 +17,9 @@ test('touch selection, portrait guide, results, replay and repeated menu returns
   await page.setViewportSize({width:915,height:412});
   await page.screenshot({path:test.info().outputPath('menu-pixel8-landscape.png')});
   await page.locator('[data-stage=canyon]').tap();
-  await expect(start).toHaveText(/製作中/);
+  await expect(start).toHaveText(/開始試駕/);
+  await page.locator('[data-stage=homeward]').tap();
+  await expect(start).toHaveText(/尚未開放/);
   await page.locator('[data-stage=coast]').tap();
   await page.setViewportSize({width:412,height:915});
   await start.tap();

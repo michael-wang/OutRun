@@ -107,6 +107,8 @@ async function bootMenu(firstEntry: boolean) {
     const stage=stages.find(s=>s.id===recovery.stage&&s.enter);
     if(stage){await enter(stage,recovery);return;}
   }
+  // Ignore a confirm held before boot, but keep presses made while the menu loads.
+  if(firstEntry)prepareMenuHandoff();
   const { mountMenu } = await import('./racing-menu');
   async function waitForEntry() {
     if(!firstEntry || !matchMedia('(pointer:coarse)').matches)return;
