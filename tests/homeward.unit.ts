@@ -4,7 +4,9 @@ import {tick,newDrive} from '../src/homeward/drive';
 import {street} from '../scripts/homeward/street';
 import {shore,land} from '../scripts/homeward/land';
 import {Kit,type Label} from '../src/homeward/kit';
-import {lantern} from '../src/homeward/places';
+import {lighting} from '../src/homeward/day';
+import {access,branches,guard,cycleway,laneOffset,lanes,rim} from '../src/homeward/network';
+import {lamp,lantern} from '../src/homeward/places';
 import {stages} from '../src/racing-stages';
 import {OVERSPEED_SAFETY_LIMIT} from '../src/arcade/flow-driving';
 
@@ -39,6 +41,49 @@ describe('Homeward greybox',()=>{
   for(let i=1;i<fronts.length;i++){
    const a=fronts[i-1],b=fronts[i];
    if(Math.hypot(a.x-b.x,a.z-b.z)<24)expect(a.text).not.toEqual(b.text);
+  }
+ });
+ it('connects each dropped outside lane to an open local road and brings one back',()=>{
+  for(const b of branches){
+   for(const s of [b.leave,b.back]){
+    expect(rim(s)).toBeCloseTo(11.2);
+    expect(access(s,b.side)).toBeCloseTo(7.2);
+   }
+   for(const s of [b.drop,b.join]){
+    expect(rim(s)).toBeCloseTo(8.8);
+    expect(laneOffset(s,7.2)).toBeCloseTo(4.8);
+    expect(lanes(s).shift).toBeCloseTo(2.4*b.side);
+    expect(access(s,b.side)!-2.37).toBeGreaterThan(rim(s));
+    expect(access(s,-b.side)).toBeUndefined();
+    expect(guard(s,b.side)).toBe(false);
+   }
+   for(let s=b.leave;s<b.back;s+=4){
+    if(Math.abs(rim(s)-rim(s+4))>.1)throw Error('lane taper near '+s);
+   }
+  }
+  expect(guard(14650,1)).toBe(false);expect(guard(15030,1)).toBe(true);
+  expect(guard(16600,-1)).toBe(true);expect(access(10000,1)).toBeUndefined();
+  expect(cycleway(924)-cycleway(740)).toBeGreaterThan(3.5);
+ });
+ it('keeps lighting continuous through checkpoints and reconstructs a section without history',()=>{
+  const a=lighting(),b=lighting();
+  for(const s of [...checkpoints,20380]){
+   a.at(s-.1);b.at(s+.1);
+   expect(a.sun.distanceTo(b.sun)).toBeLessThan(.001);
+   expect(a.horizon.r).toBeCloseTo(b.horizon.r,4);
+  }
+  a.at(0);expect(a.sun.x).toBeGreaterThan(.8);
+  a.at(8400);expect(a.sun.y).toBeGreaterThan(.88);
+  a.at(15730);expect(a.sun.x).toBeLessThan(-.8);
+  expect(a.at(finish).day).toBeLessThan(.5);
+  expect(a.at(13700)).toEqual(lighting().at(13700));
+ });
+ it('keeps the lighthouse clear of the run-off and cuts real water beside the finish quay',()=>{
+  expect(lamp.distanceTo(point(finish+128))).toBeCloseTo(100);
+  for(const s of [21350,21500,21600]){
+   const p=point(s,65);
+   expect(shore(p.x,-p.z)).toBeLessThan(-10);
+   expect(land(p.x,-p.z)).toBeLessThan(0);
   }
  });
  it('keeps the inlet wet beside the quay and the beacon above the finish',()=>{

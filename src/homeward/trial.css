@@ -7,7 +7,9 @@ button,select{font:inherit;color:inherit;border:1px solid #d2eff044;border-radiu
 header{letter-spacing:.16em;font-size:14px;color:#9cd9cd;font-weight:700}header span{color:var(--sun)}
 h1{font-size:clamp(2.3rem,4vw,4rem);line-height:1.15;margin:13px 0;letter-spacing:.06em}
 #summary{font-variant-numeric:tabular-nums;color:#f7dfbe;white-space:pre-line}
-#menu{margin-top:18px}label{font-size:14px;color:#b5d8d3;display:block;margin-bottom:6px}select{width:100%;background:#143d49}
+#menu{margin-top:18px}
+#menu .sound{display:flex;align-items:center;gap:.4em;margin:8px 0 4px;cursor:pointer}
+.sound input{accent-color:#de984c;width:18px;height:18px}label{font-size:14px;color:#b5d8d3;display:block;margin-bottom:6px}select{width:100%;background:#143d49}
 .actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1}#go{font-size:18px;color:#152f30;background:var(--sun);border:none}#retry{margin-top:8px;width:100%}
 p{margin:15px 0 0;color:#c7dce1;font-size:13px;line-height:1.75}
 #route,#watch,#notice,#dial,#pedals,#steering-strip,#pause,#full{position:absolute;text-shadow:0 1px 3px #03172299}

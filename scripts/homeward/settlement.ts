@@ -32,8 +32,6 @@ export function settlements(far:Kit,local:Kit){
  street(local);
  // Inland residential blocks stay behind the interrupted shop frontages.
  const fronts=[
- [380,335,.23,680],[460,1190,-.14,600],[446,1835,.04,470],[579,542,.045,730],
- [834,1660,-.18,501],[666,2170,.71,310],
  [-1467,2774,.97,350],[-2212,2640,.3,141],[1759,2780,.61,228]
  ];
  for(const [x,n,h,len] of fronts){
@@ -47,14 +45,6 @@ export function settlements(far:Kit,local:Kit){
    }
    t+=w+(rand()<.135?5+rand()*12:.17);
   }
- }
- for(let i=0;i<65;i++){
-  const x=520+rand()*525,n=260+rand()*1900;
-  const k=new Kit(far.write,new Vector3(x,land(x,n),-n),.29*Math.sin(n/321)+rand()*.26);
-  const h=16+rand()*38;
-  k.box(pick(walls),0,h/2,0,25,h,22);
-  k.box(iron,0,h+.7,0,16,2,14);
-  for(let j=4;j<h;j+=4)k.box(0x647673,0,j,0,25.15,1.82,22.14);
  }
  // Detached homes gathered around courts, tea sheds and fish auction warehouses.
  for(const [x,n,count,h] of [[392,3550,15,.4],[948,4220,12,1.31],[1850,4440,13,.7],
@@ -84,8 +74,8 @@ export function settlements(far:Kit,local:Kit){
  tank.pole(pale,0,19,0,12,8);tank.pole(0x529290,0,20,0,12.12,1.12);tank.cone(0xe8dec6,0,24,0,12,2.52);
  let previous:Kit|undefined;
  for(let s=115;s<3720;s+=41+rand()*17){
-  const k=onRoad(local,s,s>700&&s<1360?23.34:14.33);
-  if(s>2430&&s<2590||s>653&&s<732||s>1310&&s<1400||s>2930&&s<3040){
+  const k=onRoad(local,s,s>465&&s<2100?23.55:15.35);
+  if(s>1350&&s<1820||s>800&&s<1000||s>2430&&s<2590||s>653&&s<732||s>1310&&s<1400||s>2930&&s<3040){
    previous=undefined;continue;
   }
   if(previous)for(const x of [-1.04,.81]){
@@ -125,8 +115,8 @@ export function vegetation(far:Kit,local:Kit){
   for(let i=0;i<5+rand()*10;i++){
    const a=x+(rand()+rand()-1)*149,b=n+(rand()+rand()-1)*120;
    const near=closest(a,b),s=near.s,d=near.dist;
-   if(s>=11600&&s<14900&&d<92||s>17600&&s<18050&&near.side>0&&d<54)continue;
-   if(s<0||d<20+rand()*19||creekSide<42||s<3850||s>14700&&s<17650||s>21200||s>10850&&s<12100&&near.side>0)continue;
+   if(s>=11600&&s<15290&&d<92||s>17600&&s<18050&&near.side>0&&d<54)continue;
+   if(s>6080&&s<6650&&near.side>0&&d<90||s<0||d<20+rand()*19||creekSide<42||s<3850||s>14700&&s<17650||s>21200||s>10850&&s<12100&&near.side>0)continue;
    if(Math.abs(b-creek(a))<waterWidth(a)+7||s>18800&&d<44)continue;
    const y=land(a,b,near);if(y<5)continue;
    tree(new Kit(local.write,new Vector3(a,y-1.1,-b),rand()*6),7+rand()*11,s>12000&&s<14700||s>8100&&s<10500?1:0);

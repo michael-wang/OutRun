@@ -1,6 +1,7 @@
 import {createFlowMotion,stepEasyArcade,easySlideContact} from '../arcade/flow-driving';
 import {createPowertrain} from '../powertrain';
-import {half,finish,sample,checkpoints} from './route';
+import {rim} from './network';
+import {finish,sample,checkpoints} from './route';
 
 export function newDrive(s=0){
  return {s,start:s,m:createFlowMotion(),gear:createPowertrain(),elapsed:0,impacts:0,cooldown:0,
@@ -21,8 +22,9 @@ export function tick(d:Drive,dt:number,axis:number,gas:number,brake:number){
  d.max=Math.max(d.max,m.speed);
  if(Math.abs(m.rotation)>.09)d.slide+=dt;
  // Contact is resolved in route space. The high bridge and the promenade never share collisions.
- const edge=half-.97-1.35*Math.sin(Math.min(.78,Math.abs(m.heading+m.rotation)));
- if(Math.abs(m.lateral)>9.6-.94)d.shoulder+=dt;
+ const width=rim(d.s);
+ const edge=width-.97-1.35*Math.sin(Math.min(.78,Math.abs(m.heading+m.rotation)));
+ if(Math.abs(m.lateral)>width-1.6-.94)d.shoulder+=dt;
  if(Math.abs(m.lateral)>edge){
   const dir=Math.sign(m.lateral);
   const entry=Math.max(0,m.heading*dir);

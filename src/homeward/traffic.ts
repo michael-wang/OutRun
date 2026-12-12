@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {Kit,train,vehicle} from './kit';
 import {railway} from './places';
+import {access,cycleway,laneOffset} from './network';
 import {model} from './world';
 import {finish,point,sample} from './route';
 import {hit,type Drive} from './drive';
@@ -12,7 +13,7 @@ export const traffic:[number,number,number,Kind,number][]=[
  [225,8.12,13,'scooter',0xc34538],[260,6.37,14,'scooter',0xffdfbc],
  [448,-7.2,22,'car',0x437d83],[675,7.72,16,'scooter',0x34578c],
  [882,-7.2,22,'van',0xebe4d5],[1040,7.9,12,'scooter',0xecb442],
- [1064,6.45,13,'scooter',0x5a8867],[1290,-2.4,26,'car',0xd4a836],
+ [1064,6.45,13,'scooter',0x5a8867],[1290,-7.2,26,'car',0xd4a836],
  [1550,7.2,19,'bus',0x287978],[1830,7.96,14,'scooter',0xe95d43],
  [1900,7.15,14,'scooter',0xd6d6ce],[2120,-7.2,25,'car',0x426780],
  [2350,7.37,16,'scooter',0x4b6a6d],[2780,7.2,21,'van',0xe6d394],
@@ -41,8 +42,14 @@ export function actors(scene:T.Scene){
   const obj=model(k=>vehicle(k,type,c));obj.visible=false;scene.add(obj);
   return {at,d,v,type,obj,s:0,active:false,passed:false};
  });
- const bikes=[726,738,755,879,890,905,963,1085,1094,1111,1159].map((at,i)=>{
-  const obj=model(k=>vehicle(k,'bike',[0x217471,0xd98042,0x4388ad][i%3]));scene.add(obj);return {at,obj,offset:i%3===1?.39:-.25};
+ const bikes=[496,523,608,629,645,720,747,773,812,884,912,948,996,1060,1087,1138,1201,1224,1289,1378,1399,1452,1491,1550,1623,1650,1714,1763].map((at,i)=>{
+  const local=i%3===1||i%7===0;
+  const obj=model(k=>vehicle(k,'bike',[0x217471,0xd98042,0x4388ad][i%3],true,local));
+  scene.add(obj);return {at,obj,v:local?3.1:7.6,offset:local?.69:-.64};
+ });
+ const service=[[571,1],[1055,1],[1428,1],[2935,-1],[3080,-1],[6124,1],[6399,1]].map(([at,side])=>{
+  const obj=model(k=>vehicle(k,side<0?'van':'scooter',side<0?0x469296:0xd7614a));
+  scene.add(obj);return {at,obj,side,begin:-1};
  });
  const trains=[0,1].map(i=>{
   const obj=model(train);scene.add(obj);
@@ -56,7 +63,8 @@ export function actors(scene:T.Scene){
  function reset(){
   approach=-1;
   for(const a of pool){a.active=false;a.passed=false;a.obj.visible=false}
-  for(const {obj} of bikes)obj.visible=false;
+  for(const {obj} of [...bikes,...service])obj.visible=false;
+  for(const a of service)a.begin=-1;
  }
  function update(d:Drive,dt:number){
   for(let i=pool.length-1;i>=0;i--){
@@ -75,18 +83,27 @@ export function actors(scene:T.Scene){
    }
    a.obj.visible=a.s-d.s<835;
    if(a.s<d.s-70||a.s>finish+70){a.passed=true;a.active=false;a.obj.visible=false;continue}
-   place(a.obj,a.s,a.d);
+   const x=laneOffset(a.s,a.d);
+   place(a.obj,a.s,x);
    const clearance=a.type==='scooter'?1.37:a.type==='bus'?2.23:1.97;
-   if(Math.abs(a.s-d.s)<(a.type==='scooter'?3.05:a.type==='bus'?7.52:4.65)&&Math.abs(d.m.lateral-a.d)<clearance){
-    const side=Math.abs(a.d)>5?-Math.sign(a.d):Math.sign(d.m.lateral-a.d)||1;
+   if(Math.abs(a.s-d.s)<(a.type==='scooter'?3.05:a.type==='bus'?7.52:4.65)&&Math.abs(d.m.lateral-x)<clearance){
+    const side=Math.abs(a.d)>5?-Math.sign(a.d):Math.sign(d.m.lateral-x)||1;
     hit(d,.67);d.m.heading=side*.11;
-    d.m.lateral=a.d+side*(clearance+.15);
+    d.m.lateral=x+side*(clearance+.15);
    }
   }
-  for(const {obj,at,offset} of bikes){
-   const s=at+d.elapsed*6.9;
-   obj.visible=s<1340&&Math.abs(d.s-s)<720;
-   if(obj.visible)place(obj,s,20.87+offset);
+  for(const {obj,at,v,offset} of bikes){
+   const s=at+d.elapsed*v;
+   obj.visible=s<2008&&Math.abs(d.s-s)<720;
+   if(obj.visible)place(obj,s,cycleway(s)+offset);
+  }
+  for(const a of service){
+   const {obj,at,side}=a;
+   if(a.begin<0&&at-d.s<550)a.begin=d.elapsed;
+   const s=at+(a.begin<0?0:d.elapsed-a.begin)*12;
+   const x=access(s,side);
+   obj.visible=a.begin>=0&&x!==undefined&&x>10.6&&Math.abs(d.s-s)<500;
+   if(obj.visible)place(obj,s,x!*side);
   }
   if(d.s>3400&&approach<0)approach=d.elapsed;
   for(const [i,{obj,k}] of trains.entries()){

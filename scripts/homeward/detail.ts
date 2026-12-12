@@ -20,8 +20,6 @@ function palm(p:Kit,h:number){
 }
 export function views(local:Kit,far:Kit){
  // Bike path, passenger queue, a coastal food stand, and off-street service lane.
- const station=onRoad(local,924,18,.08);
- for(let j=0;j<6;j++)people(station.child(rand()-.5,0,j*1.16-2.9,rand()+1),'stand',[0xcc5345,pale,0xd39e36,0x567985][j%4]);
  for(const [x,n] of [[-37,111],[-42,124],[-63,365],[48,1240],[83,1350],[120,1510],[98,1610],[213,866],[201,849],[193,835],[235,1840],[227,1813]]){
   if(closest(x,n).dist>18)palm(ground(local,x,n,rand()*3),7.8+rand()*4);
  }
@@ -31,7 +29,7 @@ export function views(local:Kit,far:Kit){
   if(i%3===0)people(ground(local,x,n,rand()*3),'walk',[0x3d8993,0xf19855,pale][i%5%3]);
   else ground(local,x,n).orb(i%2?0x688849:0x96a85b,0,.42,0,3+rand(),1.3,2.36);
  }
- for(const [s,side] of [[290,-1],[1520,-1],[2900,-1],[3460,1],[3520,1],[17980,1],[18540,-1],[21050,-1]]){
+ for(const [s,side] of [[290,-1],[1520,-1],[2900,-1],[3515,1],[17980,1],[18540,-1],[21050,-1]]){
   const p=onRoad(local,s,side*23,0,side*Math.PI/2);
   p.p.y=land(p.p.x,-p.p.z);
   p.box(0xbca784,0,-.89,0,13,2.14,9);
@@ -118,12 +116,6 @@ export function views(local:Kit,far:Kit){
   const s=21300+i*24;const p=onRoad(local,s,side*14.22);
   p.pole(iron,0,3.48,0,.15,7.56);
   p.box(i%2?red:pale,.95*side,6,0,1.84,1.74,.09);
- }
- for(let s=21200;s<=21660;s+=54){
-  const p=onRoad(local,s,23);p.p.y=land(p.p.x,-p.p.z);
-  p.box(0xb0a68d,0,-1,0,17,2.32,54.6,0,Math.atan(sample(s).g));
-  p.pole(iron,-5.5,3.78,0,.27,7.62);
-  p.box(iron,-6.75,7.49,0,3.42,.26,.35);
  }
  for(let i=0;i<10;i++){
   const p=onRoad(far,21400+i*32,250+12*Math.sin(i*.86));

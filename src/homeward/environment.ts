@@ -1,19 +1,22 @@
 import * as T from 'three';
+import {lighting} from './day';
 // @ts-ignore Project-vendored MIT Ultra Water simulation has no declarations.
 import {OceanSim,defaultOceanParams} from '../ultra-water/water/OceanSim.js';
 const skyCode=`
- uniform vec3 sun;
+ uniform vec3 sun,horizon,zenith;
+ uniform float day;
  vec3 sky(vec3 dir){
   float up=max(dir.y,0.);
-  vec3 col=mix(vec3(1.,.69,.43),vec3(.11,.42,.75),smoothstep(0.,.48,up));
+  vec3 col=mix(horizon,zenith,smoothstep(0.,.44,up));
   float halo=clamp(dot(dir,sun),0.,1.);
-  col+=vec3(.42,.23,.10)*pow(halo,8.)+vec3(.8,.52,.24)*pow(halo,400.);
+  col+=day*day*(vec3(.42,.23,.10)*pow(halo,8.)+vec3(.8,.52,.24)*pow(halo,400.));
   return mix(col,vec3(1.,.99,.81),smoothstep(.99968,.99976,halo));
  }`;
 export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
- const sun=new T.Vector3(-1,.145,.25).normalize();
+ const cycle=lighting(),{sun,horizon,zenith}=cycle;
+ const shared={sun:{value:sun},horizon:{value:horizon},zenith:{value:zenith},day:{value:1}};
  const sky=new T.Mesh(new T.SphereGeometry(9100,40,24),new T.ShaderMaterial({
-  uniforms:{sun:{value:sun}},side:T.BackSide,depthWrite:false,
+  uniforms:shared,side:T.BackSide,depthWrite:false,
   vertexShader:`varying vec3 v;
   void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:skyCode+`
@@ -27,14 +30,14 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
     vec3 d=normalize(v),col=sky(d);
     vec2 p=d.xz/max(.04,d.y)*vec2(.61,1.45);
     float cloud=n(p)*.56+n(p*2.32)*.24+n(p*4.6)*.12+n(p*11.)*.08;
-    col=mix(col,vec3(1.,.82,.69),smoothstep(.53,.76,cloud)*.65*smoothstep(.035,.19,d.y));
+    col=mix(col,mix(zenith,mix(horizon,vec3(1.),.44),day),smoothstep(.53,.76,cloud)*.65*smoothstep(.035,.19,d.y));
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
    }`
  }));
  sky.renderOrder=-10;scene.add(sky);
  scene.fog=new T.FogExp2(0xffd9ae,.000241);
- scene.add(new T.HemisphereLight(0xfff4e6,0x9c99ac,1.58));
+ const hemi=new T.HemisphereLight(0xfff4e6,0x9c99ac,1.58);scene.add(hemi);
  const light=new T.DirectionalLight(0xffddaa,2.03);
  const offset=sun.clone().setY(.58).multiplyScalar(240);
  const soft=!matchMedia('(pointer: coarse)').matches;
@@ -46,7 +49,7 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
  light.shadow.intensity=.58;scene.add(light,light.target);
  const params=defaultOceanParams();params.windSpeed=6.8;
  const sim=new OceanSim(renderer,params,{resolution:matchMedia('(pointer: coarse)').matches?64:128});
- const uniforms:Record<string,T.IUniform>={sun:{value:sun}};
+ const uniforms:Record<string,T.IUniform>={...shared};
  for(const key of ['d0','d1','s0','s1','s2','s3'])uniforms[key]={value:null};
  const geo=new T.PlaneGeometry(2,2,154,154);
  const mesh=new T.Mesh(geo,new T.ShaderMaterial({uniforms,side:T.DoubleSide,
@@ -78,16 +81,26 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
     float f=pow(clamp(1.-dot(view,N),0.,1.),4.);
     vec3 ray=reflect(-view,N);
     vec3 base=mix(vec3(.025,.48,.43),vec3(.012,.15,.24),smoothstep(24.,550.,dist));
-    vec3 c=mix(base,sky(ray),.09+.43*f);
+    vec3 c=mix(base*day,sky(ray),.09+.43*f);
     c+=vec3(1.,.71,.36)*pow(max(0.,dot(ray,sun)),380.)*1.7;
-    c=mix(c,vec3(1.,.69,.43),smoothstep(1100.,5700.,dist));
+    // A broken streak in the lighthouse's bearing, perturbed by the existing wave normals.
+    vec2 beacon=vec2(-1156.,-2034.)-world.xz;
+    float streak=pow(max(0.,dot(normalize(-view.xz),normalize(beacon))+.012*slope.x),180.);
+    c+=vec3(1.,.51,.17)*min(streak,1.)*(1.-day)*(1.-smoothstep(80.,350.,length(beacon)));
+    c=mix(c,horizon,smoothstep(1100.,5700.,dist));
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
    }`
  }));
  mesh.name='回帆灣 · Ultra Water';mesh.frustumCulled=false;scene.add(mesh);
  let clock=1;
- return (camera:T.Camera,dt:number)=>{
+ return (camera:T.Camera,dt:number,s:number)=>{
+  const {day,hemi:skyPower,direct}=cycle.at(s);
+  shared.day.value=day;
+  scene.fog!.color.copy(cycle.fog);
+  light.color.copy(cycle.tint);light.intensity=direct;
+  hemi.intensity=skyPower;hemi.color.setRGB(.46+.54*day,.58+.36*day,1);
+  offset.copy(sun).setY(Math.max(.56,sun.y)).normalize().multiplyScalar(262);
   camera.getWorldDirection(light.target.position).multiplyScalar(56).add(camera.position);
   light.position.copy(light.target.position).add(offset);
   sky.position.copy(camera.position);mesh.position.set(camera.position.x,0,camera.position.z);

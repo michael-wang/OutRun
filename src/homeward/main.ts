@@ -13,6 +13,9 @@ import {environment} from './environment';
 import {world} from './world';
 import {point,road,sample,finish,sections,turns,gates} from './route';
 import {newDrive,tick} from './drive';
+import {rim} from './network';
+import {finishApplause} from '../arcade/finish-applause';
+import {celebration,finaleDuration} from './celebration';
 import {actors} from './traffic';
 
 const el=(id:string)=>document.getElementById(id)!;
@@ -31,14 +34,16 @@ async function main(){
  }
  fit();window.addEventListener('resize',fit);
  const car=createArcadePlayerCar();scene.add(car);
- const ocean=environment(scene,renderer);
+ const ocean=environment(scene,renderer),celebrate=celebration(scene);
+ const cheers=el('cheers') as HTMLInputElement;
+ let audio:AudioContext|undefined,finale=-1;
  const [map]=await Promise.all([world(scene),preparePlayerCarPresentation(car,new AbortController().signal)]);
  const traffic=actors(scene),tires=new TireEffects(scene);
- const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,side*11.45));
+ const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,side*(rim(s)+.25)));
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(1.25,2.63,1);scene.add(shadow);
  const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});
- let phase:'ready'|'playing'|'paused'|'finished'|'loading'='ready';
+ let phase:'ready'|'playing'|'paused'|'finished'|'celebrating'|'loading'='ready';
  let drive=newDrive(),lastFrame=performance.now(),lastStart=0;
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,undefined,true);
@@ -76,7 +81,11 @@ async function main(){
   sheet(drive.start?'分段完成':'抵達白燈港',time(drive.elapsed)+'　 ·　'+km(finish-drive.start)+' km\n最高 '+Math.round(drive.max*3.6)+' km/h　 ·　碰撞 '+drive.impacts+' 次\n滑移 '+drive.slide.toFixed(1)+' 秒　 ·　觸及路肩 '+drive.shoulder.toFixed(1)+' 秒');
  }
  async function start(s:number){
-  if(phase==='loading')return;
+  if(phase==='loading'||phase==='celebrating')return;
+  finale=-1;
+  if(cheers.checked&&window.AudioContext){
+   audio??=new AudioContext();void audio.resume().catch(()=>{cheers.checked=false});
+  }
   phase='loading';menu.hidden=true;sheet('回帆線','正在準備起跑區…');
   try{
    await map.ready(s);
@@ -101,7 +110,9 @@ async function main(){
  window.addEventListener('blur',()=>{input.clear();if(playing())pause()});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing())pause()});
  function render(dt:number,ds:number){
-  const {s,m,elapsed,split}=drive,p=sample(s),brake=input.pedal('brake',pad.braking);
+  const {m,elapsed,split}=drive;
+  const t=Math.max(0,finale),s=drive.s+59*(1-Math.exp(-t*m.speed/59));
+  const p=sample(s),brake=input.pedal('brake',pad.braking);
   const lock=brakeSkid(m.speed,brake);
   point(s,m.lateral,.05,car.position);
   car.rotation.set(-Math.atan(p.g),Math.PI-p.h-m.heading-m.rotation,rivieraBodyRoll(-m.steering),'YXZ');
@@ -113,7 +124,12 @@ async function main(){
   car.userData.applyChassisMotion(body.bodyY,body.bodyPitch);
   const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation);
   camera.fov=followArcadeFov(camera.fov,rig.fov,dt);camera.updateProjectionMatrix();
-  poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);camera.lookAt(aim);
+  poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);if(finale>=0){
+   const lift=T.MathUtils.smoothstep(t,0,2.3);
+   camera.position.lerp(point(s-26,m.lateral,6.3),lift);
+   aim.lerp(point(s+56,29,18),lift);
+  }
+  camera.lookAt(aim);
   if(playing())chase.apply(camera,aim,null,new T.Vector3(Math.cos(p.h),0,Math.sin(p.h)));
   const trail=driftTrailIntensity(m.rotation);
   const contacts=car.userData.wheelPivots.map((wheel:T.Object3D)=>{
@@ -123,10 +139,10 @@ async function main(){
    return {name:(rear?'rear':'front')+'-wheel-'+(wheel.position.x<0?'-1':'1'),gap:0,surface:v.toArray(),onRoad:true};
   });
   tires.update(elapsed,m.speed,lock,contacts,1,trail,trail,lock);
-  panels.update(s);map.update(s);ocean(camera,dt);
+  panels.update(s);map.update(s);ocean(camera,dt,s);celebrate(camera,dt,finale);
   hud.update(m.speed*3.6,drive.gear.gear);
   el('place').textContent=[...sections].reverse().find(a=>s>=a[0])![1];
-  el('distance').textContent=km(s)+' / 21.60';el('watch').textContent=time(elapsed);
+  el('distance').textContent=km(drive.s)+' / 21.60';el('watch').textContent=time(elapsed);
   el('fill').style.width=(s/finish*100)+'%';
   el('notice').textContent=drive.cooldown>.45?'碰撞':split&&elapsed-split<2.4?'通過點　'+time(split):'';
   renderer.render(scene,camera);
@@ -141,10 +157,18 @@ async function main(){
    for(let remain=dt;remain>.000001;remain-=1/120){
     const step=Math.min(1/120,remain);
     tick(drive,step,input.arcadeAxis,gas,brake);traffic.update(drive,step);
-    if(drive.s===finish){result();break}
+    if(drive.s===finish){
+     phase='celebrating';finale=0;el('hud').hidden=true;
+     if(cheers.checked&&audio)finishApplause(audio,audio.destination);
+     break;
+    }
    }
   }
-  if(playing()||phase==='ready'||drive.s!==from)render(dt,drive.s-from);
+  if(phase==='celebrating'){
+   render(dt,drive.s-from+dt*drive.m.speed*Math.exp(-finale*drive.m.speed/59));
+   finale+=dt;
+   if(finale>=finaleDuration)result();
+  }else if(playing()||phase==='ready'||drive.s!==from)render(dt,drive.s-from);
   requestAnimationFrame(frame);
  }
  await map.ready(0);
@@ -156,7 +180,7 @@ async function main(){
   Object.assign(window,{homewardReview:{
    state:()=>({phase,...drive,start:lastStart,stream:map.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
    async view(s:number){
-    phase='loading';await map.ready(s);drive=newDrive(s);
+    phase='loading';finale=-1;await map.ready(s);drive=newDrive(s);
     traffic.reset();traffic.update(drive,0);chase.reset();tires.clear();
     phase='paused';el('hud').hidden=false;el('sheet').hidden=true;
     render(.017,0);

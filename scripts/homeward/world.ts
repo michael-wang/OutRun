@@ -1,4 +1,7 @@
 import {Kit,type Label} from '../../src/homeward/kit';
+import {fair} from './fair';
+import {district} from './district';
+import {links} from './links';
 import {terrain} from './terrain';
 import {settlements,vegetation} from './settlement';
 import {waterfront} from './waterfront';
@@ -18,7 +21,7 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  const main=new Kit(v=>far.push(...v),undefined,0,t=>labels.push(t));
  bridges(main,detail);boats(main,detail);trains(main,detail);
  settlements(main,detail);vegetation(main,detail);views(detail,main);
- waterfront(main,detail);hills(detail);
+ waterfront(main,detail);hills(detail);links(main,detail);district(main,detail);fair(main,detail);
  const tiles=[...blocks].map(([key,v])=>{
   const [i,j]=key.split('_').map(Number);
   if(!v.every(Number.isFinite))throw new Error(key);
@@ -39,7 +42,7 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  save('land.bin',new Uint8Array(new Float32Array(ground).buffer));
  save('atlas.json',JSON.stringify({tiles,labels,river}));
  console.log({slots:tiles.length,local:tiles.reduce((s,t)=>s+t.count,0),permanent:far.length/12,labels:labels.length,landMB:ground.length*4/1e6});
- for(const [s,d] of [[under,0],[crossing,0],[tower,0],[finish,0],[21775,0],[15150,0],[3910,0],[5700,0]]){
+ for(const [s,d] of [[under,0],[crossing,0],[tower,0],[finish,0],[21728,100],[15150,0],[3910,0],[5700,0]]){
   const p=point(s,d);console.log(s,'road, ground, dry margin',p.y.toFixed(1),land(p.x,-p.z).toFixed(1),shore(p.x,-p.z).toFixed(1));
  }
 }

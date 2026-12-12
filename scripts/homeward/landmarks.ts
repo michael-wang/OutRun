@@ -117,6 +117,21 @@ export function trains(far:Kit,detail:Kit){
  }
 }
 export function boats(far:Kit,detail:Kit){
+ // A liner offshore, framed by the school bend and the red bridge.
+ const liner=new Kit(far.write,new Vector3(-409,0,-2070),1.24);
+ liner.orb(0x243f58,0,.5,0,37,21,234);
+ liner.box(pale,0,8,0,33,7,196);
+ for(let j=0;j<7;j++){
+  const length=174-5*j;
+  liner.box(cream,0,13+j*3.4,4,30,3.46,length);
+  liner.box(glass,0,13.5+j*3.4,4,30.5,1.94,length+.4);
+ }
+ for(const t of [-1,1]){
+  liner.box(red,0,37,t*38,12,11,14,0,.18);
+  liner.box(iron,0,42,t*38+1,12,3,14,0,.18);
+  for(let j=-5;j<=5;j++)liner.orb(0xe78d39,t*16,14,j*14,4,3,11);
+ }
+ liner.orb(pale,0,38,-58,10,10,10);
  for(let i=0;i<29;i++){
   const x=i<12?-75-rand()*472:-122-rand()*1840,n=i<12?525+rand()*1660:rand()*3800;
   if(shore(x,n)>-34||Math.abs(n-2469)<65)continue;
@@ -143,12 +158,8 @@ export function boats(far:Kit,detail:Kit){
   const p=new Kit(far.write,new Vector3(93,land(93,2050+off),-2050-off),1.4);
   p.cone(0xeb783e,0,6.4,0,17,4.9);p.pole(cream,0,2.5,0,.41,5);
  }
- const p=onRoad(detail,busStop,14.65,.055);
+ const p=onRoad(detail,busStop,16.7,.055);
  vehicle(p,'bus',0x218786);
- p.box(iron,3.3,3.3,0,3.1,.3,13);
- for(let t of [-4.5,0,4.5])p.pole(iron,4.36,1.5,t,.155,3.4);
- p.box(pale,3.5,.64,0,.75,.42,7);
- p.sign('海水浴場',0x17615f,3.6,3.64,6.55,4.5,.97);
  // Port walls and a low finger pier.
  for(const [x,n,h] of [[-1240,1850,1.28]]){
   const pier=new Kit(far.write,new Vector3(x,1,-n),h);

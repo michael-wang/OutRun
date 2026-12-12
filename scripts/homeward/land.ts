@@ -35,12 +35,19 @@ function basin(x:number,n:number){
  const u=a*cos(quay.h)-b*sin(quay.h),v=a*sin(quay.h)+b*cos(quay.h);
  return max(u+32,-v-118,v-392,-u-492);
 }
+// In the last straight's local frame, the quay turns out to the beacon at +128 m.
+function marina(x:number,n:number){
+ const dx=x+1222,dn=n-2182;
+ const u=-.4695*dx-.8829*dn,v=.8829*dx-.4695*dn;
+ return max(29-u,-v-314,v-166, u-403);
+}
 export function shore(x:number,n:number){
  const ne=noise(x/189,n/167)*15+noise(n/63,x/78)*8+noise(x/20,n/19)*3;
  const isle=max(ellipse(x,n,-1990,2780,1040,540,-.27),ellipse(x,n,-1325,2480,582,521,.09),
   ellipse(x,n,-2620,2890,305,460,-.2),ellipse(x,n,-1110,2200,218,195,-.23),
   ellipse(x,n,-3540,3570,240,198,.23),ellipse(x,n,-3050,2140,145,212),ellipse(x,n,-1980,1800,85,70));
  const margin=max(x-line(mainland,n),isle+noise(x/91,n/110)*41)+ne;
+ if(x<-680&&n<2610)return min(margin,marina(x,n));
  return n>2460&&n<3550&&x<250?min(margin,basin(x,n)):margin;
 }
 export const riverAxis=[[-750,3610],[-100,3780],[120,3900],[522,4110],[951,4090],[1160,4240],
@@ -99,6 +106,8 @@ export function land(x:number,n:number,near=closest(x,n)){
   const low=9.4+Math.max(0,x-510)*.026+Math.max(0,n-2940)*.009;
   const plain=1-smooth((x-530)/1250);
   y=mix(y,low+1.3*a+.6*b,plain*smooth((4640-n)/1350)*smooth((n+380)/610));
+  y+=35*ridge(1510,2620,378,141,.1)+42*ridge(2190,4350,690,135,-.07)+29*ridge(2690,4600,590,167,.37)
+    +48*ridge(2050,3130,460,141,.46)+29*ridge(1750,2900,298,142,-.26);
   y+=ridge(3880,5290,678,879,-.2)*76;
   y=mix(y,38+noise(x/93,n/130)*5+Math.abs(x-1270)*.037,ridge(1270,4510,488,345,.42));
   y=mix(y,54+noise(x/210,n/230)*6,ridge(1390,2680,422,320,.1));
@@ -129,6 +138,14 @@ export function land(x:number,n:number,near=closest(x,n)){
   const rail=railBed(x,n),f=smooth((220-abs(rail.d))/135)*smooth((410-abs(rail.along))/120);
   y=mix(y,63.94+.001*rail.along,f);
  }
+ if(s>1420&&s<1686&&near.side>15){
+  const field=smooth((s-1420)/34)*smooth((1686-s)/36)*smooth((d-15)/6)*smooth((162-d)/33);
+  y=mix(y,8.61,field);
+ }
+ if(s>=14715&&s<15050&&near.side>12){
+  const apron=smooth((s-14715)/42)*smooth((15050-s)/50)*smooth((d-12)/6);
+  y=mix(y,min(y,high-2.52-(d-15)*.115),apron);
+ }
  if(s>=11000&&s<11900&&near.side>12&&d>17)y=mix(y,min(y,high-.23-(d-17)*.198),smooth((s-11000)/210)*smooth((11900-s)/175)*smooth((248-d)/106));
  // Cultivated hillside on the uphill side of each field, kept clear of the carriageway.
  if(near.side>0&&s>6800&&s<7950||near.side<0&&s>12550&&s<12840){
@@ -147,6 +164,7 @@ export function land(x:number,n:number,near=closest(x,n)){
   const edge=basin(x,n);
   y=mix(min(y,-4),y,smooth((edge+3)/12));
  }
+ if(island&&n<2610)y=mix(min(y,-4),y,smooth((marina(x,n)+5)/9));
  if(d<16&&s>=0)y=min(y,high-.24);
  return y;
 }

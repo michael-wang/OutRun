@@ -14,7 +14,7 @@ export function railway(root:Kit,i:number){
 export const spans=[[3810,4300],[5500,5940],[14940,15280],[15520,17485]];
 export const promenade=[700,1360] as const;
 export const busStop=924;
-export const lamp=point(21775);
+export const lamp=point(21728,100);
 export function lantern(k:Kit){
  const t=new Kit(k.write,new Vector3(lamp.x,0,lamp.z));
  // Thick masonry base and two gallery rings read above the finish gantry.

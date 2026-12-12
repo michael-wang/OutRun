@@ -1,13 +1,15 @@
 import * as T from 'three';
 import {Kit,onRoad,type Label} from './kit';
-import {checkpoints,finish,half,opening,point,sample,turns} from './route';
-import {promenade} from './places';
+import {checkpoints,finish,opening,point,sample,turns} from './route';
+import {lanes,guard,rim,access,canopy,cycleway,crossingOpen,urbano} from './network';
 
 const base='/test-results/evidence/homeward-greybox/data/';
 const box=new T.BoxGeometry(1,1,1);
 const flag=new T.BufferGeometry();
 flag.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));flag.computeVertexNormals();
-const solids=[box,new T.CylinderGeometry(.5,.5,1,9),new T.IcosahedronGeometry(.52,1),new T.ConeGeometry(.5,1,9),flag];
+const solids=[box,new T.CylinderGeometry(.5,.5,1,9),new T.IcosahedronGeometry(.52,1),new T.ConeGeometry(.5,1,9),flag,box];
+// Small light boxes share one unlit instance batch per tile.
+const lit=new T.MeshBasicMaterial();
 const clay=new T.MeshLambertMaterial(),sail=new T.MeshLambertMaterial({side:T.DoubleSide});
 const surfaces=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
 const color=new T.Color(),position=new T.Vector3(),rotation=new T.Quaternion(),scale=new T.Vector3(),matrix=new T.Matrix4();
@@ -17,8 +19,8 @@ export function batches(parts:ArrayLike<number>){
  for(let i=0;i<parts.length;i+=12)counts[parts[i]]++;
  const meshes=solids.map((g,i)=>{
   if(!counts[i])return;
-  const m=new T.InstancedMesh(g,i===4?sail:clay,counts[i]);
-  m.castShadow=true;m.receiveShadow=true;
+  const m=new T.InstancedMesh(g,i===4?sail:i===5?lit:clay,counts[i]);
+  m.castShadow=i!==5;m.receiveShadow=i!==5;
   root.add(m);counts[i]=0;return m;
  });
  for(let i=0;i<parts.length;i+=12){
@@ -75,44 +77,94 @@ function roadway(scene:T.Scene){
   const surface=new Surface();
   for(let s=lo;s<Math.min(finish+120,lo+400);s+=4){
    const e=s+4;
-   const town=s>=promenade[0]&&s<=promenade[1],bay=s>=880&&s<=963;
-   const deck=opening(s);
-   const shade=s>2524&&s<2552||s>=12960&&s<13230||s>=3896&&s<3920?.53:1;
-   const band=(d:number,f:number,y:number,c:number,z=y,dim=shade)=>{
-    surface.strip(point(s,d,y),point(s,f,z),point(e,d,y),point(e,f,z),c,dim);
+   const deck=opening(s),town=urbano(s),node=crossingOpen(s);
+   const from=lanes(s),to=lanes(e),r=from.edge,q=to.edge;
+   const under=s>2524&&s<2552||s>=12960&&s<13230||s>=3896&&s<3920;
+   const shade=under?.53:1;
+   const strip=(a:number,b:number,c:number,d:number,y:number,col:number,dim=shade,z=y)=>{
+    surface.strip(point(s,a,y),point(s,b,z),point(e,c,y),point(e,d,z),col,dim);
    };
-   band(-9.6,9.6,0,0x535960);
-   for(const d of [-4.8,0,4.8])if(s%12===0)band(d-.083,d+.083,.024,0xfff8db);
+   const line=(d:number,f:number,w:number,c:number,y=.028)=>strip(d-w,d+w,f-w,f+w,y,c);
+   const tree=canopy(s);
+   if(tree>0){
+    // Sample in world metres and share corner colours. No shadow maps are needed on touch devices.
+    const width=42,base=surface.p.length/3;
+    for(let z=0;z<=8;z++)for(let j=0;j<=width;j++){
+     const x=(j/width*2-1)*r,u=s+z/2;
+     const a=Math.sin(u*.54+x*1.1)+Math.cos(u*1.24-x*.5)+.86*Math.cos(u*2.6+x*1.8)+.7*Math.sin(u*.9+x*3.6);
+     surface.v(point(u,x),0x535960,1-tree*(.245+.21*Math.tanh(a)));
+     if(j===width||z===8)continue;
+     const i=base+z*(width+1)+j;
+     surface.t.push(i,i+1,i+width+1,i+width+1,i+1,i+width+2);
+    }
+   }else strip(-r,r,-q,q,0,0x535960);
+   for(const d of [-4.8,0,4.8]){
+    const outside=from.branch&&d*from.branch.side>4;
+    if(node||outside&&from.t>.99)continue;
+    if(s%12===0||outside&&from.t>.24)line(d+from.shift,d+to.shift,.087,0xfff8db);
+   }
    for(const side of [-1,1]){
-    const b=side===1&&bay;
-    band(9.6*side,half*side,0,0x666868);
-    band(9.38*side,9.56*side,.023,side===-1?0xffb740:0xfffce2);
-    band(half*side,half*side,-.44,0x989688,0);
-    if(s>270&&s<2000&&side<0){
-     band(-11.2,-16.8,-.08,0xc8b99e);
-     band(-16.8,-16.8,-.08,0xa19384,-2.1);
+    const v=(a:number,b:number,c:number,d:number,y:number,col:number,z=y)=>strip(side*a,side*b,side*c,side*d,y,col,shade,z);
+    const ramp=access(s,side),next=access(e,side);
+    const mouth=ramp!==undefined&&next!==undefined;
+    const stop=side>0&&s>=836&&s<1012;
+    const service=side>0&&s>=14616&&s<14744;
+    const school=side>0&&s>=488&&s<2012;
+    const shoulder=r-1.6,target=q-1.6;
+    v(shoulder,r,target,q,.005,0x666868);
+    if(!node&&!service&&(!mouth||from.t>.42)){
+     line((shoulder-.12)*side,(target-.12)*side,.087,side<0?0xffb740:0xfffce2,.038);
     }
-    if(town&&side>0){
-     band(11.2,19.4,-.01,0xa8a296);
-     if(b)band(11.2,16.4,.012,0x77746d);
-     band(19.4,22.4,.02,0x5f938c);
-     band(22.4,24,.02,0xa8a296);
+    v(r,r,q,q,-.44,0x989688,0);
+    if(town||school){
+     const width=side<0?(s<2112?16.8:14.1):school?cycleway(s)+2:16.2;
+     const end=school?cycleway(e)+2:width;
+     v(r,width,q,end,-.05,0xc4bca9);
+     v(width,width,end,end,-.05,0x988c7b,-2.66);
+     if(school){
+      v(width-3.37,width-.61,end-3.37,end-.61,.014,0x588e85);
+      line(width-3.32,end-3.32,.073,0xe1e3c7);
+     }
+    }else if(!deck&&s<finish+120)v(r,r+3,q,q+3,-.06,0xa39d81,-.73);
+    if(mouth){
+     const w=2.37;
+     v(ramp-w,ramp+w,next-w,next+w,.016,0x626970);
+     if(from.t>.54&&!node){
+      line((ramp-w+.15)*side,(next-w+.15)*side,.071,0xe9e3cd);
+      line((ramp+w-.15)*side,(next+w-.15)*side,.071,0xf3eace);
+      if(s%16===0&&from.t<.995)v(shoulder+.32,ramp-w-.24,target+.32,next-w-.24,.046,0xeae5ce);
+     }
+     if(from.t>.8&&!node&&s%20===0){
+      const a=onRoad(root,s,side*(r+.26));
+      a.pole(0xe79544,0,.42,0,.135,.82);
+      a.pole(0xfff5d4,0,.63,0,.142,.16);
+     }
     }
-    if(!deck&&!town&&s<finish)band(half*side,14*side,-.06,0xa39d81,-.67);
-    if(s<finish+76){
-     const rail=11.3*side,h=deck?.31:.54,quay=s>2840&&s<3420&&side<0;
-     band(rail,rail,.03,deck?0x898987:0xa3a8a4,h);
-     band(rail,rail,deck?.87:.54,deck?0xc24834:0xd5d2bd,deck?1:quay?.57:.75);
-     band(rail,rail+.28*side,deck?1:.75,0xeee0c8);
+    if(stop){
+     const w=(u:number)=>14.9+3.85*(T.MathUtils.smoothstep(u,836,899)-T.MathUtils.smoothstep(u,949,1012));
+     v(14.8,w(s),14.8,w(e),.017,0x737371);
+     if(s%8===0)line(15,15,.09,0xffd458,.045);
+    }
+    if(node){
+     v(r,side>0?21:16,q,side>0?21:16,.024,0x666970);
+    }
+    if(guard(s,side)){
+     const rail=r+.1,rail2=q+.1,h=deck?.31:.53;
+     v(rail,rail,rail2,rail2,.03,deck?0x898987:0xa3a8a4,h);
+     v(rail,rail,rail2,rail2,deck?.87:.53,deck?0xc24834:0xd5d2bd,deck?1:.71);
+     v(rail,rail+.28,rail2,rail2+.28,deck?1:.71,0xeee0c8);
      if(s%12===0){
-      const post=onRoad(root,s,rail);
+      const post=onRoad(root,s,rail*side);
       post.box(0x746858,0,.52,0,.13,.96,.15);
       if(s%36===0)post.box(0xf0ca5b,0,1.04,0,.21,.27,.17);
      }
+    }else if(!node&&!mouth&&!service&&!deck&&s<finish){
+     v(r,r+.26,q,q+.26,.016,0xddd8c5,.124);
     }
    }
    if(Math.abs(s-finish)<4||s===0||checkpoints.some(d=>Math.abs(d-s)<2)){
-    for(let i=0;i<30;i++)band(-9.6+i*.64,-9.6+(i+1)*.64,.042,i%2?0xfaf5d8:0x38404b);
+    const w=r-1.6;
+    for(let i=0;i<30;i++)strip(-w+i*w/15,-w+(i+1)*w/15,-w+i*w/15,-w+(i+1)*w/15,.055,i%2?0xfaf5d8:0x38404b);
    }
   }
   scene.add(surface.build());
@@ -127,14 +179,15 @@ function roadway(scene:T.Scene){
   if(Math.abs(deg)/len<.185)continue;
   const side=deg>0?-1:1;
   for(let j=-1;j<=3;j++){
-   const a=onRoad(root,s+j*len*.122,side*11.97,0,-.19*side);
+   const station=s+j*len*.122;
+   const a=onRoad(root,station,side*(rim(station)+.93),0,-.19*side);
    a.box(0x63655d,0,1.3,0,.16,2.6,.15);
    a.box(0xfac044,0,2.24,0,1.74,1.65,.1);
    for(const v of [-1,1])a.beam(0x2b3234,a.at(side*.38,2.24+.63*v,.086),a.at(-side*.38,2.24,.086),.26,.07);
   }
  }
  for(const [s,msg] of [[6840,'連續急彎'],[7335,'右髮夾彎'],[9040,'右急彎　↱'],[10460,'右急彎　↱'],[11840,'下坡急彎'],[13530,'左急彎　↰'],[18480,'右急彎　↱'],[19030,'連續左彎'],[19450,'左髮夾彎']] as const){
-  const a=onRoad(root,s,12.75);
+  const a=onRoad(root,s,rim(s)+2.91);
   a.box(0x526463,0,2.02,0,.15,4.02,.18);a.sign(msg,0xa04024,0,4.34,.18,6.9,1.75);
  }
  scene.add(batches(props));for(const a of signs)scene.add(label(a));
