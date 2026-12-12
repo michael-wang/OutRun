@@ -1,10 +1,12 @@
 import * as T from 'three';
+import {stationWalk} from './places';
+import {point,sample} from './route';
 
 // The same west-facing radiance field feeds the sky, ocean, paint and road.
 // Keep the disc independent of the cloud plate so that it follows the solar arc.
 export const westernSky = /* glsl */`
  uniform sampler2D westernClouds;
- uniform float dusk;
+ uniform float dusk,storm;
  vec3 west(vec3 d,vec3 light){
   float az=atan(-d.z,-d.x);
   float edge=max(abs(az+.13)-.7,0.);
@@ -20,7 +22,19 @@ export const westernSky = /* glsl */`
   float haze=1.-smoothstep(-.04,.053,d.y);
   c=mix(c,vec3(.92,.49,.235),.55*haze);
   c+=vec3(1.,.58,.18)*(.26*exp(-delta*4.)+.85*exp(-delta*22.));
-  return mix(c,vec3(1.8,1.53,.98),1.-smoothstep(.019,.021,delta));
+  c=mix(c,vec3(1.8,1.53,.98),1.-smoothstep(.019,.021,delta));
+  if(storm>0.){
+   // Looking down the valley: a silver break under a heavy indigo cloud base.
+   float x=.5+.365*sin(az+.89);
+   vec3 deck=texture2D(westernClouds,vec2(x,.022+.95*clamp(d.y*1.86,0.,1.))).rgb;
+   float density=dot(deck,vec3(.27,.48,.25));
+   vec3 blue=mix(vec3(.008,.018,.054),vec3(.082,.189,.35),smoothstep(.035,.69,density));
+   float opening=exp(-6.3*max(0.,d.y))*smoothstep(.0,.58,density);
+   blue+=vec3(.07,.145,.154)*opening;
+   blue+=vec3(.19,.088,.046)*exp(-15.*abs(d.y-.041))*pow(max(0.,cos(az+1.38)),7.);
+   c=mix(c,blue,storm);
+  }
+  return c;
  }`;
 
 // A repeatable swatch of aggregate, worn streaks and roughness. Filtered in metres
@@ -50,14 +64,18 @@ function aggregate(){
  map.generateMipmaps=true;map.needsUpdate=true;
  return map;
 }
-export async function afterglow(){
+export async function afterglow(station=false){
  const sky=await new T.TextureLoader().loadAsync(new URL('./western-squall.webp',import.meta.url).href);
  sky.colorSpace=T.SRGBColorSpace;
- const uniforms={westernClouds:{value:sky},grit:{value:aggregate()},dusk:{value:0},westSun:{value:new T.Vector3()}};
+ const frame=sample(stationWalk);
+ const axis=new T.Vector2(Math.cos(frame.h),Math.sin(frame.h));
+ const uniforms={spanCenter:{value:point(stationWalk)},spanAxis:{value:axis},westernClouds:{value:sky},grit:{value:aggregate()},dusk:{value:0},storm:{value:0},westSun:{value:new T.Vector3()}};
  const smooth=T.MathUtils.smoothstep;
- function light(s:number,sun:T.Vector3){
+ function light(s:number,sun:T.Vector3,showers:boolean){
   const t=smooth(s,14840,15710)*(1-smooth(s,17950,18850));
-  uniforms.dusk.value=t;
+  const rain=station&&showers?smooth(s,13560,14060)*(1-smooth(s,14990,15295)):0;
+  uniforms.storm.value=rain;
+  uniforms.dusk.value=t+rain*(1-t);
   uniforms.westSun.value.copy(sun);
   return t;
  }
@@ -72,13 +90,24 @@ export async function afterglow(){
     const init=m.onBeforeCompile.bind(m);
     m.onBeforeCompile=(shader,r)=>{
      init(shader,r);Object.assign(shader.uniforms,uniforms);
-     shader.fragmentShader=westernSky+'\nuniform vec3 westSun;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     shader.fragmentShader=westernSky+'\nuniform vec3 westSun,spanCenter; uniform vec2 spanAxis;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       if(dusk>.0){
        vec3 V=normalize(vViewPosition);
        vec3 ray=inverseTransformDirection(reflect(-V,normal),viewMatrix);
        float rim=pow(1.-max(0.,dot(normal,V)),3.);
        vec3 coat=west(ray,westSun)*smoothstep(-.065,.08,ray.y);
        vec3 candy=outgoingLight*vec3(.88,.64,.77)+coat*(.099+.65*rim);
+       if(storm>0.){
+        vec3 P=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz-spanCenter;
+        float height=max(.045,ray.y);
+        vec2 pos=P.xz+ray.xz*(8.-P.y)/height;
+        float z=dot(pos,vec2(-spanAxis.y,spanAxis.x));
+        float deck=(1.-smoothstep(3.55,5.35,abs(z)))*(1.-smoothstep(15.,20.,abs(dot(pos,spanAxis))));
+        float strip=exp(-3.4*abs(abs(z)-2.8))+exp(-3.8*abs(z));
+        candy=mix(candy,candy*.62+vec3(1.,.52,.18)*(.13+1.28*strip)*(.31+rim),deck*storm);
+        float wetEdge=pow(1.-clamp(dot(V,normal),0.,1.),2.);
+        candy+=storm*vec3(.023,.044,.08)*wetEdge;
+       }
        outgoingLight=mix(outgoingLight,candy,dusk);
       }
       #include <opaque_fragment>`);
@@ -87,7 +116,7 @@ export async function afterglow(){
    }
   });
  }
- return {uniforms,light,enamel};
+ return {station,uniforms,light,enamel};
 }
 export type Afterglow=Awaited<ReturnType<typeof afterglow>>;
 
@@ -110,23 +139,36 @@ export const bitumen = /* glsl */`
   vec3 result=asphalt;
   if(film>.001){
    vec3 r=normalize(ray+vec3((gritB.r-.5)*.027,(gritA.g-.5)*.15,(gritA.r-.5)*.044)*rough);
+   float ripple=0.;
+   if(storm>0.&&nearFade>0.){
+    vec2 cell=uvM*1.65;
+    vec4 scatter=texture2D(grit,(floor(cell)+.5)/256.);
+    vec2 drop=fract(cell)-.5-(scatter.xy-.5)*.54;
+    float phase=fract(age*2.7+scatter.w);
+    float wave=length(drop)-phase*.36;
+    ripple=exp(-wave*wave*1700.)*(1.-phase)*(1.-smoothstep(7.,29.,dist))*storm*shower*smoothstep(.15,.78,scatter.x);
+    r=normalize(r+vec3(drop.x,.26,drop.y)*ripple);
+   }
    vec3 skyshine=west(r,sunDir);
    vec4 proj=projectRoad*vec4(vRoadWorld,1.);
    vec2 uv=.5+.5*proj.xy/max(.01,proj.w);
    vec2 smear=vec2(.001,.013)*rough;
-   uv+=vec2(gritA.a-.5,grain)*smear*1.66;
+   uv+=vec2(gritA.a-.5,grain)*smear*(1.66+storm*.79)+vec2(.005,.023)*ripple;
    vec4 reflected=texture2D(port,uv)*.56+.22*(texture2D(port,uv+smear)+texture2D(port,uv-smear));
    vec2 border=smoothstep(vec2(.0),vec2(.045),min(uv,1.-uv));
    float alpha=border.x*border.y*reflected.a*nearFade;
    vec3 spec=mix(skyshine,reflected.rgb*(.9+1.65*smoothstep(.55,.9,reflected.r)),alpha);
    float fres=pow(clamp(1.-dot(ray,roadUp),0.,1.),4.);
    float gloss=clamp((.045+.37*fres+.57*puddle)*(1.25-rough)*(.91+.75*grain),0.,.82)*nearFade;
+   gloss=mix(gloss,clamp(gloss+.11+.16*fres+.13*puddle,0.,.9)*nearFade,storm);
+   spec+=storm*reflected.rgb*alpha*smoothstep(.3,.98,reflected.r)*1.1;
    vec3 delta=r-sunDir;
    float vertical=dot(delta,roadUp);
    vec3 across=delta-roadUp*vertical;
    float w=.012+.028*rough;
    float strength=1./(1.+dot(across,across)/(w*w)+vertical*vertical*32.);
    vec3 gleam=vec3(1.,.414,.114)*strength*strength*(1.-.86*alpha)*(1.1+1.65*grain);
+   gleam*=1.-storm;
    if(power>.01&&nearFade>.01){
     float lamps=0.;
     for(int i=0;i<8;i++){
@@ -139,6 +181,13 @@ export const bitumen = /* glsl */`
     gleam+=power*vec3(.9,.42,.118)*lamps*(.56+1.25*grain);
    }
    vec3 filmColor=mix(asphalt*.53,spec,gloss)+gleam*nearFade;
+   if(storm>0.){
+    // Warm spill at the glazed span; the panes and lettering themselves are in port.
+    float arch=st.x-${stationWalk}.;
+    float spill=1./(1.+arch*arch*.024);
+    vec3 amber=vec3(1.,.43,.109)*spill*(.082+.1*puddle+grain*.076);
+    filmColor+=storm*(amber+ripple*vec3(.11,.165,.21));
+   }
    result=mix(asphalt,filmColor,smoothstep(.0,.58,film));
   }
   outgoingLight=mix(outgoingLight,result,dusk);

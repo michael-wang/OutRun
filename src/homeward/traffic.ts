@@ -52,7 +52,7 @@ export function scooterLine(s:number,d:number,at:number){
 export function actors(scene:T.Scene,look?:Afterglow){
  const paint=look?coachwork(look):undefined;
  const pool=traffic.map(([at,d,v,type,c])=>{
-  const obj=paint&&at>=15885&&at<=17096&&(type==='bus'||type==='car'||type==='van')
+  const obj=paint&&at>=(look?.station?14670:15885)&&at<=17096&&(type==='bus'||type==='car'||type==='van')
    ?paint(type,c):model(k=>vehicle(k,type,c,true,type==='bike'&&v<5));
   obj.visible=false;scene.add(obj);
   const cape=type==='scooter'&&at>=12000&&at<15150?model(k=>{

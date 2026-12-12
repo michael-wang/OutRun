@@ -1,0 +1,342 @@
+import * as T from 'three';
+import {Kit,onRoad,type Label,vehicle} from './kit';
+import {railway,stationWalk as crossingAt} from './places';
+import {reflectionLayer} from './shower';
+import {point,sample} from './route';
+
+// The line and the bus loop sit on the valley floor. An upper entrance spans
+// the viaduct and descends to the near corner of the existing station plaza.
+const teal=0x205363,oxide=0x317979,iron=0x202b39,cedar=0x914d37,stone=0xc6c0a9,brass=0xd39049;
+const lamp=(k:Kit,c:number,x:number,y:number,z:number,w:number,h:number,d:number)=>
+ k.shape(5,c,x,y,z,w,h,d);
+
+function passenger(k:Kit,x:number,y:number,z:number,c:number,h:number,d=1){
+ const p=k.child(x,y,z,d*.54);
+ p.orb(0x453839,.034,h*.912,0,h*.17,h*.184);
+ p.orb(c,0,h*.593,0,h*.253,h*.49,h*.182);
+ for(const t of [-1,1]){
+  p.beam(iron,p.at(0,h*.414,t*.044),p.at(t*d*.134,.074,t*.111),.114);
+  p.beam(c,p.at(0,h*.71,t*.123),p.at(-t*d*.142,h*.43,t*.164),.085);
+ }
+ if(d>0){
+  p.beam(iron,p.at(-.14,h*.44,.12),p.at(-.47,.28,.17),.034);
+  p.box(0x733831,-.48,.294,.16,.32,.51,.23,0,0,.095);
+ }else p.orb(0x59362a,.19,h*.602,0,.28,h*.338,.33);
+}
+
+// Copper standing seams, paired upswept eaves, and a clerestory along the crest.
+function roof(k:Kit,y:number,width:number,depth:number,lit:boolean){
+ for(const t of [-1,1]){
+  k.box(teal,0,y,t*depth*.25,width,.42,depth*.535,0,.22*t);
+  k.box(oxide,0,y-depth*.051,t*depth*.504,width+.34,.47,.44);
+  if(lit)lamp(k,0xffc86b,0,y-depth*.051-.31,t*depth*.467,width-.6,.126,.18);
+  for(let x=-width*.5+.42;x<width*.5;x+=2.5){
+   k.box(0x548580,x,y+.244,t*depth*.25,.114,.09,depth*.51,0,.22*t);
+   k.box(cedar,x,y-depth*.063-.31,t*depth*.43,.21,.19,depth*.235,0,.24*t);
+  }
+ }
+ k.box(brass,0,y+depth*.06+.137,0,width+.39,.31,.48);
+}
+
+export function concourse(root:Kit){
+ const k=onRoad(root,crossingAt);
+ // The underside clears the full racing surface and both rails. Both lifts
+ // stand on the shoulders of the lower lots, never on the viaduct itself.
+ k.box(iron,0,8.89,0,50,1.37,7.7);
+ k.box(cedar,0,9.31,0,50,.6,8.16);
+ k.box(0x283349,0,11.6,0,49,4.3,5.85);
+ for(let j=-12;j<=12;j++){
+  const x=j*1.72;
+  const pane=[0xe7954b,0xf9b764,0xffd99b,0xf8b877,0xe49b52][(j+15)%5];
+  lamp(k,pane,x,11.68,3.01,1.7,3.78,.17);
+  k.box(iron,x-.842,11.72,3.19,.109,4.23,.31);
+  k.box(oxide,x,12.58,3.18,1.72,.11,.2);
+  if(j%3===0)k.box(cedar,x-.856,11.55,3.62,.29,4.58,.5);
+  if(j%4===0)k.box(teal,x+.52,11.67,3.22,.063,3.7,.1);
+ }
+ for(const [x,h,d] of [[-19,1.73,1],[-17.85,1.6,1],[-14.4,1.8,-1],[-11.6,1.64,-1],
+  [10,1.5,-1],[11.3,1.76,1],[15.1,1.72,1],[16,1.55,1],[18.7,1.81,-1]]){
+  passenger(k,x,9.84,3.36,0x273447,h,d);
+ }
+ for(const z of [-2.8,0,2.8]){
+  k.box(iron,0,8.16,z,44,.34,.62);
+  lamp(k,0xffcf80,0,7.97,z,26,.071,.22);
+ }
+ for(const side of [-1,1]){
+  lamp(k,0xffc15d,0,8.7,side*3.897,46,.145,.119);
+  k.box(teal,0,8.31,side*3.88,45,.35,.26);
+  k.box(0x194048,0,9.82,side*3.77,48,.63,.51);
+  for(let j=0;j<6;j++){
+   const a=side*(12.5+j*1.6);
+   k.box(iron,a,7.97,0,.6,.67,7.36);
+  }
+  const core=k.child(side*24,0,0);
+  // A half-storey difference and a larger lantern roof identify the seaward lift.
+  const top=side>0?18.42:15.34;
+  core.box(stone,0,(top-20)/2,0,8.17,top+20,11.56);
+  core.box(teal,0,2,5.86,7.57,22,.28);
+  for(let i=0;i<5;i++){
+   lamp(core,i===3?0xffc66b:0xd9894c,-2.76+i*1.38,4.6,6.073,1.17,16.56,.18);
+   core.box(cedar,-3.42+i*1.38,4.6,6.27,.116,17.1,.42);
+  }
+  for(let j=-2;j<=2;j++){
+   core.box(iron,0,4.44+j*3.86,6.28,7.54,.32,.51);
+   core.box(cedar,0,4.13+j*3.86,6.29,7.54,.114,.36);
+   core.box(oxide,0,2.48+j*3.86,6.29,7.54,.12,.32,0,0,(j%2?.39:-.39)*side);
+  }
+  for(const z of [-4.96,-2.8,0,2.8,4.96])core.box(teal,-side*4.105,.45,z,.21,2*top-1,.39);
+  for(let n=0;n<4;n++)core.box(oxide,-side*4.14,12.5-3.83*n,0,.29,.31,11.4);
+  core.box(cedar,0,13.08,6.28,9.4,.43,1.21);
+  lamp(core,0xffcb84,0,12.81,6.76,8.83,.105,.25);
+  core.box(iron,0,top-2.3,0,8.53,2.71,11.73);
+  for(let j=-3;j<=3;j++)lamp(core,0xffce80,j*1.08,top-2.26,5.92,.89,2.05,.18);
+  for(let j=-5;j<=5;j++)lamp(core,0xffb875,-side*4.34,top-2.26,j*1.04,.22,2,.82);
+  for(const j of [-1,1]){
+   core.box(oxide,j*3.89,1,5.93,.78,2*top,.92);
+   core.box(0xab7352,j*3.42,1,6.487,.17,2*top,.16);
+  }
+  roof(core,top,11.82,14.5,true);
+  core.box(oxide,0,-.74,7.6,9.7,.52,4.4,0,.13);
+  // Trussed knees frame the road without reducing the sight distance.
+  for(const z of [-3,3])k.beam(teal,k.at(side*20,2.84,z),k.at(side*14.67,8.29,z),.7);
+ }
+ roof(k,14.37,43.74,10.62,true);
+ k.box(iron,0,11.57,4.25,17.53,4.22,.85);
+ lamp(k,0xffc979,0,9.42,4.46,17.29,.134,.17);
+ // A sheltered path runs from the plaza lift to the station, across the bus
+ // approach at canopy height. The support line is on the pedestrian side.
+ const base=railway(root,1);
+ base.box(teal,45.26,6.47,-31.24,27,.36,4.51);
+ base.box(teal,38.7,6.47,-54.65,4.94,.36,49.31);
+ for(let j=0;j<7;j++){
+  base.pole(iron,37.43,3.04,-32-j*7.4,.23,6.89);
+  lamp(base,0xffd080,38.81,6.17,-32-j*7.4,.23,.18,6.28);
+ }
+ // Stairs to the produce market on the inland slope.
+ const stairs=k.child(-29,-1,0);
+ for(let i=0;i<16;i++){
+  stairs.box(stone,-i*1.43,-i*.65-3.44,0,1.49,6.9,5.2);
+  stairs.box(oxide,-i*1.43,4.65-i*.65,0,1.73,.21,6.6,0,0,.425);
+  if(i%3===0)for(const side of [-1,1])stairs.pole(iron,-i*1.43,2.19-i*.65,side*2.54,.22,4.85);
+ }
+}
+
+function clockAndHall(root:Kit){
+ const k=railway(root,1),hall=k.child(23,.7,-105);
+ const clock=hall.child(0,17,-34,Math.PI/2);
+ clock.shape(1,teal,0,0,-9.06,9.6,.47,9.6,0,Math.PI/2);
+ // Lit dial sits within the round metal housing.
+ for(let i=-14;i<=14;i++){
+  const r=i*.29;
+  lamp(clock,0xffe194,0,r,-9.39,2*Math.sqrt(18.3-r*r),.31,.29);
+ }
+ for(let j=0;j<12;j++){
+  const a=j*Math.PI/6;
+  clock.box(iron,Math.sin(a)*3.63,Math.cos(a)*3.63,-9.64,.25,j%3?.43:.91,.24,0,0,-a);
+ }
+ clock.box(iron,0,1.34,-9.67,.34,3.06,.17);
+ clock.box(iron,1.22,-.55,-9.68,3.05,.39,.19,0,0,-.435);
+ for(const t of [-1,1]){
+  hall.box(teal,8.12*t,10.5,-34,.53,21.78,12.4);
+  lamp(hall,0xffb445,8.44*t,6.8,-34,.14,9.4,3.73);
+  hall.box(oxide,t*10.86,8.86,0,1.19,.54,62.78);
+  for(let j=-25;j<=25;j+=6){
+   hall.box(iron,10.94*t,6.22,j,.23,5,.23);
+   hall.box(cedar,10.97*t,5.8,j+2.57,.98,10.58,.46);
+  }
+  lamp(hall,0xffc27c,11.58*t,10.79,0,.18,.32,62);
+  lamp(hall,0xffc771,t*8.77,22.83,-34,.16,.46,13.82);
+ }
+ const canopy=hall.child(0,0,0,Math.PI/2);
+ roof(canopy,13.46,63,24.94,true);
+ roof(hall.child(0,0,-34),25.21,19,16,true);
+ for(const t of [-1,1]){
+  lamp(k,0xffdb8d,12.69*t,5.68,-111,.21,.19,121);
+  for(let i=0;i<10;i++)lamp(k,0xffc868,t*8.31,5.4,-58-11.6*i,4.06,.17,.48);
+ }
+}
+
+// Awnings and counter windows registered to the baked shop signs. These
+// follow the individual facade rotations and ground levels, even on the bend.
+function teaStreet(root:Kit,signs:Label[]){
+ for(const a of signs){
+  if(a.w<7||a.h>2||a.x<1600||a.x>1950||a.z> -3160||a.z< -3600||a.angle<1.4||a.angle>5.3)continue;
+  if(!['古早味','茗香茶莊','雲海民宿','麵館','雜貨','高山烏龍','紅茶冰','山海客棧','伴手禮'].includes(a.text))continue;
+  const shop=new Kit(root.write,new T.Vector3(a.x,a.y,a.z),a.angle);
+  const w=a.w,tea=a.text.includes('茶')||a.text.includes('烏龍');
+  const trim=tea?0x367567:0xac342a;
+  shop.box(iron,0,.88,.01,w+.34,.19,.56);
+  lamp(shop,0xffd788,0,.828,.334,w,.083,.13);
+  for(let i=-4;i<=4;i++){
+   shop.box(i%2?trim:0xffe5ad,i*w/9,-.89,.46,w/9,.098,1.57,0,.237);
+   shop.box(i%2?trim:0xffe5ad,i*w/9,-1.15,1.19,w/9,.21,.095);
+   shop.box(iron,i*w/9,-2.25,-3.79,.077,3.1,.12);
+  }
+  shop.box(cedar,0,-3.31,-3.6,w-.82,.89,.58);
+  shop.box(brass,0,-2.82,-3.54,w-.66,.11,.67);
+  for(const t of [-1,1]){
+   shop.box(iron,w*.47*t,-1.88,-.64,.19,3.78,.17);
+   shop.box(trim,w*.478*t,.04,.24,.134,1.44,.29);
+   for(let i=0;i<3;i++)shop.box(0x284553,w*.24*t,1.17+i*.53,-3.05,w*.42,.053,.17);
+  }
+  const side=a.angle<4?1:-1;
+  for(let i=0;i<3;i++){
+   const x=side*(w*.42-.7*i);
+   shop.pole(iron,x,-1.41,.6,.039,.62);
+   lamp(shop,i===1?0xffcb64:0xff6233,x,-1.78,.6,.41,.52,.41);
+   shop.pole(iron,x,-2.04,.6,.21,.09);
+  }
+ }
+ // The forecourt opens through the existing 14.52 km driveway. A smaller
+ // covered tea counter on the uphill side opens onto the service lane.
+ const court=onRoad(root,14520,26,-.14);
+ court.box(0x5b646b,0,-2.84,0,23.9,5.57,68);
+ court.box(0x868988,-7.46,-.182,0,7.25,.4,18);
+ for(let i=0;i<5;i++)vehicle(court.child(-4+i*.92,.02,11+Math.sin(i*5),i*.17),'scooter',i%2?teal:0x884331,false);
+ for(const [s,d,width,tall] of [[14490,28,14,2],[14507,29,17,1],[14542,27,18,2],[14566,-30.6,18,1]]){
+  const side=Math.sign(d),a=onRoad(root,s,d,-.13,side*Math.PI/2);
+  const wall=side>0?0x9e5642:0x537d77,top=tall*3.8+1.3;
+  a.box(stone,0,-3,1.46,width+.33,6,15.61);
+  a.box(wall,0,top/2,-.9,width,top,10.42);
+  a.box(iron,0,2.06,4.44,width-.76,3.82,.48);
+  for(let i=0;i<8;i++){
+   const x=width*(i-3.5)/8;
+   lamp(a,(i+s)%5===0?0x86cbd2:i%2?0xffbc66:0xe28e4f,x,2.14,4.72,width/8-.24,2.62,.137);
+   a.box(0x3c4142,x,2.79,4.83,width/8,.092,.08);
+   if(tall>1){
+    a.shape(i%3?0:5,i%3?0x284853:0xffc370,x,6.31,4.43,width/8-.42,2.05,.16);
+    a.box(iron,x,5.64,4.92,.07,.93,.07);
+   }
+  }
+  if(tall>1){
+   a.box(iron,0,6.12,4.92,width,.098,.087);
+   a.box(stone,0,5.23,4.74,width,.29,1.06);
+   a.box(0xb8c0b4,-width*.31,6.19,4.67,1.27,.84,.58);
+   a.shape(1,iron,-width*.311,6.17,4.99,.67,.086,.67,0,Math.PI/2);
+  }
+  for(const t of [-1,1]){
+   a.box(iron,t*(width/2-.31),2.29,8,.32,4.58,.35);
+   for(const i of [0,1]){
+    const x=t*(width*.2+i*.71);
+    passenger(a,x,.07,6.3+i*.57, i?0x764038:0x175565,1.56+.17*i,t);
+   }
+  }
+  a.box(oxide,0,4.5,6.79,width+.6,.35,5.81,0,.071);
+  lamp(a,0xffd9a3,0,4.13,8.81,width-.5,.136,.26);
+  a.box(teal,0,4.7,9.58,width+.62,1.27,.31);
+  if(s!==14507)a.sign(s===14490?'茶園直售':s===14542?'山海便當':'製茶所',s===14542?0x993922:0x136854,0,4.74,9.79,width*.72,1.68);
+  roof(a,top+.62,width+.98,11.89,false);
+ }
+ const stop=onRoad(root,14523,33,.01,Math.PI/2);
+ stop.box(oxide,0,3.78,0,10,.38,5.14,0,-.061);
+ lamp(stop,0xffd987,0,3.53,1.71,8.66,.14,.21);
+ for(const t of [-1,1])stop.pole(iron,4.71*t,1.76,-1.4,.21,3.74);
+ stop.box(cedar,0,.46,-1.29,7.9,.37,.85);
+ for(let i=0;i<5;i++)passenger(stop,-3.22+i*1.31,.014,Math.sin(i*2.36),i%2?0xbd7126:0x2e536d,1.61+.14*Math.sin(i),i%2?1:-1);
+ stop.sign('車站接駁',0x156260,0,3.62,2.76,7,1.28);
+}
+
+// Wind-sheared crowns and small groups on the uphill side of the departure.
+// Leave the chevrons, ramp, and the downhill view of the clock uncovered.
+function teaBank(root:Kit){
+ for(const [at,d,count] of [[14406,26,5],[14453,23,4],[14579,29,4],[14619,-23,7],[14661,-32,9],
+  [14717,-22,5],[14776,-26,7],[14823,-29,6],[14867,-38,4],[14905,-57,5]]){
+  for(let i=0;i<count;i++){
+   const s=at+13*Math.sin(i*1.73+at),offset=d+6*Math.cos(i*2.3+at);
+   const k=onRoad(root,s,offset,-2.36-.055*Math.abs(offset)-(s>14852?(s-14852)*.119:0));
+   const h=10.8+Math.sin(s*3.21)*4.06;
+   k.pole(0x453735,0,h*.36,0,.48,h*.91);
+   for(let j=0;j<11;j++){
+    const a=2.4*j+s,v=1-j*.041,r=h*.29*(1.21-v);
+    const x=r*Math.sin(a),z=r*Math.cos(a),diam=h*(.39-.18*v);
+    k.shape(6,[0x25494b,0x3a6152,0x315759,0x3b654f][(j+i)%4],
+     x,v*h,z,diam,h*.157,diam*1.13,a,.09,.16);
+    k.shape(6,0x608675,x+.26,v*h+.056*h,z,diam*.74,h*.122,diam*.89,a,.08,.17);
+   }
+  }
+ }
+}
+
+function nameplate(){
+ const c=document.createElement('canvas');c.width=1536;c.height=352;
+ const ctx=c.getContext('2d')!;
+ ctx.fillStyle='#113341';ctx.fillRect(0,0,c.width,c.height);
+ ctx.lineWidth=5;ctx.strokeStyle='#f3b659';ctx.strokeRect(12,12,1512,328);
+ ctx.fillStyle='#fff5ce';ctx.textBaseline='middle';ctx.textAlign='center';
+ ctx.shadowColor='#ffa734';ctx.shadowBlur=19;
+ ctx.font='bold 181px "Microsoft JhengHei", sans-serif';
+ ctx.fillText('山 海 車 站',831,133,1135);
+ ctx.font='bold 57px "Segoe UI", sans-serif';ctx.fillText('S H A N H A I    S T A T I O N',830,281);
+ ctx.strokeStyle='#ffda90';ctx.lineWidth=10;ctx.beginPath();ctx.arc(169,176,104,0,2*Math.PI);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(94,195);ctx.lineTo(147,130);ctx.lineTo(178,172);ctx.lineTo(208,145);ctx.lineTo(249,195);ctx.stroke();
+ for(const y of [209,229]){ctx.beginPath();ctx.moveTo(122,y);ctx.lineTo(217,y);ctx.stroke()}
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
+ const sign=new T.Mesh(new T.PlaneGeometry(17.24,3.94),new T.MeshBasicMaterial({map}));
+ sign.position.copy(point(crossingAt,0,11.57));
+ const h=sample(crossingAt).h;
+ sign.position.x-=4.76*Math.sin(h);sign.position.z+=4.76*Math.cos(h);
+ sign.rotation.y=-sample(crossingAt).h;sign.layers.enable(reflectionLayer);
+ return sign;
+}
+
+// Tint the glazing towards the head, silhouette the commuters, and let the
+// same highlights enter the existing planar reflection without a bloom pass.
+function glazing(){
+ const material=new T.MeshBasicMaterial();
+ material.onBeforeCompile=shader=>{
+  const vary='varying vec2 pane; varying float sizeY;\n';
+  shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   pane=uv;sizeY=length(instanceMatrix[1].xyz);`);
+  shader.fragmentShader=vary+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float litPane=smoothstep(1.,2.,sizeY);
+   float warm=1.-smoothstep(.0,.67,abs(pane.y-.78));
+   float edge=1.-smoothstep(.37,.56,abs(pane.x-.5));
+   vec3 frost=outgoingLight*vec3(1.35,1.25,1.17);
+   frost*=.67+.25*warm+.11*edge;
+   frost+=vec3(.8,.53,.34)*exp(-30.*abs(pane.y-.886))*edge;
+   frost=mix(frost,vec3(.07,.092,.145),.64*smoothstep(.19,1.,1.-pane.y));
+   outgoingLight=mix(outgoingLight,frost,litPane);
+   #include <opaque_fragment>`);
+ };
+ return material;
+}
+
+type Model=(draw:(k:Kit)=>void)=>T.Group;
+export function mountainStation(scene:T.Scene,model:Model,signs:Label[],label:(a:Label)=>T.Mesh){
+ const glass=glazing();
+ function lightWindows(group:T.Group){
+  for(const m of group.children)if(m instanceof T.InstancedMesh&&m.material instanceof T.MeshBasicMaterial)
+   m.material=glass;
+ }
+ let concourseGroup:T.Group|undefined,street:T.Group|undefined;
+ return (s:number)=>{
+  if(s>=13420&&s<=14820){
+   if(!street){
+    const plaques:T.Mesh[]=[];
+    street=model(k=>{
+     teaStreet(new Kit(k.write,undefined,0,a=>plaques.push(label(a))),signs);
+     teaBank(k);
+    });
+    lightWindows(street);
+    street.name='站前 · 茶街';street.add(...plaques);scene.add(street);
+   }
+  }else if(street){
+   for(const m of street.children)if(m instanceof T.InstancedMesh)m.dispose();
+   street.removeFromParent();street=undefined;
+  }
+  if(s>=13820&&s<=15580){
+   if(concourseGroup)return;
+   concourseGroup=model(k=>{concourse(k);clockAndHall(k)});
+   lightWindows(concourseGroup);
+   concourseGroup.name='山海車站 · 雨廊';
+   concourseGroup.add(nameplate());scene.add(concourseGroup);
+  }else if(concourseGroup){
+   for(const mesh of concourseGroup.children){
+    if(mesh instanceof T.InstancedMesh)mesh.dispose();
+    else if(mesh instanceof T.Mesh){mesh.material.map.dispose();mesh.material.dispose();mesh.geometry.dispose()}
+   }
+   concourseGroup.removeFromParent();concourseGroup=undefined;
+  }
+ };
+}

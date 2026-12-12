@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {CoastFarmSpray} from '../coast-farm-spray';
 import {westernSky,bitumen,type Afterglow} from './afterglow';
+import {stationWalk} from './places';
 import {streetLights} from './network';
 import {sample,point} from './route';
 import {rainfront,streetPower} from './day';
@@ -146,7 +147,7 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
  veil.frustumCulled=false;veil.visible=false;scene.add(veil);
  function rain(camera:T.PerspectiveCamera,elapsed:number,speed:number,amount:number){
   veil.visible=amount>.01;if(!veil.visible)return;
-  veil.material.opacity=.215*amount;
+  veil.material.opacity=.215*amount+.062*(look?.uniforms.storm.value??0)*Math.sqrt(amount);
   camera.getWorldDirection(forward);
   const p=camera.position,wrap=(n:number,w:number)=>n-w*Math.floor(n/w);
   for(let j=0;j<count;j++){
@@ -186,7 +187,9 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
    const {rain:amount,wet}=rainfront(s,enabled);
    uniforms.shower.value=amount;uniforms.film.value=wet;uniforms.age.value=time;
    uniforms.tone.value.copy(horizon);uniforms.sunDir.value.copy(sun);
-   rain(camera,time,speed,amount);
+   const squall=look?.uniforms.storm.value??0;
+   const sheltered=squall*smoothstep(Math.abs(s-stationWalk),2,6)+(1-squall);
+   rain(camera,time,speed,(amount+squall*(Math.sqrt(amount)-amount))*sheltered);
    power.value=streetPower(s,enabled);resolution.value=renderer.domElement.height;
    glow.visible=power.value>.001;
    if(wet>.002){
@@ -208,6 +211,6 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
      spray.wheel(name,time,{surface:v,distance:s+dx*b-dz*c,x,speed,side});
     }
    }
-   spray.update(time,renderer.domElement.height);
+   spray.update(time,renderer.domElement.height*(1-.4*squall));
   }};
 }

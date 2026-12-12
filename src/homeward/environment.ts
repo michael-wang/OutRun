@@ -95,7 +95,7 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
     float streak=pow(max(0.,dot(normalize(-view.xz),normalize(beacon))+.012*slope.x),180.);
     c+=vec3(1.,.51,.17)*min(streak,1.)*(1.-day)*(1.-smoothstep(80.,350.,length(beacon)));
     c=mix(c,horizon,smoothstep(1100.,5700.,dist));
-    ${look?`if(dusk>0.){
+    ${look?`if(dusk>0.||storm>0.){
      vec3 deep=mix(vec3(.017,.261,.283),vec3(.014,.052,.097),smoothstep(24.,570.,dist));
      vec3 sea=mix(deep,reflectedSky,.12+.52*f);
      sea+=vec3(1.,.53,.204)*pow(max(0.,dot(ray,sun)),490.)*1.73;
@@ -106,6 +106,7 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
    }`
  }));
  mesh.name='回帆灣 · Ultra Water';mesh.frustumCulled=false;scene.add(mesh);
+ const rainMist=new T.Color(0x6583a3),indigo=new T.Color(0x89bcff),cool=new T.Color(0x8b9ccc);
  const waterHaze=new T.Color(0xffae89),skylight=new T.Color(0x9ebfff),bounce=new T.Color(0xa08db3),gold=new T.Color(0xffb870);
  let clock=1;
  return (camera:T.Camera,dt:number,s:number,showers:boolean)=>{
@@ -115,7 +116,7 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
   fog.color.copy(cycle.fog);fog.density=haze;
   light.color.copy(cycle.tint);light.intensity=direct;
   hemi.intensity=skyPower;hemi.color.setRGB(.46+.54*day,.58+.36*day,1);
-  const dusk=look?.light(s,sun)??0;
+  const dusk=look?.light(s,sun,showers)??0;
   if(dusk>0){
    fog.color.lerp(waterHaze,dusk);fog.density*=1+.95*dusk;
    hemi.color.lerp(skylight,dusk);hemi.groundColor.setHex(0x9c99ac).lerp(bounce,dusk);
@@ -123,6 +124,13 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
    light.color.lerp(gold,dusk);light.intensity*=1+.38*dusk;
    light.shadow.intensity=.58+.23*dusk;
   }else if(look){hemi.groundColor.setHex(0x9c99ac);light.shadow.intensity=.58}
+  const rain=look?.uniforms.storm.value??0;
+  if(rain>0){
+   fog.color.lerp(rainMist,rain);fog.density=T.MathUtils.lerp(fog.density,.00158,rain);
+   hemi.color.lerp(indigo,rain);hemi.intensity*=1-.34*rain;
+   hemi.groundColor.lerp(cool,rain);light.intensity*=1-.61*rain;
+   light.color.lerp(cool,rain);
+  }
   offset.copy(sun).setY(Math.max(.56-.28*dusk,sun.y)).normalize().multiplyScalar(262);
   camera.getWorldDirection(light.target.position).multiplyScalar(56).add(camera.position);
   light.position.copy(light.target.position).add(offset);

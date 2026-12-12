@@ -3,6 +3,8 @@ import {point,sample,turns,finish,under,crossing,tower,half,laneWidth,checkpoint
 import {tick,newDrive} from '../src/homeward/drive';
 import {InstancedMesh,Quaternion,Scene,Vector3} from 'three';
 import {strait} from '../src/homeward/strait';
+import {concourse} from '../src/homeward/mountain-station';
+import {stationWalk} from '../src/homeward/places';
 import {model} from '../src/homeward/world';
 import {waterMain} from '../scripts/homeward/landmarks';
 import {street} from '../scripts/homeward/street';
@@ -20,6 +22,28 @@ import {stages} from '../src/racing-stages';
 import {OVERSPEED_SAFETY_LIMIT} from '../src/arcade/flow-driving';
 
 describe('Homeward bridge art sample',()=>{
+ it('keeps the glazed station passage and its lift cores clear of both shoulders',()=>{
+  const o=point(stationWalk),{h}=sample(stationWalk);
+  const right=new Vector3(Math.cos(h),0,Math.sin(h));
+  const extent=Math.max(rim(stationWalk,-1),rim(stationWalk,1));
+  let overhead=0;
+  concourse(new Kit(v=>{
+   const center=new Vector3().fromArray(v,2).sub(o);
+   const q=new Quaternion().fromArray(v,8);
+   const axes=[new Vector3(v[5],0,0),new Vector3(0,v[6],0),new Vector3(0,0,v[7])];
+   let radius=0,low=center.y;
+   for(const a of axes){
+    a.applyQuaternion(q);
+    radius+=Math.abs(right.dot(a))*.5;low-=Math.abs(a.y)*.5;
+   }
+   if(Math.abs(right.dot(center))-radius<=extent){
+    expect(low).toBeGreaterThan(7.5);
+    overhead++;
+   }
+  }));
+  expect(overhead).toBeGreaterThan(0);
+ });
+
  it('streams and retires the pylon, cable sockets and deck lights on retries',()=>{
   const scene=new Scene(),update=strait(scene,model);
   update(12700);

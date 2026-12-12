@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {slopes,windbreak} from './windbreak';
+import {mountainStation} from './mountain-station';
 import {strait} from './strait';
 import type {Afterglow} from './afterglow';
 import {streetPower} from './day';
@@ -316,6 +317,7 @@ async function binary(name:string){return new Float32Array(await (await load(nam
 export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,look?:Afterglow){
  const detail=look?strait(scene,model):undefined;
  const [atlas,raw,far]=await Promise.all([load('atlas.json').then(r=>r.json() as Promise<Atlas>),binary('land'),binary('far')]);
+ const station=look?.station?mountainStation(scene,model,atlas.labels,label):undefined;
  const compact=!!look&&matchMedia('(pointer: coarse)').matches;
  const grove=look?windbreak(scene,raw,compact):undefined;
  const terrain=look?slopes(look):surfaces;
@@ -366,7 +368,7 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,look?:Af
    evening.color.setScalar(.15+1.35*streetPower(s,showers));
    wind(elapsed);festival(elapsed,s);
    if(Math.abs(s-last)<30)return;
-   detail?.(s);grove?.update(s);
+   detail?.(s);grove?.update(s);station?.(s);
    last=s;const p=point(s),ahead=point(s+410);
    for(const t of atlas.tiles){
     const d=dist(t,p),g=live.get(t.key);

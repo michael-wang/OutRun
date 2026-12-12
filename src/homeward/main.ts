@@ -27,7 +27,9 @@ const km=(n:number)=>(n/1000).toFixed(2);
 const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
 async function main(){
  const query=new URLSearchParams(location.search);
- const pilot=query.get('look')==='sunset';
+ const station=query.get('look')==='station';
+ const pilot=station||query.get('look')==='sunset';
+ const entrance=14100;
  const compact=pilot&&matchMedia('(pointer: coarse)').matches;
  const renderer=new T.WebGLRenderer({canvas:el('drive'),antialias:true,powerPreference:'high-performance'});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.12,10500);
@@ -42,10 +44,10 @@ async function main(){
  fit();window.addEventListener('resize',()=>{fit();if(phase==='finished')render(0,0)});
  const car=createArcadePlayerCar();scene.add(car);
  if(pilot){
-  document.title='回帆線 ｜ 雨後渡海 · 美術樣板 01';
+  document.title=station?'回帆線 ｜ 雨停之前 · 美術樣板 02':'回帆線 ｜ 雨後渡海 · 美術樣板 01';
   el('hud').classList.add('sunset');
  }
- const look=pilot?await afterglow():undefined;
+ const look=pilot?await afterglow(station):undefined;
  const ocean=environment(scene,renderer,look),celebrate=celebration(scene);
  const cheers=el('cheers') as HTMLInputElement;
  let audio:AudioContext|undefined,finale=-1;
@@ -73,7 +75,11 @@ async function main(){
  });
  pad.analogDrive=true;
  const choices=['全程　潮汐街口','漁港與電車','梯田三折','水塔大迴轉','茶山回望','山村與明隧道','山海車站','回帆大橋','離島風口','浪切髮夾','燈塔衝線'];
- gates.forEach((v,i)=>pick.add(new Option(choices[i]+'　'+km(v)+' km',String(v))));
+ gates.forEach((v,i)=>{
+  if(v===14450&&(station||query.get('at')===String(entrance)))
+   pick.add(new Option('茶街往車站　14.10 km',String(entrance)));
+  pick.add(new Option(choices[i]+'　'+km(v)+' km',String(v)));
+ });
  function sheet(title:string,info:string){
   el('sheet').classList.toggle('result',phase==='finished');
   input.clear();pad.neutralize();el('sheet').hidden=false;el('hud').hidden=true;
@@ -206,21 +212,23 @@ async function main(){
   }else if(playing()||phase==='ready'||drive.s!==from)render(dt,drive.s-from);
   requestAnimationFrame(frame);
  }
- const selected=Number(query.get('at')??(pilot?15295:0));
- const startAt=gates.find(g=>g===selected)??0;
+ const selected=Number(query.get('at')??(station?entrance:pilot?15295:0));
+ const startAt=Array.from(pick.options).some(o=>+o.value===selected)?selected:0;
  pick.value=String(startAt);
- el('build').textContent=pilot?'美術樣板　01':'灰模試駕　07';
+ el('build').textContent=station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
  const alternate=el('alternate') as HTMLAnchorElement;
  alternate.textContent=pilot?'比較灰模':'美術試駕';
  function switchLook(){
-  alternate.href='?look='+(pilot?'grey':'sunset')+'&at='+(!pilot&&!query.has('at')&&+pick.value===0?15295:pick.value);
+  const at=!pilot&&!query.has('at')&&+pick.value===0?entrance:+pick.value;
+  const next=pilot?'grey':query.get('from')==='sunset'?'sunset':'station';
+  alternate.href='?look='+next+'&at='+at+(pilot?'&from='+query.get('look'):'');
  }
  pick.addEventListener('change',switchLook);
  alternate.addEventListener('click',switchLook);switchLook();
  await map.ready(startAt);
  drive=newDrive(startAt);lastStart=startAt;
  traffic.update(drive,0);
- sheet('回帆線',pilot?'雨後渡海　 /　引橋至風口庄　 /　約 37 秒':'21.60 km　 /　44 彎　 /　單程約 4 分半');
+ sheet('回帆線',station?'雨停之前　 /　茶街、山海車站、回帆大橋':pilot?'雨後渡海　 /　引橋至風口庄　 /　約 37 秒':'21.60 km　 /　44 彎　 /　單程約 4 分半');
  menu.hidden=false;
  render(.016,0);
  if(import.meta.env.DEV){
