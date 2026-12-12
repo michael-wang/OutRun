@@ -1,6 +1,8 @@
 import {Kit,type Label} from '../../src/homeward/kit';
 import {terrain} from './terrain';
 import {settlements,vegetation} from './settlement';
+import {waterfront} from './waterfront';
+import {hills} from './hills';
 import {views} from './detail';
 import {boats,bridges,trains} from './landmarks';
 import {creek,waterLevel,waterWidth,land,shore} from './land';
@@ -16,6 +18,7 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  const main=new Kit(v=>far.push(...v),undefined,0,t=>labels.push(t));
  bridges(main,detail);boats(main,detail);trains(main,detail);
  settlements(main,detail);vegetation(main,detail);views(detail,main);
+ waterfront(main,detail);hills(detail);
  const tiles=[...blocks].map(([key,v])=>{
   const [i,j]=key.split('_').map(Number);
   if(!v.every(Number.isFinite))throw new Error(key);

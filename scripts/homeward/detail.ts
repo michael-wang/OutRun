@@ -1,20 +1,12 @@
 import {Vector3} from 'three';
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
+import {person as people} from './street';
 import {sample} from '../../src/homeward/route';
 import {pale,iron,red,railway} from '../../src/homeward/places';
 import {rand,closest,creek,waterWidth,shore,land} from './land';
 
 function ground(root:Kit,x:number,n:number,heading=0){
  return new Kit(root.write,new Vector3(x,land(x,n),-n),heading,root.label);
-}
-function people(k:Kit,coat:number){
- k.orb(0x986c4f,0,1.56,0,.34,.39,.33);
- k.orb(0x363334,0,1.66,-.045,.37,.25,.34);
- k.orb(coat,0,1.05,0,.56,.76,.37);
- for(const d of [-1,1]){
-  k.box(0x324456,d*.116,.415,0,.155,.83,.195);
-  k.orb(0xb9825b,d*.292,1.04,.012,.147,.64,.18);
- }
 }
 function palm(p:Kit,h:number){
  const tip=p.at(.16,h,0);
@@ -29,17 +21,17 @@ function palm(p:Kit,h:number){
 export function views(local:Kit,far:Kit){
  // Bike path, passenger queue, a coastal food stand, and off-street service lane.
  const station=onRoad(local,924,18,.08);
- for(let j=0;j<6;j++)people(station.child(rand()-.5,0,j*1.16-2.9,rand()+1),[0xcc5345,pale,0xd39e36,0x567985][j%4]);
+ for(let j=0;j<6;j++)people(station.child(rand()-.5,0,j*1.16-2.9,rand()+1),'stand',[0xcc5345,pale,0xd39e36,0x567985][j%4]);
  for(const [x,n] of [[-37,111],[-42,124],[-63,365],[48,1240],[83,1350],[120,1510],[98,1610],[213,866],[201,849],[193,835],[235,1840],[227,1813]]){
   if(closest(x,n).dist>18)palm(ground(local,x,n,rand()*3),7.8+rand()*4);
  }
  for(let i=0;i<84;i++){
   const x=94+rand()*36,n=1540+rand()*720;
   if(closest(x,n).dist<26||shore(x,n)<8)continue;
-  if(i%3===0)people(ground(local,x,n,rand()*3),[0x3d8993,0xf19855,pale][i%5%3]);
+  if(i%3===0)people(ground(local,x,n,rand()*3),'walk',[0x3d8993,0xf19855,pale][i%5%3]);
   else ground(local,x,n).orb(i%2?0x688849:0x96a85b,0,.42,0,3+rand(),1.3,2.36);
  }
- for(const [s,side] of [[290,-1],[1520,-1],[2940,-1],[3460,1],[3540,1],[17760,1],[18540,-1],[21050,-1]]){
+ for(const [s,side] of [[290,-1],[1520,-1],[2900,-1],[3460,1],[3520,1],[17980,1],[18540,-1],[21050,-1]]){
   const p=onRoad(local,s,side*23,0,side*Math.PI/2);
   p.p.y=land(p.p.x,-p.p.z);
   p.box(0xbca784,0,-.89,0,13,2.14,9);
@@ -51,7 +43,7 @@ export function views(local:Kit,far:Kit){
    p.orb(j%2?0x7e9f47:0xfdae35,j*1.63,1.96,0,1.48,.48,1.42);
   }
   p.sign(s<3000?'現切水果':'漁獲直送',0x9c4435,0,3.42,3.6,5.36,1.21);
-  people(p.child(1,.17,2.72),0x468d86);
+  people(p.child(1,.17,2.72),'stand',0x468d86);
  }
  // Place shade by catchments, not at constant gaps along the centreline.
  for(const [cx,cn,rx,rn,amount] of [
@@ -64,6 +56,7 @@ export function views(local:Kit,far:Kit){
    for(let i=0;i<16;i++){
     const x=x0+(rand()+rand()-1)*65,n=n0+(rand()+rand()-1)*48;
     const {s,side,dist}=closest(x,n);
+    if(s>11600&&s<14900&&dist<92||s>17600&&s<18050&&side>0&&dist<54)continue;
     if(dist<18||dist>195||s<4000||s>10700&&s<12150&&side>0||s>14530&&s<17600||s>19000&&side<0)continue;
     if(Math.abs(n-creek(x))<waterWidth(x)+4||shore(x,n)<8)continue;
     const k=ground(local,x,n,rand()*6);
@@ -78,8 +71,8 @@ export function views(local:Kit,far:Kit){
   }
  }
  // Tea parcels on the lower shoulders, broken by farm accesses.
- for(const [s,d,yaw] of [[6680,-42,.67],[7220,48,.45],[7470,-43,.84],[8100,-45,1.83],
-  [10020,43,1.99],[11050,50,-1.34],[11450,-42,.89],[11770,42,.26],[13730,-58,1.16]]){
+ for(const [s,d,yaw] of [[6680,-42,.67],[7214,-56,.45],[7470,-43,.84],[8100,-45,1.83],
+  [10020,43,1.99],[11050,50,-1.34],[11450,-42,.89]]){
   const a=onRoad(local,s,d);const start=ground(local,a.p.x,-a.p.z,yaw);
   for(let row=-8;row<=8;row++)for(let j=-11;j<12;j++){
    if(j===5||j===-6||Math.abs(j)+Math.abs(row)*.7>14)continue;
@@ -95,7 +88,7 @@ export function views(local:Kit,far:Kit){
  // Stone outcrops and ground cover on the inside of the road cut. Keep the ocean side open.
  for(let j=0;j<620;j++){
   const s=4550+rand()*16500;
-  if(s>14620&&s<17650||s>11080&&s<12040||s>6450&&s<8150)continue;
+  if(s>14620&&s<17650||s>11080&&s<14900||s>6450&&s<8150)continue;
   const side=s>19000?-1:rand()>.44?-1:1;
   const p=onRoad(local,s,side*(17+rand()*17));
   if(shore(p.p.x,-p.p.z)<8)continue;

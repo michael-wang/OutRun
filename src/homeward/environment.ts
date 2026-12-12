@@ -58,7 +58,12 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
     vec2 grid=uv0*(95.+8300.*pow(abs(uv0),vec2(3.)));
     vec3 p=(modelMatrix*vec4(grid.x,0.,grid.y,1.)).xyz;
     vec3 disp=texture2D(d0,p.xz/600.).xyz+texture2D(d1,p.xz/85.).xyz;
-    world=p+disp*.68*(1.-smoothstep(100.,630.,length(grid)));
+    // The near-shore shallows and sheltered fishing basin damp long waves.
+    float bay=1.-smoothstep(180.,450.,length((p.xz-vec2(-38.,-3190.))*vec2(1.,.8)));
+    float beach=(1.-smoothstep(60.,370.,-p.x))*(1.-smoothstep(970.,1320.,abs(p.z+1150.)));
+    float limit=mix(2.05,.32,max(bay,beach));
+    vec3 wave=disp*.68*(1.-smoothstep(100.,630.,length(grid)));
+    world=p+wave*inversesqrt(1.+dot(wave,wave)/(limit*limit));
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
    }`,
   fragmentShader:skyCode+`

@@ -28,12 +28,20 @@ const mainland=[[-2400,-1420],[-1040,-820],[-260,-180],[0,-122],[310,-111],[540,
 function ellipse(x:number,y:number,a:number,b:number,w:number,d:number,k=0){
  return (1-hypot((x-a)/w,(y-b-k*(x-a))/d))*min(w,d);
 }
+// Inlet, slipway and quay share a straight survey line with the fish market.
+const quay=sample(3200);
+function basin(x:number,n:number){
+ const a=x-quay.x,b=n+quay.z;
+ const u=a*cos(quay.h)-b*sin(quay.h),v=a*sin(quay.h)+b*cos(quay.h);
+ return max(u+32,-v-118,v-392,-u-492);
+}
 export function shore(x:number,n:number){
  const ne=noise(x/189,n/167)*15+noise(n/63,x/78)*8+noise(x/20,n/19)*3;
  const isle=max(ellipse(x,n,-1990,2780,1040,540,-.27),ellipse(x,n,-1325,2480,582,521,.09),
   ellipse(x,n,-2620,2890,305,460,-.2),ellipse(x,n,-1110,2200,218,195,-.23),
   ellipse(x,n,-3540,3570,240,198,.23),ellipse(x,n,-3050,2140,145,212),ellipse(x,n,-1980,1800,85,70));
- return max(x-line(mainland,n),isle+noise(x/91,n/110)*41)+ne;
+ const margin=max(x-line(mainland,n),isle+noise(x/91,n/110)*41)+ne;
+ return n>2460&&n<3550&&x<250?min(margin,basin(x,n)):margin;
 }
 export const riverAxis=[[-750,3610],[-100,3780],[120,3900],[522,4110],[951,4090],[1160,4240],
  [1290,4520],[1430,4920],[2020,5050],[2420,5400],[3060,5600],[3580,6210],[4500,6670],[5400,7900]];
@@ -122,6 +130,23 @@ export function land(x:number,n:number,near=closest(x,n)){
   y=mix(y,63.94+.001*rail.along,f);
  }
  if(s>=11000&&s<11900&&near.side>12&&d>17)y=mix(y,min(y,high-.23-(d-17)*.198),smooth((s-11000)/210)*smooth((11900-s)/175)*smooth((248-d)/106));
+ // Cultivated hillside on the uphill side of each field, kept clear of the carriageway.
+ if(near.side>0&&s>6800&&s<7950||near.side<0&&s>12550&&s<12840){
+  const weight=near.side>0?
+   smooth((s-6800)/110)*smooth((7180-s)/118)+smooth((s-7600)/110)*smooth((7920-s)/130):
+   smooth((s-12550)/118)*smooth((12840-s)/70);
+  const rise=smooth((d-15)/59)*(1-smooth((d-74)/97));
+  y=mix(y,high+16*rise+2*b,weight*smooth((d-16)/10)*(1-smooth((d-74)/85)));
+ }
+ if(s>12800&&s<13360&&near.side<0){
+  const face=smooth((s-12800)/175)*smooth((13360-s)/186);
+  const cover=smooth((d-16)/41)*(1-smooth((d-56)/153));
+  y+=face*cover*(29+15*b+8*c);
+ }
+ if(x<250&&n>2460&&n<3550){
+  const edge=basin(x,n);
+  y=mix(min(y,-4),y,smooth((edge+3)/12));
+ }
  if(d<16&&s>=0)y=min(y,high-.24);
  return y;
 }

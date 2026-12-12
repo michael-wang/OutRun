@@ -1,0 +1,105 @@
+import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
+import {point} from '../../src/homeward/route';
+import {iron} from '../../src/homeward/places';
+import {land,rand} from './land';
+import {person,tin} from './street';
+
+function at(k:Kit,s:number,d:number,angle=0){
+ const a=onRoad(k,s,d,0,angle);
+ a.p.y=land(a.p.x,-a.p.z);return a;
+}
+// Terraces have separate level cross-sections, an earth riser and a footpath along the downhill lip.
+function fields(k:Kit,start:number,end:number,side:number,count:number){
+ for(let j=0;j<count;j++){
+  for(let s=start+j*7;s<end-j*5;s+=6){
+   const d=side*(23+j*8+2.6*Math.sin((s-start)*.033+.13*j));
+   const a=at(k,s,d),b=at(k,s+6,d),o=at(k,s+3,d);
+   const pitch=Math.atan2(b.p.y-a.p.y,b.p.distanceTo(a.p));
+   const length=b.p.distanceTo(a.p)+1.13;
+   o.box(0x927153,0,-2.3,0,8.38,5.43,length,0,pitch);
+   // Vegetated downhill banks hide the seams between adjoining benches.
+   o.box(j%2?0x738138:0x848943,-side*4.13,-1.01,0,.78,2.93,length+.14,0,pitch,-side*.22);
+   o.box(j%3===0?0xa29e40:0x879935,0,.47,0,7.77,.26,length,0,pitch);
+   for(let row=-1;row<=1;row++)o.box(j%2?0x6d8737:0x8b9c37,row*2.18,.83,0,1.62,.69,length,0,pitch);
+   if(j===0&&(s-start)%42===12){
+    person(o.child(-3.45*side,.68,0,1.7),'work');
+    o.box(0xbc8334,-3.47*side,.9,1.42,.76,.55,1.1);
+   }
+  }
+ }
+}
+function cottage(k:Kit,s:number,side:number,offset:number,style:number){
+ const a=at(k,s,offset*side,side*Math.PI/2+(rand()-.5)*.32),tall=style%3===0;
+ const h=tall?7.8:4.5,c=[0xe3cfac,0xb8846c,0xe5ddc6,0xa7b7a5][style%4];
+ a.p.y=Math.max(a.p.y,point(s).y-1.8);
+ a.box(0x9c9180,0,-6.86,1.85,21,14.32,20.2);
+ a.box(c,0,h/2,0,13,h,10);
+ a.box(0x345a67,0,2.22,0,13.11,1.61,5.2);
+ if(tall)a.box(0x345a67,0,5.77,0,13.11,1.76,6);
+ a.box(iron,-2,2,5.08,5,3.38,.26);
+ a.box(0x2d575e,3.65,2.36,5.13,3.5,1.56,.27);
+ if(tall){
+  a.box(0x385453,0,5.8,5.05,11,1.58,.22);
+  a.box(c,0,5,5.71,13.1,1.04,1.54);
+  a.pole(0xccd2c5,-4,9.6,-2,1.74,2.43);
+ }
+ a.box(iron,0,h+.18,-.38,12.88,.67,8.83);
+ tin(a,14.2,11.3,h+.42,style%2?0xa34d3e:0x357577);
+ if(style%2===0){
+  tin(a.child(0,0,7.24),12,4.8,3.86,0x597f81);
+  for(const x of [-5.68,5.68])a.pole(iron,x,2,9.51,.17,3.84);
+  vehicle(a.child(-2,.31,8,-1.32),'van',0x437a9b);
+ }else vehicle(a.child(-3,.31,7,.19),'scooter',0xb2534b,false);
+ person(a.child(3,.31,6.8,2.4),'work');
+ person(a.child(1,.31,9.5,1.3),'walk');
+ if(style===2)a.sign('茶葉初製所',0x376545,0,4.01,9.93,9,2.1);
+}
+export function hills(k:Kit){
+ for(const [start,end,side,count] of [
+  [6910,7076,1,6],[7710,7790,1,6],[11815,12088,-1,5],
+  [12320,12490,1,6],[12673,12801,-1,5],[12985,13285,1,8],
+  [13486,13725,1,7],[13990,14157,-1,5],[14390,14578,1,6]]){
+  fields(k,start,end,side,count);
+ }
+ for(const [s,side,d,i] of [[11935,1,39,0],[11971,1,49,1],[12375,-1,35,2],[12414,-1,46,0],
+   [12770,1,33,3],[12806,1,46,1],[13370,-1,40,3],[13566,-1,35,0],[13603,-1,46,2],
+   [14078,1,34,3],[14207,-1,38,0],[14405,-1,42,1],[14469,-1,34,3],[14502,-1,39,0]]){
+  cottage(k,s,side,d,i);
+ }
+ // A narrow access road on a separate bench, with farm entrances and suspended service wires.
+ for(const [start,end,side] of [[11856,12100,1],[12303,12518,-1],[12651,12946,1],
+  [13303,13760,-1],[13975,14155,1],[14165,14600,-1]]){
+  let previous:Kit|undefined;
+  for(let s=start;s<end;s+=6){
+   const d=side*(17.2+1.75*Math.sin(s*.043));
+   const a=at(k,s,d),b=at(k,s+6,side*(17.2+1.75*Math.sin((s+6)*.043)));
+   const diff=b.p.clone().sub(a.p),len=diff.length();
+   const mid=a.p.clone().lerp(b.p,.5),heading=Math.atan2(diff.x,-diff.z);
+   const road=new Kit(k.write,mid,heading);
+   road.box(0x9b998f,0,-.91,0,5.4,2.45,len+.4,0,Math.asin(diff.y/len));
+   if((s-start)%42!==0)continue;
+   const pole=at(k,s,side*20.4);
+   pole.pole(0x96958c,0,4.6,0,.34,11.8);
+   pole.box(iron,0,9.12,0,2.6,.15,.19);
+   for(let q=0;q<3;q++)pole.pole(0xeab72e,0,.8+q*.47,0,.359,.22);
+   if(previous)for(const x of [-1,1]){
+    const lo=previous.at(x,9.28,0),hi=pole.at(x,9.28,0);
+    let from=lo;
+    for(let j=1;j<=5;j++){
+     const to=lo.clone().lerp(hi,j*.2);to.y-=1.24*Math.sin(j*Math.PI/5);
+     k.beam(iron,from,to,.057);from=to;
+    }
+   }
+   previous=pole;
+  }
+ }
+ // Bundles of tall cedars frame openings at the edge of cultivated land.
+ for(const [s,d] of [[11752,-25],[12058,33],[12540,-38],[12680,39],[12896,32],[12843,-48],[12896,-41],[12978,-57],[13037,-64],[13140,-37],[13243,-30],
+  [13357,34],[13489,-42],[13664,-47],[13757,-36],[13949,52],[14145,39],[14335,45],[14698,-42],[14583,-39]]){
+  for(let j=0;j<13;j++){
+   const a=at(k,s+rand()*55-27,d+Math.sign(d)*rand()*27),h=8+rand()*12;
+   a.pole(0x71583d,0,h*.27,0,h*.041,h*.7);
+   a.cone(j%2?0x315642:0x49734a,0,h*.64,0,h*.46,h*.81);
+  }
+ }
+}

@@ -34,7 +34,7 @@ export function onRoad(root:Kit,s:number,d=0,y=0,angle=0){
 }
 // Local -Z is forward. Sizes include wheels and roof.
 const rubber=0x262932,glass=0x254252,cream=0xffedca;
-export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike',paint:number){
+export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike',paint:number,rider=paint!==0x987b65){
  const bus=type==='bus',bike=type==='bike',van=type==='van';
  if(type==='scooter'||bike){
   for(const z of [-.62,.61])k.shape(1,rubber,0,.3,z,.58,.13,.58,0,0,Math.PI/2);
@@ -45,8 +45,8 @@ export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike',paint:numb
   k.box(rubber,0,.86,.3,.49,.09,.55);
   k.box(0xdf4733,0,.65,.74,.3,.13,.06);
   k.box(cream,0,.47,.76,.21,.12,.04);
-  if(bike||paint!==0x987b65){
-   k.orb(bike?0xffbc47:0x447f9c,0,1.19,0,.48,.73,.51);
+  if(bike||rider){
+   k.orb([0xffbc47,0x477c9a,0x8a3c40,0x306756,0xe9daab][paint%5],0,1.19,0,.48,.73,.51);
    k.orb(rubber,0,1.58,-.16,.3,.34,.31);k.orb(cream,0,1.7,-.16,.38,.26,.39);
    for(const t of [-1,1]){
     k.beam(0x283444,k.at(t*.14,.91,.13),k.at(t*.18,.46,-.17),.12);

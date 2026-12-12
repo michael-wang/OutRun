@@ -34,14 +34,16 @@ export function model(draw:(k:Kit)=>void){
 const faces=new Map<string,T.MeshBasicMaterial>();
 const panel=new T.PlaneGeometry(1,1);
 function label(a:Label){
- const key=a.text+a.color;
+ const vertical=a.h>a.w,key=a.text+a.color+vertical;
  let m=faces.get(key);
  if(!m){
-  const c=document.createElement('canvas');c.width=512;c.height=112;
+  const c=document.createElement('canvas');c.width=vertical?112:512;c.height=vertical?440:112;
   const ctx=c.getContext('2d')!;
   ctx.fillStyle='#'+a.color.toString(16).padStart(6,'0');ctx.fillRect(0,0,c.width,c.height);
-  ctx.strokeStyle='#fff3d9';ctx.lineWidth=4;ctx.strokeRect(6,6,500,100);
-  ctx.fillStyle='#fff8e6';ctx.font='bold 72px "Microsoft JhengHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(a.text,256,60,470);
+  ctx.strokeStyle='#fff3d9';ctx.lineWidth=4;ctx.strokeRect(6,6,c.width-12,c.height-12);
+  ctx.fillStyle='#fff8e6';ctx.font='bold 72px "Microsoft JhengHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  if(vertical)[...a.text].forEach((v,i)=>ctx.fillText(v,56,14+(i+.5)*412/a.text.length,91));
+  else ctx.fillText(a.text,256,60,470);
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
   m=new T.MeshBasicMaterial({map});faces.set(key,m);
  }
@@ -86,6 +88,10 @@ function roadway(scene:T.Scene){
     band(9.6*side,half*side,0,0x666868);
     band(9.38*side,9.56*side,.023,side===-1?0xffb740:0xfffce2);
     band(half*side,half*side,-.44,0x989688,0);
+    if(s>270&&s<2000&&side<0){
+     band(-11.2,-16.8,-.08,0xc8b99e);
+     band(-16.8,-16.8,-.08,0xa19384,-2.1);
+    }
     if(town&&side>0){
      band(11.2,19.4,-.01,0xa8a296);
      if(b)band(11.2,16.4,.012,0x77746d);
@@ -94,9 +100,9 @@ function roadway(scene:T.Scene){
     }
     if(!deck&&!town&&s<finish)band(half*side,14*side,-.06,0xa39d81,-.67);
     if(s<finish+76){
-     const rail=11.3*side,h=deck?.31:.54;
+     const rail=11.3*side,h=deck?.31:.54,quay=s>2840&&s<3420&&side<0;
      band(rail,rail,.03,deck?0x898987:0xa3a8a4,h);
-     band(rail,rail,deck?.87:.54,deck?0xc24834:0xd5d2bd,deck?1:.75);
+     band(rail,rail,deck?.87:.54,deck?0xc24834:0xd5d2bd,deck?1:quay?.57:.75);
      band(rail,rail+.28*side,deck?1:.75,0xeee0c8);
      if(s%12===0){
       const post=onRoad(root,s,rail);
@@ -127,7 +133,7 @@ function roadway(scene:T.Scene){
    for(const v of [-1,1])a.beam(0x2b3234,a.at(side*.38,2.24+.63*v,.086),a.at(-side*.38,2.24,.086),.26,.07);
   }
  }
- for(const [s,msg] of [[9040,'右急彎　↱'],[10460,'右急彎　↱'],[19030,'連續左彎'],[19348,'左髮夾彎']] as const){
+ for(const [s,msg] of [[6840,'連續急彎'],[7335,'右髮夾彎'],[9040,'右急彎　↱'],[10460,'右急彎　↱'],[11840,'下坡急彎'],[13530,'左急彎　↰'],[18480,'右急彎　↱'],[19030,'連續左彎'],[19450,'左髮夾彎']] as const){
   const a=onRoad(root,s,12.75);
   a.box(0x526463,0,2.02,0,.15,4.02,.18);a.sign(msg,0xa04024,0,4.34,.18,6.9,1.75);
  }

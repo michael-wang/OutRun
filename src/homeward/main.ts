@@ -53,7 +53,7 @@ async function main(){
   }
  });
  pad.analogDrive=true;
- const choices=['全程　潮汐街口','漁港與電車','茶坡接力','水塔大迴轉','茶山回望','杉林明隧道','山海車站','回帆大橋','離島風口','浪切髮夾','燈塔衝線'];
+ const choices=['全程　潮汐街口','漁港與電車','梯田三折','水塔大迴轉','茶山回望','山村與明隧道','山海車站','回帆大橋','離島風口','浪切髮夾','燈塔衝線'];
  gates.forEach((v,i)=>pick.add(new Option(choices[i]+'　'+km(v)+' km',String(v))));
  function sheet(title:string,info:string){
   input.clear();pad.neutralize();el('sheet').hidden=false;el('hud').hidden=true;
@@ -149,7 +149,7 @@ async function main(){
  }
  await map.ready(0);
  traffic.update(drive,0);
- sheet('回帆線','21.60 km　 /　42 彎　 /　單程約 4 分半');
+ sheet('回帆線','21.60 km　 /　44 彎　 /　單程約 4 分半');
  menu.hidden=false;
  render(.016,0);
  if(import.meta.env.DEV){

@@ -2,6 +2,7 @@ import {Vector3} from 'three';
 import {Kit,vehicle,onRoad} from '../../src/homeward/kit';
 import {sample,tower,crossing} from '../../src/homeward/route';
 import {railway,lantern,spans,iron,red,pale,busStop} from '../../src/homeward/places';
+import {person} from './street';
 import {land,rand,creek,shore} from './land';
 const glass=0x2b5a67,cream=0xfff3d4;
 export function bridges(far:Kit,detail:Kit){
@@ -98,6 +99,10 @@ export function trains(far:Kit,detail:Kit){
   const plaza=k.child(57,-.52,-92);
   plaza.box(0xaaada1,0,0,0,47,.27,128);
   vehicle(plaza.child(-5,.21,6),'bus',0x188480);
+  for(let j=0;j<23;j++){
+   person(p.child((j%2?1:-1)*(6.7+rand()*3),1.05,-74-rand()*91,rand()*6),j%4?'stand':'walk');
+   person(plaza.child(-14+rand()*6,.16,rand()*90-45,rand()*6),'walk');
+  }
   for(let j=0;j<8;j++)vehicle(plaza.child(13,.16,35-j*5,1.3),'scooter',0x987b65);
   k.box(0xbab4a1,-27,.14,-127,21,1.55,132);
   k.box(0x778581,-16,.01,-110,4,.42,216);
@@ -129,6 +134,8 @@ export function boats(far:Kit,detail:Kit){
    const k=new Kit(detail.write,new Vector3(x,land(x,nn),-nn),rand());
    k.pole(iron,0,1.13,0,.081,2.32);
    k.cone([0xc64b3a,0xf5b62f,0x168986,pale][j%4],0,2.35,0,3.6,.93);
+   person(k.child(2,0,.4,rand()*5),'walk');
+   person(k.child(-1.7,0,1.18,rand()*6),'stand');
    for(const t of [-1,1])k.box(pale,t*.87,.29,0,.67,.46,1.9,0,.14);
   }
  }
@@ -143,7 +150,7 @@ export function boats(far:Kit,detail:Kit){
  p.box(pale,3.5,.64,0,.75,.42,7);
  p.sign('海水浴場',0x17615f,3.6,3.64,6.55,4.5,.97);
  // Port walls and a low finger pier.
- for(const [x,n,h] of [[-265,3290,0],[-1240,1850,1.28]]){
+ for(const [x,n,h] of [[-1240,1850,1.28]]){
   const pier=new Kit(far.write,new Vector3(x,1,-n),h);
   pier.box(0xafab98,-50,0,0,230,4,17);
   pier.box(0x969790,-153,0,-74,18,4,161);

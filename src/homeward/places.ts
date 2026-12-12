@@ -17,16 +17,19 @@ export const busStop=924;
 export const lamp=point(21775);
 export function lantern(k:Kit){
  const t=new Kit(k.write,new Vector3(lamp.x,0,lamp.z));
- t.pole(0x847966,0,8,0,26,22);
- t.pole(pale,0,31,0,7.7,25);
- t.pole(pale,0,29,0,8.2,19);
- t.pole(iron,0,43.9,0,10,.85);
- t.pole(0xffb842,0,46,0,5.8,3.4);
- t.cone(red,0,49.4,0,8,3.6);
- for(let i=0;i<8;i++){
-  const a=t.child(0,0,0,i*Math.PI/4);
-  a.pole(iron,2.93,45.94,0,.3,3.7);
-  a.box(iron,0,44.72,4.3,3.55,.12,.14);
-  a.pole(iron,1.68,44.55,4.29,.13,1.25);
+ // Thick masonry base and two gallery rings read above the finish gantry.
+ t.pole(0x847966,0,8,0,46,25);
+ t.pole(pale,0,22,0,24,7);
+ for(let i=0;i<10;i++)t.pole(i===7||i===6?red:pale,0,27.5+4.9*i,0,18.4-i*.68,5.05);
+ t.pole(iron,0,74,0,20,1.6);
+ t.pole(0xffcd58,0,78,0,12,7);
+ t.pole(pale,0,81.4,0,15,.82);
+ t.cone(red,0,85,0,18,7);
+ t.pole(iron,0,89,0,.47,4);
+ for(let i=0;i<12;i++){
+  const a=t.child(0,0,0,i*Math.PI/6);
+  a.pole(iron,6.13,78,0,.38,7.2);
+  a.box(iron,0,76.2,9.2,5,.2,.2);
+  a.pole(iron,2.45,75.5,9.2,.15,1.68);
  }
 }

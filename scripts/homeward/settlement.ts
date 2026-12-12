@@ -1,34 +1,16 @@
 import {Vector3} from 'three';
-import {Kit,vehicle,onRoad} from '../../src/homeward/kit';
+import {Kit,onRoad} from '../../src/homeward/kit';
+import {street} from './street';
 import {pale,iron} from '../../src/homeward/places';
 import {rand,shore,closest,land,waterWidth,creek} from './land';
 
 const walls=[0xe4cfb7,0xd2be95,0xafc5b9,0xd4a07a,0xd3b5a2,0xd1d2bd,0xbb9780];
-const signs=['海口冰菓室','順風機車行','山海便利商店','永春旅社','鮮魚湯','青禾茶行','大成五金','福興餅舖','山海診所'];
 const pick=<T>(a:T[])=>a[Math.floor(rand()*a.length)];
-function house(a:Kit,w:number,d:number,floors:number,shop:number,detail:boolean){
+function house(a:Kit,w:number,d:number,floors:number,detail:boolean){
  const h=3.26*floors+.69,c=pick(walls),glass=pick([0x455759,0x416275,0x3f6863]);
  a.box(c,0,(h-4)/2,0,w,h+4,d);
- if(shop>=0){
-  a.box(0x534d45,0,1.87,d*.5,w*.94,3.63,.12);
-  a.box(0xb2ad99,0,-2.88,d*.5+3.25,w+.06,6,6.5);
-  for(const t of [-1,1])a.box(c,(w*.5-.27)*t,1.97,d/2+3,.46,4,.63);
-  a.box(c,0,4,d/2+1.7,w,.48,3.8);
-  const color=shop===2?0x157355:pick([0x1d656a,0x974235,0x8e5936,0x27507b]);
-  a.box(color,0,4.15,d/2+3.42,w,1.25,.52);
-  a.sign(signs[shop],color,0,4.19,d/2+3.715,w-.12,1.32);
-  if(shop===2){
-   a.box(0xf1b642,0,3.4,d/2+3.49,w,.23,.41);
-   a.box(0xa9d4d3,0,1.81,d/2+.11,w*.86,3.22,.12);
-   for(let r=0;r<3;r++)vehicle(a.child(-w*.32+r*1.5,.15,d/2+4.6,.21),'scooter',0x987b65);
-  }
-  if(shop===4||shop===0||shop===5){
-   a.box(0xeb9144,.2,2.61,d/2+2.8,w*.74,.16,2.8,0,.18);
-   for(let p=0;p<3;p++){a.box(0xb88451,-1.57+p*1.48,.59,d/2+2.54,1.32,.96,1);a.orb(p===1?0xe5ab36:0x77913f,-1.57+p*1.48,1.16,d/2+2.54,1.22,.54,.92)}
-  }
- }
- for(let i=shop>=0?1:0;i<floors;i++){
-  const y=1.85+3.26*i+(shop>=0?.62:0);
+ for(let i=0;i<floors;i++){
+  const y=1.85+3.26*i;
   a.box(glass,0,y,0,w*.77,1.63,d+.15);
   a.box(glass,0,y,0,w+.08,1.54,d*.55);
   a.box(c,0,y,d/2+.16,.31,1.67,.34);
@@ -47,23 +29,21 @@ function house(a:Kit,w:number,d:number,floors:number,shop:number,detail:boolean)
  }
 }
 export function settlements(far:Kit,local:Kit){
- // World-space street frontages. A shop row has party walls; alleys and corner parcels break the grid.
+ street(local);
+ // Inland residential blocks stay behind the interrupted shop frontages.
  const fronts=[
- [43,48,0,445],[72,410,.39,408],[243,940,.35,211],[299,1150,-.13,259],[233,1450,-.21,297],
- [214,1785,.12,340],[265,2124,.08,184],[278,2560,-.11,317],
  [380,335,.23,680],[460,1190,-.14,600],[446,1835,.04,470],[579,542,.045,730],
- [834,1660,-.18,501],[666,2170,.71,310],[204,3225,-.18,312],[115,3530,.31,196],
+ [834,1660,-.18,501],[666,2170,.71,310],
  [-1467,2774,.97,350],[-2212,2640,.3,141],[1759,2780,.61,228]
  ];
- for(const [index,[x,n,h,len]] of fronts.entries()){
+ for(const [x,n,h,len] of fronts){
   const start=new Kit(local.write,new Vector3(x,0,-n),h,local.label);
   for(let t=0;t<len;){
    const w=6+rand()*5,d=12+rand()*4,lot=start.child(rand()*1.55,0,-t-w*.5,Math.PI/2);
    const near=closest(lot.p.x,-lot.p.z);
    const y=land(lot.p.x,-lot.p.z,near);
-   const shop=index<8||index===14;
-   if(near.dist>(near.s<1400?33:24)&&y>3&&Math.abs(lot.p.z+2469)>38&&Math.abs(lot.p.z+creek(lot.p.x))>68){
-    lot.p.y=y;house(lot,w-.16,d,shop?2+Math.floor(rand()*3):2+Math.floor(rand()*5),shop?(t<12?2:Math.floor(rand()*9)):-1,near.dist<120);
+   if(near.dist>78&&y>3&&Math.abs(lot.p.z+2469)>38&&Math.abs(lot.p.z+creek(lot.p.x))>68){
+    lot.p.y=y;house(lot,w-.16,d,2+Math.floor(rand()*4),near.dist<120);
    }
    t+=w+(rand()<.135?5+rand()*12:.17);
   }
@@ -85,18 +65,10 @@ export function settlements(far:Kit,local:Kit){
    const k=court.child((j%5-2)*29+rand()*8,0,(Math.floor(j/5)-1.5)*35+rand()*7,(j<10?0:Math.PI)+rand()*.41-.23);
    const a=k.p.x,b=-k.p.z,near=closest(a,b);
    k.p.y=land(a,b);
-   if(near.dist<36||k.p.y<4||Math.abs(b-creek(a))<waterWidth(a)+25||Math.abs(land(a+8,b)-k.p.y)>4)continue;
-   house(k,8+rand()*6,11+rand()*5,1+Math.floor(rand()*2),-1,false);
+   if(near.dist<64||k.p.y<4||Math.abs(b-creek(a))<waterWidth(a)+25||Math.abs(land(a+8,b)-k.p.y)>4)continue;
+   house(k,8+rand()*6,11+rand()*5,1+Math.floor(rand()*2),false);
    k.box(0xa69985,0,-1.74,0,19,3.46,23);
   }
- }
- for(let s=3140;s<3770;s+=31){
-  const k=onRoad(local,s,s>3400?-32:33,0,s>3400?-Math.PI/2:Math.PI/2);
-  k.p.y=land(k.p.x,-k.p.z);if(k.p.y<2)continue;
-  k.box(0xc3bca9,0,1,0,19,9,21);k.box(pick([0x53878a,0x934f3b]),0,5.8,0,20,.74,26,0,.065);
-  k.box(iron,0,2,10.56,16,4.5,.3);
-  for(let i=0;i<5;i++)k.box(pick([0xec903e,0x457b75,pale]),-6+i*2.8,.67,12,2.36,1.56,1.56);
-  if(s%62===40)k.sign('漁港直銷',0x215268,0,5.1,13.42,11,1.86);
  }
  for(let j=0;j<3;j++){
   const start=[6790,7630,11320][j];
@@ -110,9 +82,23 @@ export function settlements(far:Kit,local:Kit){
  const tank=onRoad(far,9510,59);tank.p.y=land(tank.p.x,-tank.p.z);
  for(const x of [-3,3])for(const z of [-3,3])tank.pole(0xd2bf9a,x,8,z,.9,18);
  tank.pole(pale,0,19,0,12,8);tank.pole(0x529290,0,20,0,12.12,1.12);tank.cone(0xe8dec6,0,24,0,12,2.52);
- for(let s=190;s<3150;s+=43+rand()*23){
-  const k=onRoad(local,s, s<1440?22:15);
-  if(s>2490&&s<2580)continue;
+ let previous:Kit|undefined;
+ for(let s=115;s<3720;s+=41+rand()*17){
+  const k=onRoad(local,s,s>700&&s<1360?23.34:14.33);
+  if(s>2430&&s<2590||s>653&&s<732||s>1310&&s<1400||s>2930&&s<3040){
+   previous=undefined;continue;
+  }
+  if(previous)for(const x of [-1.04,.81]){
+   const a=previous.at(x,9.6,0),b=k.at(x,9.6,0);
+   let from=a;
+   for(let j=1;j<=5;j++){
+    const to=a.clone().lerp(b,j/5);to.y-=1.28*Math.sin(Math.PI*j/5);
+    local.beam(iron,from,to,.054);
+    from=to;
+   }
+  }
+  previous=k;
+  for(let j=0;j<3;j++)k.pole(0xf1bd43,0,.77+.51*j,0,.313,.23);
   k.pole(0x777d72,0,5,0,.29,10.6);k.box(iron,0,9.52,0,2.57,.12,.12);
   k.box(iron,-2.15,8.69,0,4.47,.11,.16,0,0,-.13);k.box(pale,-4.31,8.99,0,1.34,.21,.56);
  }
@@ -139,6 +125,7 @@ export function vegetation(far:Kit,local:Kit){
   for(let i=0;i<5+rand()*10;i++){
    const a=x+(rand()+rand()-1)*149,b=n+(rand()+rand()-1)*120;
    const near=closest(a,b),s=near.s,d=near.dist;
+   if(s>=11600&&s<14900&&d<92||s>17600&&s<18050&&near.side>0&&d<54)continue;
    if(s<0||d<20+rand()*19||creekSide<42||s<3850||s>14700&&s<17650||s>21200||s>10850&&s<12100&&near.side>0)continue;
    if(Math.abs(b-creek(a))<waterWidth(a)+7||s>18800&&d<44)continue;
    const y=land(a,b,near);if(y<5)continue;
@@ -160,7 +147,8 @@ export function vegetation(far:Kit,local:Kit){
    for(let j=-14;j<14;j++){
     if(j===2||j===-8||Math.abs(i)*.71+Math.abs(j)>22)continue;
     const k=start.child(j*7.3,0,i*3.45+7*Math.sin(j*.13+i*.04),.124*Math.cos(j*.13+i*.04));
-    const a=k.p.x,b=-k.p.z;if(closest(a,b).dist<16)continue;
+    const a=k.p.x,b=-k.p.z;const at=closest(a,b);
+    if(at.dist<16||at.s>11600&&at.s<14900&&at.dist<100)continue;
     const z=land(a,b);k.p.y=z;
     const pitch=Math.atan((land(a+3.68*Math.cos(k.h),b-3.68*Math.sin(k.h))-land(a-3.68*Math.cos(k.h),b+3.68*Math.sin(k.h)))/7.36);
     k.box(i%3?0x778d38:0x728333,0,.03,0,7.6,1.95,2.23,0,0,pitch);
