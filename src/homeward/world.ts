@@ -4,7 +4,7 @@ import {kites} from './kites';
 import {reflectionLayer} from './shower';
 import {Kit,onRoad,type Label} from './kit';
 import {checkpoints,finish,laneWidth,opening,point,sample,turns} from './route';
-import {lanes,guard,rim,gateFoot,bridgePath,pathWidth,pathHeight,bridgeCycle,access,canopy,cycleway,bikeway,cycleWidth,crossingOpen,urbano} from './network';
+import {lanes,guard,rim,guideOffset,gateFoot,frontage,localEdges,driveway,bridgePath,pathWidth,pathHeight,bridgeCycle,access,canopy,cycleway,bikeway,cycleWidth,crossingOpen,urbano} from './network';
 
 const base='/test-results/evidence/homeward-greybox/data/';
 const box=new T.BoxGeometry(1,1,1);
@@ -124,6 +124,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
     const mouth=ramp!==undefined&&next!==undefined;
     const stop=side>0&&s>=836&&s<1012;
     const service=side>0&&s>=14616&&s<14744;
+    const local=frontage(s,side),lot=driveway(s,side);
     const school=side>0&&s>=bikeway.start&&s<bikeway.end;
     const shoulder=r-laneWidth,target=q-laneWidth;
     const limit=rim(s,side),endLimit=rim(e,side);
@@ -193,7 +194,37 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
     if(node){
      v(r,side>0?21:16,q,side>0?21:16,.024,0x666970);
     }
-    if(guard(s,side)){
+    if(local){
+     const a=localEdges(s,local),b=localEdges(e,local);
+     const {start,end,shops}=local;
+     // The entry is flush with the shoulder. A short island separates through
+     // traffic from the house fronts while still leaving both ends open.
+     v(a.inner,a.outer,b.inner,b.outer,.013,0x626970);
+     v(a.outer,a.outer,b.outer,b.outer,-2.15,0x968a79,.013);
+     if(a.inner>r||b.inner>q){
+      v(r,a.inner,q,b.inner,.015,shops?0x968f81:0x81904a);
+      if(s>=start+44&&e<=end-44){
+       v(r,r+.18,q,q+.18,.015,0xddd7be,.107);
+       v(a.inner-.16,a.inner,b.inner-.16,b.inner,.116,0xede0be,.016);
+      }
+     }
+     if(a.outer-a.inner>1){
+      line(side*(a.outer-.17),side*(b.outer-.17),.062,0xefe7d8,.035);
+      if(s>=start+44&&e<=end-44&&s%12===0){
+       line(side*(a.inner+a.outer)/2,side*(b.inner+b.outer)/2,.06,0xe9ce88,.035);
+      }
+     }
+     if(s===start+40||e===end-40){
+      const tip=onRoad(root,s,side*(r+.12));
+      tip.pole(0xe68430,0,.48,0,.18,.92);
+      tip.pole(0xffefcf,0,.64,0,.19,.19);
+     }
+    }else if(lot){
+     // Sweep the mouth out round the two corners of the private entrance.
+     const reach=(u:number)=>.1+3.6*T.MathUtils.smoothstep(lot.width-Math.abs(u-lot.s),0,lot.width*.5);
+     v(r,r+reach(s),q,q+reach(e),.014,0x666970);
+     v(r+reach(s),r+reach(s),q+reach(e),q+reach(e),-1.52,0xb29d84,.014);
+    }else if(guard(s,side)){
      const rail=limit+.1,rail2=endLimit+.1,h=deck?.31:.53;
      v(rail,rail,rail2,rail2,.03,deck?0x898987:0xa3a8a4,h);
      v(rail,rail,rail2,rail2,deck?.87:.53,deck?0xc24834:0xd5d2bd,deck?1:.71);
@@ -204,6 +235,8 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
       if(s%36===0)post.box(0xf0ca5b,0,1.04,0,.21,.27,.17);
      }
     }else if(!node&&!mouth&&!service&&!deck&&s<finish){
+     // Flush kerb cuts at the arcades, garages and temple forecourt.
+     if(town&&((side>0&&!school)||(side<0&&s>=17796&&s<17824)))continue;
      v(r,r+.26,q,q+.26,.016,0xddd8c5,.124);
     }
    }
@@ -231,13 +264,14 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
   const side=deg>0?-1:1;
   for(let j=-1;j<=3;j++){
    const station=s+j*len*.122;
-   const a=onRoad(root,station,side*(rim(station,side)+.93),0,-.19*side);
+   if(driveway(station,side))continue;
+   const a=onRoad(root,station,guideOffset(station,side),0,-.19*side);
    a.box(0x63655d,0,1.3,0,.16,2.6,.15);
    a.box(0xfac044,0,2.24,0,1.74,1.65,.1);
    for(const v of [-1,1])a.beam(0x2b3234,a.at(side*.38,2.24+.63*v,.086),a.at(-side*.38,2.24,.086),.26,.07);
   }
  }
- for(const [s,msg] of [[6840,'連續急彎'],[7335,'右髮夾彎'],[9040,'右急彎　↱'],[10460,'右急彎　↱'],[11840,'下坡急彎'],[13530,'左急彎　↰'],[18480,'右急彎　↱'],[19030,'連續左彎'],[19450,'左髮夾彎']] as const){
+ for(const [s,msg] of [[6840,'連續急彎'],[7335,'右髮夾彎'],[9040,'右急彎　↱'],[10460,'右急彎　↱'],[11840,'下坡急彎'],[13514,'左急彎　↰'],[18480,'右急彎　↱'],[19030,'連續左彎'],[19450,'左髮夾彎']] as const){
   const a=onRoad(root,s,rim(s,1)+2.91);
   a.box(0x526463,0,2.02,0,.15,4.02,.18);a.sign(msg,0xa04024,0,4.34,.18,6.9,1.75);
  }

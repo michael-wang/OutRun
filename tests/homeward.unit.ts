@@ -1,6 +1,8 @@
 import {describe,it,expect} from 'vitest';
 import {point,sample,turns,finish,under,crossing,tower,half,laneWidth,checkpoints,banks,crossfall,opening} from '../src/homeward/route';
 import {tick,newDrive} from '../src/homeward/drive';
+import {Quaternion,Vector3} from 'three';
+import {waterMain} from '../scripts/homeward/landmarks';
 import {street} from '../scripts/homeward/street';
 import {shore,land} from '../scripts/homeward/land';
 import {Kit,type Label} from '../src/homeward/kit';
@@ -9,7 +11,8 @@ import {depressions} from '../src/homeward/shower';
 import {sweptPuddle} from '../src/coast-farm-spray';
 import {seaGate} from '../scripts/homeward/island';
 import {access,branches,guard,gateFoot,cycleway,passing,bridgeCycle,bridgePath,pathHeight,runoffs,dirt,streetLights,laneOffset,lanes,rim} from '../src/homeward/network';
-import {traffic} from '../src/homeward/traffic';
+import {frontages,localEdges,driveways,wireOffset,guideOffset,islandHomes} from '../src/homeward/network';
+import {traffic,scooterLine} from '../src/homeward/traffic';
 import {lamp,lantern,cable,ropeway,shipPosition} from '../src/homeward/places';
 import {stages} from '../src/racing-stages';
 import {OVERSPEED_SAFETY_LIMIT} from '../src/arcade/flow-driving';
@@ -90,6 +93,86 @@ describe('Homeward greybox',()=>{
   expect(guard(14650,1)).toBe(false);expect(guard(15030,1)).toBe(true);
   expect(guard(16600,-1)).toBe(true);expect(access(10000,1)).toBeUndefined();
   expect(cycleway(924)-cycleway(740)).toBeGreaterThan(3.5);
+ });
+ it('runs the water main under the deck and terminates both ends below terrain',()=>{
+  const parts:number[][]=[];
+  waterMain(new Kit(p=>parts.push(p)));
+  const pipes=parts.filter(p=>p[0]===1&&p[1]===0x287e90);
+  const runs=pipes.slice(0,-4);
+  expect(runs.length).toBeGreaterThan(150);
+  let last:Vector3|undefined;
+  for(const [i,p] of runs.entries()){
+   const s=15520+1965*(i+.5)/runs.length;
+   const centre=new Vector3().fromArray(p,2);
+   expect(centre.distanceTo(point(s,-rim(s)-3.94,-5.25))).toBeLessThan(.22);
+   const along=new Vector3(0,p[6]/2,0).applyQuaternion(new Quaternion().fromArray(p,8));
+   if(last)expect(centre.clone().add(along).distanceTo(last)).toBeLessThan(.17);
+   last=centre.sub(along);
+  }
+  for(const [i,s] of [15520,17485].entries()){
+   const [drop,duct]=pipes.slice(runs.length+i*2);
+   expect(drop[3]+drop[6]/2).toBeCloseTo(sample(s).y-5.25);
+   expect(drop[3]-drop[6]/2).toBeCloseTo(duct[3]);
+   const end=new Vector3().fromArray(duct,2).multiplyScalar(2).sub(new Vector3().fromArray(drop,2));
+   expect(duct[3]+duct[5]/2).toBeLessThan(land(end.x,-end.z));
+  }
+ });
+ it('keeps both ends of inhabited blocks open while protecting the viaducts',()=>{
+  for(const b of frontages){
+   const {start,end,side}=b;
+   for(const s of [start,end])expect(localEdges(s,b).outer).toBe(half);
+   for(const s of [start+26,end-26]){
+    const {inner,outer}=localEdges(s,b);
+    expect(inner).toBe(half);
+    expect(outer-inner).toBeGreaterThan(5);
+   }
+   for(let s=start;s<end;s+=4){
+    expect(guard(s,side)).toBe(false);
+    const {inner,outer}=localEdges(s,b),x=Math.abs(guideOffset(s,side));
+    expect(x<inner||x>outer).toBe(true);
+    if(s>=start+40&&s<=end-40)expect(outer-inner).toBeGreaterThan(5);
+   }
+  }
+  for(const [s,x] of islandHomes)expect(guard(s,Math.sign(x))).toBe(false);
+  for(const {s,side,width} of driveways){
+   for(const u of [s-width+1,s,s+width-1]){
+    expect(guard(u,side)).toBe(false);
+    expect(opening(u)).toBe(false);
+   }
+  }
+  for(const s of [3910,5670,15020,16440,17480])for(const side of [-1,1])expect(guard(s,side)).toBe(true);
+ });
+ it('shares poles with the utility lines and keeps lights out of entrances',()=>{
+  const fixtures=Array.from(streetLights()).sort((a,b)=>a.s-b.s);
+  for(const side of [-1,1]){
+   let prev=-Infinity;
+   for(const {s,x,mounted} of fixtures.filter(p=>p.x*side>0)){
+    expect(s-prev).toBeGreaterThanOrEqual(50);
+    prev=s;
+    const block=frontages.find(b=>b.side===side&&s>=b.start&&s<=b.end);
+    expect(mounted).toBe(!!block);
+    if(block){
+     expect(block.poles).toContain(s);
+     expect(x).toBe(wireOffset*side);
+    }
+    if(side>0)expect(s).toBeGreaterThan(3720);
+    expect(driveways.some(b=>b.side===side&&Math.abs(b.s-s)<b.width)).toBe(false);
+   }
+  }
+ });
+ it('favours the outer right lane with a few inner riders and individual corrections',()=>{
+  const riders=traffic.filter(a=>a[3]==='scooter');
+  const outer=riders.filter(a=>a[1]>5);
+  expect(outer.length/riders.length).toBeGreaterThan(.8);
+  expect(outer.length/riders.length).toBeLessThan(.93);
+  const lines=outer.map(([at,d])=>scooterLine(1200,d,at));
+  expect(Math.max(...lines)-Math.min(...lines)).toBeGreaterThan(1.25);
+  for(const [at,d] of riders)for(const s of [1200,4600,16000,21200]){
+   const x=scooterLine(s,d,at);
+   expect(Math.abs(x-laneOffset(s,d))).toBeLessThan(.261);
+   expect(Math.abs(x-scooterLine(s+1,d,at))).toBeLessThan(.009);
+   expect(Math.abs(x)).toBeLessThan(rim(s)-laneWidth);
+  }
  });
  it('keeps pavement clear through the old-street turn at 6.52 km',()=>{
   let prev=access(6360,1)!;

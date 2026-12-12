@@ -6,34 +6,43 @@ import {rim,bridgeCycle,pathHeight} from '../../src/homeward/network';
 import {person} from './street';
 import {land,rand,creek,outerShore as shore} from './land';
 const glass=0x2b5a67,cream=0xfff3d4;
-// The pipe climbs out of the abutment chambers, follows the actual deck grade
-// and bends back underground at the island. Collars cover each change in bearing.
-function waterMain(k:Kit){
- const blue=0x228ca2,collar=0x9bdae1;
- const at=(s:number)=>point(s,-rim(s)-1.56,1.37);
- for(let s=15520;s<17552;s+=8){
-  const a=at(s),b=at(s+8),v=b.clone().sub(a);
+// The water main is slung under the seaward cantilever. Keep the whole
+// run below the soffit and return through the abutments into buried ducts.
+export function waterMain(k:Kit){
+ const blue=0x287e90,collar=0x93bfbe;
+ const offset=(s:number)=>-rim(s)-3.94;
+ const at=(s:number)=>point(s,offset(s),-5.25);
+ const [start,end]=spans.find(([s])=>s===15520)!;
+ const count=Math.ceil((end-start)/12);
+ for(let i=0;i<count;i++){
+  const s=start+(end-start)*i/count,e=start+(end-start)*(i+1)/count;
+  const a=at(s),b=at(e),v=b.clone().sub(a);
   const pipe=new Kit(k.write,a.lerp(b,.5),Math.atan2(v.x,-v.z));
   const pitch=Math.PI/2+Math.asin(v.y/v.length());
-  pipe.shape(1,blue,0,0,0,1.46,v.length()+.12,1.46,0,pitch);
-  const saddle=onRoad(k,s,-rim(s)-1.56);
-  saddle.shape(1,collar,0,1.37,0,1.59,.31,1.59,0,pitch);
-  saddle.box(iron,0,.28,0,1.01,1.27,.59);
-  if(s%80===0)saddle.box(pale,0,.06,0,2.14,.52,1.7);
+  pipe.shape(1,blue,0,0,0,.82,v.length()+.14,.82,0,pitch);
+  const hanger=onRoad(k,s,offset(s));
+  hanger.shape(1,collar,0,-5.25,0,.95,.26,.95,0,pitch);
+  for(const t of [-1,1])hanger.box(iron,t*.52,-4.95,0,.12,1.6,.27);
+  hanger.box(iron,0,-5.73,0,1.18,.15,.29);
  }
- for(const s of [15520,17552]){
-  const p=onRoad(k,s,-rim(s)-1.56);
-  p.orb(blue,0,1.37,0,1.56,1.56,1.56);
-  p.pole(blue,0,-.78,0,1.46,4.3);
-  p.box(0xadac9b,0,-1,0,3.04,2.35,5.7);
-  p.pole(collar,0,.65,0,1.7,.27);
+ for(const [s,dir] of [[start,-1],[end,1]]){
+  // The island landing is well above shore level. Continue the box girder
+  // to solid ground, with a service shaft through the end diaphragm.
+  for(let j=0;j<80;j+=8){
+   const u=s+dir*(j+4),a=onRoad(k,u);
+   a.box(0x948e83,0,-2.34,0,2*(rim(u)+5.2),4.37,8.6,0,Math.atan(sample(u).g));
+  }
+  const chamber=onRoad(k,s,offset(s));
+  const depth=Math.max(10,chamber.p.y-land(chamber.p.x,-chamber.p.z)+4);
+  chamber.box(0xaba797,0,-depth/2-1.94,0,4.4,depth-3.88,6.4);
+  chamber.pole(blue,0,-(depth+5.25)/2,0,.82,depth-5.25);
+  chamber.orb(blue,0,-5.25,0,.93,.93,.93);
+  chamber.shape(1,blue,0,-depth,-dir*9,.82,18,.82,0,Math.PI/2);
+  const pier=onRoad(k,s);
+  pier.box(0xbcb7a9,0,-depth/2-1.94,0,2*rim(s)+5,depth-3.88,5.7);
  }
- for(const s of [15636,16128,16984,17400]){
-  const p=onRoad(k,s,-rim(s)-1.56);
-  p.pole(iron,0,2.68,0,.21,2.1);
-  p.pole(red,0,2.89,0,.95,.16);
-  p.sign('白燈港送水管',0x106779,0,4,.15,6.3,1.45);
- }
+}
+function cycleSigns(k:Kit){
  for(const s of [15568,16040,16684,17244,17544]){
   const p=onRoad(k,s,bridgeCycle(s)+2.27,pathHeight(s));
   p.pole(iron,0,2.19,0,.18,4.52);
@@ -41,7 +50,7 @@ function waterMain(k:Kit){
  }
 }
 export function bridges(far:Kit,detail:Kit){
- waterMain(detail);
+ waterMain(detail);cycleSigns(detail);
  const k=onRoad(far,tower);
  // A single split pylon rises from the bay. Keep the deck clearance open at both roads.
  for(const side of [-1,1]){

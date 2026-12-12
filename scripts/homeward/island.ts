@@ -1,5 +1,8 @@
 import {Color,Vector3} from 'three';
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
+import {point} from '../../src/homeward/route';
+import {islandHomes} from '../../src/homeward/network';
+import {link} from './links';
 import {pale,iron,red,rays} from '../../src/homeward/places';
 import {land,shore,noise,rand,closest} from './land';
 import {person,tin} from './street';
@@ -36,6 +39,7 @@ function roof(k:Kit,h:number,w:number,d:number){
 }
 function village(k:Kit){
  const court=ground(k,17824,-45,-1.19);
+ court.p.y+=.34;
  court.box(0xb6a289,0,-3.81,2,58,8,49);
  const hall=court.child(0,.19,-5);
  hall.box(0xfae3ae,0,3.6,-3,31,7.2,13);
@@ -55,6 +59,7 @@ function village(k:Kit){
   wing.orb(ochre,0,14.5,16,1.73,1.7);
   for(let j=0;j<4;j++)vehicle(wing.child(t*-7,0,7+j*1.71,-1.2),'scooter',j%2?jade:pale,false);
  }
+ link(k,point(17816,-13.74,.045),court.at(0,.25,25.9),6.24,0xad9b81,2.36);
  const gate=court.child(0,.21,20);
  for(const x of [-10,-6,6,10]){
   gate.pole(vermilion,x,4.7,0,.95,9.4);
@@ -104,8 +109,11 @@ function gardens(k:Kit){
   const corner=floor(11,-9);
   person(new Kit(k.write,corner,angle),'work');
  }
- for(const [s,d] of [[18133,-21],[18453,-26],[18732,24],[19020,-28],[19192,-25],[19565,-23],[19970,-27],[20309,-26],[20768,-25]]){
+ for(const [s,d] of islandHomes){
   const a=ground(k,s,d,d>0?1.33:-1.34);
+  const apron=point(s,Math.sign(d)*15.18,.046);
+  a.p.y=apron.y-.21-.046*(Math.abs(d)-21);
+  link(k,apron,a.at(-1,.21,6.26),4.52,0xab9c82,2.54);
   a.box(0xb69f7d,0,-1,0,16,2.4,13);
   a.box(0xebd9b5,0,2,-1.5,12,4.3,9);tin(a,13,11,4.6,s%2?0xac563a:0x317f83);
   a.box(0x454f54,-1,1.76,3.1,3.4,3.62,.2);
@@ -120,7 +128,9 @@ function gardens(k:Kit){
    const x=a.p.x,n=-a.p.z;
    if(a.p.y<1||closest(x,n).dist<15||d<64&&(s<19250||s>20330&&side<0))continue;
    const r=1.2+rand()*4;
-   a.shape(6,i%3?0x5d783f:0x919641,0,.24*r,0,r*1.54,r*.81,r,rand()*2,.1,-.19);
+   const angle=rand()*2;
+   if(side<0&&d<32&&islandHomes.some(([home])=>Math.abs(s-home)<36))continue;
+   a.shape(6,i%3?0x5d783f:0x919641,0,.24*r,0,r*1.54,r*.81,r,angle,.1,-.19);
   }
  }
 }
@@ -158,7 +168,7 @@ function headlands(far:Kit,k:Kit){
    const along=(rand()+rand()-1)*57,offset=rand()*12;
    const a=ground(k,s+along,d+offset);
    const r=3+rand()*7,h=(1.35-rand()*.4)*(1-Math.abs(along)/83)*(16-offset);
-   if(closest(a.p.x,-a.p.z).dist<18)continue;
+   if(closest(a.p.x,-a.p.z).dist<18||islandHomes.some(([home])=>Math.abs(s+along-home)<14))continue;
    a.shape(2,[0x7c7365,0x695d58,0x8a7864][i%3],0,h*.19,0,r,h*1.56,r*1.21,.2,.16,-.16);
    if(i%3===1)a.orb(0x80843c,0,h*.89,0,r*.91,1.37,r);
   }
@@ -180,6 +190,10 @@ function headlands(far:Kit,k:Kit){
  }
 }
 function kiteBeach(k:Kit){
+ for(const [s,end] of [[20428,20434],[20896,20926]]){
+  const landing=ground(k,end,-30);
+  link(k,point(s,-15.2,.045),landing.at(0,.08,0),3.66,0xad9b81,2.1);
+ }
  return rays.map(([s,d],index)=>{
   const a=ground(k,s,d,-1.41);
   for(let i=0;i<4;i++){

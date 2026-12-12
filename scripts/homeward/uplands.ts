@@ -1,6 +1,8 @@
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
 import {pale,iron,red,ropeway,cable} from '../../src/homeward/places';
 import {land,rand,creek,waterWidth,closest,shore} from './land';
+import {point} from '../../src/homeward/route';
+import {link} from './links';
 import {person,tin} from './street';
 
 function ground(k:Kit,s:number,d:number,h=0){
@@ -11,8 +13,23 @@ function ground(k:Kit,s:number,d:number,h=0){
 
 function estuary(far:Kit,k:Kit){
  // Work yards on the landward side of the railway, then the drying grounds on the north bank.
- for(const [s,d,yaw] of [[3620,-47,.09],[3722,-54,.23],[3780,57,-.32],[4200,56,-.12],[4315,76,-.2],[4450,-75,.44]]){
+ // Group the two north-bank yards behind a single gate on each bank.
+ // There is no turning off the elevated estuary crossing.
+ let coldStore,slipway;
+ for(const [s,d,yaw,gate,floor] of [[3620,-47,.09,3620,10.2],[3722,-54,.23,3724,11.92],
+  [3780,57,-.32,3768,13.6],[4200,56,-.12,0,19.22],[4315,76,-.2,4336,15.42],[4450,-75,.44,4512,15.7]]){
   const a=ground(far,s,d,Math.sign(d)*Math.PI/2+yaw);
+  a.p.y=floor-.2;
+  const drive=(x:number)=>a.at(x,.24,21.6);
+  if(gate)link(k,point(gate,Math.sign(d)*15.12,.046),drive(s===4450?16:s===4315?-23:0),6.6,0x85847d,3.4);
+  if(s===4200)coldStore=a.at(-33.9,.31,18);
+  if(s===4315&&coldStore){
+   const turn=point(4246,36).lerp(coldStore.clone().lerp(drive(32),.3),.53);
+   turn.y=coldStore.y-.86;
+   link(k,coldStore,turn,6.6,0x85847d,3.4);
+   link(k,turn,drive(32),6.6,0x85847d,3.4);
+  }
+  if(s===4450)slipway=drive(-24);
   const b=new Kit(k.write,a.p,a.h,k.label);
   a.box(0xb1aaa0,0,-3.2,0,68,6.8,45);
   for(let j=-1;j<2;j++){
@@ -30,6 +47,7 @@ function estuary(far:Kit,k:Kit){
  }
  // Travel lift and a fishing boat hauled clear of the water for hull maintenance.
  const yard=ground(far,4300,-44,-.26);
+ if(slipway)link(k,yard.at(0,.345,-43.5),slipway,6.6,0x85847d,3.4);
  yard.box(0xb8ac90,0,-2.65,0,42,5.9,88);
  for(const t of [-1,1]){
   for(const z of [-10,10]){

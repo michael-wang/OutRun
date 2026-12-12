@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {Kit,train,vehicle} from './kit';
 import {iron,cruise,shipPosition,cable,ropeway,railway} from './places';
-import {access,cycleway,laneOffset,bridgeCycle,bridgePath,pathHeight} from './network';
+import {access,cycleway,frontages,localEdges,laneOffset,bridgeCycle,bridgePath,pathHeight} from './network';
 import {model} from './world';
 import {finish,point,roadGrade,sample} from './route';
 import {hit,type Drive} from './drive';
@@ -11,27 +11,27 @@ type Kind=Parameters<typeof vehicle>[1];
 // Slower scooters travel in pairs near towns. Keep braking zones and the tea lookout open.
 export const traffic:[number,number,number,Kind,number][]=[
  [176,-3.12,3.2,'bike',0x327c88],[225,8.12,13,'scooter',0xc34538],[260,2.9,14,'scooter',0xffdfbc],
- [448,-7.2,22,'car',0x437d83],[580,5.14,3.4,'bike',0xad5265],[675,-6.42,16,'scooter',0x34578c],
+ [448,-7.2,22,'car',0x437d83],[580,5.14,3.4,'bike',0xad5265],[675,7.32,16,'scooter',0x34578c],
  [882,-7.2,22,'van',0xebe4d5],[1040,7.9,12,'scooter',0xecb442],
- [1064,-6.15,13,'scooter',0x5a8867],[1188,5.26,3,'bike',0x578288],[1290,-7.2,26,'car',0xd4a836],
- [1550,7.2,19,'bus',0x287978],[1830,-5.7,14,'scooter',0xe95d43],
+ [1064,5.94,13,'scooter',0x5a8867],[1188,5.26,3,'bike',0x578288],[1290,-7.2,26,'car',0xd4a836],
+ [1550,7.2,19,'bus',0x287978],[1830,6.51,14,'scooter',0xe95d43],
  [1900,7.15,14,'scooter',0xd6d6ce],[2120,-7.2,25,'car',0x426780],
  [2220,-2.89,7.6,'bike',0x3d988a],[2241,-3.5,7.8,'bike',0xeeb749],
  [2350,3.1,16,'scooter',0x4b6a6d],[2600,3.42,3.2,'bike',0xb84569],[2780,7.2,21,'van',0xe6d394],
- [3040,7.9,14,'scooter',0xf08059],[3075,-6.32,14,'scooter',0x22736f],
+ [3040,7.9,14,'scooter',0xf08059],[3075,6.03,14,'scooter',0x22736f],
  [3290,7.35,15,'scooter',0xc9c4af],[3490,5.1,3.2,'bike',0x286f88],[3610,-7.2,19,'van',0x4382ab],
  [3860,7.2,19,'van',0xefe9cd],[4100,-2.86,15,'pickup',0x386ea1],[4290,7.68,17,'scooter',0x795f6a],
  [4690,-7.2,27,'car',0xc58354],[5150,-3.44,17,'scooter',0x416896],
  [5540,7.2,22,'van',0xcbd5bd],[6110,-7.2,28,'car',0x934b39],
- [6660,7.45,16,'scooter',0x499585],[6700,-6.24,16,'scooter',0xb85141],
+ [6660,7.45,16,'scooter',0x499585],[6700,5.98,16,'scooter',0xb85141],
  [6970,6.5,13,'pickup',0x3a6b97],[8150,-6.44,8,'bike',0xf2903c],[8169,-7.3,8.5,'bike',0x4f9082],
  [8530,7.2,22,'van',0x4076a5],[8940,-7.2,26,'car',0xe5d9bf],
  [9180,7.25,18,'pickup',0x305b89],
- [10030,-6.68,17,'scooter',0xee9235],[10450,-7.2,24,'car',0x7e9a8e],
+ [10030,7.88,17,'scooter',0xee9235],[10450,-7.2,24,'car',0x7e9a8e],
  [10602,6.87,17,'scooter',0x9e4038],
  [11710,7.6,16,'scooter',0x865149],[12890,7.28,17,'pickup',0x327985],[13080,-7.2,22,'van',0xe1dccf],
  [13345,7.6,16,'scooter',0xd7d3b9],[14300,7.5,14,'scooter',0x305468],
- [14337,-5.6,14,'scooter',0x90423b],[14670,-7.2,21,'van',0x448b86],
+ [14337,6.04,14,'scooter',0x90423b],[14670,-7.2,21,'van',0x448b86],
  [15050,7.2,18,'bus',0xd7823a],[15320,7.64,15,'scooter',0xf5d897],
  // Pass a touring coach on the left, then the faster pair on the right before the pylon.
  [15885,7.2,24,'bus',0x368181],[15918,2.4,27,'van',0xedce88],
@@ -39,8 +39,14 @@ export const traffic:[number,number,number,Kind,number][]=[
  [17096,7.2,24,'van',0xe7e2cb],[17650,7.45,16,'scooter',0x227677],
  [17700,-2.97,16,'scooter',0xeebb57],[17960,3.28,3.1,'bike',0xad5265],[18160,-7.2,22,'car',0xefe2be],
  [18400,7.2,17,'scooter',0x4779a2],[21145,7.5,16,'scooter',0x236d76],
- [21222,-6.2,16,'scooter',0xed8438]
+ [21222,6.25,16,'scooter',0xed8438]
 ];
+// Small, independent line corrections. The encounter station is a stable seed
+// on both full runs and retries. Use the same position for drawing and contact.
+export function scooterLine(s:number,d:number,at:number){
+ const bias=.17*Math.sin(s*.019+at)+.09*Math.sin(s*.047+at*.61);
+ return laneOffset(s,d)+bias;
+}
 export function actors(scene:T.Scene){
  const pool=traffic.map(([at,d,v,type,c])=>{
   const obj=model(k=>vehicle(k,type,c,true,type==='bike'&&v<5));obj.visible=false;scene.add(obj);
@@ -67,6 +73,13 @@ export function actors(scene:T.Scene){
  const service=[[571,1],[1055,1],[1428,1],[2935,-1],[3080,-1],[6124,1],[6399,1]].map(([at,side])=>{
   const obj=model(k=>vehicle(k,side<0?'van':'scooter',side<0?0x469296:0xd7614a));
   scene.add(obj);return {at,obj,side,begin:-1};
+ });
+ // A few local errands run along the frontage roads. Riders pull over
+ // beside their destination and stay parked if the player lingers.
+ const locals=[0,2,3,5].map((i,j)=>{
+  const b=frontages[i],obj=model(k=>vehicle(k,'scooter',[0x337c84,0x904247,0xda9841,0x536072][j]));
+  scene.add(obj);
+  return {b,obj,begin:-1,speed:6.3+.7*j};
  });
  const liner=model(cruise);
  liner.rotation.y=-Math.atan2(-186,-400);scene.add(liner);
@@ -98,8 +111,10 @@ export function actors(scene:T.Scene){
   for(const a of pool)if(a.cape)a.cape.visible=showers;
   approach=summit=-1;
   for(const a of pool){a.active=false;a.passed=false;a.obj.visible=false}
-  for(const {obj} of [...bikes,...service,...crossingBikes])obj.visible=false;
-  for(const a of [...service,...crossingBikes])a.begin=-1;
+  for(const a of bikes)a.obj.visible=false;
+  for(const a of [...service,...crossingBikes,...locals]){
+   a.begin=-1;a.obj.visible=false;
+  }
  }
  function update(d:Drive,dt:number){
   for(let i=pool.length-1;i>=0;i--){
@@ -118,7 +133,7 @@ export function actors(scene:T.Scene){
    }
    a.obj.visible=a.s-d.s<835;
    if(a.s<d.s-70||a.s>finish+70){a.passed=true;a.active=false;a.obj.visible=false;continue}
-   const x=laneOffset(a.s,a.d);
+   const x=a.type==='scooter'?scooterLine(a.s,a.d,a.at):laneOffset(a.s,a.d);
    place(a.obj,a.s,x);
    const small=a.type==='scooter'||a.type==='bike';
    const clearance=small?1.37:a.type==='bus'?2.23:1.97;
@@ -154,6 +169,18 @@ export function actors(scene:T.Scene){
     const next=access(s+1,side);
     if(next!==undefined)obj.rotation.y-=Math.atan((next-x!)*side);
    }
+  }
+  for(const a of locals){
+   const {b,obj,speed}=a;
+   if(a.begin<0&&b.start-d.s<610)a.begin=d.elapsed;
+   if(a.begin<0)continue;
+   const run=(d.elapsed-a.begin)*speed,home=b.end-54;
+   const s=Math.min(home,b.start+61+run);
+   obj.visible=s-d.s<710&&s-d.s> -52;
+   if(!obj.visible)continue;
+   const {inner,outer}=localEdges(s,b);
+   const offset=b.side>0?outer-1.45:inner+1.45;
+   place(obj,s,b.side*T.MathUtils.lerp(offset,outer-.56,T.MathUtils.smoothstep(s-home,-24,0)));
   }
   shipPosition(d.s,liner.position);
   if(d.s>7520&&summit<0)summit=d.elapsed;

@@ -1,7 +1,8 @@
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
 import {sample} from '../../src/homeward/route';
 import {iron,pale} from '../../src/homeward/places';
-import {land,rand} from './land';
+import {bikeway,cycleway} from '../../src/homeward/network';
+import {rand} from './land';
 
 const coats=[0x268787,0xea7941,0xe34738,0x405e92,0xffc345,0xebead8,0xb0536a];
 const paint=[0xd05743,0xf8efcd,0x448194,0xffab58,0x414d5d];
@@ -48,8 +49,11 @@ export function street(k:Kit){
    const w=convenience?14:6+rand()*4.5,d=9.4+rand()*4;
    const p=sample(s+w/2),recess=rand()*1.56+(convenience?2.8:j%6===2?1.9:0);
    const lot=onRoad(k,s+w/2,set+recess+5.7+d/2,0,Math.PI/2+(rand()-.5)*.038);
-   const q=lot.at(0,0,d/2+3);
-   lot.p.y=Math.max(p.y-.68,land(q.x,-q.z));
+   // Keep each arcade apron flush with the street, including recessed shops
+   // behind the school cycleway and the harbour parking row.
+   const centre=s+w/2,school=centre>=bikeway.start&&centre<=bikeway.end;
+   const reach=set+recess+5.7-(school?cycleway(centre)+1.7:15.85);
+   lot.p.y=p.y-.16;
    let style=(j+zone+Math.floor(rand()*4))%tiles.length;
    if(prev===style)style=(style+2)%tiles.length;
    prev=style;
@@ -57,7 +61,8 @@ export function street(k:Kit){
    const y=4.26+(floors-1)*3.18,c=tiles[style],shade=convenience?0x11705d:shades[(zone+j*3)%5];
    const face=lot.child(0,0,d/2);
    lot.box(c,0,(y-5)/2,0,w,y+5,d);
-   face.box(0xbdb5a0,0,-1.88,3.6,w+.28,4,7.2);
+   const apron=Math.max(7.2,reach);
+   face.box(0xbdb5a0,0,-1.88,apron*.5,w+.28,4,apron);
    const dusk=start>17000;
    face.box(shop?0x314d51:iron,0,1.94,.04,w-.59,3.58,.18);
    if(dusk&&shop)for(const t of [-1,1]){

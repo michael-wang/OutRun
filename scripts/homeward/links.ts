@@ -103,9 +103,9 @@ function footbridge(k:Kit){
  a.sign('海風國小　通學步道',0x25696a,2,7.58,2.23,14,2.1);
 }
 function lights(k:Kit){
- for(const {s,x,arm,on} of streetLights()){
+ for(const {s,x,arm,on,mounted} of streetLights()){
   const p=onRoad(k,s,x);
-  p.pole(0x647777,0,4.3,0,.23,9.2);
+  if(!mounted)p.pole(0x647777,0,4.3,0,.23,9.2);
   p.beam(iron,p.at(0,8.61,0),p.at(arm,9.75,0),.19);
   p.box(iron,arm,9.71,0,1.8,.25,.71);
   p.shape(on?7:0,0xffe3a6,arm,9.49,0,1.66,.25,.68);

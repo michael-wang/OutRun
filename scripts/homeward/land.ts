@@ -1,4 +1,4 @@
-import {access,oldStreet,valley} from '../../src/homeward/network';
+import {access,oldStreet,valley,islandHomes} from '../../src/homeward/network';
 import {point,sample,crossfall} from '../../src/homeward/route';
 const {sin,cos,abs,hypot,max,min,exp,floor}=Math;
 export const clamp=(t:number)=>min(1,max(0,t));
@@ -176,6 +176,8 @@ export function upland(x:number,n:number,near=closest(x,n)){
   const c=slope*Math.max(-20,Math.min(20,near.side));
   y=min(y,high-.32+c-1.2*abs(slope)+.16*max(0,d-20));
  }
+ if(s>=18100&&d<34&&d>12&&islandHomes.some(([u,x])=>Math.sign(x)===Math.sign(near.side)&&abs(s-u)<16))
+  y=min(y,high-.55-.072*(d-12));
  if(near.side>0&&s>valley.fork-130&&s<valley.end+104){
   const side=oldStreet(s);
   const road=smooth((s-6230)/100)*smooth((valley.end+56-s)/48)*smooth((side+32-d)/24);

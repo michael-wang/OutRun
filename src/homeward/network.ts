@@ -43,7 +43,37 @@ export const pathHeight=(s:number)=>.54*(MathUtils.smoothstep(s,15496,15560)-Mat
 // outside barrier, so a wider catch area never contains a checkpoint post.
 export const gateFoot=(s:number,side:number)=>rim(s,side)+(s>=15520&&s<=17485?5.57:.78);
 export const urbano=(s:number)=>s>=0&&s<=3780||s>=17608&&s<=18124;
+// Each hillside block has a low-speed through lane with two flared mouths.
+// The rural sections have a grass divider. In the village the gutter is flush.
+export const frontages=[
+ {start:11848,end:12092,side:1,shops:false,poles:[11892,11948,11994,12044]},
+ {start:12304,end:12512,side:-1,shops:false,poles:[12348,12394,12440,12482]},
+ {start:12668,end:12920,side:1,shops:false,poles:[12708,12750,12792,12834,12876]},
+ {start:13296,end:13764,side:-1,shops:true,poles:[13340,13386,13448,13486,13548,13590,13622,13657,13714]},
+ {start:13936,end:14180,side:1,shops:true,poles:[13980,14049,14090,14136]},
+ {start:14112,end:14604,side:-1,shops:true,poles:[14158,14193,14226,14270,14318,14378,14421,14453,14484,14519,14566]},
+];
+export const frontage=(s:number,side:number)=>frontages.find(b=>side===b.side&&s>=b.start&&s<b.end);
+export function localEdges(s:number,b:typeof frontages[number]){
+ const end=Math.min(s-b.start,b.end-s);
+ const inner=half+MathUtils.smoothstep(end,32,60)*(1.92+.29*Math.sin(s*.037));
+ const outer=half+7.72*MathUtils.smoothstep(end,0,40);
+ return {inner,outer};
+}
+export const wireOffset=20.36;
+// Sparse houses have individual aprons. Avoid putting new driveways inside
+// the banked turns, exposed seaward edge or loose catch areas.
+export const islandHomes=[[18136,-23],[18544,-26],[18668,24],[19028,-28],[19184,-25],
+ [19568,-23],[20008,-27],[20384,-26],[20768,-25]] as const;
+export const driveways=[
+ ...islandHomes.map(([s,d])=>({s,side:Math.sign(d),width:8})),
+ ...[[3620,-1],[3724,-1],[3768,1],[4336,1],[4512,-1],[6908,-1],[7744,-1],
+  [11360,-1],[11436,-1],[11836,-1],[12340,1],[12684,-1],[13540,1],[14048,-1],
+  [14520,1],[20428,-1],[20896,-1]].map(([s,side])=>({s,side,width:s<5000?12:8})),
+];
+export const driveway=(s:number,side:number)=>driveways.find(b=>b.side===side&&s>=b.s-b.width&&s<b.s+b.width);
 export function guard(s:number,side:number){
+ if(frontage(s,side)||driveway(s,side))return false;
  if(urbano(s))return false;
  if(side>0&&(s>=5984&&s<=6500||s>=14616&&s<14748||s>=15316&&s<=15512))return false;
  return s<finishBarrier;
@@ -67,23 +97,47 @@ export function laneOffset(s:number,nominal:number){
  const x=nominal*laneWidth/4.8,outer=MathUtils.smoothstep(Math.abs(nominal),4,7.2);
  return x+Math.sign(x)*laneWidth*(extra*outer-.5*t);
 }
+// Bend boards must clear the split lane, not only the racing envelope.
+export function guideOffset(s:number,side:number){
+ if(!side)return 0;
+ const b=frontage(s,side);
+ if(b){
+  const {inner,outer}=localEdges(s,b);
+  return side*(inner-half>1.5?(inner+half)/2:outer+.62);
+ }
+ if(side>0&&s>=14616&&s<14744)return 12.6+(s-14616)*.083;
+ const local=access(s,side);
+ if(local!==undefined&&local<20)return side*(local+3.1);
+ return side*(rim(s,side)+.93);
+}
 export const crossingOpen=(s:number)=>junctions.some(a=>Math.abs(s-a)<12);
 export const bikeway={start:444,end:2072};
 export const cycleway=(s:number)=>17.35+3.6*(MathUtils.smoothstep(s,756,892)-MathUtils.smoothstep(s,966,1080));
 export const cycleWidth=(s:number)=>MathUtils.smoothstep(s,bikeway.start,524)-MathUtils.smoothstep(s,1980,bikeway.end);
 export const canopy=(s:number)=>MathUtils.smoothstep(s,4740,4840)-MathUtils.smoothstep(s,5320,5460);
 
-// Shared by the baked fixtures and the wet-road highlights, including gaps at crossings.
+// The reflection pass consumes the same list as the fixture baker. Utility
+// poles in the coastal town already carry their own daytime lamps.
 export function* streetLights(){
- for(const [lo,hi,pitch] of [[20,3775,42],[3800,4290,76],[4740,5550,92],[5990,6570,66],
-  [11800,12100,60],[13330,15300,42],[15332,17500,65],[17592,18100,38],[20800,21705,34]]){
+ for(const b of frontages){
+  let last=-Infinity;
+  for(const s of b.poles){
+   if(s-last<74)continue;
+   last=s;
+   yield {s,x:wireOffset*b.side,arm:-5.4*b.side,on:s>=13300,mounted:true};
+  }
+ }
+ for(const [lo,hi,pitch] of [[20,3775,80],[3800,4290,124],[4740,5550,152],[5990,6570,108],
+  [11800,12100,110],[13330,15300,78],[15332,17500,108],[17592,18100,68],[20800,21705,66]]){
   for(let s=lo;s<hi;s+=pitch){
    if(junctions.some(a=>Math.abs(a-s)<20)||Math.abs(s-1424)<21||Math.abs(s-16746)<35)continue;
    for(const side of [-1,1]){
-    if(side>0&&(s>365&&s<2100||s>5980&&s<6555||s>14600&&s<15520)||side<0&&s>2816&&s<3520)continue;
+    if(side>0&&(s<3780||s>5980&&s<6555||s>14600&&s<15520)||side<0&&s>2816&&s<3520)continue;
+    if(frontages.some(b=>side===b.side&&s>b.start-36&&s<b.end+36)||
+       driveways.some(b=>side===b.side&&Math.abs(s-b.s)<b.width+4))continue;
     const span=s>15496&&s<17664;
     const x=(rim(s,side)+(span?.51:.94))*side;
-    yield {s,x,arm:-side*(span?5.3:4.3),on:s>=13330};
+    yield {s,x,arm:-side*(span?5.3:4.3),on:s>=13330,mounted:false};
    }
   }
  }

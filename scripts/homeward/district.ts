@@ -241,16 +241,33 @@ function blocks(far:Kit,local:Kit){
  link(local,point(854,37,.15),court.at(-17,.19,32),7.6);
  for(let i=0;i<6;i++)vehicle(court.child(-9,.16,24-i*10,Math.PI*.4),'car',i%2?0xd0c4b5:0x428586);
  const station=railway(local,1);
- for(let i=0;i<9;i++){
-  const z=-22-i*22,p=station.child((i===1?135:109)+rand()*3,0,z,Math.PI/2);
-  p.p.y=land(p.p.x,-p.p.z);
+ // The bus ramp crosses the block diagonally. The upper two doors use
+ // the near corner of the plaza. The lower lane enters beyond the scooter row.
+ const lots=[-17,-17,-74,-92,-111,-132,-154,-176,-198];
+ const lane=(z:number)=>{
+  const a=station.at(88,0,z);
+  a.y=station.p.y-.32-.057*Math.max(0,-z-143);
+  return a;
+ };
+ link(local,station.at(76,-.36,-32),station.at(138,-.36,-32),7.2,0x878381,1.4);
+ link(local,station.at(78,-.36,-106),lane(-106),7.2,0x878381,1.4);
+ for(let i=0;i<lots.length;i++){
+  const z=lots[i],x=(i===1?135:109)+rand()*3,p=station.child(x,0,z,i<2?Math.PI:Math.PI/2);
+  const entry=i<2?station.at(x-3,-.34,-29):station.at(91.61,lane(z).y-station.p.y,z);
+  const porch=i<2?station.at(x-3,-.34,-24.9):station.at(x-7.8,0,z);
+  if(i>=2)porch.y=Math.max(entry.y-.62,Math.min(entry.y+.82,land(p.p.x,-p.p.z)+.61));
+  p.p.y=porch.y-.09;
+  link(local,entry,porch,4.4,0x878381,1.52);
+  p.box(0x9a9289,0,-2.48,0,16.6,5.1,16.2);
   const h=6+3*(i%4);
   p.box(walls[i%6],0,h*.5-2,0,16,h+4,13);
   p.box(roofs[i%5],0,h+.3,0,16.5,.51,14);
   for(let f=2;f<h;f+=3)p.box(0x4d6565,0,f,0,16.2,1.35,13.2);
-  const a=station.at(88,0,z+11),b=station.at(88,0,z-11);
-  a.y=land(a.x,-a.z)+.18;b.y=land(b.x,-b.z)+.18;
-  if(i!==1)link(local,a,b,8);
+  if(i>=2){
+   const start=i===2?-60:(lots[i-1]+z)/2;
+   const end=i===lots.length-1?z-11:(z+lots[i+1])/2;
+   link(local,lane(start),lane(end),8,0x878381,3.44);
+  }
  }
 }
 function orchard(far:Kit,k:Kit){

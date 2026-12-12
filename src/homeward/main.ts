@@ -14,7 +14,7 @@ import {environment} from './environment';
 import {world} from './world';
 import {point,road,roadGrade,sample,finish,sections,turns,gates} from './route';
 import {newDrive,tick} from './drive';
-import {rim,lanes,dirt} from './network';
+import {lanes,dirt,guideOffset} from './network';
 import {finishApplause} from '../arcade/finish-applause';
 import {celebration,finaleDuration} from './celebration';
 import {actors} from './traffic';
@@ -43,7 +43,7 @@ async function main(){
  const weather=shower(scene,renderer),rain=el('rain') as HTMLInputElement;
  const [map]=await Promise.all([world(scene,weather.mat),preparePlayerCarPresentation(car,new AbortController().signal)]);
  const traffic=actors(scene),tires=new TireEffects(scene),dust=new TireEffects(scene,'dust');
- const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,side*(rim(s,side)+.25)));
+ const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,guideOffset(s,side)));
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(1.25,2.63,1);scene.add(shadow);
  const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});

@@ -1,4 +1,4 @@
-import {rim} from '../../src/homeward/network';
+import {driveway,rim} from '../../src/homeward/network';
 import {Vector3} from 'three';
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
 import {person as people} from './street';
@@ -62,7 +62,7 @@ export function views(local:Kit,far:Kit){
     const k=ground(local,x,n,rand()*6);
     const fir=s>7850&&s<14700;
     const h=(fir?11:6)+rand()*(fir?12:9),radius=h*(fir?.47:.76);
-    if(dist<rim(s,Math.sign(side))+radius*.56+1)continue;
+    if(dist<rim(s,Math.sign(side))+radius*.56+1||dist<36&&driveway(s,Math.sign(side)))continue;
     k.pole(0x654f3c,0,h*.23,0,h*.044,h*.78);
     if(fir){
      k.cone(i%2?0x2c5140:0x426348,0,h*.55,0,radius,h*.74);
@@ -79,7 +79,8 @@ export function views(local:Kit,far:Kit){
    if(j===5||j===-6||Math.abs(j)+Math.abs(row)*.7>14)continue;
    const p=start.child(row*3.38+4*Math.cos(j*.21),0,j*4.7,.176*Math.sin(j*.21));
    const x=p.p.x,n=-p.p.z;
-   if(closest(x,n).dist<16)continue;
+   const lot=closest(x,n);
+   if(lot.dist<16||lot.dist<36&&driveway(lot.s,Math.sign(lot.side)))continue;
    const end=p.at(0,0,-2.36),base=p.at(0,0,2.36);
    const rise=land(end.x,-end.z)-land(base.x,-base.z);
    p.p.y=land(x,n);
@@ -101,7 +102,7 @@ export function views(local:Kit,far:Kit){
    k.p.y=land(x,n);
    const r=(wall?2.7:1.1)*(.55+rand());
    const angle=rand();
-   if(at.dist<rim(at.s,Math.sign(at.side))+r*1.25+.5)continue;
+   if(at.dist<rim(at.s,Math.sign(at.side))+r*1.25+.5||driveway(at.s,Math.sign(at.side)))continue;
    k.shape(2,q%3===1?0x677c43:q%3===2?0x888459:0x837764,0,r*.11,0,1.4*r,.95*r,2*r,angle,.24,.18);
   }
  }

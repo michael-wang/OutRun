@@ -70,7 +70,7 @@ export function settlements(far:Kit,local:Kit){
     onRoad(local,s+m*.75+layer%2*.32,-13.45).box([0x786957,0x95846f,0xa08d78,0x9a826a][(m+layer)%4],0,.12+layer*.35,0,.78,.33,.69+rand()*.13,rand()*.16);
   }
  }
- let previous:Kit|undefined;
+ let previous:Kit|undefined,lastLamp=-Infinity;
  for(let s=115;s<3720;s+=41+rand()*17){
   const k=onRoad(local,s,s>465&&s<2100?23.55:15.35);
   if(s>1350&&s<1820||s>800&&s<1000||s>2430&&s<2590||s>653&&s<732||s>1310&&s<1400||s>2930&&s<3040){
@@ -88,7 +88,10 @@ export function settlements(far:Kit,local:Kit){
   previous=k;
   for(let j=0;j<3;j++)k.pole(0xf1bd43,0,.77+.51*j,0,.313,.23);
   k.pole(0x777d72,0,5,0,.29,10.6);k.box(iron,0,9.52,0,2.57,.12,.12);
-  k.box(iron,-2.15,8.69,0,4.47,.11,.16,0,0,-.13);k.box(pale,-4.31,8.99,0,1.34,.21,.56);
+  if(s-lastLamp>=72){
+   k.box(iron,-2.15,8.69,0,4.47,.11,.16,0,0,-.13);k.box(pale,-4.31,8.99,0,1.34,.21,.56);
+   lastLamp=s;
+  }
  }
 }
 function tree(k:Kit,h:number,kind:number){
