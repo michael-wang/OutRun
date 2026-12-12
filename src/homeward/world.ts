@@ -1,13 +1,13 @@
 import * as T from 'three';
 import {Kit,onRoad,type Label} from './kit';
 import {checkpoints,finish,opening,point,sample,turns} from './route';
-import {lanes,guard,rim,access,canopy,cycleway,crossingOpen,urbano} from './network';
+import {lanes,guard,rim,access,canopy,cycleway,bikeway,cycleWidth,crossingOpen,urbano} from './network';
 
 const base='/test-results/evidence/homeward-greybox/data/';
 const box=new T.BoxGeometry(1,1,1);
 const flag=new T.BufferGeometry();
 flag.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));flag.computeVertexNormals();
-const solids=[box,new T.CylinderGeometry(.5,.5,1,9),new T.IcosahedronGeometry(.52,1),new T.ConeGeometry(.5,1,9),flag,box];
+const solids=[box,new T.CylinderGeometry(.5,.5,1,9),new T.IcosahedronGeometry(.52,1),new T.ConeGeometry(.5,1,9),flag,box,new T.IcosahedronGeometry(.56,0)];
 // Small light boxes share one unlit instance batch per tile.
 const lit=new T.MeshBasicMaterial();
 const clay=new T.MeshLambertMaterial(),sail=new T.MeshLambertMaterial({side:T.DoubleSide});
@@ -109,7 +109,7 @@ function roadway(scene:T.Scene){
     const mouth=ramp!==undefined&&next!==undefined;
     const stop=side>0&&s>=836&&s<1012;
     const service=side>0&&s>=14616&&s<14744;
-    const school=side>0&&s>=488&&s<2012;
+    const school=side>0&&s>=bikeway.start&&s<bikeway.end;
     const shoulder=r-1.6,target=q-1.6;
     v(shoulder,r,target,q,.005,0x666868);
     if(!node&&!service&&(!mouth||from.t>.42)){
@@ -122,19 +122,22 @@ function roadway(scene:T.Scene){
      v(r,width,q,end,-.05,0xc4bca9);
      v(width,width,end,end,-.05,0x988c7b,-2.66);
      if(school){
-      v(width-3.37,width-.61,end-3.37,end-.61,.014,0x588e85);
-      line(width-3.32,end-3.32,.073,0xe1e3c7);
+      const a=cycleWidth(s),b=cycleWidth(e);
+      v(width-.61-2.76*a,width-.61,end-.61-2.76*b,end-.61,.014,0x588e85);
+      if(a>.18)line(width-.66-2.66*a,end-.66-2.66*b,.073,0xe1e3c7);
      }
     }else if(!deck&&s<finish+120)v(r,r+3,q,q+3,-.06,0xa39d81,-.73);
     if(mouth){
      const w=2.37;
+     v(ramp-w,ramp-w,next-w,next-w,-1.12,0x8c8376,.015);
+     v(ramp+w,ramp+w,next+w,next+w,-1.12,0x8c8376,.015);
      v(ramp-w,ramp+w,next-w,next+w,.016,0x626970);
      if(from.t>.54&&!node){
       line((ramp-w+.15)*side,(next-w+.15)*side,.071,0xe9e3cd);
       line((ramp+w-.15)*side,(next+w-.15)*side,.071,0xf3eace);
       if(s%16===0&&from.t<.995)v(shoulder+.32,ramp-w-.24,target+.32,next-w-.24,.046,0xeae5ce);
      }
-     if(from.t>.8&&!node&&s%20===0){
+     if(from.t>.8&&!node&&s%20===0&&!guard(s,side)){
       const a=onRoad(root,s,side*(r+.26));
       a.pole(0xe79544,0,.42,0,.135,.82);
       a.pole(0xfff5d4,0,.63,0,.142,.16);

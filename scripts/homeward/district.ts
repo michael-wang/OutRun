@@ -70,6 +70,72 @@ function school(far:Kit,local:Kit){
  link(local,point(1501,19,.02),door.at(0,.1,-3),10,0xc6bda0);
 }
 
+// Use the bridge approach as a second street elevation. Clusters grow inland,
+// with a lower, more open strip of workshops along the water.
+function skyline(far:Kit,local:Kit,x:number,n:number,u:number,end:number,i:number,j:number){
+ const cx=(x+u)/2,cn=(n+end)/2;
+ const k=new Kit(far.write,new Vector3(cx,land(cx,cn),-cn),(rand()-.5)*.23);
+ const w=u-x-21,d=end-n-22;
+ const block=i+11*j;
+ if(cn>1970&&i>=3&&end>2320&&i%3!==0){
+  // Fish cold store, covered loading docks, and the row of folding roof vents.
+  k.box(0xaba397,0,-1.76,0,w,4,d);
+  const count=i%2?3:2;
+  for(let l=0;l<count;l++){
+   const a=k.child(0,0,d*((l+.5)/count-.5));
+   const h=7+rand()*3;
+   a.box(l%2?0xaba99a:0xd9c8b8,0,h*.5,0,w*.83,h,d/count-1);
+   a.box(l%2?0x448585:0x8f5344,0,h+1,0,w*.86,.8,d/count,0,.116);
+   a.box(0x395864,w*.419,h*.39,0,.45,h*.76,d/count*.65);
+  }
+  return true;
+ }
+ if(cn<1560||cn>2320||i<3)return false;
+ if(i===6&&cn>2200){
+  const r=Math.min(d,w);
+  k.box(0xb58664,0,3,0,w,9,d);
+  for(let l=0;l<7;l++){
+   k.pole(l%2?0x487577:0xedd6a9,0,9+l*3,0,r*(l%2?.86:.99),3.22);
+  }
+  k.pole(0x397574,0,30,0,r*.94,1.1);
+  k.cone(0xb84a32,0,34,0,r*.93,7.1);
+  return true;
+ }
+ const hotel=i===6&&cn>2085&&cn<2200;
+ if(!hotel&&block%7!==2&&block%13!==0)return false;
+ const base=hotel?0xf2e2c9:block%2?0xc8795e:0xc6b6a0;
+ k.box(base,0,2.2,0,w,9,d);
+ const count=hotel?3:2;
+ for(let l=0;l<count;l++){
+  const h=hotel?[23,64,38][l]:13+Math.floor(rand()*9)*3;
+  const a=k.child(w*((l+.5)/count-.5),6,(l%2?1:-1)*d*.11,(l-1)*.105);
+  const width=w/count*.79,depth=d*(.49+rand()*.15);
+  a.box(base,0,h*.5,0,width,h,depth);
+  const glass=hotel?0x3c798a:block%2?0x494f51:0x5b6776;
+  a.box(glass,0,h*.52,0,width*.68,h*.91,depth+.15);
+  a.box(glass,0,h*.49,0,width+.15,h*.89,depth*.62);
+  if(!hotel){
+   a.box(base,0,h*.52,0,width+.37,h*.95,depth*.09);
+   a.box(0x5b7475,0,h+1.15,0,width+1.8,1.5,depth+1.8,0,-.058);
+  }else if(l===1){
+   for(const z of [-.26,0,.26])a.box(pale,0,h*.48,depth*z,width+.61,h*.93,1);
+   a.box(0xd56747,0,h+2,0,width+1,3.78,depth+.6);
+  }
+  const near=new Kit(local.write,a.p,a.h);
+  for(let y=2;y<h;y+=hotel?3.5:6.6){
+   near.box(base,0,y,0,width+1.3,.67,depth+1.42);
+   if(!hotel)near.box(0x937366,width*.22,y+1,0,width*.12,3.32,depth+.32);
+  }
+  a.box(hotel?0x40777e:0xa39080,0,h+.4,0,width+1.4,.91,depth+1.5);
+  a.box(pale,0,h+2,1,width*.61,3.71,depth*.54);
+  if(hotel&&l===1){
+   a.pole(iron,0,h+8,0,.49,12);
+   a.box(red,1.7,h+12.5,0,3.4,2.4,.2);
+  }
+ }
+ return true;
+}
+
 function blocks(far:Kit,local:Kit){
  const at=(x:number,n:number)=>new Vector3(x,land(x,n)+.17,-n);
  const fronts=[444,854,1372,1752].map(s=>point(s,121));
@@ -92,6 +158,7 @@ function blocks(far:Kit,local:Kit){
    }
    link(local,at(x,n),at(x,end),8);
    link(local,at(x,n),at(u,n),j%3?8:13);
+   if(skyline(far,local,x,n,u,end,i,j))continue;
    const plaza=(i*11+j*7)%13===4;
    if(plaza){
     const k=new Kit(far.write,at((x+u)*.5,(n+end)*.5));
@@ -106,15 +173,35 @@ function blocks(far:Kit,local:Kit){
     if(rand()>density)continue;
     const a=x+12+(f+.5)*(u-x-24)/3,b=n+11+(g+.5)*(end-n-22)/4;
     if(closest(a,b).dist<59||a<365&&b>1370&&b<1660)continue;
-    const k=new Kit(far.write,at(a,b),rand()*.12-.06);
+    const k=new Kit(far.write,at(a,b),rand()*.26-.13);
+    if(rand()<.09){
+     k.orb(0x4f7448,0,4,0,13,11,13);
+     k.orb(0x6a834d,3,3,3,9,8,8);
+     continue;
+    }
     const w=(u-x-24)/3*(.63+rand()*.32),d=(end-n-22)/4*(.72+rand()*.23);
-    const height=4+Math.floor(rand()*4)*3.3+(a>510&&a<815&&b>1070&&rand()>.62?14:0);
+    const height=4+Math.floor(rand()*4)*3.3+(a>510&&a<815&&b>1070&&rand()>.72?9:0);
+    const type=Math.floor(rand()*5);
     k.box(walls[Math.floor(rand()*walls.length)],0,height*.5-2,0,w,height+4,d);
-    k.box(roofs[Math.floor(rand()*roofs.length)],0,height+.2,0,w+.22,.68,d+.21);
+    if(type===1){
+     for(const t of [-1,1])k.box(0x418286,0,height+.52,d*.25*t,w+.73,.64,d*.54,0,t*.19);
+    }else k.box(roofs[Math.floor(rand()*roofs.length)],0,height+.2,0,w+.22,.68,d+.21);
     if(rand()>.47)k.box(pale,w*.19,height+1.32,-d*.26,w*.41,2.1,d*.34);
-    if(height>14||a<410){
+    if(height>14||a<410||b>1770){
      const near=new Kit(local.write,k.p,k.h);
-     for(let y=2;y<height;y+=3.45)near.box(0x586867,0,y,0,w+.15,1.4,d+.15);
+     if(type===0){
+      near.box(0x678585,0,height/2,0,w*.67,height*.86,d+.15);
+      for(const t of [-1,1])near.box(0x526268,0,height/2,d*.24*t,w+.15,height*.69,d*.24);
+     }else if(type===1){
+      near.box(0x485858,0,height*.7,0,w+.17,1.83,d*.7);
+     }else for(let y=2;y<height;y+=3.45){
+      if(type===2)near.box(0x566766,0,y,0,w+.15,1.4,d+.15);
+      else{
+       const c=type===3?0x426473:0x666461;
+       near.box(c,0,y,0,w+.14,1.67,d*.62);
+       near.box(c,w*.14,y,0,w*.52,1.47,d+.15);
+      }
+     }
      near.pole(iron,-w*.32,height+1.35,d*.31,1.8,2.23);
     }
    }

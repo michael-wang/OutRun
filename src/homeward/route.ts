@@ -22,7 +22,7 @@ export const profile=[[0,6],[1200,10],[2100,7],[2740,7],[3070,4.1],[3330,4.1],[3
  [14700,95],[15760,42],[16162,52],[17200,52],[17510,40],[18200,22],[19000,37],[20350,12],[21600,16]];
 export const sections=[
  [0,'潮汐街口'],[1340,'海風國小'],[1650,'紅橋橋下'],[2880,'白帆漁港'],[4650,'樟樹林蔭道'],[5470,'雙溪橋'],[6550,'梯田三折'],
- [8400,'水塔彎'],[11340,'望海茶園'],[12080,'山腰茶寮'],[12800,'杉林明隧道'],[13350,'茶村'],[14500,'山城車站'],
+ [8400,'雲頂水塔'],[11340,'望海茶園'],[12080,'山腰茶寮'],[12800,'杉林明隧道'],[13350,'茶村'],[14500,'山城車站'],
  [15730,'回帆大橋'],[17355,'風口庄'],[19215,'浪切彎'],[21040,'白燈港'],
 ] as const;
 export const checkpoints=[4650,8400,11600,15730,17355];
@@ -39,6 +39,25 @@ for(let i=1;i<n;i++){
  X[i]=X[i-1]+.5*(sin(H[i-1])+sin(H[i]));
  Z[i]=Z[i-1]-.5*(cos(H[i-1])+cos(H[i]));
 }
+// Superelevation in the route frame, right-hand elevation gain per lateral metre.
+// Run it out over a full transition before junctions, viaducts and the next change of direction.
+export const banks=[
+ [4390,.041],[4990,.052],[5310,.045],[6820,.048],[8450,.04],
+ [9540,.059],[10910,.054],[18380,.044],[19350,.05],[19800,.058],[20220,.048],[20610,.046],
+].map(([s,slope])=>{
+ const [,length,degrees]=turns.find(([centre])=>centre===s)!;
+ const radius=s===4390?89:length/2;
+ return {s,radius,slope:-Math.sign(degrees)*slope};
+});
+const cross=new Float32Array(n);
+for(const {s,radius,slope} of banks){
+ for(let i=Math.ceil(s-radius);i<s+radius;i++)
+  cross[i]=slope*MathUtils.smoothstep(radius-Math.abs(i-s),0,radius*.72);
+}
+export function crossfall(s:number){
+ const i=MathUtils.clamp(Math.floor(s),0,n-2);
+ return MathUtils.lerp(cross[i],cross[i+1],MathUtils.clamp(s-i,0,1));
+}
 const grades=profile.slice(1).map(([s,y],i)=>(y-profile[i][1])/(s-profile[i][0]));
 export function elevation(s:number){
  let y=6+grades[0]*s,g=grades[0];
@@ -54,11 +73,11 @@ export function sample(s:number){
  const i=MathUtils.clamp(Math.floor(s),0,n-2),f=s-i;
  const mix=(a:Float64Array)=>a[i]+(a[i+1]-a[i])*f;
  const {y,g}=elevation(s);
- return {x:mix(X),y,z:mix(Z),g,h:mix(H),k:mix(K)};
+ return {x:mix(X),y,z:mix(Z),g,h:mix(H),k:mix(K),bank:crossfall(s)};
 }
 export function point(s:number,d=0,up=0,out=new Vector3()){
- const {x,y,z,h}=sample(s);
- return out.set(x+d*cos(h),y+up,z+d*sin(h));
+ const {x,y,z,h,bank}=sample(s);
+ return out.set(x+d*cos(h),y+up+MathUtils.clamp(d,-16,16)*bank,z+d*sin(h));
 }
 export const road=(s:number,d:number,out:Vector3)=>point(s,d,0,out);
 export function opening(s:number){

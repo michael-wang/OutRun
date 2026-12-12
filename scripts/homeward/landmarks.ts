@@ -117,21 +117,6 @@ export function trains(far:Kit,detail:Kit){
  }
 }
 export function boats(far:Kit,detail:Kit){
- // A liner offshore, framed by the school bend and the red bridge.
- const liner=new Kit(far.write,new Vector3(-409,0,-2070),1.24);
- liner.orb(0x243f58,0,.5,0,37,21,234);
- liner.box(pale,0,8,0,33,7,196);
- for(let j=0;j<7;j++){
-  const length=174-5*j;
-  liner.box(cream,0,13+j*3.4,4,30,3.46,length);
-  liner.box(glass,0,13.5+j*3.4,4,30.5,1.94,length+.4);
- }
- for(const t of [-1,1]){
-  liner.box(red,0,37,t*38,12,11,14,0,.18);
-  liner.box(iron,0,42,t*38+1,12,3,14,0,.18);
-  for(let j=-5;j<=5;j++)liner.orb(0xe78d39,t*16,14,j*14,4,3,11);
- }
- liner.orb(pale,0,38,-58,10,10,10);
  for(let i=0;i<29;i++){
   const x=i<12?-75-rand()*472:-122-rand()*1840,n=i<12?525+rand()*1660:rand()*3800;
   if(shore(x,n)>-34||Math.abs(n-2469)<65)continue;

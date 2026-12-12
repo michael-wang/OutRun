@@ -1,4 +1,5 @@
-import {point,sample} from '../../src/homeward/route';
+import {access,oldStreet,valley} from '../../src/homeward/network';
+import {point,sample,crossfall} from '../../src/homeward/route';
 const {sin,cos,abs,hypot,max,min,exp,floor}=Math;
 export const clamp=(t:number)=>min(1,max(0,t));
 export function smooth(t:number){t=clamp(t);return t*t*(3-2*t)}
@@ -138,6 +139,11 @@ export function land(x:number,n:number,near=closest(x,n)){
   const rail=railBed(x,n),f=smooth((220-abs(rail.d))/135)*smooth((410-abs(rail.along))/120);
   y=mix(y,63.94+.001*rail.along,f);
  }
+ // A broken wooded bank on either side of the canopy road. Keep the stream bed open.
+ if(s>4480&&s<5540&&d>16){
+  const cover=smooth((s-4480)/200)*smooth((5540-s)/145)*smooth((d-16)/38)*smooth((184-d)/71);
+  y+=cover*(8+11*b+3*c+(near.side<0?7:0));
+ }
  if(s>1420&&s<1686&&near.side>15){
   const field=smooth((s-1420)/34)*smooth((1686-s)/36)*smooth((d-15)/6)*smooth((162-d)/33);
   y=mix(y,8.61,field);
@@ -165,6 +171,20 @@ export function land(x:number,n:number,near=closest(x,n)){
   y=mix(min(y,-4),y,smooth((edge+3)/12));
  }
  if(island&&n<2610)y=mix(min(y,-4),y,smooth((marina(x,n)+5)/9));
- if(d<16&&s>=0)y=min(y,high-.24);
+ if(s>=0&&d<22){
+  const c=crossfall(s)*near.side;
+  y=min(y,high-.26+c+.16*max(0,d-16));
+ }
+ if(near.side>0&&s>valley.fork-130&&s<valley.end+104){
+  const side=oldStreet(s);
+  const road=smooth((s-6230)/100)*smooth((valley.end+56-s)/48)*smooth((side+32-d)/24);
+  const court=smooth((88-hypot(s-valley.end,d-valley.offset))/47);
+  const target=mix(high-.48,sample(valley.end).y-.4,court);
+  y=mix(y,target,max(road,court)*smooth((d-10)/6));
+ }
+ if(s>0&&s<15520){
+  const lane=access(s,Math.sign(near.side));
+  if(lane!==undefined&&abs(d-lane)<11)y=min(y,high-.34+max(0,abs(d-lane)-5)*.28);
+ }
  return y;
 }

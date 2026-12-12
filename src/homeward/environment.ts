@@ -36,7 +36,7 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
    }`
  }));
  sky.renderOrder=-10;scene.add(sky);
- scene.fog=new T.FogExp2(0xffd9ae,.000241);
+ const fog=new T.FogExp2(0xffd9ae,.000241);scene.fog=fog;
  const hemi=new T.HemisphereLight(0xfff4e6,0x9c99ac,1.58);scene.add(hemi);
  const light=new T.DirectionalLight(0xffddaa,2.03);
  const offset=sun.clone().setY(.58).multiplyScalar(240);
@@ -95,9 +95,9 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
  mesh.name='回帆灣 · Ultra Water';mesh.frustumCulled=false;scene.add(mesh);
  let clock=1;
  return (camera:T.Camera,dt:number,s:number)=>{
-  const {day,hemi:skyPower,direct}=cycle.at(s);
+  const {day,hemi:skyPower,direct,haze}=cycle.at(s);
   shared.day.value=day;
-  scene.fog!.color.copy(cycle.fog);
+  fog.color.copy(cycle.fog);fog.density=haze;
   light.color.copy(cycle.tint);light.intensity=direct;
   hemi.intensity=skyPower;hemi.color.setRGB(.46+.54*day,.58+.36*day,1);
   offset.copy(sun).setY(Math.max(.56,sun.y)).normalize().multiplyScalar(262);

@@ -1,7 +1,7 @@
 import {Vector3} from 'three';
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
 import {sample,point} from '../../src/homeward/route';
-import {branches,junctions,rim,cycleway} from '../../src/homeward/network';
+import {valley,oldStreet,branches,junctions,rim,cycleway} from '../../src/homeward/network';
 import {iron,pale,railway} from '../../src/homeward/places';
 import {land,rand,shore} from './land';
 import {person} from './street';
@@ -140,26 +140,33 @@ export function links(far:Kit,k:Kit){
   }
  }
  // The old road peels away to a small bus turnaround on the valley floor.
- let prev=point(6552,14.55,.03);
- for(let i=1;i<=9;i++){
-  const p=point(6552+i*8,14.55+i*i*.89);
-  p.y=Math.max(prev.y-.74,Math.min(prev.y+.74,land(p.x,-p.z)+.18));
-  link(k,prev,p,5.3,0x797975,1.2);prev=p;
+ const prev=point(valley.end,valley.offset,.03);
+ onRoad(k,valley.end,valley.offset).shape(1,0x757573,0,-2,0,30,4.1,30,0,Math.atan(sample(valley.end).g));
+ const market=onRoad(k,valley.end,valley.offset);
+ vehicle(market.child(3,.08,-5,1.36),'van',0x488691);
+ for(let j=0;j<7;j++)vehicle(market.child(7+j*.64,.09,4-j,1.41),'scooter',0x987b65);
+ const guide=onRoad(k,6410,oldStreet(6410)+4.8);
+ guide.pole(iron,0,2.74,0,.24,6.22);
+ guide.sign('溪谷老街 ↗',0x155e55,0,5.36,.25,8.1,2.13);
+ for(let s=6480;s<6600;s+=16){
+  const a=onRoad(k,s,oldStreet(s)-3.24);
+  a.pole(0xffcc5a,0,.61,0,.18,1.28);
  }
- k.pole(0x757573,prev.x,prev.y-2,prev.z,29,4.1);
+
  for(let j=0;j<6;j++){
-  const a=new Kit(k.write,prev,j*.69-.6);
-  a.box([pale,0xcd947e,0x9aaca6][j%3],0,1.24,-23,10,10,14);
-  a.box(0x48747b,0,6.31,-23,11,.58,14);
-  a.box(0x405459,0,3.27,-15.86,8,1.36,.33);
+  const a=new Kit(k.write,prev,sample(valley.end).h+j*.71-1.69);
+  const h=5.4+2.7*(j%3);
+  a.box([pale,0xcd947e,0x9aaca6][j%3],0,h/2-3,-23,10,h+6,14);
+  a.box(j%2?0x48747b:0x94493b,0,h,-23,11,.58,14,0,.07);
+  for(let y=2.7;y<h;y+=3.1)a.box(0x405459,0,y,-23,10.21,1.36,14.31);
+  a.pole(iron,2,h+1.4,-24,1.6,2.5);
+  a.box(j%2?0xcc6836:0x478681,0,3.22,-15.44,11,.31,2.33,0,.16);
+  if(j%2===0)person(a.child(2,0,-13.88,1));
  }
- // Stagger crowns, raise branches over the full travel envelope.
- for(const side of [-1,1])for(let s=4750+rand()*13;s<5450;s+=8+rand()*8){
-  const k=onRoad(far,s,side*(13.3+rand()*2.7));
-  const h=11+rand()*4,u=5+rand()*4;
-  k.pole(0x6b5341,0,h*.37,0,1+rand()*.46,h*.92);
-  k.beam(0x67513d,k.at(0,6.64,0),k.at(-u*side,h,0),.74);
-  k.orb(0x486a45,0,h+1,0,14,10,14);
-  k.orb(s%3<1?0x577e44:0x78964b,-u*side,h,.41,13+rand()*6,6.6,11+rand()*5);
+ for(let s=6504;s<6640;s+=14){
+  const a=onRoad(k,s,oldStreet(s)-9);
+  a.p.y=land(a.p.x,-a.p.z);
+  a.pole(0x6f5749,0,2,0,.45,5);
+  a.orb(0x547e42,0,5,0,7.3,6.8,8.3);
  }
 }

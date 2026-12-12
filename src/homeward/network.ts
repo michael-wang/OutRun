@@ -21,15 +21,20 @@ export const rim=(s:number)=>lanes(s).edge;
 export const urbano=(s:number)=>s>=0&&s<=3780||s>=17608&&s<=18124;
 export function guard(s:number,side:number){
  if(urbano(s))return false;
- if(side>0&&(s>=5984&&s<=6568||s>=14616&&s<14748||s>=15316&&s<=15512))return false;
+ if(side>0&&(s>=5984&&s<=6500||s>=14616&&s<14748||s>=15316&&s<=15512))return false;
  return s<finishBarrier;
 }
 const finishBarrier=21672;
+// One measured axis drives the paved branch, the hillside cut and the local scooters.
+export const valley={fork:6360,end:6672,offset:78};
+export function oldStreet(s:number){
+ return MathUtils.lerp(14.55,valley.offset,MathUtils.smoothstep(s,valley.fork,valley.end));
+}
 export function access(s:number,side:number){
  const b=lanes(s).branch;
- if(!b||b.side!==side||b.drop===6200&&s>6552&&s<15316)return;
+ if(!b||b.side!==side||b.drop===6200&&s>valley.end&&s<15316)return;
  const t=MathUtils.smoothstep(s,b.leave,b.drop)-MathUtils.smoothstep(s,b.join,b.back);
- const distance=b.side<0?16.15:b.drop===6200&&s<b.join?14.55:12.6;
+ const distance=b.side<0?16.15:b.drop===6200&&s<b.join?oldStreet(s):12.6;
  return 7.2+(distance-7.2)*t;
 }
 export function laneOffset(s:number,nominal:number){
@@ -37,5 +42,7 @@ export function laneOffset(s:number,nominal:number){
  return nominal*(1-t/3);
 }
 export const crossingOpen=(s:number)=>junctions.some(a=>Math.abs(s-a)<12);
+export const bikeway={start:444,end:2072};
 export const cycleway=(s:number)=>17.35+3.6*(MathUtils.smoothstep(s,756,892)-MathUtils.smoothstep(s,966,1080));
+export const cycleWidth=(s:number)=>MathUtils.smoothstep(s,bikeway.start,524)-MathUtils.smoothstep(s,1980,bikeway.end);
 export const canopy=(s:number)=>MathUtils.smoothstep(s,4740,4840)-MathUtils.smoothstep(s,5320,5460);

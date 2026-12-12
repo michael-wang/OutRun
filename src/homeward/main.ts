@@ -26,13 +26,15 @@ const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);co
 async function main(){
  const renderer=new T.WebGLRenderer({canvas:el('drive'),antialias:true,powerPreference:'high-performance'});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.12,10500);
+ const forward=new T.Vector3(),lean=new T.Quaternion();
  const aim=new T.Vector3(),chase=new ArcadeChaseFeel();
  function fit(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,1920/innerWidth));
   renderer.setSize(innerWidth,innerHeight,false);
  }
- fit();window.addEventListener('resize',fit);
+ let phase:'ready'|'playing'|'paused'|'finished'|'celebrating'|'loading'='ready';
+ fit();window.addEventListener('resize',()=>{fit();if(phase==='finished')render(0,0)});
  const car=createArcadePlayerCar();scene.add(car);
  const ocean=environment(scene,renderer),celebrate=celebration(scene);
  const cheers=el('cheers') as HTMLInputElement;
@@ -43,7 +45,6 @@ async function main(){
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(1.25,2.63,1);scene.add(shadow);
  const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});
- let phase:'ready'|'playing'|'paused'|'finished'|'celebrating'|'loading'='ready';
  let drive=newDrive(),lastFrame=performance.now(),lastStart=0;
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,undefined,true);
@@ -61,6 +62,7 @@ async function main(){
  const choices=['全程　潮汐街口','漁港與電車','梯田三折','水塔大迴轉','茶山回望','山村與明隧道','山海車站','回帆大橋','離島風口','浪切髮夾','燈塔衝線'];
  gates.forEach((v,i)=>pick.add(new Option(choices[i]+'　'+km(v)+' km',String(v))));
  function sheet(title:string,info:string){
+  el('sheet').classList.toggle('result',phase==='finished');
   input.clear();pad.neutralize();el('sheet').hidden=false;el('hud').hidden=true;
   el('title').textContent=title;summary.textContent=info;
   el('resume').hidden=phase!=='paused';el('retry').hidden=phase!=='paused'||drive.checkpoint===drive.start;
@@ -114,11 +116,16 @@ async function main(){
   const t=Math.max(0,finale),s=drive.s+59*(1-Math.exp(-t*m.speed/59));
   const p=sample(s),brake=input.pedal('brake',pad.braking);
   const lock=brakeSkid(m.speed,brake);
+  // Apply the road frame outside body roll, including the shadow and contact patches.
+  forward.set(Math.sin(p.h),0,-Math.cos(p.h));
+  lean.setFromAxisAngle(forward,-Math.atan(p.bank));
   point(s,m.lateral,.05,car.position);
   car.rotation.set(-Math.atan(p.g),Math.PI-p.h-m.heading-m.rotation,rivieraBodyRoll(-m.steering),'YXZ');
+  car.quaternion.premultiply(lean);
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
   car.userData.brakeLights?.set(brake>.22);
   point(s,m.lateral,.038,shadow.position);shadow.rotation.set(-Math.PI/2-Math.atan(p.g),-p.h-m.heading-m.rotation,0,'YXZ');
+  shadow.quaternion.premultiply(lean);
   chase.begin(s,m.lateral);
   const body=chase.step(m.speed,input.arcadeAxis,dt,playing());
   car.userData.applyChassisMotion(body.bodyY,body.bodyPitch);
@@ -126,15 +133,23 @@ async function main(){
   camera.fov=followArcadeFov(camera.fov,rig.fov,dt);camera.updateProjectionMatrix();
   poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);if(finale>=0){
    const lift=T.MathUtils.smoothstep(t,0,2.3);
-   camera.position.lerp(point(s-26,m.lateral,6.3),lift);
-   aim.lerp(point(s+56,29,18),lift);
+   // Pull back along the quay until the wheel and beacon frame the liner.
+   const framing=T.MathUtils.smoothstep(camera.aspect,.75,1.68);
+   const portrait=1-T.MathUtils.smoothstep(camera.aspect,.5,1);
+   const anchor=point(s-85+34*framing-110*portrait,m.lateral,14+3*framing+24*portrait);
+   camera.position.lerp(anchor,lift);
+   camera.position.y+=portrait*11*Math.sin(Math.PI*lift);
+   aim.lerp(point(s+73,14+8*portrait,16),lift);
+   camera.fov=T.MathUtils.lerp(rig.fov,87-26*framing,lift);
+   camera.updateProjectionMatrix();
   }
   camera.lookAt(aim);
   if(playing())chase.apply(camera,aim,null,new T.Vector3(Math.cos(p.h),0,Math.sin(p.h)));
+  if(playing())camera.rotateZ(.32*Math.atan(p.bank));
   const trail=driftTrailIntensity(m.rotation);
   const contacts=car.userData.wheelPivots.map((wheel:T.Object3D)=>{
    const v=wheel.getWorldPosition(new T.Vector3());
-   v.y=p.y+.032+p.g*((v.x-p.x)*Math.sin(p.h)-(v.z-p.z)*Math.cos(p.h));
+   v.y=p.y+.032+p.bank*((v.x-p.x)*Math.cos(p.h)+(v.z-p.z)*Math.sin(p.h))+p.g*((v.x-p.x)*Math.sin(p.h)-(v.z-p.z)*Math.cos(p.h));
    const rear=wheel.position.z<0;
    return {name:(rear?'rear':'front')+'-wheel-'+(wheel.position.x<0?'-1':'1'),gap:0,surface:v.toArray(),onRoad:true};
   });

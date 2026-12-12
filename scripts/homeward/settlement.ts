@@ -69,9 +69,6 @@ export function settlements(far:Kit,local:Kit){
     onRoad(local,s+m*.75+layer%2*.32,-13.45).box([0x786957,0x95846f,0xa08d78,0x9a826a][(m+layer)%4],0,.12+layer*.35,0,.78,.33,.69+rand()*.13,rand()*.16);
   }
  }
- const tank=onRoad(far,9510,59);tank.p.y=land(tank.p.x,-tank.p.z);
- for(const x of [-3,3])for(const z of [-3,3])tank.pole(0xd2bf9a,x,8,z,.9,18);
- tank.pole(pale,0,19,0,12,8);tank.pole(0x529290,0,20,0,12.12,1.12);tank.cone(0xe8dec6,0,24,0,12,2.52);
  let previous:Kit|undefined;
  for(let s=115;s<3720;s+=41+rand()*17){
   const k=onRoad(local,s,s>465&&s<2100?23.55:15.35);
@@ -116,7 +113,7 @@ export function vegetation(far:Kit,local:Kit){
    const a=x+(rand()+rand()-1)*149,b=n+(rand()+rand()-1)*120;
    const near=closest(a,b),s=near.s,d=near.dist;
    if(s>=11600&&s<15290&&d<92||s>17600&&s<18050&&near.side>0&&d<54)continue;
-   if(s>6080&&s<6650&&near.side>0&&d<90||s<0||d<20+rand()*19||creekSide<42||s<3850||s>14700&&s<17650||s>21200||s>10850&&s<12100&&near.side>0)continue;
+   if(s>5890&&s<6735&&near.side>0&&d<122||s>8950&&s<9730&&near.side>0&&d<96||s>4110&&s<4670&&d<100||s<0||d<20+rand()*19||creekSide<42||s<3850||s>14700&&s<17650||s>21200||s>10850&&s<12100&&near.side>0)continue;
    if(Math.abs(b-creek(a))<waterWidth(a)+7||s>18800&&d<44)continue;
    const y=land(a,b,near);if(y<5)continue;
    tree(new Kit(local.write,new Vector3(a,y-1.1,-b),rand()*6),7+rand()*11,s>12000&&s<14700||s>8100&&s<10500?1:0);

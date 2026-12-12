@@ -34,8 +34,28 @@ export function onRoad(root:Kit,s:number,d=0,y=0,angle=0){
 }
 // Local -Z is forward. Sizes include wheels and roof.
 const rubber=0x262932,glass=0x254252,cream=0xffedca;
-export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike',paint:number,rider=paint!==0x987b65,local=false){
+export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike'|'pickup',paint:number,rider=paint!==0x987b65,local=false){
  const bus=type==='bus',bike=type==='bike',van=type==='van';
+ if(type==='pickup'){
+  k.box(rubber,0,.53,0,1.66,.38,4.53);
+  k.box(paint,0,1.02,-1.41,1.83,1,1.63);
+  k.box(glass,0,1.7,-1.42,1.76,.74,1.5);
+  k.box(paint,0,2.1,-1.43,1.86,.17,1.65);
+  k.box(paint,0,.82,.86,1.85,.31,2.91);
+  k.box(paint,0,1.14,2.26,1.84,.55,.12);
+  for(const t of [-1,1]){
+   for(const z of [-1.49,1.54])k.shape(1,rubber,.84*t,.36,z,.72,.23,.72,0,0,1.571);
+   k.box(paint,.88*t,1.16,.87,.087,.49,2.91);
+   k.box(0xff4030,.72*t,.8,2.36,.31,.17,.089);
+   for(let j=0;j<3;j++){
+    const z=.06+j*.85;
+    k.box(j%2?0xca742b:0xe8a735,t*.4,1.34,z,.76,.75,.76);
+    k.orb(0x6a963f,t*.4,1.7,z,.74,.44,.78);
+   }
+  }
+  k.box(cream,0,.73,2.34,.47,.16,.07);
+  return;
+ }
  if(type==='scooter'||bike){
   for(const z of [-.62,.61])k.shape(1,rubber,0,.3,z,.58,.13,.58,0,0,Math.PI/2);
   k.box(paint,0,.39,0,bike?.075:.38,.18,1.25);
@@ -46,9 +66,15 @@ export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike',paint:numb
   k.box(0xdf4733,0,.65,.74,.3,.13,.06);
   k.box(cream,0,.47,.76,.21,.12,.04);
   if(bike||rider){
-   k.orb([0xffbc47,0x477c9a,0x8a3c40,0x306756,0xe9daab][paint%5],0,1.19,0,.48,.73,.51);
+   k.orb(local?paint:[0xffbc47,0x477c9a,0x8a3c40,0x306756,0xe9daab][paint%5],0,1.19,local?.12:0,.48,.73,.51);
    if(local){
-    k.orb(0xbc8b69,0,1.63,.06,.31,.36,.31);k.orb(0xd5d1c6,0,1.74,.1,.37,.23,.34);
+    k.orb(0xbc8b69,0,1.63,.06,.31,.36,.31);k.orb(0xe2e1d7,0,1.74,.13,.38,.27,.37);
+    if(paint%2)k.orb(0xbabcbc,0,1.69,.31,.23,.23,.23);
+    k.box(0x7f5a3c,0,.88,.73,.59,.39,.44);
+    k.box(0xe2ad69,0,1.04,.73,.62,.1,.48);
+    k.orb(0x578337,.16,1.13,.74,.31,.36,.39);
+    k.orb(0xe9d2a2,-.13,1.14,.77,.27,.39,.28);
+    k.box(0xe54726,0,.88,.96,.24,.11,.04);
     k.box(0x976336,0,.85,-.83,.54,.36,.43);k.box(0xe6c175,0,1,-.83,.58,.09,.49);
     k.orb(0x7c9831,.07,1.12,-.83,.25,.33,.24);
     k.box(0xa6b3af,0,.66,.66,.42,.07,.47);

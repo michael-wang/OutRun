@@ -55,6 +55,7 @@ export function views(local:Kit,far:Kit){
     const x=x0+(rand()+rand()-1)*65,n=n0+(rand()+rand()-1)*48;
     const {s,side,dist}=closest(x,n);
     if(s>11600&&s<14900&&dist<92||s>17600&&s<18050&&side>0&&dist<54)continue;
+    if(side>0&&s>5900&&s<6740&&dist<120||s>4100&&s<4660&&dist<110||s>8950&&s<9770&&side>0&&dist<98)continue;
     if(dist<18||dist>195||s<4000||s>10700&&s<12150&&side>0||s>14530&&s<17600||s>19000&&side<0)continue;
     if(Math.abs(n-creek(x))<waterWidth(x)+4||shore(x,n)<8)continue;
     const k=ground(local,x,n,rand()*6);
@@ -86,7 +87,7 @@ export function views(local:Kit,far:Kit){
  // Stone outcrops and ground cover on the inside of the road cut. Keep the ocean side open.
  for(let j=0;j<620;j++){
   const s=4550+rand()*16500;
-  if(s>14620&&s<17650||s>11080&&s<14900||s>6450&&s<8150)continue;
+  if(s>14620&&s<17650||s>11080&&s<14900||s>5940&&s<8150)continue;
   const side=s>19000?-1:rand()>.44?-1:1;
   const p=onRoad(local,s,side*(17+rand()*17));
   if(shore(p.p.x,-p.p.z)<8)continue;

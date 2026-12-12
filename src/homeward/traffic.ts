@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {Kit,train,vehicle} from './kit';
-import {railway} from './places';
+import {iron,cruise,shipPosition,cable,ropeway,railway} from './places';
 import {access,cycleway,laneOffset} from './network';
 import {model} from './world';
 import {finish,point,sample} from './route';
@@ -10,36 +10,40 @@ type Kind=Parameters<typeof vehicle>[1];
 // Intended encounter station, lane centre, cruising speed (m/s), body and paint.
 // Slower scooters travel in pairs near towns. Keep braking zones and the tea lookout open.
 export const traffic:[number,number,number,Kind,number][]=[
- [225,8.12,13,'scooter',0xc34538],[260,6.37,14,'scooter',0xffdfbc],
- [448,-7.2,22,'car',0x437d83],[675,7.72,16,'scooter',0x34578c],
+ [176,-3.12,3.2,'bike',0x327c88],[225,8.12,13,'scooter',0xc34538],[260,2.9,14,'scooter',0xffdfbc],
+ [448,-7.2,22,'car',0x437d83],[580,5.14,3.4,'bike',0xad5265],[675,-6.42,16,'scooter',0x34578c],
  [882,-7.2,22,'van',0xebe4d5],[1040,7.9,12,'scooter',0xecb442],
- [1064,6.45,13,'scooter',0x5a8867],[1290,-7.2,26,'car',0xd4a836],
- [1550,7.2,19,'bus',0x287978],[1830,7.96,14,'scooter',0xe95d43],
+ [1064,-6.15,13,'scooter',0x5a8867],[1188,5.26,3,'bike',0x578288],[1290,-7.2,26,'car',0xd4a836],
+ [1550,7.2,19,'bus',0x287978],[1830,-5.7,14,'scooter',0xe95d43],
  [1900,7.15,14,'scooter',0xd6d6ce],[2120,-7.2,25,'car',0x426780],
- [2350,7.37,16,'scooter',0x4b6a6d],[2780,7.2,21,'van',0xe6d394],
- [3040,7.9,14,'scooter',0xf08059],[3075,6.53,14,'scooter',0x22736f],
- [3290,7.35,15,'scooter',0xc9c4af],[3610,-7.2,19,'van',0x4382ab],
- [3860,7.2,19,'van',0xefe9cd],[4290,7.68,17,'scooter',0x795f6a],
- [4690,-7.2,27,'car',0xc58354],[5150,7.4,17,'scooter',0x416896],
+ [2220,-2.89,7.6,'bike',0x3d988a],[2241,-3.5,7.8,'bike',0xeeb749],
+ [2350,3.1,16,'scooter',0x4b6a6d],[2600,3.42,3.2,'bike',0xb84569],[2780,7.2,21,'van',0xe6d394],
+ [3040,7.9,14,'scooter',0xf08059],[3075,-6.32,14,'scooter',0x22736f],
+ [3290,7.35,15,'scooter',0xc9c4af],[3490,5.1,3.2,'bike',0x286f88],[3610,-7.2,19,'van',0x4382ab],
+ [3860,7.2,19,'van',0xefe9cd],[4100,-2.86,15,'pickup',0x386ea1],[4290,7.68,17,'scooter',0x795f6a],
+ [4690,-7.2,27,'car',0xc58354],[5150,-3.44,17,'scooter',0x416896],
  [5540,7.2,22,'van',0xcbd5bd],[6110,-7.2,28,'car',0x934b39],
- [6660,7.45,16,'scooter',0x499585],[6700,7.45,16,'scooter',0xb85141],
+ [6660,7.45,16,'scooter',0x499585],[6700,-6.24,16,'scooter',0xb85141],
+ [6970,6.5,13,'pickup',0x3a6b97],[8150,-6.44,8,'bike',0xf2903c],[8169,-7.3,8.5,'bike',0x4f9082],
  [8530,7.2,22,'van',0x4076a5],[8940,-7.2,26,'car',0xe5d9bf],
- [10030,7.85,17,'scooter',0xee9235],[10450,-7.2,24,'car',0x7e9a8e],
- [11710,7.6,16,'scooter',0x865149],[13080,-7.2,22,'van',0xe1dccf],
+ [9180,7.25,18,'pickup',0x305b89],
+ [10030,-6.68,17,'scooter',0xee9235],[10450,-7.2,24,'car',0x7e9a8e],
+ [10602,6.87,17,'scooter',0x9e4038],
+ [11710,7.6,16,'scooter',0x865149],[12890,7.28,17,'pickup',0x327985],[13080,-7.2,22,'van',0xe1dccf],
  [13345,7.6,16,'scooter',0xd7d3b9],[14300,7.5,14,'scooter',0x305468],
- [14337,7.5,14,'scooter',0x90423b],[14670,-7.2,21,'van',0x448b86],
+ [14337,-5.6,14,'scooter',0x90423b],[14670,-7.2,21,'van',0x448b86],
  [15050,7.2,18,'bus',0xd7823a],[15320,7.64,15,'scooter',0xf5d897],
  // Pass a touring coach on the left, then the faster pair on the right before the pylon.
  [15885,7.2,24,'bus',0x368181],[15918,2.4,27,'van',0xedce88],
  [16380,-7.2,30,'car',0x535c78],[16404,-2.4,28,'car',0xc94d41],
  [17096,7.2,24,'van',0xe7e2cb],[17650,7.45,16,'scooter',0x227677],
- [17700,7.45,16,'scooter',0xeebb57],[18160,-7.2,22,'car',0xefe2be],
+ [17700,-2.97,16,'scooter',0xeebb57],[17960,3.28,3.1,'bike',0xad5265],[18160,-7.2,22,'car',0xefe2be],
  [18400,7.2,17,'scooter',0x4779a2],[21145,7.5,16,'scooter',0x236d76],
- [21222,7.5,16,'scooter',0xed8438]
+ [21222,-6.2,16,'scooter',0xed8438]
 ];
 export function actors(scene:T.Scene){
  const pool=traffic.map(([at,d,v,type,c])=>{
-  const obj=model(k=>vehicle(k,type,c));obj.visible=false;scene.add(obj);
+  const obj=model(k=>vehicle(k,type,c,true,type==='bike'&&v<5));obj.visible=false;scene.add(obj);
   return {at,d,v,type,obj,s:0,active:false,passed:false};
  });
  const bikes=[496,523,608,629,645,720,747,773,812,884,912,948,996,1060,1087,1138,1201,1224,1289,1378,1399,1452,1491,1550,1623,1650,1714,1763].map((at,i)=>{
@@ -51,6 +55,21 @@ export function actors(scene:T.Scene){
   const obj=model(k=>vehicle(k,side<0?'van':'scooter',side<0?0x469296:0xd7614a));
   scene.add(obj);return {at,obj,side,begin:-1};
  });
+ const liner=model(cruise);
+ liner.rotation.y=-Math.atan2(-186,-400);scene.add(liner);
+ const cabins=[-1,1].map(track=>{
+  const obj=model(k=>{
+   const paint=track===1?0xec5631:0xf1b332;
+   k.box(iron,0,-1.92,0,.2,4,.22);
+   k.box(iron,0,-.18,0,1.92,.42,.49);
+   k.box(paint,0,-5.48,0,4.57,1.69,3.21);
+   k.box(0x245266,0,-4.03,0,4.32,1.45,2.96);
+   k.box(paint,0,-3.25,0,4.6,.24,3.27);
+   for(const x of [-1.87,-.66,.66,1.87])k.box(0xf7e6c1,x,-4.1,0,.14,1.63,3.02);
+  });
+  scene.add(obj);
+  return {track,obj};
+ });
  const trains=[0,1].map(i=>{
   const obj=model(train);scene.add(obj);
   return {obj,k:railway(new Kit(()=>{}),i)};
@@ -58,10 +77,12 @@ export function actors(scene:T.Scene){
  const place=(obj:T.Group,s:number,x:number)=>{
   const p=sample(s);point(s,x,.048,obj.position);
   obj.rotation.set(Math.atan(p.g),-p.h,0,'YXZ');
+  if(p.bank)obj.quaternion.premultiply(bank.setFromAxisAngle(axis.set(Math.sin(p.h),0,-Math.cos(p.h)),-Math.atan(p.bank)));
  };
- let approach=-1;
+ let approach=-1,summit=-1;
+ const axis=new T.Vector3(),bank=new T.Quaternion();
  function reset(){
-  approach=-1;
+  approach=summit=-1;
   for(const a of pool){a.active=false;a.passed=false;a.obj.visible=false}
   for(const {obj} of [...bikes,...service])obj.visible=false;
   for(const a of service)a.begin=-1;
@@ -85,8 +106,9 @@ export function actors(scene:T.Scene){
    if(a.s<d.s-70||a.s>finish+70){a.passed=true;a.active=false;a.obj.visible=false;continue}
    const x=laneOffset(a.s,a.d);
    place(a.obj,a.s,x);
-   const clearance=a.type==='scooter'?1.37:a.type==='bus'?2.23:1.97;
-   if(Math.abs(a.s-d.s)<(a.type==='scooter'?3.05:a.type==='bus'?7.52:4.65)&&Math.abs(d.m.lateral-x)<clearance){
+   const small=a.type==='scooter'||a.type==='bike';
+   const clearance=small?1.37:a.type==='bus'?2.23:1.97;
+   if(Math.abs(a.s-d.s)<(small?3.05:a.type==='bus'?7.52:4.65)&&Math.abs(d.m.lateral-x)<clearance){
     const side=Math.abs(a.d)>5?-Math.sign(a.d):Math.sign(d.m.lateral-x)||1;
     hit(d,.67);d.m.heading=side*.11;
     d.m.lateral=x+side*(clearance+.15);
@@ -103,7 +125,19 @@ export function actors(scene:T.Scene){
    const s=at+(a.begin<0?0:d.elapsed-a.begin)*12;
    const x=access(s,side);
    obj.visible=a.begin>=0&&x!==undefined&&x>10.6&&Math.abs(d.s-s)<500;
-   if(obj.visible)place(obj,s,x!*side);
+   if(obj.visible){
+    place(obj,s,x!*side);
+    const next=access(s+1,side);
+    if(next!==undefined)obj.rotation.y-=Math.atan((next-x!)*side);
+   }
+  }
+  shipPosition(d.s,liner.position);
+  if(d.s>7520&&summit<0)summit=d.elapsed;
+  for(const {obj,track} of cabins){
+   obj.visible=Math.abs(d.s-ropeway.at)<720;
+   if(!obj.visible)continue;
+   const t=.5+track*.459*Math.sin((d.elapsed-summit-8.18)*.119);
+   cable(t,track,obj.position);obj.rotation.y=-sample(ropeway.at).h;
   }
   if(d.s>3400&&approach<0)approach=d.elapsed;
   for(const [i,{obj,k}] of trains.entries()){

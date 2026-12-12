@@ -2,16 +2,30 @@ import {Color,MathUtils,Vector3} from 'three';
 import {checkpoints,finish} from './route';
 
 // Use station, never elapsed wall time. A section start and a retry see the same light.
-// s, solar arc (degrees), horizon, zenith, fog, sun tint, skylight, direct, daylight
+// Each vista has its own light. Move through the intermediate colours under cover,
+// hold the colour over a reveal, and keep the sun away from the braking sightline.
+// s, solar arc, horizon, zenith, fog, sun tint, skylight, direct, daylight, haze per km
+const dawn=[13,0xffb885,0x6894bf,0xffd9bc,0xffc086,1.57,1.87,.91,.248];
+const harbour=[66,0xc2ede9,0x2078c6,0xc9ebed,0xfff3ca,1.66,2.3,1,.194];
+const forest=[115,0xd6ebcb,0x628fb3,0xc5dcc5,0xffdea2,1.36,2.43,.86,.41];
+const highland=[40,0xf8d290,0x5883c7,0xf9dfb5,0xffcd91,1.58,2.37,.95,.243];
+const tea=[115,0xc4e2f3,0x347dbe,0xc8e3e9,0xfff9ea,1.75,2,1,.213];
 const keys=[
- [0,12,0xffc395,0x698fbe,0xffdfc3,0xffd19b,1.58,1.81,.94],
- [checkpoints[0],60,0xdbf0fa,0x428acd,0xd6ebf4,0xfff6dd,1.65,2.04,1],
- [checkpoints[1],103,0xd7f1fe,0x3985d2,0xd8eefa,0xfff3dc,1.62,2.12,1],
- [checkpoints[2],139,0xffdeb9,0x518ec4,0xffe6ce,0xffe3bb,1.62,2.1,1],
- [checkpoints[3],170,0xffb474,0x6086b4,0xffd9ae,0xffd197,1.56,1.98,.94],
- [checkpoints[4],175,0xff965d,0x576fac,0xf5c3a5,0xffb36d,1.49,1.78,.83],
- [20380,181,0xf2846d,0x424482,0xca98a0,0xffa373,1.32,1.07,.6],
- [finish,187,0xbf7380,0x17265c,0x9b829b,0xffac84,1.16,.62,.33],
+ [0,...dawn],[1370,...dawn],[2840,...harbour],[4010,...harbour],
+ [checkpoints[0]+180,...forest],[5330,...forest],
+ [6080,83,0xfff5d5,0x369ec8,0xcce7eb,0xfff2ce,1.69,2.1,1,.25],
+ [7680,...highland],[checkpoints[1],...highland],
+ [9360,57,0xffe1b1,0x216fb5,0xf7d5b6,0xffe1ad,1.69,2.18,1,.23],
+ [10180,78,0xffeed3,0x3a86ca,0xe6f2f5,0xfff6da,1.75,2.08,1,.22],
+ [11030,...tea],[checkpoints[2],...tea],
+ [12830,139,0xc6cfdb,0x6d759e,0xc6d0e2,0xffdebf,1.51,1.45,.88,.415],
+ [13250,111,0xcde9ec,0x509abb,0xe1f1e5,0xfff7e6,1.68,2,1,.253],
+ [14140,123,0xffe5b6,0x649ec4,0xffebcd,0xfff2cd,1.61,2,1,.214],
+ [checkpoints[3],170,0xffb474,0x6086b4,0xffd9ae,0xffd197,1.56,1.98,.94,.225],
+ [checkpoints[4],175,0xff965d,0x576fac,0xf5c3a5,0xffb36d,1.49,1.78,.83,.24],
+ [18500,164,0xffb78b,0x665994,0xffc3b0,0xffc9a2,1.55,1.58,.84,.30],
+ [20200,179,0xef7d71,0x56569d,0xd89ca5,0xffae83,1.4,1.23,.67,.25],
+ [finish,187,0xbf7380,0x17265c,0x9b829b,0xffac84,1.16,.62,.33,.23],
 ];
 export function lighting(){
  const horizon=new Color(),zenith=new Color(),fog=new Color(),tint=new Color(),next=new Color(),sun=new Vector3();
@@ -24,6 +38,6 @@ export function lighting(){
   color(horizon,2);color(zenith,3);color(fog,4);color(tint,5);
   const angle=mix(1)*Math.PI/180;
   sun.set(Math.cos(angle),Math.sin(angle),.24).normalize();
-  return {hemi:mix(6),direct:mix(7),day:mix(8)};
+  return {hemi:mix(6),direct:mix(7),day:mix(8),haze:mix(9)/1000};
  }};
 }

@@ -14,6 +14,35 @@ export function railway(root:Kit,i:number){
 export const spans=[[3810,4300],[5500,5940],[14940,15280],[15520,17485]];
 export const promenade=[700,1360] as const;
 export const busStop=924;
+// Valley cableway in route coordinates. Cars and support heads share the same sag.
+export const ropeway={at:8240,left:-106,right:134};
+export function cable(t:number,track:number,out=new Vector3()){
+ const {left,right,at}=ropeway;
+ return point(at+track*3.2,left+(right-left)*t,30+17*t-10*4*t*(1-t),out);
+}
+// The same ship seen from the school bend comes broadside off the finish harbour.
+export function cruise(k:Kit){
+ k.orb(0x183c56,0,.5,0,37,21,234);
+ k.box(pale,0,8,0,33,7,196);
+ for(let j=0;j<7;j++){
+  const length=174-5*j;
+  k.box(0xfff3d4,0,13+j*3.4,4,30,3.46,length);
+  k.box(0x2b5a67,0,13.5+j*3.4,4,30.5,1.94,length+.4);
+  for(let i=0;i<25;i++)k.shape(5,(j+i)%5?0xffde89:0xff9d54,0,13.45+j*3.4,4+length*(i-12)/26,30.64,1.18,4);
+ }
+ for(const t of [-1,1]){
+  k.box(red,0,37,t*38,12,11,14,0,.18);
+  k.box(iron,0,42,t*38+1,12,3,14,0,.18);
+  for(let j=-5;j<=5;j++)k.orb(0xe78d39,t*16,14,j*14,4,3,11);
+ }
+ k.orb(pale,0,38,-58,10,10,10);
+ k.pole(pale,0,42,-50,.7,18);
+ k.shape(5,0xff7455,0,51,-50,1.5,1.5,1.5);
+}
+export function shipPosition(s:number,out=new Vector3()){
+ const t=Math.min(1,Math.max(0,(s-1700)/18700));
+ return out.set(-409-186*t,0,-2070+400*t);
+}
 export const lamp=point(21728,100);
 export function lantern(k:Kit){
  const t=new Kit(k.write,new Vector3(lamp.x,0,lamp.z));
