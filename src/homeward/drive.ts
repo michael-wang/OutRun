@@ -1,0 +1,36 @@
+import {createFlowMotion,stepEasyArcade,easySlideContact} from '../arcade/flow-driving';
+import {createPowertrain} from '../powertrain';
+import {half,finish,sample,checkpoints} from './route';
+
+export function newDrive(s=0){
+ return {s,start:s,m:createFlowMotion(),gear:createPowertrain(),elapsed:0,impacts:0,cooldown:0,
+  max:0,split:0,checkpoint:s,offTime:0,shoulder:0,slide:0};
+}
+export type Drive=ReturnType<typeof newDrive>;
+export function hit(d:Drive,retention:number){
+ if(d.cooldown>0)return;
+ d.impacts++;d.cooldown=.72;d.m.speed*=retention;easySlideContact(d.m,.67);
+}
+export function tick(d:Drive,dt:number,axis:number,gas:number,brake:number){
+ if(d.s>=finish)return;
+ const m=d.m,p=sample(d.s),s=d.s;
+ d.cooldown=Math.max(0,d.cooldown-dt);
+ const {advance}=stepEasyArcade(m,d.gear,axis,gas,brake,dt,p.k,sample(s+m.speed*.22).k,p.g,0);
+ d.s=Math.min(finish,s+Math.max(0,advance*dt));
+ d.elapsed+=dt;
+ d.max=Math.max(d.max,m.speed);
+ if(Math.abs(m.rotation)>.09)d.slide+=dt;
+ // Contact is resolved in route space. The high bridge and the promenade never share collisions.
+ const edge=half-.97-1.35*Math.sin(Math.min(.78,Math.abs(m.heading+m.rotation)));
+ if(Math.abs(m.lateral)>9.6-.94)d.shoulder+=dt;
+ if(Math.abs(m.lateral)>edge){
+  const dir=Math.sign(m.lateral);
+  const entry=Math.max(0,m.heading*dir);
+  if(entry>.015||d.offTime<=0)hit(d,.86-Math.min(.24,entry*.85));
+  m.lateral=dir*(edge-.015);
+  if(m.heading*dir>0)m.heading=-dir*Math.min(.095,m.heading*dir*.39);
+  m.sideSpeed=m.speed*Math.sin(m.heading);
+  d.offTime=.3;
+ }else d.offTime=Math.max(0,d.offTime-dt);
+ for(const cp of checkpoints)if(s<cp&&d.s>=cp){d.checkpoint=cp;d.split=d.elapsed}
+}

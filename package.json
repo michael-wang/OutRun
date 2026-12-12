@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "dev:homeward": "node scripts/homeward/bake.mjs && vite --host 127.0.0.1 --port 4398 --strictPort --open /src/homeward/",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "verify:dev": "npm run hygiene:check && npm run scenic:check && npm run scenic:test && npm run build && npm test",

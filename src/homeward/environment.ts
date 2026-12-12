@@ -1,0 +1,97 @@
+import * as T from 'three';
+// @ts-ignore Project-vendored MIT Ultra Water simulation has no declarations.
+import {OceanSim,defaultOceanParams} from '../ultra-water/water/OceanSim.js';
+const skyCode=`
+ uniform vec3 sun;
+ vec3 sky(vec3 dir){
+  float up=max(dir.y,0.);
+  vec3 col=mix(vec3(1.,.69,.43),vec3(.11,.42,.75),smoothstep(0.,.48,up));
+  float halo=clamp(dot(dir,sun),0.,1.);
+  col+=vec3(.42,.23,.10)*pow(halo,8.)+vec3(.8,.52,.24)*pow(halo,400.);
+  return mix(col,vec3(1.,.99,.81),smoothstep(.99968,.99976,halo));
+ }`;
+export function environment(scene:T.Scene,renderer:T.WebGLRenderer){
+ const sun=new T.Vector3(-1,.145,.25).normalize();
+ const sky=new T.Mesh(new T.SphereGeometry(9100,40,24),new T.ShaderMaterial({
+  uniforms:{sun:{value:sun}},side:T.BackSide,depthWrite:false,
+  vertexShader:`varying vec3 v;
+  void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:skyCode+`
+   varying vec3 v;
+   float h(vec2 p){return fract(sin(dot(p,vec2(47.3,289.9)))*43758.5453);}
+   float n(vec2 p){
+    vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+    return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);
+   }
+   void main(){
+    vec3 d=normalize(v),col=sky(d);
+    vec2 p=d.xz/max(.04,d.y)*vec2(.61,1.45);
+    float cloud=n(p)*.56+n(p*2.32)*.24+n(p*4.6)*.12+n(p*11.)*.08;
+    col=mix(col,vec3(1.,.82,.69),smoothstep(.53,.76,cloud)*.65*smoothstep(.035,.19,d.y));
+    gl_FragColor=vec4(col,1.);
+    #include <colorspace_fragment>
+   }`
+ }));
+ sky.renderOrder=-10;scene.add(sky);
+ scene.fog=new T.FogExp2(0xffd9ae,.000241);
+ scene.add(new T.HemisphereLight(0xfff4e6,0x9c99ac,1.58));
+ const light=new T.DirectionalLight(0xffddaa,2.03);
+ const offset=sun.clone().setY(.58).multiplyScalar(240);
+ const soft=!matchMedia('(pointer: coarse)').matches;
+ renderer.shadowMap.enabled=soft;renderer.shadowMap.type=T.PCFShadowMap;
+ light.castShadow=soft;light.shadow.mapSize.set(1536,1536);
+ Object.assign(light.shadow.camera,{left:-98,right:98,top:98,bottom:-98,near:3,far:560});
+ light.shadow.camera.updateProjectionMatrix();
+ light.shadow.bias=-.00023;light.shadow.normalBias=.085;
+ light.shadow.intensity=.58;scene.add(light,light.target);
+ const params=defaultOceanParams();params.windSpeed=6.8;
+ const sim=new OceanSim(renderer,params,{resolution:matchMedia('(pointer: coarse)').matches?64:128});
+ const uniforms:Record<string,T.IUniform>={sun:{value:sun}};
+ for(const key of ['d0','d1','s0','s1','s2','s3'])uniforms[key]={value:null};
+ const geo=new T.PlaneGeometry(2,2,154,154);
+ const mesh=new T.Mesh(geo,new T.ShaderMaterial({uniforms,side:T.DoubleSide,
+  vertexShader:`
+   uniform sampler2D d0,d1;
+   varying vec3 world;
+   void main(){
+    vec2 uv0=position.xy;
+    vec2 grid=uv0*(95.+8300.*pow(abs(uv0),vec2(3.)));
+    vec3 p=(modelMatrix*vec4(grid.x,0.,grid.y,1.)).xyz;
+    vec3 disp=texture2D(d0,p.xz/600.).xyz+texture2D(d1,p.xz/85.).xyz;
+    world=p+disp*.68*(1.-smoothstep(100.,630.,length(grid)));
+    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+   }`,
+  fragmentShader:skyCode+`
+   varying vec3 world;
+   uniform sampler2D s0,s1,s2,s3;
+   void main(){
+    vec3 view=normalize(cameraPosition-world);float dist=length(cameraPosition-world);
+    vec2 uv=world.xz;
+    vec2 slope=texture2D(s0,uv/600.).xy+texture2D(s1,uv/85.).xy;
+    slope+=texture2D(s2,uv/12.).xy*.86+texture2D(s3,uv/2.1).xy*.44;
+    vec3 N=normalize(vec3(-slope.x,1.,-slope.y));
+    float f=pow(clamp(1.-dot(view,N),0.,1.),4.);
+    vec3 ray=reflect(-view,N);
+    vec3 base=mix(vec3(.025,.48,.43),vec3(.012,.15,.24),smoothstep(24.,550.,dist));
+    vec3 c=mix(base,sky(ray),.09+.43*f);
+    c+=vec3(1.,.71,.36)*pow(max(0.,dot(ray,sun)),380.)*1.7;
+    c=mix(c,vec3(1.,.69,.43),smoothstep(1100.,5700.,dist));
+    gl_FragColor=vec4(c,1.);
+    #include <colorspace_fragment>
+   }`
+ }));
+ mesh.name='回帆灣 · Ultra Water';mesh.frustumCulled=false;scene.add(mesh);
+ let clock=1;
+ return (camera:T.Camera,dt:number)=>{
+  camera.getWorldDirection(light.target.position).multiplyScalar(56).add(camera.position);
+  light.position.copy(light.target.position).add(offset);
+  sky.position.copy(camera.position);mesh.position.set(camera.position.x,0,camera.position.z);
+  clock+=dt;
+  if(clock>=1/26){
+   sim.update(Math.min(.08,clock));clock=0;
+   for(let i=0;i<4;i++)uniforms['s'+i].value=sim.slope[i];
+   for(let i=0;i<2;i++)uniforms['d'+i].value=sim.displacement[i];
+   renderer.setRenderTarget(null);
+  }
+ };
+}

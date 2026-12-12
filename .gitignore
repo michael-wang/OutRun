@@ -9,6 +9,7 @@
 /.cache/
 /.local/
 /.vite/
+/.vite-r11-review-cache/
 *.log
 *.tmp
 *.tsbuildinfo

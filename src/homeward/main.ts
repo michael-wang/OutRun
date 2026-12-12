@@ -1,0 +1,168 @@
+import * as T from 'three';
+import {createArcadePlayerCar} from '../car';
+import {preparePlayerCarPresentation} from '../player-car-presentation';
+import {InputController} from '../input';
+import {GamepadInput} from '../gamepad';
+import {mountSpeedHud} from '../arcade/speed-hud';
+import {arcadeChase,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
+import {brakeSkid,rivieraBodyRoll} from '../arcade/motion';
+import {TireEffects,driftTrailIntensity} from '../tire-effects';
+import {bendGuides} from '../arcade/bend-guides';
+import {ArcadeChaseFeel} from '../arcade/chase-feel';
+import {environment} from './environment';
+import {world} from './world';
+import {point,road,sample,finish,sections,turns,gates} from './route';
+import {newDrive,tick} from './drive';
+import {actors} from './traffic';
+
+const el=(id:string)=>document.getElementById(id)!;
+const menu=el('menu'),summary=el('summary'),pick=el('startAt') as HTMLSelectElement;
+const time=(n:number)=>Math.floor(n/60)+':'+(n%60).toFixed(2).padStart(5,'0');
+const km=(n:number)=>(n/1000).toFixed(2);
+const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
+async function main(){
+ const renderer=new T.WebGLRenderer({canvas:el('drive'),antialias:true,powerPreference:'high-performance'});
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.12,10500);
+ const aim=new T.Vector3(),chase=new ArcadeChaseFeel();
+ function fit(){
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,1920/innerWidth));
+  renderer.setSize(innerWidth,innerHeight,false);
+ }
+ fit();window.addEventListener('resize',fit);
+ const car=createArcadePlayerCar();scene.add(car);
+ const ocean=environment(scene,renderer);
+ const [map]=await Promise.all([world(scene),preparePlayerCarPresentation(car,new AbortController().signal)]);
+ const traffic=actors(scene),tires=new TireEffects(scene);
+ const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,side*11.45));
+ const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
+ shadow.scale.set(1.25,2.63,1);scene.add(shadow);
+ const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});
+ let phase:'ready'|'playing'|'paused'|'finished'|'loading'='ready';
+ let drive=newDrive(),lastFrame=performance.now(),lastStart=0;
+ const playing=()=>phase==='playing';
+ const input=new InputController(document.body,playing,undefined,true);
+ const pad=new GamepadInput(input,a=>{
+  if(a==='fullscreen')void fullscreen();
+  if(a==='pause'||a==='back'&&phase==='paused')pause();
+  if(a==='confirm'&&!playing()&&phase!=='loading'){
+   if(phase==='paused')pause();else void start(+pick.value);
+  }
+  if(!playing()&&(a==='down'||a==='up'||a==='right'||a==='left')){
+   pick.selectedIndex=T.MathUtils.clamp(pick.selectedIndex+(['right','down'].includes(a)?1:-1),0,pick.length-1);
+  }
+ });
+ pad.analogDrive=true;
+ const choices=['全程　潮汐街口','漁港與電車','茶坡接力','水塔大迴轉','茶山回望','杉林明隧道','山海車站','回帆大橋','離島風口','浪切髮夾','燈塔衝線'];
+ gates.forEach((v,i)=>pick.add(new Option(choices[i]+'　'+km(v)+' km',String(v))));
+ function sheet(title:string,info:string){
+  input.clear();pad.neutralize();el('sheet').hidden=false;el('hud').hidden=true;
+  el('title').textContent=title;summary.textContent=info;
+  el('resume').hidden=phase!=='paused';el('retry').hidden=phase!=='paused'||drive.checkpoint===drive.start;
+  el('go').textContent=phase==='paused'?'重新出發':phase==='finished'?'再跑一次':'開始試駕';
+ }
+ function run(){
+  phase='playing';input.clear();pad.neutralize();lastFrame=performance.now();
+  el('sheet').hidden=true;el('hud').hidden=false;(document.activeElement as HTMLElement)?.blur();
+ }
+ function pause(){
+  if(phase==='ready'||phase==='finished'){void start(+pick.value);return}
+  if(phase==='paused'){run();return}
+  if(!playing())return;
+  phase='paused';sheet('暫停',km(drive.s)+' km　 /　'+time(drive.elapsed)+'　 /　碰撞 '+drive.impacts+' 次');
+ }
+ function result(){
+  phase='finished';
+  sheet(drive.start?'分段完成':'抵達白燈港',time(drive.elapsed)+'　 ·　'+km(finish-drive.start)+' km\n最高 '+Math.round(drive.max*3.6)+' km/h　 ·　碰撞 '+drive.impacts+' 次\n滑移 '+drive.slide.toFixed(1)+' 秒　 ·　觸及路肩 '+drive.shoulder.toFixed(1)+' 秒');
+ }
+ async function start(s:number){
+  if(phase==='loading')return;
+  phase='loading';menu.hidden=true;sheet('回帆線','正在準備起跑區…');
+  try{
+   await map.ready(s);
+   drive=newDrive(s);lastStart=s;
+   tires.clear();traffic.reset();chase.reset();car.userData.motion.reset();camera.fov=53;camera.updateProjectionMatrix();
+   menu.hidden=false;run();
+  }catch(e){phase='ready';menu.hidden=false;bootError(e)}
+ }
+ async function fullscreen(){
+  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{el('full').title='瀏覽器未允許全螢幕'}
+  el('full').blur();
+ }
+ el('go').onclick=()=>void start(+pick.value);el('pause').onclick=pause;
+ el('resume').onclick=pause;el('full').onclick=fullscreen;
+ el('retry').onclick=()=>void start(drive.checkpoint);
+ window.addEventListener('keydown',e=>{
+  if(e.repeat)return;
+  if(e.code==='KeyF')void fullscreen();
+  if(e.code==='KeyP'||e.code==='Escape'&&!document.fullscreenElement&&playing()){e.preventDefault();pause()}
+  if(e.code==='Enter'&&!playing()&&e.target===document.body){e.preventDefault();pause()}
+ });
+ window.addEventListener('blur',()=>{input.clear();if(playing())pause()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing())pause()});
+ function render(dt:number,ds:number){
+  const {s,m,elapsed,split}=drive,p=sample(s),brake=input.pedal('brake',pad.braking);
+  const lock=brakeSkid(m.speed,brake);
+  point(s,m.lateral,.05,car.position);
+  car.rotation.set(-Math.atan(p.g),Math.PI-p.h-m.heading-m.rotation,rivieraBodyRoll(-m.steering),'YXZ');
+  car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
+  car.userData.brakeLights?.set(brake>.22);
+  point(s,m.lateral,.038,shadow.position);shadow.rotation.set(-Math.PI/2-Math.atan(p.g),-p.h-m.heading-m.rotation,0,'YXZ');
+  chase.begin(s,m.lateral);
+  const body=chase.step(m.speed,input.arcadeAxis,dt,playing());
+  car.userData.applyChassisMotion(body.bodyY,body.bodyPitch);
+  const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation);
+  camera.fov=followArcadeFov(camera.fov,rig.fov,dt);camera.updateProjectionMatrix();
+  poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);camera.lookAt(aim);
+  if(playing())chase.apply(camera,aim,null,new T.Vector3(Math.cos(p.h),0,Math.sin(p.h)));
+  const trail=driftTrailIntensity(m.rotation);
+  const contacts=car.userData.wheelPivots.map((wheel:T.Object3D)=>{
+   const v=wheel.getWorldPosition(new T.Vector3());
+   v.y=p.y+.032+p.g*((v.x-p.x)*Math.sin(p.h)-(v.z-p.z)*Math.cos(p.h));
+   const rear=wheel.position.z<0;
+   return {name:(rear?'rear':'front')+'-wheel-'+(wheel.position.x<0?'-1':'1'),gap:0,surface:v.toArray(),onRoad:true};
+  });
+  tires.update(elapsed,m.speed,lock,contacts,1,trail,trail,lock);
+  panels.update(s);map.update(s);ocean(camera,dt);
+  hud.update(m.speed*3.6,drive.gear.gear);
+  el('place').textContent=[...sections].reverse().find(a=>s>=a[0])![1];
+  el('distance').textContent=km(s)+' / 21.60';el('watch').textContent=time(elapsed);
+  el('fill').style.width=(s/finish*100)+'%';
+  el('notice').textContent=drive.cooldown>.45?'碰撞':split&&elapsed-split<2.4?'通過點　'+time(split):'';
+  renderer.render(scene,camera);
+ }
+ function frame(now:number){
+  const dt=Math.min(.12,Math.max(0,(now-lastFrame)/1000));lastFrame=now;
+  pad.poll(playing());
+  const from=drive.s;
+  if(playing()){
+   input.update(dt);
+   const gas=input.pedal('gas',pad.throttle),brake=input.pedal('brake',pad.braking);
+   for(let remain=dt;remain>.000001;remain-=1/120){
+    const step=Math.min(1/120,remain);
+    tick(drive,step,input.arcadeAxis,gas,brake);traffic.update(drive,step);
+    if(drive.s===finish){result();break}
+   }
+  }
+  if(playing()||phase==='ready'||drive.s!==from)render(dt,drive.s-from);
+  requestAnimationFrame(frame);
+ }
+ await map.ready(0);
+ traffic.update(drive,0);
+ sheet('回帆線','21.60 km　 /　42 彎　 /　單程約 4 分半');
+ menu.hidden=false;
+ render(.016,0);
+ if(import.meta.env.DEV){
+  Object.assign(window,{homewardReview:{
+   state:()=>({phase,...drive,start:lastStart,stream:map.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
+   async view(s:number){
+    phase='loading';await map.ready(s);drive=newDrive(s);
+    traffic.reset();traffic.update(drive,0);chase.reset();tires.clear();
+    phase='paused';el('hud').hidden=false;el('sheet').hidden=true;
+    render(.017,0);
+   },
+  }});
+ }
+ requestAnimationFrame(frame);
+}
+void main().catch(bootError);

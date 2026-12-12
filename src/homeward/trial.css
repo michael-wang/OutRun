@@ -1,0 +1,30 @@
+*{box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent}
+:root{font:16px/1.5 "Microsoft JhengHei",system-ui,sans-serif;color:#fff7de;background:#142d35;user-select:none;--dark:#0a2433dc;--sun:#ffbe60;--edge:clamp(12px,2.4vw,40px)}
+[hidden]{display:none!important}body,#drive,#hud,#sheet{position:fixed;inset:0;margin:0;width:100%;height:100%;overflow:hidden}
+button,select{font:inherit;color:inherit;border:1px solid #d2eff044;border-radius:10px;cursor:pointer;background:var(--dark);padding:.62em .9em;font-weight:700}button:hover,button:focus-visible,select:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+#sheet{display:flex;align-items:center;background:linear-gradient(90deg,#081f30bf,transparent 65%);padding:var(--edge);overflow-y:auto}
+#content{width:min(416px,95vw);padding:26px;background:linear-gradient(125deg,#112f3af5,#0f222de6);border:1px solid #badecc69;border-radius:17px;box-shadow:0 12px 55px #0003;margin:auto 0}
+header{letter-spacing:.16em;font-size:14px;color:#9cd9cd;font-weight:700}header span{color:var(--sun)}
+h1{font-size:clamp(2.3rem,4vw,4rem);line-height:1.15;margin:13px 0;letter-spacing:.06em}
+#summary{font-variant-numeric:tabular-nums;color:#f7dfbe;white-space:pre-line}
+#menu{margin-top:18px}label{font-size:14px;color:#b5d8d3;display:block;margin-bottom:6px}select{width:100%;background:#143d49}
+.actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1}#go{font-size:18px;color:#152f30;background:var(--sun);border:none}#retry{margin-top:8px;width:100%}
+p{margin:15px 0 0;color:#c7dce1;font-size:13px;line-height:1.75}
+#route,#watch,#notice,#dial,#pedals,#steering-strip,#pause,#full{position:absolute;text-shadow:0 1px 3px #03172299}
+#route,#watch,#notice,#steering-strip{background:var(--dark);backdrop-filter:blur(6px);border-radius:10px}
+#route,#watch,#pause,#full{top:var(--edge)}#pause,#full{right:var(--edge);width:42px;height:42px;font-size:22px;padding:0}#pause{right:calc(var(--edge) + 48px);font-size:17px}#full{z-index:3}
+#route{left:var(--edge);padding:10px 15px;min-width:226px}#route b{letter-spacing:.08em}#distance{float:right;margin-left:13px;font:600 16px/24px "Segoe UI",sans-serif;color:#ffd38b}
+.line{height:3px;background:#fff4;margin-top:7px;border-radius:10px;overflow:hidden}#fill{height:100%;background:var(--sun)}
+#watch,#notice{left:50%;transform:translateX(-50%);font:600 21px/1.5 "Segoe UI",sans-serif;letter-spacing:.04em;font-variant-numeric:tabular-nums;padding:5px 14px}
+#notice{top:calc(var(--edge) + 55px);font-size:16px;color:#ffd897;white-space:nowrap}#notice:empty{display:none}
+#dial{left:var(--edge);bottom:var(--edge);width:clamp(112px,14vw,174px);aspect-ratio:1;font-family:"Segoe UI",sans-serif;text-align:center}
+#dial canvas{width:100%;display:block}#dial strong,#dial small,#dial b{position:absolute;left:0;width:100%;line-height:1}
+#dial strong{top:34%;font-size:clamp(31px,3.8vw,47px);font-variant-numeric:tabular-nums}#dial small{top:63%;font-size:12px;color:#bfd5cf}#dial b{top:76%;color:var(--sun);font-size:16px}
+#steering-strip{width:clamp(155px,21vw,255px);height:49px;bottom:var(--edge);left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:space-between;padding:8px 15px;color:#e3eee9aa;font-size:21px}
+#steering-strip i{width:9px;height:66%;border-radius:6px;background:var(--sun);position:absolute;left:calc(50% - 4px + var(--steer,0)*44%)}
+#pedals{right:var(--edge);bottom:var(--edge);display:flex;flex-direction:column;gap:6px;width:clamp(93px,10vw,135px)}#pedals button{height:clamp(48px,8vh,75px);font-size:17px}
+#pedals span,#gamepad-status{display:none}#pedals [data-pedal-level]:not([data-pedal-level="0"]){background:#087861e8}#pedals [data-control=brake]:not([data-pedal-level="0"]){background:#983826dc}
+@media(pointer:fine){#steering-strip{left:calc(var(--edge) + clamp(124px,15vw,190px));transform:none;width:clamp(120px,15vw,190px);height:36px;font-size:16px}}
+@media(pointer:coarse){#steering-strip{left:var(--edge);transform:none;height:75px}#dial{bottom:calc(var(--edge) + 87px);width:102px}#dial strong{font-size:27px}}
+@media(max-width:600px){#watch{top:calc(var(--edge) + 60px);font-size:16px;left:var(--edge);transform:none}#notice{top:calc(var(--edge) + 106px);font-size:14px}#route{min-width:0;font-size:14px}#distance{font-size:13px}#content{margin:auto}}
+@media(max-height:550px){#content{padding:14px 18px;width:min(370px,85vw)}h1{font-size:28px;margin:4px 0}#menu{margin-top:7px}p{font-size:11px;margin-top:6px}button,select{padding:.32em .7em}label{display:none}.actions{margin-top:7px}#retry{margin-top:4px}#dial{width:96px}#dial strong{font-size:24px}#dial small,#dial b{font-size:11px}}
