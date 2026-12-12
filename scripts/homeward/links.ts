@@ -1,7 +1,7 @@
 import {Vector3} from 'three';
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
-import {sample,point} from '../../src/homeward/route';
-import {valley,oldStreet,branches,junctions,rim,cycleway} from '../../src/homeward/network';
+import {sample,point,laneWidth} from '../../src/homeward/route';
+import {valley,oldStreet,branches,junctions,rim,passing,streetLights} from '../../src/homeward/network';
 import {iron,pale,railway} from '../../src/homeward/places';
 import {land,rand,shore} from './land';
 import {person} from './street';
@@ -30,7 +30,7 @@ function station(k:Kit){
  const base=railway(k,1),pt=(x:number,z:number,h:number)=>base.at(x,h,z);
  stop(base.child(47,-.355,-87),'山海站・海濱線');
  // Follow the contour down beside the main viaduct, then climb over the wires beyond the platforms.
- const path=[point(14616,5.1,.03),point(14654,8.4,.04),point(14700,13.8,.05),
+ const path=[point(14616,1.5*laneWidth,.03),point(14654,8.4,.04),point(14700,13.8,.05),
   point(14742,19,.12),pt(335,-121,24.75),pt(286,-113,21),pt(225,-96,16),
   pt(169,-76,11),pt(112,-57,5.9),pt(83,-49,3),pt(66,-49,1.38),
   pt(55,-59,.15),pt(52,-72,-.28),pt(52,-109,-.28),pt(52,-148,2.6),
@@ -54,9 +54,6 @@ function station(k:Kit){
   if(h>1)k.pole(0xb1ac9c,a.x,a.y-h*.5-1,a.z,2.24,h+1);
   if(i===6||i===21)vehicle(p.child(1.1,.13,0),'van',0xc98b53);
  }
- const sign=onRoad(k,14598,10);
- sign.pole(iron,0,3.5,0,.29,7);
- sign.sign('山海車站 ↗',0x146451,0,6.2,.21,9.5,2.2);
 }
 function crossing(k:Kit,s:number){
  const r=rim(s),p=onRoad(k,s),w=s<2000?18:14;
@@ -106,20 +103,18 @@ function footbridge(k:Kit){
  a.sign('海風國小　通學步道',0x25696a,2,7.58,2.23,14,2.1);
 }
 function lights(k:Kit){
- for(const [lo,hi,pitch] of [[20,3775,42],[3800,4290,76],[4740,5550,92],[5990,6570,66],
-  [11800,12100,60],[13530,15300,58],[15332,17500,65],[17616,18100,43],[20800,21705,34]]){
-  for(let s=lo;s<hi;s+=pitch){
-   if(junctions.some(a=>Math.abs(a-s)<20)||Math.abs(s-1424)<21||Math.abs(s-16746)<35)continue;
-   for(const t of [-1,1]){
-    if(t>0&&(s>365&&s<2100||s>5980&&s<6555||s>14600&&s<15520)||t<0&&s>2816&&s<3520)continue;
-    const p=onRoad(k,s,(rim(s)+.94)*t);
-    p.pole(0x647777,0,4.3,0,.23,9.2);
-    p.beam(iron,p.at(0,8.61,0),p.at(-t*3,9.75,0),.19);
-    p.box(iron,-t*3.24,9.71,0,1.58,.25,.58);
-    p.shape(s>=17480?5:0,0xffefac,-t*3.24,9.54,0,1.27,.19,.56);
-   }
-  }
+ for(const {s,x,arm,on} of streetLights()){
+  const p=onRoad(k,s,x);
+  p.pole(0x647777,0,4.3,0,.23,9.2);
+  p.beam(iron,p.at(0,8.61,0),p.at(arm,9.75,0),.19);
+  p.box(iron,arm,9.71,0,1.8,.25,.71);
+  p.shape(on?7:0,0xffe3a6,arm,9.49,0,1.66,.25,.68);
  }
+}
+function arrow(k:Kit,s:number,x:number,dir:number){
+ const a=onRoad(k,s,x,.067,.4*dir);
+ a.box(pale,0,0,0,.36,.035,5.5,0,Math.atan(sample(s).g));
+ for(const t of [-1,1])a.box(pale,t*.52,0,-2,.37,.04,2.48,-t*.51,Math.atan(sample(s).g));
 }
 export function links(far:Kit,k:Kit){
  for(const s of junctions)crossing(k,s);
@@ -128,16 +123,22 @@ export function links(far:Kit,k:Kit){
  for(const b of branches){
   for(const entry of [true,false]){
    const p=onRoad(k,entry?b.leave-72:b.join-32),t=b.side;
-   if(entry)for(const distance of [16,54]){
-    const s=b.leave-distance,a=onRoad(k,s,t*7.2,.067,.4*t);
-    a.box(pale,0,0,0,.36,.035,5.5,0,Math.atan(sample(s).g));
-    for(const x of [-1,1])a.box(pale,x*.52,0,-2,.37,.04,2.48,-x*.51,Math.atan(sample(s).g));
-   }
-   const offset=entry?12.55:rim(b.join)+.66;
+   if(entry)for(const distance of [16,54])arrow(k,b.leave-distance,t*1.5*laneWidth,t);
+   const offset=!entry&&b.drop!==6200?rim(b.join)+.31:rim(entry?b.leave-72:b.join-32,t)+.74;
    p.pole(iron,offset*t,4.49,0,.42,9);
    p.box(iron,(offset+5)*.5*t,8.54,0,offset-5,.28,.39);
-   p.sign(entry?(t>0?b.destination+' ↗':'↖ '+b.destination):b.origin+' 匯入',entry?0x176654:0x935425,t*7.5,8,.3,10.7,2.53);
+   p.sign(entry?(t>0?b.destination+' ↗':'↖ '+b.destination):b.drop===6200?b.origin:b.origin+' 匯入',entry?0x176654:0x935425,t*7.5,8,.3,10.7,2.53);
   }
+ }
+ for(const [,start,end] of passing){
+  for(const t of [-1,1])for(const ds of [22,74])arrow(k,end-ds,t*2.5*laneWidth,-t);
+  const sign=onRoad(k,end-114,-rim(end-114)-.51);
+  sign.pole(iron,0,3.68,0,.24,7.54);
+  sign.sign('兩側車道匯入',0xa64a26,2.55,7.38,.22,9,1.95);
+  const approach=start-40;
+  const span=onRoad(k,approach,-rim(approach)-.51);
+  span.pole(iron,0,3.5,0,.27,7.5);
+  span.sign('橋面六車道',0x176654,2,7.21,.22,8,1.95);
  }
  // The old road peels away to a small bus turnaround on the valley floor.
  const prev=point(valley.end,valley.offset,.03);

@@ -1,50 +1,86 @@
 import {Vector3} from 'three';
 import {Kit,vehicle,onRoad} from '../../src/homeward/kit';
-import {sample,tower,crossing} from '../../src/homeward/route';
+import {sample,tower,crossing,point} from '../../src/homeward/route';
 import {railway,lantern,spans,iron,red,pale,busStop} from '../../src/homeward/places';
+import {rim,bridgeCycle,pathHeight} from '../../src/homeward/network';
 import {person} from './street';
 import {land,rand,creek,outerShore as shore} from './land';
 const glass=0x2b5a67,cream=0xfff3d4;
+// The pipe climbs out of the abutment chambers, follows the actual deck grade
+// and bends back underground at the island. Collars cover each change in bearing.
+function waterMain(k:Kit){
+ const blue=0x228ca2,collar=0x9bdae1;
+ const at=(s:number)=>point(s,-rim(s)-1.56,1.37);
+ for(let s=15520;s<17552;s+=8){
+  const a=at(s),b=at(s+8),v=b.clone().sub(a);
+  const pipe=new Kit(k.write,a.lerp(b,.5),Math.atan2(v.x,-v.z));
+  const pitch=Math.PI/2+Math.asin(v.y/v.length());
+  pipe.shape(1,blue,0,0,0,1.46,v.length()+.12,1.46,0,pitch);
+  const saddle=onRoad(k,s,-rim(s)-1.56);
+  saddle.shape(1,collar,0,1.37,0,1.59,.31,1.59,0,pitch);
+  saddle.box(iron,0,.28,0,1.01,1.27,.59);
+  if(s%80===0)saddle.box(pale,0,.06,0,2.14,.52,1.7);
+ }
+ for(const s of [15520,17552]){
+  const p=onRoad(k,s,-rim(s)-1.56);
+  p.orb(blue,0,1.37,0,1.56,1.56,1.56);
+  p.pole(blue,0,-.78,0,1.46,4.3);
+  p.box(0xadac9b,0,-1,0,3.04,2.35,5.7);
+  p.pole(collar,0,.65,0,1.7,.27);
+ }
+ for(const s of [15636,16128,16984,17400]){
+  const p=onRoad(k,s,-rim(s)-1.56);
+  p.pole(iron,0,2.68,0,.21,2.1);
+  p.pole(red,0,2.89,0,.95,.16);
+  p.sign('白燈港送水管',0x106779,0,4,.15,6.3,1.45);
+ }
+ for(const s of [15568,16040,16684,17244,17544]){
+  const p=onRoad(k,s,bridgeCycle(s)+2.27,pathHeight(s));
+  p.pole(iron,0,2.19,0,.18,4.52);
+  p.sign('單車專用道',0x126997,-1.52,4.18,.13,5,1.44);
+ }
+}
 export function bridges(far:Kit,detail:Kit){
+ waterMain(detail);
  const k=onRoad(far,tower);
  // A single split pylon rises from the bay. Keep the deck clearance open at both roads.
  for(const side of [-1,1]){
-  k.pole(0x9a9286,side*18,-52,0,17,13,21);
-  k.beam(red,k.at(18*side,-49,0),k.at(15.8*side,24,0),5.4,8.3);
-  k.beam(red,k.at(15.8*side,23,0),k.at(0,86,0),5.4,8.3);
-  k.beam(0xf37747,k.at(15.9*side,23,4.15),k.at(0,86,4.15),.51,.23);
+  k.pole(0x9a9286,side*28,-52,0,17,13,21);
+  k.beam(red,k.at(28*side,-49,0),k.at(25.8*side,24,0),5.4,8.3);
+  k.beam(red,k.at(25.8*side,23,0),k.at(0,86,0),5.4,8.3);
+  k.beam(0xf37747,k.at(25.9*side,23,4.15),k.at(0,86,4.15),.51,.23);
   for(const dir of [-1,1])for(let i=0;i<16;i++){
    const d=dir*(53+16*i);
-   k.beam(cream,k.at(side*(7.2-.37*i),59+3.22*i,0),k.at(side*12.1,1.25,d),.33,.33);
-   k.box(red,side*12,1.2,d,.76,2.4,2.1);
+   k.beam(cream,k.at(side*(11.35-.605*i),59+3.22*i,0),k.at(side*21.62,1.25,d),.33,.33);
+   k.box(red,side*21.62,1.2,d,.76,2.4,2.1);
   }
  }
  k.box(red,0,96,0,5.5,32,8.4);
- k.box(red,0,-9,0,38,6,14);
+ k.box(red,0,-9,0,59,6,14);
  k.box(cream,0,112.1,0,5.6,.6,8.5);
  for(const [lo,hi] of spans){
   const main=lo===15520;
   for(let s=lo;s<hi;s+=10){
    const end=Math.min(s+10,hi),p=onRoad(far,(s+end)/2);
-   const depth=main?4.35:2.25;
-   p.box(0x878888,0,-depth/2-.12,0,23.7,depth,end-s+.48,0,Math.atan(sample(s).g));
+   const depth=main?4.35:2.25,edge=rim((s+end)/2)+(main?6.22:.84);
+   p.box(0x878888,0,-depth/2-.12,0,edge*2,depth,end-s+.48,0,Math.atan(sample(s).g));
    for(const side of [-1,1]){
-    p.box(main?red:iron,side*11.94,-.92,0,.45,1.3,end-s+.5,0,Math.atan(sample(s).g));
-    if(main)for(let a=0;a<4;a++)p.box(red,11.27*side,.58,3.75-a*2.5,.11,1.2,.13);
+    p.box(main?red:iron,side*edge,-.92,0,.45,1.3,end-s+.5,0,Math.atan(sample(s).g));
+    if(main)for(let a=0;a<4;a++)p.box(red,(edge-.38)*side,.58,3.75-a*2.5,.11,1.2,.13);
    }
   }
   for(let s=lo+30;s<hi;s+=main?79:58){
    if(main&&(Math.abs(s-crossing)<39||Math.abs(s-tower)<287)||Math.abs(s-15150)<75)continue;
    const p=onRoad(far,s);
    p.pole(0xb9ac9b,0,-p.p.y/2-3,0,5.2,p.p.y,8);
-   p.box(0xc4b9aa,0,-4.7,0,20,3.1,7);
+   p.box(0xc4b9aa,0,-4.7,0,main?36:rim(s)*1.64,3.1,7);
   }
  }
- for(const j of [-7,0,7])onRoad(far,crossing+j).box(red,0,-4.32,0,24,.35,1.1);
+ for(const j of [-7,0,7])onRoad(far,crossing+j).box(red,0,-4.32,0,44,.35,1.1);
  for(let s=12960;s<13230;s+=9){
   const p=onRoad(detail,s);
-  p.box(0xb0a38b,-12.6,4,0,1.1,8.8,10);
-  p.box(0xc1baa8,12.54,4,0,1,8.8,1.4);
+  p.box(0xb0a38b,-13.14,4,0,1.1,8.8,10);
+  p.box(0xc1baa8,13.14,4,0,1,8.8,1.4);
   p.box(0x9d9585,0,8.7,0,26.7,1.1,10,0,Math.atan(sample(s).g));
   p.box(0xd6c69c,0,8,0,25,.6,1.4);
   p.beam(iron,p.at(12.2,5.8,0),p.at(10,7.9,0),.67,.83);
@@ -93,7 +129,10 @@ export function trains(far:Kit,detail:Kit){
   clock.box(iron,0,1,-8.89,.34,2.26,.22);
   clock.box(iron,1,-.45,-8.94,2.72,.32,.22,0,0,-.46);
   clock.sign('山 海 車 站',0x15594d,0,-6,8.12,11,2.58);
-  for(let j=-25;j<=25;j+=6)hall.box(glass,0,5.5,j,21.3,5,4.2);
+  for(let j=-25;j<=25;j+=6){
+   hall.box(glass,0,5.5,j,21.3,5,4.2);
+   for(const side of [-1,1])p.shape(7,j%5?0xffc380:0xafedfc,23+10.72*side,6.2,j-105,.15,4.38,3.6);
+  }
   hall.sign('山 海 站',0x125367,0,10.8,-27.5,14,3.8);
   hall.sign('山 海 站',0x125367,0,10.8,-40.5,14,3.8,Math.PI);
   const plaza=k.child(57,-.52,-92);

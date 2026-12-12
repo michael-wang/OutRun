@@ -171,9 +171,10 @@ export function upland(x:number,n:number,near=closest(x,n)){
   y=mix(min(y,-4),y,smooth((edge+3)/12));
  }
  if(island&&n<2610)y=mix(min(y,-4),y,smooth((marina(x,n)+5)/9));
- if(s>=0&&d<22){
-  const c=crossfall(s)*near.side;
-  y=min(y,high-.26+c+.16*max(0,d-16));
+ if(s>=0&&d<27){
+  const slope=crossfall(s);
+  const c=slope*Math.max(-20,Math.min(20,near.side));
+  y=min(y,high-.32+c-1.2*abs(slope)+.16*max(0,d-20));
  }
  if(near.side>0&&s>valley.fork-130&&s<valley.end+104){
   const side=oldStreet(s);

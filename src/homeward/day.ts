@@ -39,6 +39,10 @@ export function rainfront(s:number,enabled=true){
  const wet=film*(1-.47*fade(14840,16090)+.28*fade(17100,17620)-.81*fade(17940,18620)+.55*fade(20600,21360));
  return {cloud,rain,wet};
 }
+// A section restart restores the same lamps as a continuous journey.
+export function streetPower(s:number,showers:boolean){
+ return MathUtils.smoothstep(s,showers?13120:15180,showers?14300:16600);
+}
 export function lighting(){
  const horizon=new Color(),zenith=new Color(),fog=new Color(),tint=new Color(),next=new Color(),sun=new Vector3();
  return {sun,horizon,zenith,fog,tint,at(s:number,showers=false){

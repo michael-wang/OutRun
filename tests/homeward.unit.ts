@@ -1,14 +1,14 @@
 import {describe,it,expect} from 'vitest';
-import {point,sample,turns,finish,under,crossing,tower,half,checkpoints,banks,crossfall,opening} from '../src/homeward/route';
+import {point,sample,turns,finish,under,crossing,tower,half,laneWidth,checkpoints,banks,crossfall,opening} from '../src/homeward/route';
 import {tick,newDrive} from '../src/homeward/drive';
 import {street} from '../scripts/homeward/street';
 import {shore,land} from '../scripts/homeward/land';
 import {Kit,type Label} from '../src/homeward/kit';
-import {lighting,rainfront} from '../src/homeward/day';
+import {lighting,rainfront,streetPower} from '../src/homeward/day';
 import {depressions} from '../src/homeward/shower';
 import {sweptPuddle} from '../src/coast-farm-spray';
 import {seaGate} from '../scripts/homeward/island';
-import {access,branches,guard,cycleway,laneOffset,lanes,rim} from '../src/homeward/network';
+import {access,branches,guard,gateFoot,cycleway,passing,bridgeCycle,bridgePath,pathHeight,runoffs,dirt,streetLights,laneOffset,lanes,rim} from '../src/homeward/network';
 import {traffic} from '../src/homeward/traffic';
 import {lamp,lantern,cable,ropeway,shipPosition} from '../src/homeward/places';
 import {stages} from '../src/racing-stages';
@@ -23,7 +23,10 @@ describe('Homeward greybox',()=>{
   for(const [m,l,a] of turns){
    expect(m-l/2).toBeGreaterThan(end);
    expect(sample(m).k).toBeCloseTo(a*Math.PI/180/(l*.78),8);
-   expect(Math.abs(sample(m).k)*half).toBeLessThan(.15);
+   // The inside rail must retain at least 84% of centreline spacing even on
+   // the tightest hairpin. The running lanes retain at least 89%.
+   expect(1-Math.abs(sample(m).k)*rim(m,Math.sign(a))).toBeGreaterThan(.84);
+   expect(Math.abs(sample(m).k)*(rim(m)-laneWidth)).toBeLessThan(.11);
    end=m+l/2;
   }
   expect(finish-end).toBe(560);
@@ -47,22 +50,41 @@ describe('Homeward greybox',()=>{
    if(Math.hypot(a.x-b.x,a.z-b.z)<24)expect(a.text).not.toEqual(b.text);
   }
  });
- it('connects each dropped outside lane to an open local road and brings one back',()=>{
+ it('keeps a full lane of pavement on each side, including three and six lane sections',()=>{
+  expect(laneWidth).toBe(4);
+  let four=0;
+  for(let s=0;s<finish;s+=4){
+   const {edge,t,extra}=lanes(s);
+   if(edge===half)four+=4;
+   if(Math.abs(edge*2-laneWidth*(4-t+2*extra+2))>1e-6||Math.abs(edge-rim(s+4))>.16)
+    throw Error('cross section at '+s);
+  }
+  expect(four).toBeGreaterThan(finish*2/3);
+  for(const [start,open,merge,end] of passing){
+   for(const s of [start,end])expect(rim(s)).toBe(12);
+   for(const s of [open,merge]){
+    expect(rim(s)).toBe(16);
+    expect(laneOffset(s,-7.2)).toBeCloseTo(-10);
+    expect(laneOffset(s,2.4)).toBeCloseTo(2);
+   }
+  }
+  expect(rim(10000)).toBe(12);
+ });
+ it('connects local lanes, the valley terminus and the separate station feeder',()=>{
   for(const b of branches){
-   for(const s of [b.leave,b.back]){
-    expect(rim(s)).toBeCloseTo(11.2);
-    expect(access(s,b.side)).toBeCloseTo(7.2);
-   }
+   for(const s of [b.leave,b.back])expect(rim(s)).toBe(12);
    for(const s of [b.drop,b.join]){
-    expect(rim(s)).toBeCloseTo(8.8);
-    expect(laneOffset(s,7.2)).toBeCloseTo(4.8);
-    expect(lanes(s).shift).toBeCloseTo(2.4*b.side);
-    expect(access(s,b.side)!-2.37).toBeGreaterThan(rim(s));
+    expect(rim(s)).toBe(10);
+    expect(laneOffset(s,7.2)).toBeCloseTo(4);
+    expect(lanes(s).shift).toBeCloseTo(2*b.side);
     expect(access(s,-b.side)).toBeUndefined();
+    if(b.drop===6200&&s===b.join||b.drop===14744&&s===b.drop){
+     expect(access(s,b.side)).toBeUndefined();
+     continue;
+    }
+    expect(access(s,b.side)!-2.37).toBeGreaterThan(rim(s));
+    expect(access(s===b.drop?b.leave:b.back,b.side)).toBeCloseTo(6);
     expect(guard(s,b.side)).toBe(false);
-   }
-   for(let s=b.leave;s<b.back;s+=4){
-    if(Math.abs(rim(s)-rim(s+4))>.1)throw Error('lane taper near '+s);
    }
   }
   expect(guard(14650,1)).toBe(false);expect(guard(15030,1)).toBe(true);
@@ -83,17 +105,61 @@ describe('Homeward greybox',()=>{
   expect(prev).toBeCloseTo(78);expect(access(6673,1)).toBeUndefined();
  });
  it('raises the outside edge gradually, and returns to level before bridge decks',()=>{
-  expect(banks).toHaveLength(12);
+  expect(banks).toHaveLength(16);
   for(const {s,slope} of banks){
+   expect(Math.atan(Math.abs(slope))*180/Math.PI).toBeGreaterThan(7.5);
    expect(sample(s).k*slope).toBeLessThan(0);
    expect(point(s,6).y-point(s,-6).y).toBeCloseTo(12*slope);
   }
   for(let s=1;s<=finish;s++){
    const bank=crossfall(s);
-   // At 300 km/h keep roll below 6.3 degrees/s even across the island switchbacks.
-   if(Math.abs(bank)>.06||(opening(s)&&bank!==0)||Math.abs(bank-crossfall(s-1))>.0013)
+   // Constrain the rate of roll and the maximum inclination independently.
+   if(Math.abs(bank)>.25||(opening(s)&&bank!==0)||Math.abs(bank-crossfall(s-1))>.0032)
     throw Error('invalid bank transition at '+s);
   }
+ });
+ it('separates the bridge cycle deck from traffic, fixtures and the cable anchors',()=>{
+  for(let s=15520;s<=17485;s+=4){
+   const d=bridgeCycle(s);
+   if(d-2.08<rim(s)+.65||d+2.2>21.1||Math.abs(d-bridgeCycle(s+4))>.13)
+    throw Error('cycle track at '+s);
+  }
+  for(const s of [bridgePath.start,bridgePath.end])expect(pathHeight(s)).toBe(0);
+  expect(pathHeight(tower)).toBeGreaterThan(.5);
+  for(const s of [...checkpoints,finish])for(const side of [-1,1]){
+   const foot=gateFoot(s,side);
+   expect(foot-.36).toBeGreaterThan(rim(s,side));
+   if(s>=15520&&s<=17485){
+    expect(foot-.36).toBeGreaterThan(bridgeCycle(s)+2.2);
+    expect(foot+.36).toBeLessThan(rim(s)+6.22);
+   }
+  }
+  for(const {x,s,on} of streetLights()){
+   if(!on||s<15520||s>17485)continue;
+   expect(Math.abs(x)).toBeGreaterThan(rim(s));
+   expect(Math.abs(x)).toBeLessThan(rim(s)+.7);
+  }
+ });
+ it('keeps asphalt fast and applies loose surface drag only on the outside of selected bends',()=>{
+  for(const {s,side,width} of runoffs){
+   expect(side*sample(s).k).toBeLessThan(0);
+   expect(dirt(s,-side)).toBe(0);
+   expect(rim(s,side)).toBeCloseTo(half+width);
+   expect(rim(s,-side)).toBe(half);
+   expect(point(s,side*(half+width)).y-point(s,side*half).y).toBeCloseTo(width*Math.abs(sample(s).bank));
+  }
+  const probe=(x:number)=>{
+   const d=newDrive(8450);d.m.speed=300/3.6;d.m.lateral=x;
+   for(let i=0;i<42;i++)tick(d,1/120,0,1,0);
+   expect(d.impacts).toBe(0);
+   return d;
+  };
+  const clean=probe(0),paved=probe(9),soil=probe(13);
+  expect(paved.shoulder).toBeGreaterThan(.3);
+  expect(paved.m.speed).toBeCloseTo(clean.m.speed,2);
+  expect(paved.dirtTime).toBe(0);
+  expect(soil.dirtTime).toBeGreaterThan(.3);
+  expect(soil.m.speed).toBeLessThan(paved.m.speed-7);
  });
  it('keeps market bikes visible on the route, the gondolas overhead and the liner offshore',()=>{
   const locals=traffic.filter(([,,v,t])=>t==='bike'&&v<5);
@@ -142,6 +208,11 @@ describe('Homeward greybox',()=>{
   expect(rainfront(13040).rain).toBe(0);
   expect(rainfront(13820).rain).toBe(1);
   expect(rainfront(15200).rain).toBe(0);
+  expect(streetPower(12000,true)).toBe(0);
+  expect(streetPower(13700,true)).toBeCloseTo(.49,1);
+  expect(streetPower(13700,false)).toBe(0);
+  expect(streetPower(15200,true)).toBe(1);
+  expect(streetPower(17780,false)).toBe(1);
   expect(rainfront(17700).wet).toBeGreaterThan(.65);
   expect(rainfront(19350).wet).toBeCloseTo(0);
   expect(rainfront(21400).wet).toBeGreaterThan(.45);
@@ -225,7 +296,7 @@ describe('Homeward greybox',()=>{
   }
  });
  it.each([[14,229],[15,205],[25,221],[29,224],[39,225],[41,200]])(
-  'keeps a clean braking line at T%i where the full-throttle approach hits the rail',(turn,target)=>{
+  'keeps a clean braking line at T%i where full throttle runs wide',(turn,target)=>{
   const [center,len]=turns[turn-1],entry=center-len/2;
   // Both runs have the same starting speed, steering feedback and initial position.
   function corner(late:boolean){
@@ -240,11 +311,15 @@ describe('Homeward greybox',()=>{
     slide=Math.max(slide,Math.abs(m.rotation));lat=Math.max(lat,Math.abs(m.lateral));
    }
    expect(d.s).toBeGreaterThan(center+len/2);
-   return {hits:d.impacts,slide,lat};
+   return {hits:d.impacts,slide,lat,dirt:d.dirtTime,shoulder:d.shoulder};
   }
   const good=corner(false),miss=corner(true);
   expect(good.slide).toBeGreaterThan(.21);expect(good.hits).toBe(0);
-  expect(miss.hits).toBeGreaterThan(0);expect(miss.lat).toBeGreaterThan(good.lat);
+  expect(good.shoulder).toBe(0);
+  expect(miss.lat).toBeGreaterThan(10);
+  expect(miss.shoulder).toBeGreaterThan(0);
+  if([15,25,41].includes(turn))expect(miss.hits).toBeGreaterThan(0);
+  if(turn===39||turn===41)expect(miss.dirt).toBeGreaterThan(.1);
  });
  it('retains progress across gates and closes timing at the finish',()=>{
   for(const s of checkpoints){

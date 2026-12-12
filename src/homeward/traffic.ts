@@ -1,9 +1,9 @@
 import * as T from 'three';
 import {Kit,train,vehicle} from './kit';
 import {iron,cruise,shipPosition,cable,ropeway,railway} from './places';
-import {access,cycleway,laneOffset} from './network';
+import {access,cycleway,laneOffset,bridgeCycle,bridgePath,pathHeight} from './network';
 import {model} from './world';
-import {finish,point,sample} from './route';
+import {finish,point,roadGrade,sample} from './route';
 import {hit,type Drive} from './drive';
 
 type Kind=Parameters<typeof vehicle>[1];
@@ -57,6 +57,13 @@ export function actors(scene:T.Scene){
   const obj=model(k=>vehicle(k,'bike',[0x217471,0xd98042,0x4388ad][i%3],true,local));
   scene.add(obj);return {at,obj,v:local?3.1:7.6,offset:local?.69:-.64};
  });
+ // Riders enter from either bank. Use their own local clock on a checkpoint retry.
+ const crossingBikes=[15668,15706,15886,15902,16076,16112,16124,16315,16338,16572,
+  16605,16781,16980,16991,17009,17148,17288,17407,17435,17512].map((at,i)=>{
+  const v=i%5<2?-6.4:8.1;
+  const obj=model(k=>vehicle(k,'bike',[0xf36337,0xf9c244,0x147187,0x6267b5][i%4],true));
+  scene.add(obj);return {at,obj,v,begin:-1};
+ });
  const service=[[571,1],[1055,1],[1428,1],[2935,-1],[3080,-1],[6124,1],[6399,1]].map(([at,side])=>{
   const obj=model(k=>vehicle(k,side<0?'van':'scooter',side<0?0x469296:0xd7614a));
   scene.add(obj);return {at,obj,side,begin:-1};
@@ -82,7 +89,7 @@ export function actors(scene:T.Scene){
  });
  const place=(obj:T.Group,s:number,x:number)=>{
   const p=sample(s);point(s,x,.048,obj.position);
-  obj.rotation.set(Math.atan(p.g),-p.h,0,'YXZ');
+  obj.rotation.set(Math.atan(roadGrade(s,x,p)),-p.h,0,'YXZ');
   if(p.bank)obj.quaternion.premultiply(bank.setFromAxisAngle(axis.set(Math.sin(p.h),0,-Math.cos(p.h)),-Math.atan(p.bank)));
  };
  let approach=-1,summit=-1;
@@ -91,8 +98,8 @@ export function actors(scene:T.Scene){
   for(const a of pool)if(a.cape)a.cape.visible=showers;
   approach=summit=-1;
   for(const a of pool){a.active=false;a.passed=false;a.obj.visible=false}
-  for(const {obj} of [...bikes,...service])obj.visible=false;
-  for(const a of service)a.begin=-1;
+  for(const {obj} of [...bikes,...service,...crossingBikes])obj.visible=false;
+  for(const a of [...service,...crossingBikes])a.begin=-1;
  }
  function update(d:Drive,dt:number){
   for(let i=pool.length-1;i>=0;i--){
@@ -125,6 +132,16 @@ export function actors(scene:T.Scene){
    const s=at+d.elapsed*v;
    obj.visible=s<2008&&Math.abs(d.s-s)<720;
    if(obj.visible)place(obj,s,cycleway(s)+offset);
+  }
+  for(const a of crossingBikes){
+   if(a.begin<0&&a.at-d.s<880)a.begin=d.elapsed;
+   const s=a.at+a.v*(d.elapsed-a.begin);
+   a.obj.visible=a.begin>=0&&s>bridgePath.start+52&&s<bridgePath.end&&Math.abs(s-d.s)<700;
+   if(!a.obj.visible)continue;
+   place(a.obj,s,bridgeCycle(s)+Math.sign(a.v)*.91);
+   a.obj.position.y+=pathHeight(s);
+   a.obj.rotation.y-=Math.atan(bridgeCycle(s+1)-bridgeCycle(s));
+   if(a.v<0)a.obj.rotateY(Math.PI);
   }
   for(const a of service){
    const {obj,at,side}=a;

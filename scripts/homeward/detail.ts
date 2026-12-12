@@ -1,3 +1,4 @@
+import {rim} from '../../src/homeward/network';
 import {Vector3} from 'three';
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
 import {person as people} from './street';
@@ -61,6 +62,7 @@ export function views(local:Kit,far:Kit){
     const k=ground(local,x,n,rand()*6);
     const fir=s>7850&&s<14700;
     const h=(fir?11:6)+rand()*(fir?12:9),radius=h*(fir?.47:.76);
+    if(dist<rim(s,Math.sign(side))+radius*.56+1)continue;
     k.pole(0x654f3c,0,h*.23,0,h*.044,h*.78);
     if(fir){
      k.cone(i%2?0x2c5140:0x426348,0,h*.55,0,radius,h*.74);
@@ -98,7 +100,9 @@ export function views(local:Kit,far:Kit){
    if(at.dist<15||Math.abs(n-creek(x))<waterWidth(x)+10)continue;
    k.p.y=land(x,n);
    const r=(wall?2.7:1.1)*(.55+rand());
-   k.shape(2,q%3===1?0x677c43:q%3===2?0x888459:0x837764,0,r*.11,0,1.4*r,.95*r,2*r,rand(),.24,.18);
+   const angle=rand();
+   if(at.dist<rim(at.s,Math.sign(at.side))+r*1.25+.5)continue;
+   k.shape(2,q%3===1?0x677c43:q%3===2?0x888459:0x837764,0,r*.11,0,1.4*r,.95*r,2*r,angle,.24,.18);
   }
  }
  // The receiving side of the station stays visible while the waiting hall passes on the right.

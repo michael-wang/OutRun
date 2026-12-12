@@ -43,6 +43,7 @@ function village(k:Kit){
  for(let i=-3;i<=3;i++){
   hall.pole(vermilion,i*4.64,4.24,6,.83,8.5);
   hall.pole(ochre,i*4.64,7.49,6,.98,.75);
+  for(let j=-1;j<=1;j++)hall.shape(7,0xff9e38,i*4.64+j*.99,4.3,3.77,.71,2.97,.13);
   hall.box(0x872f23,i*4.64,3.37,3.6,3.83,6.7,.24);
  }
  roof(hall,7.8,37,17);roof(hall,10.6,25,11);
@@ -71,7 +72,8 @@ function village(k:Kit){
    const x=i*1.8,h=height(x);
    b.beam(iron,b.at(x-.9,height(x-.9),0),b.at(x+.9,height(x+.9),0),.054);
    b.orb(i%3?0xff543a:0xffaf36,x,h-.59,0,.81,1.04);
-   b.shape(5,0xffd372,x,h-1.15,0,.42,.18,.42);
+   b.shape(7,0xffaf45,x,h-.67,0,.66,.56,.83);
+   b.shape(7,0xffd372,x,h-1.15,0,.42,.18,.42);
    b.pole(red,x,h-1.42,0,.084,.44);
   }
  }

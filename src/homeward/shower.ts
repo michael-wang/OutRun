@@ -1,7 +1,8 @@
 import * as T from 'three';
 import {CoastFarmSpray} from '../coast-farm-spray';
-import {sample} from './route';
-import {rainfront} from './day';
+import {streetLights} from './network';
+import {sample,point} from './route';
+import {rainfront,streetPower} from './day';
 
 const {smoothstep}=T.MathUtils;
 const width=128,length=2048,period=1024;
@@ -37,7 +38,7 @@ const wetCode=`
  float wet=film*(1.-smoothstep(12948.,12972.,st.x)*(1.-smoothstep(13228.,13255.,st.x)));
  vec3 viewDir=normalize(vRoadWorld-cameraPosition);
  float distanceFade=1.-smoothstep(34.,145.,length(vRoadWorld-cameraPosition));
- float pool=texture2D(lows,vec2(.5+st.y/25.6,st.x/1024.)).r;
+ float pool=texture2D(lows,vec2(.5+st.y/25.6,st.x/1024.)).r*(1.-smoothstep(11.,11.3,abs(st.y)));
  vec2 noiseUV=fract(vRoadWorld.xz*vec2(.71,.89));
  float grain=fract(52.982*fract(dot(floor(vRoadWorld.xz*26.),vec2(.06711,.00583))));
  vec2 ripple=vec2(sin(st.x*5.6+st.y*2.5),sin(st.y*10.+st.x*3.8))*.0015;
@@ -55,7 +56,29 @@ const wetCode=`
  vec2 border=smoothstep(vec2(0.),vec2(.04),min(uv,1.-uv));
  vec3 mirror=mix(sky,reflected.rgb*.84,border.x*border.y*reflected.a);
  float gloss=mix(.13+.25*f,.64+.18*f,waterPatch)*distanceFade;
- vec3 soaked=outgoingLight*(.61+.10*grain);
+ // Keep window colours in the low-resolution mirror. Bright panes stand out
+ // against darker wet asphalt even outside the deep puddles.
+ float pane=smoothstep(.66,.96,max(reflected.r,reflected.g))*reflected.a;
+ mirror+=reflected.rgb*pane*power*1.85;
+ vec3 soaked=outgoingLight*(.59+.10*grain);
+ if(power>.001){
+  float glint=0.;
+  for(int i=0;i<8;i++){
+   vec3 toLamp=bulb[i].xyz-vRoadWorld;
+   float d2=max(1.,dot(toLamp,toLamp));
+   vec3 L=toLamp*inversesqrt(d2);
+   vec3 diff=L-ray;
+   float high=dot(diff,roadUp);
+   vec3 spread=diff-high*roadUp;
+   float blur=mix(1.,.36,waterPatch);
+   float radius=(dot(spread,spread)*560.+high*high*55.)/blur;
+   float spec=1./(1.+radius);
+   glint+=bulb[i].w*(spec*spec*(.57+grain*1.24)+.075*max(0.,1.-d2/232.));
+  }
+  vec3 warm=vec3(1.,.51,.16)*glint*distanceFade*power;
+  soaked+=warm;
+  mirror+=warm*1.26;
+ }
  outgoingLight=mix(outgoingLight,mix(soaked,mirror,gloss),wet);
  }
 `;
@@ -66,13 +89,36 @@ export const reflectionLayer=2;
 export function shower(scene:T.Scene,renderer:T.WebGLRenderer){
  const compact=matchMedia('(pointer: coarse)').matches;
  const ground=depressions();
+ const lamps=Array.from(streetLights()).filter(v=>v.on).map(({s,x,arm})=>({s,p:point(s,x+arm,9.49)}));
+ const bulbs=Array.from({length:8},()=>new T.Vector4());
+ // A single batch of soft halos. The mirror gets the fixtures, not a second set of halos.
+ const halos=new T.BufferGeometry();
+ halos.setAttribute('position',new T.Float32BufferAttribute(lamps.flatMap(l=>l.p.toArray()),3));
+ const power={value:0},resolution={value:1};
+ const glow=new T.Points(halos,new T.ShaderMaterial({
+  uniforms:{power,resolution},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+  vertexShader:`uniform float power,resolution; varying float gain;
+   void main(){
+    vec4 v=modelViewMatrix*vec4(position,1.);
+    gl_Position=projectionMatrix*v;
+    gain=power*(1.-smoothstep(100.,370.,-v.z));
+    gl_PointSize=clamp(6.5*resolution/max(2.,-v.z),1.,200.);
+   }`,
+  fragmentShader:`varying float gain;
+   void main(){
+    vec2 q=gl_PointCoord-.5;
+    float a=max(0.,1.-length(q)*2.);
+    gl_FragColor=vec4(1.,.68,.32,gain*(.48*a*a*a+smoothstep(.85,1.,a)));
+   }`
+ }));
+ scene.add(glow);
  const lows=new T.DataTexture(ground.pixels,width,length,T.RedFormat);
  lows.wrapT=T.RepeatWrapping;lows.magFilter=lows.minFilter=T.LinearFilter;lows.needsUpdate=true;
  const target=new T.WebGLRenderTarget(compact?224:448,compact?128:252);
  const view=new T.PerspectiveCamera(64,1,.3,compact?139:212);
  view.layers.set(reflectionLayer);
  const up=new T.Vector3(0,1,0),mirrorPoint=new T.Vector3(),look=new T.Vector3(),forward=new T.Vector3();
- const uniforms={film:{value:0},shower:{value:0},age:{value:0},lows:{value:lows},
+ const uniforms={power,bulb:{value:bulbs},film:{value:0},shower:{value:0},age:{value:0},lows:{value:lows},
   tone:{value:new T.Color()},sunDir:{value:new T.Vector3()},roadUp:{value:up},
   projectRoad:{value:new T.Matrix4()},port:{value:target.texture}};
  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
@@ -81,7 +127,7 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer){
   const vary='varying vec3 vRoadWorld; varying vec2 vRoad;\n';
   shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\n vRoadWorld=position;vRoad=uv;');
-  shader.fragmentShader=vary+`uniform float film,shower,age;
+  shader.fragmentShader=vary+`uniform float film,shower,age,power; uniform vec4 bulb[8];
    uniform vec3 roadUp,sunDir,tone; uniform mat4 projectRoad;
    uniform sampler2D port,lows;\n`+shader.fragmentShader.replace('#include <opaque_fragment>',wetCode+'\n#include <opaque_fragment>');
  };
@@ -139,7 +185,19 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer){
    uniforms.shower.value=amount;uniforms.film.value=wet;uniforms.age.value=time;
    uniforms.tone.value.copy(horizon);uniforms.sunDir.value.copy(sun);
    rain(camera,time,speed,amount);
+   power.value=streetPower(s,enabled);resolution.value=renderer.domElement.height;
+   glow.visible=power.value>.001;
    if(wet>.002){
+    // At most four pairs of lights contribute. Fade both ends of the
+    // selection window before reusing each slot, including on a mobile GPU.
+    let j=0;
+    for(const {s:at,p} of lamps){
+     const gap=at-s;
+     if(gap< -22||gap>112)continue;
+     bulbs[j++].set(p.x,p.y,p.z,smoothstep(gap,-22,0)*(1-smoothstep(gap,82,112)));
+     if(j===bulbs.length)break;
+    }
+    for(;j<bulbs.length;j++)bulbs[j].w=0;
     reflect(camera,s,time);
     const p=sample(s),b=Math.sin(p.h),c=Math.cos(p.h);
     for(const {surface:v,name,side,rear} of contacts){

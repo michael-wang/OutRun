@@ -12,9 +12,9 @@ import {ArcadeChaseFeel} from '../arcade/chase-feel';
 import {shower} from './shower';
 import {environment} from './environment';
 import {world} from './world';
-import {point,road,sample,finish,sections,turns,gates} from './route';
+import {point,road,roadGrade,sample,finish,sections,turns,gates} from './route';
 import {newDrive,tick} from './drive';
-import {rim} from './network';
+import {rim,lanes,dirt} from './network';
 import {finishApplause} from '../arcade/finish-applause';
 import {celebration,finaleDuration} from './celebration';
 import {actors} from './traffic';
@@ -42,8 +42,8 @@ async function main(){
  let audio:AudioContext|undefined,finale=-1;
  const weather=shower(scene,renderer),rain=el('rain') as HTMLInputElement;
  const [map]=await Promise.all([world(scene,weather.mat),preparePlayerCarPresentation(car,new AbortController().signal)]);
- const traffic=actors(scene),tires=new TireEffects(scene);
- const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,side*(rim(s)+.25)));
+ const traffic=actors(scene),tires=new TireEffects(scene),dust=new TireEffects(scene,'dust');
+ const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,side*(rim(s,side)+.25)));
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(1.25,2.63,1);scene.add(shadow);
  const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});
@@ -94,7 +94,7 @@ async function main(){
   try{
    await map.ready(s);
    drive=newDrive(s);lastStart=s;
-   weather.reset();tires.clear();traffic.reset(rain.checked);chase.reset();car.userData.motion.reset();camera.fov=53;camera.updateProjectionMatrix();
+   weather.reset();tires.clear();dust.clear();traffic.reset(rain.checked);chase.reset();car.userData.motion.reset();camera.fov=53;camera.updateProjectionMatrix();
    menu.hidden=false;run();
   }catch(e){phase='ready';menu.hidden=false;bootError(e)}
  }
@@ -122,11 +122,12 @@ async function main(){
   forward.set(Math.sin(p.h),0,-Math.cos(p.h));
   lean.setFromAxisAngle(forward,-Math.atan(p.bank));
   point(s,m.lateral,.05,car.position);
-  car.rotation.set(-Math.atan(p.g),Math.PI-p.h-m.heading-m.rotation,rivieraBodyRoll(-m.steering),'YXZ');
+  const grade=roadGrade(s,m.lateral,p);
+  car.rotation.set(-Math.atan(grade),Math.PI-p.h-m.heading-m.rotation,rivieraBodyRoll(-m.steering),'YXZ');
   car.quaternion.premultiply(lean);
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
   car.userData.brakeLights?.set(brake>.22);
-  point(s,m.lateral,.038,shadow.position);shadow.rotation.set(-Math.PI/2-Math.atan(p.g),-p.h-m.heading-m.rotation,0,'YXZ');
+  point(s,m.lateral,.038,shadow.position);shadow.rotation.set(-Math.PI/2-Math.atan(grade),-p.h-m.heading-m.rotation,0,'YXZ');
   shadow.quaternion.premultiply(lean);
   chase.begin(s,m.lateral);
   const body=chase.step(m.speed,input.arcadeAxis,dt,playing());
@@ -147,16 +148,19 @@ async function main(){
   }
   camera.lookAt(aim);
   if(playing())chase.apply(camera,aim,null,new T.Vector3(Math.cos(p.h),0,Math.sin(p.h)));
-  if(playing())camera.rotateZ(.32*Math.atan(p.bank));
+  if(playing())camera.rotateZ(.20*Math.atan(p.bank));
   const trail=driftTrailIntensity(m.rotation);
   const contacts=car.userData.wheelPivots.map((wheel:T.Object3D)=>{
    const v=wheel.getWorldPosition(new T.Vector3());
-   v.y=p.y+.032+p.bank*((v.x-p.x)*Math.cos(p.h)+(v.z-p.z)*Math.sin(p.h))+p.g*((v.x-p.x)*Math.sin(p.h)-(v.z-p.z)*Math.cos(p.h));
+   const x=(v.x-p.x)*Math.cos(p.h)+(v.z-p.z)*Math.sin(p.h);
+   const onRoad=Math.abs(x)<=lanes(s).edge||!dirt(s,Math.sign(x));
+   v.y=p.y+.032+p.bank*x+grade*((v.x-p.x)*Math.sin(p.h)-(v.z-p.z)*Math.cos(p.h));
    const rear=wheel.position.z<0;
-   return {rear,side:wheel.position.x<0?-1:1,name:(rear?'rear':'front')+'-wheel-'+(wheel.position.x<0?'-1':'1'),gap:0,surface:v.toArray(),onRoad:true};
+   return {rear,side:wheel.position.x<0?-1:1,name:(rear?'rear':'front')+'-wheel-'+(wheel.position.x<0?'-1':'1'),gap:0,surface:v.toArray(),onRoad};
   });
   tires.update(elapsed,m.speed,lock,contacts,1,trail,trail,lock);
-  panels.update(s);map.update(s,elapsed+t);
+  dust.update(elapsed,m.speed,0,contacts,1);
+  panels.update(s);map.update(s,elapsed+t,rain.checked);
   const {sun,horizon}=ocean(camera,dt,s,rain.checked);
   weather.update(camera,s,elapsed+t,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59),rain.checked,contacts,sun,horizon);
   celebrate(camera,dt,finale);
@@ -164,7 +168,7 @@ async function main(){
   el('place').textContent=[...sections].reverse().find(a=>s>=a[0])![1];
   el('distance').textContent=km(drive.s)+' / 21.60';el('watch').textContent=time(elapsed);
   el('fill').style.width=(s/finish*100)+'%';
-  el('notice').textContent=drive.cooldown>.45?'碰撞':split&&elapsed-split<2.4?'通過點　'+time(split):'';
+  el('notice').textContent=drive.cooldown>.45?'碰撞':drive.gravel>.04?'砂土減速':split&&elapsed-split<2.4?'通過點　'+time(split):'';
   renderer.render(scene,camera);
  }
  function frame(now:number){
@@ -201,7 +205,7 @@ async function main(){
    state:()=>({phase,...drive,start:lastStart,stream:map.inspect(),weather:weather.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
    async view(s:number){
     phase='loading';finale=-1;await map.ready(s);drive=newDrive(s);
-    weather.reset();traffic.reset(rain.checked);traffic.update(drive,0);chase.reset();tires.clear();
+    weather.reset();traffic.reset(rain.checked);traffic.update(drive,0);chase.reset();tires.clear();dust.clear();
     phase='paused';el('hud').hidden=false;el('sheet').hidden=true;
     render(.017,0);
    },

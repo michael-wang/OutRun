@@ -58,7 +58,12 @@ export function street(k:Kit){
    const face=lot.child(0,0,d/2);
    lot.box(c,0,(y-5)/2,0,w,y+5,d);
    face.box(0xbdb5a0,0,-1.88,3.6,w+.28,4,7.2);
+   const dusk=start>17000;
    face.box(shop?0x314d51:iron,0,1.94,.04,w-.59,3.58,.18);
+   if(dusk&&shop)for(const t of [-1,1]){
+    face.shape(7,j%3===1?0x9bf5ff:0xffb762,t*w*.22,2,.15,w*.39,2.68,.08);
+    face.shape(7,0xffe2a5,t*w*.25,3.51,3.38,w*.45,.18,.32);
+   }
    for(const t of [-1,1]){
     face.box(c,t*(w*.5-.29),2,2.93,.5,4,.61);
     face.box(pale,t*w*.165,1.85,.172,.12,3.54,.12);
@@ -71,6 +76,8 @@ export function street(k:Kit){
     lot.box(0x4b626a,0,h,0,w+.066,1.68,d*.6);
     for(const x of [-1,1])lot.box(c,x*w*.5,h,.6,.19,1.71,.31);
     face.box(0x3e606a,0,h,depth,w*.79,1.94,.14);
+    if(dusk&&(j+level)%3!==0)
+     face.shape(7,(j+level)%4?0xffca79:0x9eefff,j%2?w*.19:-w*.19,h,depth+.1,w*.33,1.74,.07);
     face.box(pale,0,h,depth+.1,.17,2,.12);
     face.box(c,0,h-.79,depth+.58,w-.19,.79,1.12);
     face.box(iron,0,h-.28,depth+1.11,w-.22,.12,.12);

@@ -1,3 +1,4 @@
+import {rim} from '../../src/homeward/network';
 import {Vector3} from 'three';
 import {Kit,onRoad} from '../../src/homeward/kit';
 import {street} from './street';
@@ -135,7 +136,7 @@ export function vegetation(far:Kit,local:Kit){
     if(j===2||j===-8||Math.abs(i)*.71+Math.abs(j)>22)continue;
     const k=start.child(j*7.3,0,i*3.45+7*Math.sin(j*.13+i*.04),.124*Math.cos(j*.13+i*.04));
     const a=k.p.x,b=-k.p.z;const at=closest(a,b);
-    if(at.dist<16||at.s>11600&&at.s<14900&&at.dist<100)continue;
+    if(at.dist<rim(at.s,Math.sign(at.side))+4.6||at.s>11600&&at.s<14900&&at.dist<100)continue;
     const z=land(a,b);k.p.y=z;
     const pitch=Math.atan((land(a+3.68*Math.cos(k.h),b-3.68*Math.sin(k.h))-land(a-3.68*Math.cos(k.h),b+3.68*Math.sin(k.h)))/7.36);
     k.box(i%3?0x778d38:0x728333,0,.03,0,7.6,1.95,2.23,0,0,pitch);

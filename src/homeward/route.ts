@@ -2,7 +2,7 @@ import {Vector3,MathUtils} from 'three';
 
 // Metres in the horizontal plane, clockwise from north. Three.js +X east, -Z north.
 export const finish=21600;
-export const half=11.2;
+export const laneWidth=4,half=3*laneWidth;
 export const tower=16746, crossing=16321, under=2538;
 export const turns=[
  [600,410,29],[1180,460,-43],[1790,400,26],[2140,220,-12],
@@ -42,17 +42,18 @@ for(let i=1;i<n;i++){
 // Superelevation in the route frame, right-hand elevation gain per lateral metre.
 // Run it out over a full transition before junctions, viaducts and the next change of direction.
 export const banks=[
- [4390,.041],[4990,.052],[5310,.045],[6820,.048],[8450,.04],
- [9540,.059],[10910,.054],[18380,.044],[19350,.05],[19800,.058],[20220,.048],[20610,.046],
+ [4390,.134],[4990,.177],[5310,.15],[6820,.168],
+ [7230,.203],[7560,.224],[7900,.19],[8450,.148],[9540,.246],[10910,.221],
+ [18380,.162],[18830,.192],[19350,.215],[19800,.236],[20220,.186],[20610,.167],
 ].map(([s,slope])=>{
  const [,length,degrees]=turns.find(([centre])=>centre===s)!;
- const radius=s===4390?89:length/2;
+ const radius=s===4390?89:Math.max(length/2,s===6820?148:142);
  return {s,radius,slope:-Math.sign(degrees)*slope};
 });
 const cross=new Float32Array(n);
 for(const {s,radius,slope} of banks){
  for(let i=Math.ceil(s-radius);i<s+radius;i++)
-  cross[i]=slope*MathUtils.smoothstep(radius-Math.abs(i-s),0,radius*.72);
+  cross[i]=slope*MathUtils.smoothstep(radius-Math.abs(i-s),0,radius*.82);
 }
 export function crossfall(s:number){
  const i=MathUtils.clamp(Math.floor(s),0,n-2);
@@ -75,9 +76,13 @@ export function sample(s:number){
  const {y,g}=elevation(s);
  return {x:mix(X),y,z:mix(Z),g,h:mix(H),k:mix(K),bank:crossfall(s)};
 }
+// Local wheel pitch includes the twist of the banking away from the centreline.
+export function roadGrade(s:number,d:number,p=sample(s)){
+ return (p.g+.5*d*(crossfall(s+1)-crossfall(s-1)))/(1-p.k*d);
+}
 export function point(s:number,d=0,up=0,out=new Vector3()){
  const {x,y,z,h,bank}=sample(s);
- return out.set(x+d*cos(h),y+up+MathUtils.clamp(d,-16,16)*bank,z+d*sin(h));
+ return out.set(x+d*cos(h),y+up+MathUtils.clamp(d,-20,20)*bank,z+d*sin(h));
 }
 export const road=(s:number,d:number,out:Vector3)=>point(s,d,0,out);
 export function opening(s:number){

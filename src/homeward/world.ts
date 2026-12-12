@@ -1,17 +1,18 @@
 import * as T from 'three';
+import {streetPower} from './day';
 import {kites} from './kites';
 import {reflectionLayer} from './shower';
 import {Kit,onRoad,type Label} from './kit';
-import {checkpoints,finish,opening,point,sample,turns} from './route';
-import {lanes,guard,rim,access,canopy,cycleway,bikeway,cycleWidth,crossingOpen,urbano} from './network';
+import {checkpoints,finish,laneWidth,opening,point,sample,turns} from './route';
+import {lanes,guard,rim,gateFoot,bridgePath,pathWidth,pathHeight,bridgeCycle,access,canopy,cycleway,bikeway,cycleWidth,crossingOpen,urbano} from './network';
 
 const base='/test-results/evidence/homeward-greybox/data/';
 const box=new T.BoxGeometry(1,1,1);
 const flag=new T.BufferGeometry();
 flag.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));flag.computeVertexNormals();
-const solids=[box,new T.CylinderGeometry(.5,.5,1,9),new T.IcosahedronGeometry(.52,1),new T.ConeGeometry(.5,1,9),flag,box,new T.IcosahedronGeometry(.56,0)];
+const solids=[box,new T.CylinderGeometry(.5,.5,1,9),new T.IcosahedronGeometry(.52,1),new T.ConeGeometry(.5,1,9),flag,box,new T.IcosahedronGeometry(.56,0),box];
 // Small light boxes share one unlit instance batch per tile.
-const lit=new T.MeshBasicMaterial();
+const lit=new T.MeshBasicMaterial(),evening=new T.MeshBasicMaterial();
 const clay=new T.MeshLambertMaterial(),sail=new T.MeshLambertMaterial({side:T.DoubleSide});
 const surfaces=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
 const color=new T.Color(),position=new T.Vector3(),rotation=new T.Quaternion(),scale=new T.Vector3(),matrix=new T.Matrix4();
@@ -21,8 +22,8 @@ export function batches(parts:ArrayLike<number>){
  for(let i=0;i<parts.length;i+=12)counts[parts[i]]++;
  const meshes=solids.map((g,i)=>{
   if(!counts[i])return;
-  const m=new T.InstancedMesh(g,i===4?sail:i===5?lit:clay,counts[i]);
-  m.castShadow=i!==5;m.receiveShadow=i!==5;
+  const m=new T.InstancedMesh(g,i===4?sail:i===5?lit:i===7?evening:clay,counts[i]);
+  m.castShadow=m.receiveShadow=i!==5&&i!==7;
   m.layers.enable(reflectionLayer);
   root.add(m);counts[i]=0;return m;
  });
@@ -86,7 +87,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
    const under=s>2524&&s<2552||s>=12960&&s<13230||s>=3896&&s<3920;
    const shade=under?.53:1;
    const strip=(a:number,b:number,c:number,d:number,y:number,col:number,dim=shade,z=y)=>{
-    const paved=s>=12000&&(col===0x535960||col===0x666868||col===0x666970);
+    const paved=s>=12000&&(col===0x535960||col===0x666868||col===0x666970||col===0x626970&&a!==b);
     if(paved)uv.push(s,a,s,b,e,c,e,d);
     (paved?wet:surface).strip(point(s,a,y),point(s,b,z),point(e,c,y),point(e,d,z),col,dim);
    };
@@ -103,9 +104,17 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
      const i=base+z*(width+1)+j;
      surface.t.push(i,i+1,i+width+1,i+width+1,i+1,i+width+2);
     }
-   }else strip(-r,r,-q,q,0,0x535960);
-   for(const d of [-4.8,0,4.8]){
-    const outside=from.branch&&d*from.branch.side>4;
+   }else{
+    // Keep the mesh seams on the painted lines through a twisting cross section.
+    const bands=sample(s).bank||sample(e).bank?4:1;
+    const a=r-laneWidth,b=q-laneWidth;
+    for(let j=0;j<bands;j++){
+     const x=j*2/bands-1,y=(j+1)*2/bands-1;
+     strip(x*a,y*a,x*b,y*b,0,0x535960);
+    }
+   }
+   for(const d of [-laneWidth,0,laneWidth]){
+    const outside=from.branch&&d*from.branch.side>0;
     if(node||outside&&from.t>.99)continue;
     if(s%12===0||outside&&from.t>.24)line(d+from.shift,d+to.shift,.087,0xfff8db);
    }
@@ -116,7 +125,34 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
     const stop=side>0&&s>=836&&s<1012;
     const service=side>0&&s>=14616&&s<14744;
     const school=side>0&&s>=bikeway.start&&s<bikeway.end;
-    const shoulder=r-1.6,target=q-1.6;
+    const shoulder=r-laneWidth,target=q-laneWidth;
+    const limit=rim(s,side),endLimit=rim(e,side);
+    if(from.extra>.1&&s%12===0)line(2*laneWidth*side,2*laneWidth*side,.087,0xfff8db);
+    if(limit>r||endLimit>q){
+     const bands=(u:number)=>[0,.08+.028*Math.sin(u*.46),.17,.43,.82,1];
+     const near=bands(s),far=bands(e);
+     const colors=[0x99734f,0xb88a59,0xc29a68,0xbc9362,0xb38c60];
+     for(let j=0;j<colors.length;j++){
+      const soil=T.MathUtils.lerp;
+      strip(side*soil(r,limit,near[j]),side*soil(r,limit,near[j+1]),side*soil(q,endLimit,far[j]),
+       side*soil(q,endLimit,far[j+1]),0,colors[j],.98+.032*Math.sin(j*16.9+s*5.23));
+     }
+     v(limit,limit,endLimit,endLimit,-1.2,0x90704a,0);
+    }
+    if(side===1&&s>=bridgePath.start&&s<bridgePath.end){
+     const a=bridgeCycle(s),b=bridgeCycle(e),y=pathHeight(s),z=pathHeight(e);
+     const start=pathWidth(s),end=pathWidth(e);
+     const path=(i:number,j:number,u:number,w:number,c:number)=>surface.strip(
+      point(s,a+i*start,y+u),point(s,a+j*start,y+w),point(e,b+i*end,z+u),point(e,b+j*end,z+w),c);
+     if(s<15496)v(r,a+2.2*start,q,b+2.2*end,-.045,0xa49c89);
+     path(-2.78,2.2,0,0,0xbbb9a7);
+     path(-2.08,2.08,.02,.02,0x278d92);
+     path(2.2,2.2,-1.7,0,0xb5ada1);
+     for(const x of [-1.94,1.94])path(x-.07,x+.07,.04,.04,0xf6f2d7);
+     if(s%8===0)path(-.07,.07,.04,.04,0xffcb53);
+     for(const h of [.52,1.21])path(2.11,2.11,h,h+.12,0xf1ebd2);
+     onRoad(root,s,a+2.11*start,y).pole(0x356a78,0,.66,0,.14,1.36);
+    }
     v(shoulder,r,target,q,.005,0x666868);
     if(!node&&!service&&(!mouth||from.t>.42)){
      line((shoulder-.12)*side,(target-.12)*side,.087,side<0?0xffb740:0xfffce2,.038);
@@ -132,7 +168,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
       v(width-.61-2.76*a,width-.61,end-.61-2.76*b,end-.61,.014,0x588e85);
       if(a>.18)line(width-.66-2.66*a,end-.66-2.66*b,.073,0xe1e3c7);
      }
-    }else if(!deck&&s<finish+120)v(r,r+3,q,q+3,-.06,0xa39d81,-.73);
+    }else if(!deck&&s<finish+120)v(limit,limit+3,endLimit,endLimit+3,-.06,0xa39d81,-.73);
     if(mouth){
      const w=2.37;
      v(ramp-w,ramp-w,next-w,next-w,-1.12,0x8c8376,.015);
@@ -158,7 +194,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
      v(r,side>0?21:16,q,side>0?21:16,.024,0x666970);
     }
     if(guard(s,side)){
-     const rail=r+.1,rail2=q+.1,h=deck?.31:.53;
+     const rail=limit+.1,rail2=endLimit+.1,h=deck?.31:.53;
      v(rail,rail,rail2,rail2,.03,deck?0x898987:0xa3a8a4,h);
      v(rail,rail,rail2,rail2,deck?.87:.53,deck?0xc24834:0xd5d2bd,deck?1:.71);
      v(rail,rail+.28,rail2,rail2+.28,deck?1:.71,0xeee0c8);
@@ -172,7 +208,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
     }
    }
    if(Math.abs(s-finish)<4||s===0||checkpoints.some(d=>Math.abs(d-s)<2)){
-    const w=r-1.6;
+    const w=r-laneWidth;
     for(let i=0;i<30;i++)strip(-w+i*w/15,-w+(i+1)*w/15,-w+i*w/15,-w+(i+1)*w/15,.055,i%2?0xfaf5d8:0x38404b);
    }
   }
@@ -181,8 +217,13 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
  }
  for(const s of [...checkpoints,finish]){
   const a=onRoad(root,s),last=s===finish;
-  for(const t of [-1,1])a.box(0x20565b,t*12.15,4.6,0,.72,9.2,.95);
-  a.box(last?0xb63d32:0x176352,0,8.3,0,25,2.18,1.22);
+  const left=gateFoot(s,-1),right=gateFoot(s,1);
+  for(const x of [-left,right]){
+   const foot=onRoad(root,s,x);
+   const height=8.48+a.p.y-foot.p.y;
+   foot.box(0x20565b,0,height/2,0,.72,height,.95);
+  }
+  a.box(last?0xb63d32:0x176352,(right-left)/2,8.3,0,left+right+.72,2.18,1.22);
   a.sign(last?'白燈港　FINISH':'通過點　'+(checkpoints.indexOf(s)+1),last?0xb63d32:0x176352,0,8.31,.63,10,2.08);
  }
  for(const [s,len,deg] of turns){
@@ -190,14 +231,14 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
   const side=deg>0?-1:1;
   for(let j=-1;j<=3;j++){
    const station=s+j*len*.122;
-   const a=onRoad(root,station,side*(rim(station)+.93),0,-.19*side);
+   const a=onRoad(root,station,side*(rim(station,side)+.93),0,-.19*side);
    a.box(0x63655d,0,1.3,0,.16,2.6,.15);
    a.box(0xfac044,0,2.24,0,1.74,1.65,.1);
    for(const v of [-1,1])a.beam(0x2b3234,a.at(side*.38,2.24+.63*v,.086),a.at(-side*.38,2.24,.086),.26,.07);
   }
  }
  for(const [s,msg] of [[6840,'連續急彎'],[7335,'右髮夾彎'],[9040,'右急彎　↱'],[10460,'右急彎　↱'],[11840,'下坡急彎'],[13530,'左急彎　↰'],[18480,'右急彎　↱'],[19030,'連續左彎'],[19450,'左髮夾彎']] as const){
-  const a=onRoad(root,s,rim(s)+2.91);
+  const a=onRoad(root,s,rim(s,1)+2.91);
   a.box(0x526463,0,2.02,0,.15,4.02,.18);a.sign(msg,0xa04024,0,4.34,.18,6.9,1.75);
  }
  scene.add(batches(props));for(const a of signs)scene.add(label(a));
@@ -263,7 +304,8 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial){
    const p=point(s);
    await Promise.all(atlas.tiles.filter(t=>dist(t,p)<960).map(request));last=-1000;
   },
-  update(s:number,elapsed:number){
+  update(s:number,elapsed:number,showers:boolean){
+   evening.color.setScalar(.15+1.35*streetPower(s,showers));
    wind(elapsed);festival(elapsed,s);
    if(Math.abs(s-last)<30)return;
    last=s;const p=point(s),ahead=point(s+410);
