@@ -5,6 +5,9 @@ button,select{font:inherit;color:inherit;border:1px solid #d2eff044;border-radiu
 #sheet{display:flex;align-items:center;background:linear-gradient(90deg,#081f30bf,transparent 65%);padding:var(--edge);overflow-y:auto}
 #content{width:min(416px,95vw);padding:26px;background:linear-gradient(125deg,#112f3af5,#0f222de6);border:1px solid #badecc69;border-radius:17px;box-shadow:0 12px 55px #0003;margin:auto 0}
 header{letter-spacing:.16em;font-size:14px;color:#9cd9cd;font-weight:700}header span{color:var(--sun)}
+#alternate{float:right;letter-spacing:.04em;color:#fff3d8;text-underline-offset:4px}
+#alternate:focus-visible{outline:2px solid var(--sun)}
+@media(max-width:420px){#content header{font-size:12px;letter-spacing:.04em}}
 h1{font-size:clamp(2.3rem,4vw,4rem);line-height:1.15;margin:13px 0;letter-spacing:.06em}
 #summary{font-variant-numeric:tabular-nums;color:#f7dfbe;white-space:pre-line}
 #menu{margin-top:18px}
@@ -37,6 +40,11 @@ p{margin:15px 0 0;color:#c7dce1;font-size:13px;line-height:1.75}
 @media(pointer:coarse){#steering-strip{left:var(--edge);transform:none;height:75px}#dial{bottom:calc(var(--edge) + 87px);width:102px}#dial strong{font-size:27px}}
 @media(max-width:600px){#watch{top:calc(var(--edge) + 60px);font-size:16px;left:var(--edge);transform:none}#notice{top:calc(var(--edge) + 106px);font-size:14px}#route{min-width:0;font-size:14px}#distance{font-size:13px}#content{margin:auto}}
 @media(max-height:550px){#content{padding:14px 18px;width:min(370px,85vw)}h1{font-size:28px;margin:4px 0}#menu{margin-top:7px}p{font-size:11px;margin-top:6px}button,select{padding:.32em .7em}label{display:none}.actions{margin-top:7px}#retry{margin-top:4px}#dial{width:96px}#dial strong{font-size:24px}#dial small,#dial b{font-size:11px}}
+/* Keep the approach to the split tower clear. */
+@media(min-width:601px){
+ .sunset #watch{left:auto;right:calc(var(--edge) + 98px);transform:none}
+ .sunset #notice{left:var(--edge);transform:none;top:calc(var(--edge) + 62px)}
+}
 /* The result stays below the horizon on desktop and landscape phones. */
 #sheet.result{align-items:flex-end;justify-content:center;padding:clamp(7px,1.5vh,16px);background:linear-gradient(transparent 67%,#06182466)}
 .result #content{margin:0;padding:12px 18px;width:min(960px,99%);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 24px;background:#081f30ed;border-radius:14px}

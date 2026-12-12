@@ -10,6 +10,7 @@ import {TireEffects,driftTrailIntensity} from '../tire-effects';
 import {bendGuides} from '../arcade/bend-guides';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
 import {shower} from './shower';
+import {afterglow} from './afterglow';
 import {environment} from './environment';
 import {world} from './world';
 import {point,road,roadGrade,sample,finish,sections,turns,gates} from './route';
@@ -25,24 +26,33 @@ const time=(n:number)=>Math.floor(n/60)+':'+(n%60).toFixed(2).padStart(5,'0');
 const km=(n:number)=>(n/1000).toFixed(2);
 const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
 async function main(){
+ const query=new URLSearchParams(location.search);
+ const pilot=query.get('look')==='sunset';
+ const compact=pilot&&matchMedia('(pointer: coarse)').matches;
  const renderer=new T.WebGLRenderer({canvas:el('drive'),antialias:true,powerPreference:'high-performance'});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.12,10500);
  const forward=new T.Vector3(),lean=new T.Quaternion();
  const aim=new T.Vector3(),chase=new ArcadeChaseFeel();
  function fit(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,1920/innerWidth));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,(compact?1280:1920)/innerWidth));
   renderer.setSize(innerWidth,innerHeight,false);
  }
  let phase:'ready'|'playing'|'paused'|'finished'|'celebrating'|'loading'='ready';
  fit();window.addEventListener('resize',()=>{fit();if(phase==='finished')render(0,0)});
  const car=createArcadePlayerCar();scene.add(car);
- const ocean=environment(scene,renderer),celebrate=celebration(scene);
+ if(pilot){
+  document.title='回帆線 ｜ 雨後渡海 · 美術樣板 01';
+  el('hud').classList.add('sunset');
+ }
+ const look=pilot?await afterglow():undefined;
+ const ocean=environment(scene,renderer,look),celebrate=celebration(scene);
  const cheers=el('cheers') as HTMLInputElement;
  let audio:AudioContext|undefined,finale=-1;
- const weather=shower(scene,renderer),rain=el('rain') as HTMLInputElement;
- const [map]=await Promise.all([world(scene,weather.mat),preparePlayerCarPresentation(car,new AbortController().signal)]);
- const traffic=actors(scene),tires=new TireEffects(scene),dust=new TireEffects(scene,'dust');
+ const weather=shower(scene,renderer,look),rain=el('rain') as HTMLInputElement;
+ const [map]=await Promise.all([world(scene,weather.mat,look),preparePlayerCarPresentation(car,new AbortController().signal)]);
+ look?.enamel(car);
+ const traffic=actors(scene,look),tires=new TireEffects(scene),dust=new TireEffects(scene,'dust');
  const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,guideOffset(s,side)));
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(1.25,2.63,1);scene.add(shadow);
@@ -164,7 +174,7 @@ async function main(){
   panels.update(s);map.update(s,elapsed+t,rain.checked);
   const {sun,horizon}=ocean(camera,dt,s,rain.checked);
   weather.update(camera,s,elapsed+t,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59),rain.checked,contacts,sun,horizon);
-  celebrate(camera,dt,finale);
+  celebrate(camera,dt,finale,look?.uniforms.dusk.value);
   hud.update(m.speed*3.6,drive.gear.gear);
   el('place').textContent=[...sections].reverse().find(a=>s>=a[0])![1];
   el('distance').textContent=km(drive.s)+' / 21.60';el('watch').textContent=time(elapsed);
@@ -196,9 +206,21 @@ async function main(){
   }else if(playing()||phase==='ready'||drive.s!==from)render(dt,drive.s-from);
   requestAnimationFrame(frame);
  }
- await map.ready(0);
+ const selected=Number(query.get('at')??(pilot?15295:0));
+ const startAt=gates.find(g=>g===selected)??0;
+ pick.value=String(startAt);
+ el('build').textContent=pilot?'美術樣板　01':'灰模試駕　07';
+ const alternate=el('alternate') as HTMLAnchorElement;
+ alternate.textContent=pilot?'比較灰模':'美術試駕';
+ function switchLook(){
+  alternate.href='?look='+(pilot?'grey':'sunset')+'&at='+(!pilot&&!query.has('at')&&+pick.value===0?15295:pick.value);
+ }
+ pick.addEventListener('change',switchLook);
+ alternate.addEventListener('click',switchLook);switchLook();
+ await map.ready(startAt);
+ drive=newDrive(startAt);lastStart=startAt;
  traffic.update(drive,0);
- sheet('回帆線','21.60 km　 /　44 彎　 /　單程約 4 分半');
+ sheet('回帆線',pilot?'雨後渡海　 /　引橋至風口庄　 /　約 37 秒':'21.60 km　 /　44 彎　 /　單程約 4 分半');
  menu.hidden=false;
  render(.016,0);
  if(import.meta.env.DEV){

@@ -1,7 +1,9 @@
 import {describe,it,expect} from 'vitest';
 import {point,sample,turns,finish,under,crossing,tower,half,laneWidth,checkpoints,banks,crossfall,opening} from '../src/homeward/route';
 import {tick,newDrive} from '../src/homeward/drive';
-import {Quaternion,Vector3} from 'three';
+import {InstancedMesh,Quaternion,Scene,Vector3} from 'three';
+import {strait} from '../src/homeward/strait';
+import {model} from '../src/homeward/world';
 import {waterMain} from '../scripts/homeward/landmarks';
 import {street} from '../scripts/homeward/street';
 import {shore,land} from '../scripts/homeward/land';
@@ -16,6 +18,35 @@ import {traffic,scooterLine} from '../src/homeward/traffic';
 import {lamp,lantern,cable,ropeway,shipPosition} from '../src/homeward/places';
 import {stages} from '../src/racing-stages';
 import {OVERSPEED_SAFETY_LIMIT} from '../src/arcade/flow-driving';
+
+describe('Homeward bridge art sample',()=>{
+ it('streams and retires the pylon, cable sockets and deck lights on retries',()=>{
+  const scene=new Scene(),update=strait(scene,model);
+  update(12700);
+  expect(scene.children).toHaveLength(0);
+  update(tower-160);
+  const count=scene.children.length;
+  expect(count).toBeGreaterThan(2);
+  let batches=0,disposed=0;
+  scene.traverse(o=>{
+   if(o instanceof InstancedMesh){
+    batches++;
+    o.addEventListener('dispose',()=>disposed++);
+    expect(o.instanceMatrix.array.every(Number.isFinite)).toBe(true);
+   }
+  });
+  expect(batches).toBeGreaterThan(0);
+  update(tower-160);
+  expect(scene.children).toHaveLength(count);
+  update(18520);
+  expect(scene.children).toHaveLength(0);
+  expect(disposed).toBe(batches);
+  update(tower-160);
+  expect(scene.children).toHaveLength(count);
+  update(0);
+  expect(scene.children).toHaveLength(0);
+ });
+});
 
 describe('Homeward greybox',()=>{
  it('shows the 21.6 km trial under construction without shipping the review build',()=>{

@@ -27,13 +27,13 @@ export function celebration(scene:T.Scene){
   fog:false,depthWrite:false,blending:T.AdditiveBlending}));
  stars.frustumCulled=false;stars.visible=false;scene.add(stars);
  let clock=0;
- return (camera:T.Camera,dt:number,t:number)=>{
+ return (camera:T.Camera,dt:number,t:number,dusk=0)=>{
   clock+=dt;
   flare.position.copy(lamp).setY(78);
   const distance=camera.position.distanceTo(flare.position);
   flare.visible=distance<2450;
-  flare.scale.setScalar(Math.max(26,distance*.053));
-  flare.material.opacity=.61+.39*Math.pow(.5+.5*Math.cos(clock*2.63),6);
+  flare.scale.setScalar(Math.max(26,distance*.053)*(1-.58*dusk));
+  flare.material.opacity=(.61+.39*Math.pow(.5+.5*Math.cos(clock*2.63),6))*(1-.5*dusk);
   flare.position.lerp(camera.position,Math.min(.4,8.5/distance));
   stars.visible=t>=0;
   if(!stars.visible)return;

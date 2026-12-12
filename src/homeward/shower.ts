@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {CoastFarmSpray} from '../coast-farm-spray';
+import {westernSky,bitumen,type Afterglow} from './afterglow';
 import {streetLights} from './network';
 import {sample,point} from './route';
 import {rainfront,streetPower} from './day';
@@ -86,7 +87,7 @@ const wetCode=`
 // Layer 2 contains street furniture, neighbourhoods and traffic only. No second
 // terrain, ocean, player, shadow pass or full-resolution framebuffer copy.
 export const reflectionLayer=2;
-export function shower(scene:T.Scene,renderer:T.WebGLRenderer){
+export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
  const compact=matchMedia('(pointer: coarse)').matches;
  const ground=depressions();
  const lamps=Array.from(streetLights()).filter(v=>v.on).map(({s,x,arm})=>({s,p:point(s,x+arm,9.49)}));
@@ -117,8 +118,8 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer){
  const target=new T.WebGLRenderTarget(compact?224:448,compact?128:252);
  const view=new T.PerspectiveCamera(64,1,.3,compact?139:212);
  view.layers.set(reflectionLayer);
- const up=new T.Vector3(0,1,0),mirrorPoint=new T.Vector3(),look=new T.Vector3(),forward=new T.Vector3();
- const uniforms={power,bulb:{value:bulbs},film:{value:0},shower:{value:0},age:{value:0},lows:{value:lows},
+ const up=new T.Vector3(0,1,0),mirrorPoint=new T.Vector3(),reflectedAim=new T.Vector3(),forward=new T.Vector3();
+ const uniforms={...look?.uniforms,power,bulb:{value:bulbs},film:{value:0},shower:{value:0},age:{value:0},lows:{value:lows},
   tone:{value:new T.Color()},sunDir:{value:new T.Vector3()},roadUp:{value:up},
   projectRoad:{value:new T.Matrix4()},port:{value:target.texture}};
  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
@@ -127,9 +128,10 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer){
   const vary='varying vec3 vRoadWorld; varying vec2 vRoad;\n';
   shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\n vRoadWorld=position;vRoad=uv;');
-  shader.fragmentShader=vary+`uniform float film,shower,age,power; uniform vec4 bulb[8];
+  const paving=look?'vec3 dryPaving=outgoingLight; if(dusk < .999){'+wetCode+'}\n'+bitumen:wetCode;
+  shader.fragmentShader=(look?westernSky+'\nuniform sampler2D grit;\n':'')+vary+`uniform float film,shower,age,power; uniform vec4 bulb[8];
    uniform vec3 roadUp,sunDir,tone; uniform mat4 projectRoad;
-   uniform sampler2D port,lows;\n`+shader.fragmentShader.replace('#include <opaque_fragment>',wetCode+'\n#include <opaque_fragment>');
+   uniform sampler2D port,lows;\n`+shader.fragmentShader.replace('#include <opaque_fragment>',paving+'\n#include <opaque_fragment>');
  };
  const spray=new CoastFarmSpray(scene,s=>{
   const {h}=sample(s);
@@ -168,8 +170,8 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer){
   mirrorPoint.set(p.x,p.y,p.z);
   view.position.copy(camera.position).sub(mirrorPoint).reflect(up).add(mirrorPoint);
   view.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(up).negate();
-  camera.getWorldDirection(look).reflect(up).add(view.position);
-  view.lookAt(look);view.aspect=camera.aspect;view.fov=camera.fov+6;
+  camera.getWorldDirection(reflectedAim).reflect(up).add(view.position);
+  view.lookAt(reflectedAim);view.aspect=camera.aspect;view.fov=camera.fov+6;
   view.updateProjectionMatrix();view.updateMatrixWorld();
   uniforms.projectRoad.value.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse);
   const shadow=renderer.shadowMap.enabled,alpha=renderer.getClearAlpha();

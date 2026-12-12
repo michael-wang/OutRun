@@ -2,6 +2,8 @@ import * as T from 'three';
 import {Kit,train,vehicle} from './kit';
 import {iron,cruise,shipPosition,cable,ropeway,railway} from './places';
 import {access,cycleway,frontages,localEdges,laneOffset,bridgeCycle,bridgePath,pathHeight} from './network';
+import {coachwork} from './crossing-cars';
+import type {Afterglow} from './afterglow';
 import {model} from './world';
 import {finish,point,roadGrade,sample} from './route';
 import {hit,type Drive} from './drive';
@@ -47,9 +49,12 @@ export function scooterLine(s:number,d:number,at:number){
  const bias=.17*Math.sin(s*.019+at)+.09*Math.sin(s*.047+at*.61);
  return laneOffset(s,d)+bias;
 }
-export function actors(scene:T.Scene){
+export function actors(scene:T.Scene,look?:Afterglow){
+ const paint=look?coachwork(look):undefined;
  const pool=traffic.map(([at,d,v,type,c])=>{
-  const obj=model(k=>vehicle(k,type,c,true,type==='bike'&&v<5));obj.visible=false;scene.add(obj);
+  const obj=paint&&at>=15885&&at<=17096&&(type==='bus'||type==='car'||type==='van')
+   ?paint(type,c):model(k=>vehicle(k,type,c,true,type==='bike'&&v<5));
+  obj.visible=false;scene.add(obj);
   const cape=type==='scooter'&&at>=12000&&at<15150?model(k=>{
    const coat=at%2?0x78c5bd:0xffc32f;
    k.cone(coat,0,1.12,.11,.96,1.09,1.32);

@@ -1,0 +1,92 @@
+import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {point} from './route';
+import type {Afterglow} from './afterglow';
+
+// Broad brush-like slope variation, then a finer layer of dry grass over dark ground.
+// The source mesh, its colours and its normals are those of the accepted island.
+export function slopes(look:Afterglow){
+ const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+ m.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,look.uniforms);
+  shader.vertexShader='varying vec3 hill;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hill=position;');
+  shader.fragmentShader='uniform float dusk; uniform sampler2D grit; varying vec3 hill;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   if(dusk>0.){
+    vec2 p=hill.xz+hill.y*vec2(.64,.14);
+    float band=texture2D(grit,p*.0027).g;
+    float tufts=texture2D(grit,p*.019).g;
+    float wind=texture2D(grit,p*.041).b;
+    float meadow=smoothstep(.12,.91,.85*band+.49*tufts+.27*wind-.26);
+    vec3 tint=mix(vec3(.225,.62,1.08),vec3(1.38,1.19,.85),meadow);
+    float green=smoothstep(.0,.059,diffuseColor.g-diffuseColor.b);
+    outgoingLight=mix(outgoingLight,outgoingLight*tint+vec3(.008,.008,.02),dusk*green);
+   }
+   #include <opaque_fragment>`);
+ };
+ return m;
+}
+
+// An opaque crown is a cluster of wind-shaped lobes. Dye the lower edges cool
+// and the topmost west-facing tips warm. One mesh, no cutout cards or alpha layers.
+function crown(lobes:number){
+ const pieces:T.BufferGeometry[]=[];
+ for(let j=0;j<lobes;j++){
+  const a=j*2.4,d=j>5?.43:j?.32:0;
+  const g=new T.IcosahedronGeometry(j>5?.138:j?.255:.45,0);
+  g.rotateY(a);g.scale(1.12,.81,.96);
+  g.translate(Math.cos(a)*d,.13*Math.sin(a*3)+(j>5?.155:.04),Math.sin(a)*d);
+  const p=g.getAttribute('position'),rgb=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+   const glint=T.MathUtils.smoothstep(.8*y-.29*x+.14*z+.06*Math.sin(a*7),-.28,.52);
+   p.setX(i,x+.43*y);
+   const c=new T.Color(0x162834).lerp(new T.Color(0x547953),glint*glint);
+   c.lerp(new T.Color(0xf7b84e),Math.pow(glint,8)*.8).toArray(rgb,3*i);
+  }
+  g.setAttribute('color',new T.BufferAttribute(rgb,3));pieces.push(g);
+ }
+ return mergeGeometries(pieces);
+}
+export function windbreak(scene:T.Scene,raw:Float32Array,compact:boolean){
+ const material=new T.MeshBasicMaterial({vertexColors:true});
+ const line=Array.from({length:100},(_,i)=>point(17300+i*16));
+ const trees:number[][]=[];
+ let seed=119;
+ const next=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+ // Sample the actual terrain triangles. Skip rock, the route, town lots, windmills
+ // and the temple court. Keep the open pasture in the valleys between belts.
+ for(let i=0;i<raw.length;){
+  const nv=raw[i++],ni=raw[i++];
+  for(let j=0;j<nv;j++,i+=4){
+   const x=raw[i],y=raw[i+1],z=raw[i+2],c=raw[i+3];
+   if(x< -1750||x> -848||z< -3210||z> -2255||y<15||((c>>8)&255)<(c>>16))continue;
+   const density=Math.sin(x*.017+z*.049)+.73*Math.sin(z*.107-y*.045)+Math.cos(x*.042);
+   if(next()>.012+.104*Math.max(0,density-.15))continue;
+   if(line.some((p,n)=>(p.x-x)**2+(p.z-z)**2<(n<20?34:n<31?48:97)**2))continue;
+   const width=5+next()*11;
+   trees.push([x,y+width*.095,z,width,next(),next()]);
+  }
+  i+=ni;
+ }
+ const near=crown(compact?5:11),far=crown(2);
+ let mesh:T.InstancedMesh|undefined;
+ function update(s:number){
+  if(s<15100||s>19000){
+   if(mesh){mesh.removeFromParent();mesh.dispose();mesh=undefined}
+   return;
+  }
+  if(!mesh){
+   mesh=new T.InstancedMesh(far,material,trees.length);
+   const o=new T.Object3D(),c=new T.Color();
+   trees.forEach(([x,y,z,w,t,f],i)=>{
+    o.position.set(x,y,z);o.rotation.y=t*1.52-.7;
+    o.scale.set(w,w*(.52+t*.72),w*.88);o.updateMatrix();
+    mesh!.setMatrixAt(i,o.matrix);
+    mesh!.setColorAt(i,c.setRGB(.58+f*.62,.67+f*.47,.79+f*.23));
+   });
+   mesh.name='風口庄 · 海岸防風林';scene.add(mesh);
+  }
+  mesh.geometry=s>16500&&s<18530?near:far;
+ }
+ return {update,near,far,material};
+}
