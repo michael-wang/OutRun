@@ -92,7 +92,7 @@ function blades(compact:boolean){
 
 // One fixed pool. Adjacent road sections share deterministic samples. Recycle
 // a short strip as the car advances, leaving the rest of the course unloaded.
-export function meadow(scene:T.Scene,raw:Float32Array,trees:Camphor,compact:boolean){
+export function meadow(scene:T.Scene,raw:Float32Array,trees:Pick<Camphor,'shade'>,compact:boolean){
  const ground=pasture(raw),shape=blades(compact);
  const clock={value:0},mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
  mat.onBeforeCompile=shader=>{
@@ -111,13 +111,29 @@ export function meadow(scene:T.Scene,raw:Float32Array,trees:Camphor,compact:bool
  mesh.name='山徑 · 芒草';mesh.frustumCulled=false;
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);
  const matrix=new T.Matrix4(),p=new T.Vector3(),size=new T.Vector3(),color=new T.Color();
- let last=-1;
+ // Each 2 m row has its own seed. Keep its packed range while it is in
+ // the window, even when a driveway or a stretch of water leaves it empty.
+ const offsets=new Uint16Array(steps+1);
+ let last=-Infinity;
  return (s:number,elapsed:number)=>{
   clock.value=elapsed;
   const start=16*Math.floor(s/16)-32;
   if(start===last)return;
-  last=start;let count=0;
-  for(let j=0;j<steps;j++){
+  const shift=(start-last)/2;
+  last=start;
+  let keep=0,count=0;
+  if(shift>0&&shift<steps){
+   keep=steps-shift;
+   const skip=offsets[shift],end=offsets[steps];
+   count=end-skip;
+   if(count&&skip){
+    mesh.instanceMatrix.array.copyWithin(0,skip*16,end*16);
+    mesh.instanceColor!.array.copyWithin(0,skip*3,end*3);
+   }
+   for(let j=0;j<keep;j++)offsets[j]=offsets[j+shift]-skip;
+  }
+  for(let j=keep;j<steps;j++){
+   offsets[j]=count;
    const u=start+j*2;
    for(const side of [-1,1]){
     const zone=grassZone(u,side);if(!zone)continue;
@@ -142,7 +158,10 @@ export function meadow(scene:T.Scene,raw:Float32Array,trees:Camphor,compact:bool
     }
    }
   }
-  mesh.count=count;mesh.visible=count>0;mesh.instanceMatrix.needsUpdate=true;
+  offsets[steps]=count;
+  mesh.count=count;mesh.visible=count>0;
+  if(!count)return;
+  mesh.instanceMatrix.needsUpdate=true;
   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
  };
 }

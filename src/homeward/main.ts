@@ -15,7 +15,7 @@ import {headlamps} from './headlamps';
 import {shower} from './shower';
 import {afterglow} from './afterglow';
 import {environment} from './environment';
-import {world} from './world';
+import {loadAtlas,world} from './world';
 import {point,road,roadGrade,sample,finish,sections,turns,gates} from './route';
 import {newDrive,tick} from './drive';
 import {lanes,dirt,guideOffset} from './network';
@@ -53,7 +53,7 @@ async function main(){
   document.title=journey?'回帆線 ｜ 朝潮・暮燈　全線美術 07':harbour?'回帆線 ｜ 白帆初市 · 美術樣板 04':canopy?'回帆線 ｜ 樟影流金 · 美術樣板 03':station?'回帆線 ｜ 雨停之前 · 美術樣板 02':'回帆線 ｜ 雨後渡海 · 美術樣板 01';
   el('hud').classList.add('sunset');
  }
- const look=pilot?await afterglow(station,canopy,harbour,journey):undefined;
+ const [look,atlas]=await Promise.all([pilot?afterglow(station,canopy,harbour,journey):undefined,loadAtlas()]);
  const ocean=environment(scene,renderer,look),celebrate=celebration(scene,journey);
  const cheers=el('cheers') as HTMLInputElement;
  let audio:AudioContext|undefined,finale=-1;
@@ -62,7 +62,7 @@ async function main(){
  const skyLife=pilot?flocks(scene):undefined;
  const flags=pilot?arcadeGates(scene):undefined;
  lamps.receive(weather.mat,'pavement');
- const [map]=await Promise.all([world(scene,weather.mat,lamps,look),preparePlayerCarPresentation(car,new AbortController().signal)]);
+ const [map]=await Promise.all([world(scene,weather.mat,lamps,atlas,look),preparePlayerCarPresentation(car,new AbortController().signal)]);
  look?.enamel(car);map.shadeCar(car);
  const traffic=actors(scene,look),tires=new TireEffects(scene),dust=new TireEffects(scene,'dust');
  const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,guideOffset(s,side)));
@@ -70,6 +70,8 @@ async function main(){
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(1.25,2.63,1);scene.add(shadow);
  const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});
+ const places=[...sections].reverse();
+ const hudRoot=el('hud'),place=el('place'),distance=el('distance'),watch=el('watch'),fill=el('fill'),notice=el('notice');
  let drive=newDrive(),lastFrame=performance.now(),lastStart=0;
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,undefined,true);
@@ -201,11 +203,16 @@ async function main(){
   skyLife?.(s,elapsed);
   flags?.update(camera,s,elapsed,drive.checkpoint,split,time(split));
   celebrate(camera,dt,finale,look?.uniforms.dusk.value);
-  hud.update(m.speed*3.6,drive.gear.gear);
-  el('place').textContent=[...sections].reverse().find(a=>s>=a[0])![1];
-  el('distance').textContent=km(drive.s)+' / 21.60';el('watch').textContent=time(elapsed);
-  el('fill').style.width=(s/finish*100)+'%';
-  el('notice').textContent=drive.cooldown>.45?'碰撞':drive.gravel>.04?'砂土減速':!flags&&split&&elapsed-split<2.4?'通過點　'+time(split):'';
+  if(!hudRoot.hidden){
+   hud.update(m.speed*3.6,drive.gear.gear);
+   const name=places.find(a=>s>=a[0])![1],reading=km(drive.s)+' / 21.60';
+   const message=drive.cooldown>.45?'碰撞':drive.gravel>.04?'砂土減速':!flags&&split&&elapsed-split<2.4?'通過點　'+time(split):'';
+   if(place.textContent!==name)place.textContent=name;
+   if(distance.textContent!==reading)distance.textContent=reading;
+   if(notice.textContent!==message)notice.textContent=message;
+   watch.textContent=time(elapsed);
+   fill.style.width=(s/finish*100)+'%';
+  }
   renderer.render(scene,camera);
  }
  function frame(now:number){

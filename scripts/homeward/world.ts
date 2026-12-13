@@ -1,3 +1,4 @@
+import {gzipSync} from 'node:zlib';
 import {countryside} from './countryside';
 import {isletArt} from './islet-art';
 import {postcards} from './postcards';
@@ -17,6 +18,15 @@ import {creek,waterLevel,waterWidth,land,shore,tideline,grazingLand} from './lan
 import {point,under,tower,crossing,finish} from '../../src/homeward/route';
 const tileSize=400;
 export function bake(save:(name:string,data:string|Uint8Array)=>void){
+ // Keep the raw surveys for tools and older browsers. Only the three large
+ // full-journey downloads need compressed copies, never the individual tiles.
+ const gzip:Record<string,number>={};
+ function saveSurvey(name:string,values:Float32Array){
+  const bytes=new Uint8Array(values.buffer,values.byteOffset,values.byteLength);
+  save(name+'.bin',bytes);
+  save(name+'.bin.gz',gzipSync(bytes));
+  gzip[name]=bytes.byteLength;
+ }
  const blocks=new Map<string,number[]>(),far:number[]=[],labels:Label[]=[];
  const detail=new Kit(v=>{
   const key=Math.floor(v[2]/tileSize)+'_'+Math.floor(-v[4]/tileSize);
@@ -62,10 +72,10 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
   const extra=accents.get(key);
   if(extra)survey.set(extra,offset+count*12);
  }
- save('journey.bin',new Uint8Array(survey.buffer));
+ saveSurvey('journey',survey);
  const wheelStart=far.length;far.push(...ride);
  const fleetStart=far.length;far.push(...boats07);
- save('far.bin',new Uint8Array(new Float32Array(far).buffer));
+ saveSurvey('far',new Float32Array(far));
  const ground:number[]=[];
  for(let x=-4400;x<8000;x+=400)for(let n=-2800;n<9600;n+=400){
   const {vertices,triangles}=terrain(x,n);
@@ -91,8 +101,8 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
   }
   i+=indices;
  }
- save('journey-land.bin',new Uint8Array(new Float32Array(ground).buffer));
- save('atlas.json',JSON.stringify({wheelStart,fleetStart,tiles,labels,lettering,river,rotors,anchors}));
+ saveSurvey('journey-land',new Float32Array(ground));
+ save('atlas.json',JSON.stringify({wheelStart,fleetStart,tiles,labels,lettering,river,rotors,anchors,gzip}));
  console.log({slots:tiles.length,local:tiles.reduce((s,t)=>s+t.count,0),permanent:far.length/12,labels:labels.length,landMB:ground.length*4/1e6});
  for(const [s,d] of [[under,0],[crossing,0],[tower,0],[finish,0],[21728,100],[15150,0],[3910,0],[5700,0]]){
   const p=point(s,d);console.log(s,'road, ground, dry margin',p.y.toFixed(1),land(p.x,-p.z).toFixed(1),shore(p.x,-p.z).toFixed(1));

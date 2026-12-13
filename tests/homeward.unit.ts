@@ -1,11 +1,11 @@
 import {describe,it,expect} from 'vitest';
 import {point,sample,turns,finish,under,crossing,tower,half,laneWidth,checkpoints,banks,crossfall,opening} from '../src/homeward/route';
 import {tick,newDrive} from '../src/homeward/drive';
-import {Object3D,InstancedMesh,Quaternion,Scene,Vector3} from 'three';
+import {IcosahedronGeometry,Object3D,InstancedMesh,Quaternion,Scene,Vector3} from 'three';
 import {strait} from '../src/homeward/strait';
 import {concourse} from '../src/homeward/mountain-station';
 import {headlamps} from '../src/homeward/headlamps';
-import {grassZone,pasture} from '../src/homeward/meadow';
+import {grassZone,meadow,pasture} from '../src/homeward/meadow';
 import {checkpointView} from '../src/homeward/checkpoints';
 import {flights,flocks} from '../src/homeward/flocks';
 import {harbourScene} from '../src/homeward/harbour';
@@ -35,6 +35,37 @@ import {postcards} from '../scripts/homeward/postcards';
 import {closest} from '../scripts/homeward/land';
 
 describe('Homeward full art journey',()=>{
+ it('shares vertices across crowd instances without changing faces, normal or UV seams',()=>{
+  const mesh=model(k=>k.orb(0xffffff,0,0,0,1,1)).children[0] as InstancedMesh;
+  const original=new IcosahedronGeometry(.52,1),expanded=mesh.geometry.toNonIndexed();
+  expect(mesh.geometry.attributes.position.count).toBeLessThan(original.attributes.position.count);
+  for(const key of ['position','normal','uv']){
+   expect(expanded.attributes[key].array).toEqual(original.attributes[key].array);
+  }
+ });
+ it.each([true,false])('keeps grass identical to a fresh view through gaps, jumps and retries (compact=%s)',compact=>{
+  const p=point(5600),x0=Math.floor(p.x/5)*5,z0=Math.floor(p.z/5)*5;
+  const cells=[0,0];
+  for(let x=x0-330;x<=x0+330;x+=5)for(let z=z0-330;z<=z0+330;z+=5){
+   cells.push(x,p.y,z,0x228833);
+  }
+  cells[0]=(cells.length-2)/4;
+  const ground=Float32Array.from(cells);
+  function start(){
+   const scene=new Scene(),update=meadow(scene,ground,{shade(){}},compact);
+   return (s:number)=>{
+    update(s,0);
+    const m=scene.children[0] as InstancedMesh;
+    return [m.count,m.visible,m.instanceMatrix.array.slice(0,m.count*16),
+     m.count?m.instanceColor!.array.slice(0,m.count*3):null] as const;
+   };
+  }
+  const advance=start();
+  expect(advance(5472)[0]).toBeGreaterThan(0);
+  for(const s of [5488,5492,5520,5584,5600,5696,5712,5808,0,5584,5472,5488]){
+   expect(advance(s)).toEqual(start()(s));
+  }
+ });
  it('keeps base and art in one survey including art-only tiles and rejects mismatched loads',()=>{
   const tiles=[{key:'valley',x:200,z:200,offset:0,count:2,art:12},{key:'pier',x:600,z:200,offset:36,count:0,art:24}];
   const survey=Float32Array.from({length:60},(_,i)=>i);

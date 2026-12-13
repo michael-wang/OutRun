@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {harbourScene} from './harbour';
 import {hillside,type Hillside} from './hillside';
 import {meadow} from './meadow';
@@ -22,7 +23,10 @@ const base='/test-results/evidence/homeward-greybox/data/';
 const box=new T.BoxGeometry(1,1,1);
 const flag=new T.BufferGeometry();
 flag.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));flag.computeVertexNormals();
-const solids=[box,new T.CylinderGeometry(.5,.5,1,9),new T.IcosahedronGeometry(.52,1),new T.ConeGeometry(.5,1,9),flag,box,new T.IcosahedronGeometry(.56,0),box];
+// Thousands of crowd and street instances share this smooth shape. Index
+// matching vertices once, preserving the normals and UV seams of every face.
+const orb=mergeVertices(new T.IcosahedronGeometry(.52,1));
+const solids=[box,new T.CylinderGeometry(.5,.5,1,9),orb,new T.ConeGeometry(.5,1,9),flag,box,new T.IcosahedronGeometry(.56,0),box];
 // Small light boxes share one unlit instance batch per tile.
 const lit=new T.MeshBasicMaterial(),evening=new T.MeshBasicMaterial();
 const clay=new T.MeshLambertMaterial(),sail=new T.MeshLambertMaterial({side:T.DoubleSide});
@@ -42,8 +46,10 @@ export function batches(parts:ArrayLike<number>,grove?:ReturnType<typeof windbre
   return green>(rgb>>16)&&green>(rgb&255)?8:2;
  };
  const root=new T.Group();
- const counts=geometry.map(()=>0);
- for(let i=0;i<parts.length;i+=12)counts[type(i)]++;
+ const counts=geometry.map(()=>0),types=new Uint8Array(parts.length/12);
+ for(let i=0;i<parts.length;i+=12){
+  const id=type(i);types[i/12]=id;counts[id]++;
+ }
  const meshes=geometry.map((g,i)=>{
   if(!counts[i])return;
   const paint=i>=12?wild!.materials[i-12]:i===11?trees!.timber:i>=9?trees!.leaf:i===8?grove!.material:
@@ -54,7 +60,7 @@ export function batches(parts:ArrayLike<number>,grove?:ReturnType<typeof windbre
   root.add(m);counts[i]=0;return m;
  });
  for(let i=0;i<parts.length;i+=12){
-  const id=type(i),m=meshes[id]!,j=counts[id]++;
+  const id=types[i/12],m=meshes[id]!,j=counts[id]++;
   position.fromArray(parts,i+2);scale.fromArray(parts,i+5);rotation.fromArray(parts,i+8);
   m.setMatrixAt(j,matrix.compose(position,rotation,scale));
   const rgb=parts[i+1];
@@ -148,7 +154,21 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
  lamps.receive(hardware,'hardware');lamps.receive(boards,'signs');
  const signs:Label[]=[],props:number[]=[];
  const root=new Kit(v=>props.push(...v),undefined,0,t=>signs.push(t));
- for(let lo=-80;lo<finish+120;lo+=400){
+ // Only the tiny roadside posts are local. Keep the road, continuous rails,
+ // large signs and bridge structures available from every viewpoint.
+ const clusters:T.InstancedMesh[]=[];
+ function install(parts:number[],local=false){
+  const group=batches(parts);
+  for(const mesh of group.children)if(mesh instanceof T.InstancedMesh){
+   if(mesh.material===clay)mesh.material=boards;
+   if(local){mesh.computeBoundingSphere();clusters.push(mesh)}
+  }
+  scene.add(group);
+ }
+ const posts:number[]=[],small=new Kit(v=>posts.push(...v));
+ const startOfRoad=-80;
+ for(let lo=startOfRoad;lo<finish+120;lo+=400){
+  if((lo-startOfRoad)%800===0&&posts.length){install(posts,true);posts.length=0}
   const surface=new Surface(),wet=new Surface(),uv:number[]=[];
   for(let s=lo;s<Math.min(finish+120,lo+400);s+=4){
    const e=s+4;
@@ -222,7 +242,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
      for(const x of [-1.94,1.94])path(x-.07,x+.07,.04,.04,0xf6f2d7);
      if(s%8===0)path(-.07,.07,.04,.04,0xffcb53);
      for(const h of [.52,1.21])path(2.11,2.11,h,h+.12,0xf1ebd2);
-     onRoad(root,s,a+2.11*start,y).pole(0x356a78,0,.66,0,.14,1.36);
+     onRoad(small,s,a+2.11*start,y).pole(0x356a78,0,.66,0,.14,1.36);
     }
     v(shoulder,r,target,q,.005,0x666868);
     if(!node&&(!mouth||from.t>.42)){
@@ -259,7 +279,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
       }else if(s%16===0&&from.t<.995)v(shoulder+.32,ramp-w-.24,target+.32,next-w-.24,.046,0xeae5ce);
      }
      if(from.t>.8&&!node&&s%20===0&&!guard(s,side)){
-      const a=onRoad(root,s,side*(r+.26));
+      const a=onRoad(small,s,side*(r+.26));
       a.pole(0xe79544,0,.42,0,.135,.82);
       a.pole(0xfff5d4,0,.63,0,.142,.16);
      }
@@ -293,7 +313,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
       }
      }
      if(s===start+40||e===end-40){
-      const tip=onRoad(root,s,side*(r+.12));
+      const tip=onRoad(small,s,side*(r+.12));
       tip.pole(0xe68430,0,.48,0,.18,.92);
       tip.pole(0xffefcf,0,.64,0,.19,.19);
      }
@@ -308,7 +328,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
      v(rail,rail,rail2,rail2,deck?.87:.53,deck?0xc24834:0xd5d2bd,deck?1:.71);
      v(rail,rail+.28,rail2,rail2+.28,deck?1:.71,0xeee0c8);
      if(s%12===0){
-      const post=onRoad(root,s,rail*side);
+      const post=onRoad(small,s,rail*side);
       post.box(0x746858,0,.52,0,.13,.96,.15);
       if(s>11800&&s<15240){
        post.box(0x425057,0,.98,0,.29,.48,.14);
@@ -365,12 +385,14 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
   a.box(0x526463,0,2.02,0,.15,4.02,.18);a.sign(msg,0xa04024,0,4.34,.18,6.9,1.75);
  }
  stationFeeder(scene,root,asphalt);
- const equipment=batches(props);
- equipment.traverse(m=>{if(m instanceof T.Mesh&&m.material===clay)m.material=boards});
- scene.add(equipment);
+ if(posts.length)install(posts,true);
+ install(props);
  for(const a of signs){
   const face=label(a);lamps.receive(face.material,'panel');scene.add(face);
  }
+ return (p:T.Vector3)=>{
+  for(const mesh of clusters)mesh.visible=mesh.boundingSphere!.distanceToPoint(p)<1500;
+ };
 }
 interface Tile{key:string;offset:number;art?:number;x:number;z:number;count:number}
 export function tileIndex(tiles:Tile[],survey:Float32Array){
@@ -385,7 +407,7 @@ export function tileIndex(tiles:Tile[],survey:Float32Array){
  if(!end||end!==survey.length)throw Error('回帆線景物資料不完整，請重新載入');
  return index;
 }
-interface Atlas{wheelStart?:number;fleetStart?:number;lettering?:Label[];tiles:Tile[];labels:Label[];river:number[][];rotors:number[][];anchors:number[]}
+interface Atlas{wheelStart?:number;fleetStart?:number;lettering?:Label[];tiles:Tile[];labels:Label[];river:number[][];rotors:number[][];anchors:number[];gzip?:Record<string,number>}
 function turbines(scene:T.Scene,rotors:number[][]){
  const hubs=rotors.map(([x,y,z,angle,r])=>{
   const frame=new T.Group();frame.position.set(x,y,z);frame.rotation.y=-angle;
@@ -408,12 +430,33 @@ async function load(file:string){
  if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('找不到灰模資料 '+file+'，請先執行 node scripts/homeward/bake.mjs');
  return r;
 }
-async function binary(name:string){return new Float32Array(await (await load(name+'.bin')).arrayBuffer())}
-export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,look?:Afterglow){
+export async function loadAtlas():Promise<Atlas>{return (await load('atlas.json')).json()}
+async function binary(name:string,bytes?:number){
+ if(bytes){
+  try{
+   const response=await load(name+'.bin.gz');
+   // Vite serves .gz with Content-Encoding, so fetch already decoded it.
+   // A plain static file server may instead send the gzip stream unchanged.
+   const decoded=response.headers.get('content-encoding')==='gzip'
+    ?response:new Response(response.body!.pipeThrough(new DecompressionStream('gzip')));
+   const buffer=await decoded.arrayBuffer();
+   if(buffer.byteLength!==bytes)throw Error('Unexpected survey length');
+   return new Float32Array(buffer);
+  }catch(e){
+   // A partial bake or a browser without stream support can still use raw data.
+   console.warn('回帆線改用未壓縮資料',name,e);
+  }
+ }
+ const buffer=await (await load(name+'.bin')).arrayBuffer();
+ if(bytes&&buffer.byteLength!==bytes)throw Error('回帆線資料長度不符 '+name);
+ return new Float32Array(buffer);
+}
+export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,atlas:Atlas,look?:Afterglow){
  const pier=look?.journey?nightPier(scene,model):undefined;
  const detail=look?strait(scene,model):undefined;
- const [atlas,raw,far,survey]=await Promise.all([load('atlas.json').then(r=>r.json() as Promise<Atlas>),binary(look?.journey?'journey-land':'land'),binary('far'),
-  look?.journey?binary('journey'):null]);
+ const gzip=look?.journey?atlas.gzip:undefined;
+ const [raw,far,survey]=await Promise.all([binary(look?.journey?'journey-land':'land',gzip?.['journey-land']),
+  binary('far',gzip?.far),look?.journey?binary('journey',gzip?.journey):null]);
  const packed=survey?tileIndex(atlas.tiles,survey):undefined;
  if(look?.journey){
   if(!atlas.lettering)throw new Error('請重新執行 npm run dev:homeward 載入全線美術');
@@ -450,7 +493,8 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
   quay=harbourScene(scene,fleet,atlas.labels,model,label);
  }
  const skyline=batches(quay?far.subarray(0,look?.journey?atlas.wheelStart:atlas.fleetStart):far,wild?grove:undefined,wild?trees:undefined,wild);skyline.traverse(m=>m.layers.disable(reflectionLayer));
- scene.add(skyline);roadway(scene,asphalt,lamps,look,trees);
+ scene.add(skyline);
+ const roadside=roadway(scene,asphalt,lamps,look,trees);
  const river=new Surface();
  for(let j=1;j<atlas.river.length;j++){
   const [x,y,z,w]=atlas.river[j-1],[u,v,k,r]=atlas.river[j];
@@ -512,6 +556,7 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
    if(Math.abs(s-last)<30)return;
    quay?.(s);detail?.(s);grove?.update(s);trees?.update(s);station?.(s);
    last=s;const p=point(s),ahead=point(s+410);
+   roadside(p);
    for(const t of atlas.tiles){
     const d=dist(t,p),g=live.get(t.key);
     if(!g&&(d<840||dist(t,ahead)<890))void request(t).catch(console.error);
