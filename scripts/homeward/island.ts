@@ -4,7 +4,7 @@ import {point} from '../../src/homeward/route';
 import {islandHomes} from '../../src/homeward/network';
 import {link} from './links';
 import {pale,iron,red,rays} from '../../src/homeward/places';
-import {land,shore,noise,rand,closest,tideline} from './land';
+import {land,shore,noise,rand,closest,tideline,pastureWeight} from './land';
 import {person,tin} from './street';
 
 // Keep the original planting seed sequence on the mainland. The island has its own
@@ -12,6 +12,7 @@ import {person,tin} from './street';
 export function outsidePlots(k:Kit){
  return new Kit(part=>{
   const x=part[2],n=-part[4];
+  if(pastureWeight(x,n)>0)return;
   if(x< -1010&&n>1710&&n<3700){
    const {s,dist,side}=closest(x,n);
    if(x< -1610&&shore(x,n)<36||s>17620&&s<18030&&side<0&&dist<78||

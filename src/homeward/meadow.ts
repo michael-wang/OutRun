@@ -127,7 +127,8 @@ export function meadow(scene:T.Scene,raw:Float32Array,trees:Camphor,compact:bool
     for(let k=0;k<perSide;k++){
      const d=edge+rand()**2.2*extent;
      const station=u+rand()*2;
-     if(side<0&&station>5984&&station<6151&&d>16&&d<43)continue;
+     if(side<0&&station>5984&&station<6206&&d>16&&d<43)continue;
+     if(side>0&&station>5988&&station<6351&&d>20)continue;
      point(station,side*d,0,p);
      const h=ground(p.x,-p.z);
      if(h===undefined||Math.abs(p.y-h)>15)continue;

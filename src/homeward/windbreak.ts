@@ -60,6 +60,22 @@ export function slopes(look:Afterglow){
     outgoingLight=mix(outgoingLight,outgoingLight*tint+vec3(.008,.008,.02),dusk*green);
    }
    #include <opaque_fragment>`);
+  // Exponential fog used to paint the entire distant massif a single
+  // colour. Thin the column above the valley and retain ridge contrast
+  // at the horizon. Use radial distance so looking sideways stays stable.
+  if(look.journey)shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
+   #ifdef USE_FOG
+    float rangeM=length(hill-cameraPosition);
+    float high=smoothstep(32.,480.,hill.y);
+    float column=rangeM*fogDensity*(1.-.34*high);
+    float tau=column*column;
+    float veil=1.-exp(-tau/(1.+.63*tau));
+    vec3 haze=fogColor*(1.-.23*high);
+    float sunward=dot(normalize(cross(dFdx(hill),dFdy(hill))),vec3(.54,.23,.63));
+    haze*=1.+.19*(sunward-.21)*smoothstep(480.,1700.,rangeM);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,veil);
+   #endif`);
+
  };
  return m;
 }

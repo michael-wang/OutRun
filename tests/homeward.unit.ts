@@ -15,7 +15,8 @@ import {model,tileIndex} from '../src/homeward/world';
 import {waterMain} from '../scripts/homeward/landmarks';
 import {street} from '../scripts/homeward/street';
 import {countryside} from '../scripts/homeward/countryside';
-import {shore,land,tideline} from '../scripts/homeward/land';
+import {portLanes} from '../scripts/homeward/settlement';
+import {shore,land,tideline,grazingLand} from '../scripts/homeward/land';
 import {Kit,type Label} from '../src/homeward/kit';
 import {lighting,rainfront,streetPower} from '../src/homeward/day';
 import {depressions} from '../src/homeward/shower';
@@ -53,14 +54,42 @@ describe('Homeward full art journey',()=>{
    const p=point(s,d),y=land(p.x,-p.z);
    return [y,tideline(p.x,-p.z,y)];
   };
-  for(const [start,end,side] of [[2350,2850,-1],[19600,21100,1]]){
+  for(const [start,end,side] of [[2350,3050,-1],[19600,21100,1]]){
    for(let s=start;s<end;s+=5){
-    const [y,art]=height(s,side*(rim(s,side)+4));
+    const [y,art]=height(s,side*(Math.max(rim(s,side),(access(s,side)??0)+3.9)+4));
     expect(art).toBe(y);
    }
   }
-  for(const s of [2440,2670,19800,20225,20610,20900])expect(height(s,s<3000?-32:34)[1]).toBeLessThan(0);
+  for(const s of [2440,2670,2880,3005,19800,20225,20610,20900])expect(height(s,s<3050?-32:34)[1]).toBeLessThan(0);
   for(const s of [2600,20044])expect(height(s,s<3000?-28:26)[1]).toBeGreaterThan(0);
+ });
+ it('opens the pasture to the right without changing the camber or the returning hairpin',()=>{
+  for(let s=10000;s<=10600;s+=10){
+   for(const d of [-65,-24,0,12,rim(s,1)+5]){
+    const p=point(s,d),y=land(p.x,-p.z);
+    expect(grazingLand(p.x,-p.z,y)).toBe(y);
+   }
+  }
+  for(const s of [10205,10240,10295])for(let d=35;d<=140;d+=5){
+   const p=point(s,d),y=grazingLand(p.x,-p.z,land(p.x,-p.z));
+   expect(Math.abs(y-p.y)).toBeLessThan(5);
+  }
+ });
+ it('keeps a second line of housing, fields outside the branch and stepped tea above eye level',()=>{
+  const homes=new Set<number>(),grains=new Set<number>(),tea=new Set<number>();
+  const k=new Kit(([,c,x,y,z])=>{
+   const {s,side,high}=closest(x,-z);
+   if(c===0x958979&&side>50&&side<110)homes.add(Math.floor(s/200));
+   if((c===0xe9b839||c===0x82b348)&&side>0){
+    expect(side).toBeGreaterThan((access(s,1)??0)+5);
+    grains.add(Math.floor(s/100));
+   }
+   if((c===0x728333||c===0x778d38)&&side<0&&y>high+8)tea.add(Math.floor(s/100));
+  });
+  portLanes(k);countryside(k);
+  for(const block of [13,14,15,16,18])expect(homes.has(block)).toBe(true);
+  for(const block of [60,61,62,63])expect(grains.has(block)).toBe(true);
+  for(const block of [115,116,119,121,122])expect(tea.has(block)).toBe(true);
  });
  it('keeps the approved lighting windows clear and blends continuously through the hairpins',()=>{
   for(const s of [2990,4850,14500,16670,17824])expect(passage(s).toArray()).toEqual([0,0,0,0]);
@@ -97,7 +126,7 @@ describe('Homeward full art journey',()=>{
    const d=closest(x,-z);
    if(d.s>0&&d.s<finish&&d.dist<11.9&&y-d.high<5&&y-d.high>-.55)violations.push([d.s,d.dist,y-d.high]);
   },undefined,0,t=>labels.push(t));
-  postcards(k);isletArt(k);countryside(k);
+  postcards(k);isletArt(k);countryside(k);portLanes(k);
   expect(count).toBeGreaterThan(1000);
   expect(violations.slice(0,3)).toEqual([]);
   const label=labels.find(t=>t.text==='雲 頂 水 塔')!;

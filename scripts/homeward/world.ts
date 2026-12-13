@@ -8,12 +8,12 @@ import {fair} from './fair';
 import {district} from './district';
 import {links} from './links';
 import {terrain} from './terrain';
-import {settlements,vegetation} from './settlement';
+import {settlements,vegetation,portLanes} from './settlement';
 import {waterfront} from './waterfront';
 import {hills,teaStreet} from './hills';
 import {views} from './detail';
 import {boats,bridges,trains} from './landmarks';
-import {creek,waterLevel,waterWidth,land,shore,tideline} from './land';
+import {creek,waterLevel,waterWidth,land,shore,tideline,grazingLand} from './land';
 import {point,under,tower,crossing,finish} from '../../src/homeward/route';
 const tileSize=400;
 export function bake(save:(name:string,data:string|Uint8Array)=>void){
@@ -38,7 +38,7 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  waterfront(main,detail,new Kit(v=>boats07.push(...v)));hills(detail);links(main,detail);district(main,detail);fair(main,detail,art,new Kit(v=>ride.push(...v)));uplands(main,detail);
  const {rotors,anchors}=island(main,detail);
  teaStreet(detail,art);
- postcards(art);isletArt(art);countryside(art);
+ postcards(art);isletArt(art);countryside(art);portLanes(art);
  for(const key of accents.keys())if(!blocks.has(key))blocks.set(key,[]);
  // One checked survey for a whole run. Only the neighbouring tiles are
  // instantiated. Keep separate tile files for the earlier review modes.
@@ -81,7 +81,9 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  for(let i=0;i<ground.length;){
   const count=ground[i++],indices=ground[i++];
   for(let j=0;j<count;j++,i+=4){
-   const y=tideline(ground[i],-ground[i+2],ground[i+1]);
+   const x=ground[i],n=-ground[i+2];
+   ground[i+1]=grazingLand(x,n,ground[i+1]);
+   const y=tideline(x,n,ground[i+1]);
    if(y<ground[i+1]-.05){
     ground[i+1]=y;
     ground[i+3]=ground[i]<0?0x887462:0xbeab8b;

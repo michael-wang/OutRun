@@ -2,7 +2,7 @@ import {Kit,onRoad} from '../../src/homeward/kit';
 import {point,sample,crossing} from '../../src/homeward/route';
 import {pale,red,iron} from '../../src/homeward/places';
 import {driveway,junctions} from '../../src/homeward/network';
-import {land,closest,shore,creek,waterWidth} from './land';
+import {land,closest,shore,creek,waterWidth,pastureWeight} from './land';
 
 const navy=0x103950,teal=0x07777b,saffron=0xfdb12e,frost=0xf6f1dc;
 const tau=2*Math.PI;
@@ -113,7 +113,7 @@ function woodland(k:Kit){
     if(Math.abs(b-creek(x))<waterWidth(x)+9||shore(x,b)<21||a.p.y<6)continue;
     const h=(7+r()*11)*(u>17500?.51:1);
     const pine=u>7970&&u<14200&&r()>.21;
-    if(u>5982&&u<6155&&near.dist<46)continue;
+    if(u>5982&&u<6212&&near.dist<46||pastureWeight(x,b)>0)continue;
     a.pole(0x735a42,0,h*.28,0,.049*h,.75*h);
     if(pine)a.cone(j%2?0x3b6148:0x496944,0,h*.59,0,h*.48,h);
     else a.orb(i%3?0x5e8148:0x406747,0,h*.57,0,.91*h,.78*h,.92*h);
@@ -121,7 +121,7 @@ function woodland(k:Kit){
   }
  }
  // Ochre seed heads punctuate the rock wall on the uphill side.
- for(const [s,d] of [[6180,-1],[6520,-1],[7190,1],[7480,-1],[8160,1],[9650,-1],[10880,-1],[12600,1],[18350,1],[19500,-1]]){
+ for(const [s,d] of [[6225,-1],[6520,-1],[7190,1],[7480,-1],[8160,1],[9650,-1],[10880,-1],[12600,1],[18350,1],[19500,-1]]){
   for(let j=0;j<35;j++){
    const p=ground(k,s+j*1.81,d*(18.6+r()*2.7));
    if(closest(p.p.x,-p.p.z).dist<18||driveway(s+j*1.81,d))continue;

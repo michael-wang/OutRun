@@ -1,9 +1,11 @@
+import {sample} from '../../src/homeward/route';
 import {rim} from '../../src/homeward/network';
 import {Vector3} from 'three';
-import {Kit,onRoad} from '../../src/homeward/kit';
+import {link} from './links';
+import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
 import {street} from './street';
 import {pale,iron} from '../../src/homeward/places';
-import {rand,footing,outerShore as shore,closest,upland as land,waterWidth,creek} from './land';
+import {smooth,rand,footing,outerShore as shore,closest,upland as land,waterWidth,creek} from './land';
 
 const walls=[0xe4cfb7,0xd2be95,0xafc5b9,0xd4a07a,0xd3b5a2,0xd1d2bd,0xbb9780];
 const pick=<T>(a:T[])=>a[Math.floor(rand()*a.length)];
@@ -32,6 +34,78 @@ function house(a:Kit,w:number,d:number,floors:number,detail:boolean){
  if(rand()<.82){
   a.pole(0xc7cbbe,w*.22,h+1.55,-d*.24,1.45,2.53);
   a.pole(0x81969b,w*.22,h+2.63,-d*.24,1.51,.14);
+ }
+}
+// A back lane links the three existing side streets. Leave views through
+// the drying yards to the last houses on higher ground behind the quay.
+export function portLanes(k:Kit){
+ const site=(s:number,d:number,h=0)=>{
+  const a=onRoad(k,s,d,0,h);
+  a.p.y=land(a.p.x,-a.p.z)+.19;
+  return a;
+ };
+ const lane=(s:number)=>48+4*Math.sin(s*.017)+12*smooth(Math.min(s-3370,3550-s)/51);
+ for(let s=2600;s<3750;s+=10){
+  link(k,site(s,lane(s)).p,site(s+10,lane(s+10)).p,5.56,0x847f74,.92);
+ }
+ const alleys=[2678,2843,3013,3180,3325,3600,3704];
+ for(const s of alleys){
+  let prev=site(s,lane(s));
+  for(let d=lane(s)+7;d<104;d+=7){
+   const p=site(s,d);
+   link(k,prev.p,p.p,4.5,0x928877,.86);prev=p;
+  }
+ }
+ for(const s of alleys){
+  for(const t of [-1,1]){
+   for(const [i,dist] of [12,26,43,59].entries()){
+    if(i===3&&(s===3704||s===2678&&t<0||s===3325||s===3600))continue;
+    if((s===3600&&t<0||s===3704&&t>0)&&i===2)continue;
+    const u=s+t*dist;
+    const a=site(u,lane(u)+13+4*Math.sin(.27*u),1.58+.09*Math.sin(u));
+    const w=9+2*Math.cos(u),floors=i===2&&t>0?4:i%2?2:3;
+    if(footing(a,w+.6,12.7).drop>5)continue;
+    house(a,w,12.1,floors,true);
+    for(let j=0;j<floors;j++){
+     for(const z of [-1.8,1.8])a.box(pale,w/2+.06,1.85+j*3.26,z,.12,1.56,.24);
+     a.box(iron,w/2+.38,2.93+j*3.26,0,.92,.18,7.31,0,0,-.12);
+     if(j>0)a.box(pale,w/2+.29,1.34+j*3.26,-4.6,.67,.8,1.29);
+    }
+    if(i===1){
+     const tree=site(u+7,lane(u+7)+8);
+     tree.pole(0x76593b,0,3,0,.54,7);
+     tree.orb(0x578940,0,7.16,0,7.43,7.36,7.52);
+    }
+   }
+   for(const d of [81,100]){
+    const u=s+t*(11+1.2*Math.sin(s+d));
+    house(site(u,d,t>0?1.13:1.79),11,12.2,d===81?3:2,false);
+   }
+  }
+ }
+ // The open loading court connects the port sign to the back street.
+ for(const [s,d] of [[2979,33],[2996,39],[3025,42],[3041,31],[3086,36]]){
+  const a=site(s,d);
+  a.pole(0x694631,0,2.4,0,.43,5.2);
+  a.orb(0x4a7e4c,0,5.4,0,6.9,6.25,6.8);
+  const row=a.child(-4,.06,0,.31);
+  row.box(0x96866f,0,-.28,0,6.4,1.23,10);
+  vehicle(row.child(0,.33,-1,.18),'pickup',0x4283a9);
+ }
+ const turn=site(3013,lane(3013));
+ link(k,onRoad(k,3013,14,.04).p,turn.p,7.5,0x848282,1.5);
+ for(const [s,roof] of [[2961,0xa84e39],[3064,0x207777],[3419,0x3e6a80],[3516,0xaf4937]]){
+  const yard=site(s,31,Math.PI/2);
+  yard.p.y=sample(s).y;
+  yard.box(0xb5a995,0,-1.56,0,27,3.28,23);
+  yard.box(0xe9cc9c,0,3.14,-4,23,6.3,12);
+  yard.box(roof,0,6.72,-2,25,.42,18,0,.077);
+  for(const x of [-8,0,8]){
+   yard.box(0x345569,x,2.56,2,6.9,4.91,.23);
+   yard.pole(0xfdf1cc,x+3.65,3.12,6,.26,6.24);
+  }
+  vehicle(yard.child(-6,.1,8,1.4),'van',0x518696);
+  for(let i=0;i<8;i++)yard.box(i%3?0x3c9ca4:0xffb954,3+i%4*1.42,.54+.9*Math.floor(i/4),6.71,1.29,.9,1.58);
  }
 }
 export function settlements(far:Kit,local:Kit,art?:Kit){
@@ -132,7 +206,7 @@ export function vegetation(far:Kit,local:Kit){
   if(s<130||s>1550&&s<2210||Math.abs(s-2538)<62||rand()<.36)continue;
   k.p.y=land(k.p.x,-k.p.z);
   const h=8+rand()*6;
-  if(s<2378||s>=2790)tree(k,h,2);
+  if(s<2378)tree(k,h,2);
  }
  // Cultivated patches follow the terraces. Break the rows for footpaths, drainage and tea carts.
  for(const [cx,cn,yaw] of [[2040,4580,.1],[2540,4690,.34],[3150,4740,.48],[3430,5020,.4],

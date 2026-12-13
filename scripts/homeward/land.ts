@@ -215,6 +215,24 @@ function cove(x:number,n:number,near:ReturnType<typeof closest>){
  const shoulder=near.s>20200?31:42;
  return Math.max(-coast+r,shoulder-near.dist+.52*r);
 }
+// Widen just the straight valley floor. A fixed survey axis avoids the
+// discontinuity in closest() where the two arms of the hairpin meet.
+const dairy=sample(10240);
+export function pastureWeight(x:number,n:number){
+ if(x<4090||x>4410||n<5140||n>5470)return 0;
+ const east=x-dairy.x,north=n+dairy.z;
+ const along=east*sin(dairy.h)+north*cos(dairy.h);
+ const right=east*cos(dairy.h)-north*sin(dairy.h);
+ return smooth((along+84)/48)*smooth((135-along)/58)*smooth((right-24)/21)*smooth((185-right)/56);
+}
+export function grazingLand(x:number,n:number,y:number){
+ const weight=pastureWeight(x,n);
+ if(!weight)return y;
+ const right=(x-dairy.x)*cos(dairy.h)-(n+dairy.z)*sin(dairy.h);
+ const floor=dairy.y-.6+.029*(right-24)+.64*noise(x/46,n/58);
+ return mix(y,floor,weight);
+}
+
 // Tidal cuts for the art pass. Leave the quays, the town behind the small
 // channel and the 2.60 km side road intact, including a full 5 m mesh cell
 // outside the driving surface. On the island preserve the lookout abutment.
@@ -223,12 +241,13 @@ export function tideline(x:number,n:number,y:number){
  const {s,side,dist}=closest(x,n);
  // The survey distance includes the distance along the road at the tightest
  // bends. Only the lateral component measures clearance past the runoff.
- const margin=abs(side)-rim(s,Math.sign(side));
+ const branch=s>2816&&s<3060?(access(s,-1)??0)+3.9:0;
+ const margin=abs(side)-max(rim(s,Math.sign(side)),branch);
  if(margin<=5)return y;
  let cut=0;
- if(side<0&&s>2378&&s<2790){
+ if(side<0&&s>2378&&s<3050){
   const town=smooth((x-154)/17);
-  cut=smooth((s-2378)/33)*smooth((2790-s)/38)*smooth((abs(s-2600)-21)/31)
+  cut=smooth((s-2378)/33)*smooth((3050-s)/36)*smooth((abs(s-2600)-21)/31)
       *max(town,smooth((s-2487)/32));
  }else if(side>0&&s>19637&&s<21099){
   cut=smooth((s-19637)/67)*smooth((21099-s)/72)*smooth((abs(s-20044)-23)/30)

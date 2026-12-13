@@ -65,9 +65,24 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
  const sim=new OceanSim(renderer,params,{resolution:matchMedia('(pointer: coarse)').matches?64:128});
  const uniforms:Record<string,T.IUniform>={...shared};
  for(const key of ['d0','d1','s0','s1','s2','s3'])uniforms[key]={value:null};
+ // The coast turns west as the road approaches the fish auction. Roll the
+ // breakers across the shallow shelf towards shore, clear of the basin.
+ uniforms.surfTime={value:0};
+ const breakers=look?.journey?`
+  uniform float surfTime;
+  vec2 swell(vec2 p){
+   float n=-p.y, bend=max(n-2710.,0.);
+   float r=188.-.00104*bend*bend-p.x;
+   float shelf=smoothstep(2304.,2360.,n)*(1.-smoothstep(2890.,2962.,n))*
+     (1.-smoothstep(14.,46.,abs(r)));
+   float phase=.44*r+surfTime*2.19+1.53*sin(.097*n+.39*surfTime)+.8*sin(.28*n+.1*r);
+   return vec2(shelf,phase);
+  }
+ `:'';
  const geo=new T.PlaneGeometry(2,2,154,154);
  const mesh=new T.Mesh(geo,new T.ShaderMaterial({uniforms,side:T.DoubleSide,
   vertexShader:`
+   ${breakers}
    uniform sampler2D d0,d1;
    varying vec3 world;
    void main(){
@@ -81,10 +96,15 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
     float limit=mix(2.05,.32,max(bay,beach));
     vec3 wave=disp*.68*(1.-smoothstep(100.,630.,length(grid)));
     world=p+wave*inversesqrt(1.+dot(wave,wave)/(limit*limit));
+    ${look?.journey?`if(p.z< -2304.&&p.z> -2962.){
+     vec2 b=swell(p.xz);
+     world.y+=b.x*(.82*pow(.5+.5*cos(b.y),3.)-.17);
+    }`:''}
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
    }`,
   fragmentShader:skyBase+`
    varying vec3 world;
+   ${breakers}
    uniform sampler2D s0,s1,s2,s3;
    void main(){
     vec3 view=normalize(cameraPosition-world);float dist=length(cameraPosition-world);
@@ -109,7 +129,15 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
      sea+=vec3(1.,.53,.204)*pow(max(0.,dot(ray,sun)),490.)*1.73;
      c=mix(c,mix(sea,vec3(.56,.33,.26),smoothstep(1300.,8000.,dist)),dusk);
     }`:''}
-    ${look?.journey?`if(journey.w>.001){
+    ${look?.journey?`if(dist<305.&&uv.y< -2304.&&uv.y> -2962.){
+     vec2 b=swell(uv);
+     float wash=b.x*(1.-smoothstep(140.,305.,dist));
+     float chop=texture2D(s2,uv*.21+vec2(-surfTime*.13,0.)).x;
+     float crest=cos(b.y-.38+.95*slope.y);
+     float foam=smoothstep(.52,1.05,crest+.79*chop+.81*slope.x+.27*sin(uv.y*.91+surfTime));
+     c=mix(c,mix(vec3(.022,.58,.56),vec3(.92,1.,1.),foam),wash*(.29+.65*foam));
+    }
+    if(journey.w>.001){
      vec2 b=normalize(-view.xz);
      float pillar=pow(clamp(dot(b,normalize(beacon))+.006*slope.x,0.,1.),354.);
      float silk=pow(.5+.5*sin(74.*b.x+1.4*slope.y),8.);
@@ -128,6 +156,7 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
  const waterHaze=new T.Color(0xffae89),skylight=new T.Color(0x9ebfff),bounce=new T.Color(0xa08db3),gold=new T.Color(0xffb870);
  const sunrise=new T.Color(0xffc18d),apricot=new T.Color(0xffdfa8),blueAir=new T.Color(0xa4cdfe);
  const nocturne=new T.Color(0x62528f),orchid=new T.Color(0x9e9aff),copper=new T.Color(0xff9174);
+ const air=new T.Color(),seaAir=new T.Color(0x729ebe),squall=new T.Color(0x536a87),violet=new T.Color(0x9b7992);
  let clock=1;
  return (camera:T.Camera,dt:number,s:number,showers:boolean)=>{
   const {day,hemi:skyPower,direct,haze,cloud}=cycle.at(s,showers);
@@ -188,12 +217,19 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
     light.color.lerp(copper,cliff);light.intensity*=1+.22*cliff;
     horizon.lerp(nocturne,night);
    }
+   // Hold the amber canopy mist inside the grove. Outside it the air
+   // between ridges is cooler than the sky, even when the horizon glows.
+   const clear=1-T.MathUtils.smoothstep(s,4410,4690)+T.MathUtils.smoothstep(s,5400,5670);
+   air.copy(seaAir).lerp(violet,Math.max(morning*.61,dusk,cliff)).lerp(squall,rain).lerp(nocturne,night);
+   fog.color.lerp(air,clear*.88);
+   fog.density*=1-clear*(.38+.13*rain);
    look.uniforms.westSun.value.copy(sun);
   }
   offset.copy(sun).setY(Math.max(.56-.28*dusk,sun.y)).normalize().multiplyScalar(262);
   camera.getWorldDirection(light.target.position).multiplyScalar(56).add(camera.position);
   light.position.copy(light.target.position).add(offset);
   sky.position.copy(camera.position);mesh.position.set(camera.position.x,0,camera.position.z);
+  uniforms.surfTime.value+=dt;
   clock+=dt;
   if(clock>=1/26){
    sim.update(Math.min(.08,clock));clock=0;

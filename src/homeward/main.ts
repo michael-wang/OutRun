@@ -50,7 +50,7 @@ async function main(){
  fit();window.addEventListener('resize',()=>{fit();if(phase==='finished')render(0,0)});
  const car=createArcadePlayerCar();scene.add(car);
  if(pilot){
-  document.title=journey?'回帆線 ｜ 朝潮・暮燈　全線美術 06':harbour?'回帆線 ｜ 白帆初市 · 美術樣板 04':canopy?'回帆線 ｜ 樟影流金 · 美術樣板 03':station?'回帆線 ｜ 雨停之前 · 美術樣板 02':'回帆線 ｜ 雨後渡海 · 美術樣板 01';
+  document.title=journey?'回帆線 ｜ 朝潮・暮燈　全線美術 07':harbour?'回帆線 ｜ 白帆初市 · 美術樣板 04':canopy?'回帆線 ｜ 樟影流金 · 美術樣板 03':station?'回帆線 ｜ 雨停之前 · 美術樣板 02':'回帆線 ｜ 雨後渡海 · 美術樣板 01';
   el('hud').classList.add('sunset');
  }
  const look=pilot?await afterglow(station,canopy,harbour,journey):undefined;
@@ -235,7 +235,7 @@ async function main(){
  const selected=Number(query.get('at')??(journey?0:harbour?2660:canopy?groveStart:station?entrance:pilot?15295:0));
  const startAt=Array.from(pick.options).some(o=>+o.value===selected)?selected:0;
  pick.value=String(startAt);
- el('build').textContent=journey?'全線美術　06':harbour?'美術樣板　04':canopy?'美術樣板　03':station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
+ el('build').textContent=journey?'全線美術　07':harbour?'美術樣板　04':canopy?'美術樣板　03':station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
  const alternate=el('alternate') as HTMLAnchorElement;
  alternate.textContent=pilot?'比較灰模':'美術試駕';
  function switchLook(){
