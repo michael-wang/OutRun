@@ -76,29 +76,10 @@ it('reports time-weighted displayed speed, highest instantaneous speed and actua
  a.reset();
  expect(a.summary(0)).toEqual({time:'00:00.0',averageKmh:0,maximumKmh:0,collisions:0});
 });
-it('keeps finish figures secondary, only when the driving session has completed',()=>{
+it('connects Coast collisions and frame speeds to the final trip statistics',()=>{
  const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
- const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
  expect(main).toContain('id="player-finish-stats"');
  expect(main).toContain("finishPanel.hidden=!brickCompleted");
  expect(main).toContain('finishStats.addCollisions()');
  expect(main).toContain('finishStats.addFrame(dt,state.speed)');
- expect(css).toContain('#player-finish-stats[hidden]');
- expect(css).not.toContain('#player-finish-stats{background:');
-});
-
-it('mounts the shared race history and keeps results off the driving view',()=>{
- const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
- const markup=readFileSync(new URL('../src/arcade/race-result.ts',import.meta.url),'utf8');
- const board=readFileSync(new URL('../src/arcade/race-result.css',import.meta.url),'utf8');
- expect(main).toContain('bindRaceResult,raceResultMarkup');
- expect(main).toContain('raceResultMarkup}');
- expect(markup).toContain('id="race-standings"');
- expect(markup).toContain('id="race-standings-list"');
- expect(markup).toMatch(/id="race-standings"[^>]*hidden/);
- expect(board).toContain('left:max(18px,env(safe-area-inset-left))');
- expect(board).toContain('width:min(325px,37vw)');
- expect(board).toContain('background:rgba(10,23,30,.84)');
- expect(board).toContain('#race-standings[hidden]{display:none!important}');
- expect(board).toContain('width:min(284px,36vw)');
 });

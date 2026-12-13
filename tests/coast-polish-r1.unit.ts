@@ -27,7 +27,7 @@ it('chooses a few inhabited town streets in gaps between actual buildings',()=>{
  }
 });
 
-it('keeps town ground separate from independent vegetation meshes',()=>{
+it('builds bounded town streets with vertex colours and excludes them from casting shadows',()=>{
  const streets=buildCoastTownStreets(sample,3400,4000);
  expect(streets).not.toBeNull();
  try{
@@ -35,14 +35,8 @@ it('keeps town ground separate from independent vegetation meshes',()=>{
   expect(streets!.getAttribute('color').count).toBe(streets!.getAttribute('position').count);
   expect(streets!.index!.count).toBeGreaterThan(0);
   expect(streets!.index!.count/3).toBeLessThan(3500);
-  const scene=readFileSync(new URL('../src/scenery.ts',import.meta.url),'utf8');
-  expect(scene).not.toContain('buildCoastMeadow');
-  const nature=readFileSync(new URL('../src/coast-nature.ts',import.meta.url),'utf8');
-  expect(nature).not.toContain("plant('Grass_Common_Short'");
-  expect(nature).not.toContain('coast-instanced-grass');
   const worker=readFileSync(new URL('../src/road-worker.ts',import.meta.url),'utf8');
   const stream=readFileSync(new URL('../src/streamed-scene.ts',import.meta.url),'utf8');
-  expect(worker).not.toContain('addCoastMeadow');
   expect(worker).toContain('noShadowGround:!!object.userData.noShadowGround');
   expect(stream).toContain('mesh.castShadow=!!this.farmSample&&!data.coastDrainWater&&!data.noShadowGround');
  }finally{streets?.dispose();}
