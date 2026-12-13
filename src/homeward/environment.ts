@@ -1,9 +1,9 @@
 import * as T from 'three';
-import {westernSky,summerSky,type Afterglow} from './afterglow';
+import {type Afterglow} from './afterglow';
 import {lighting} from './day';
 // @ts-ignore Project-vendored MIT Ultra Water simulation has no declarations.
 import {OceanSim,defaultOceanParams} from '../ultra-water/water/OceanSim.js';
-const skyCode=(paint:boolean,harbour:boolean)=>`
+const skyCode=(paint:boolean,harbour:boolean,journey:boolean)=>`
  uniform vec3 sun,horizon,zenith;
  uniform float day,cloudCover;
  vec3 sky(vec3 dir){
@@ -12,13 +12,14 @@ const skyCode=(paint:boolean,harbour:boolean)=>`
   float halo=clamp(dot(dir,sun),0.,1.);
   col+=(1.-cloudCover)*day*day*(vec3(.42,.23,.10)*pow(halo,8.)+vec3(.8,.52,.24)*pow(halo,400.));
   col=mix(col,vec3(1.,.99,.81),(1.-cloudCover)*smoothstep(.99968,.99976,halo));
-  ${paint?'col=mix(col,west(dir,sun),dusk);':''}
+  ${paint?'col=mix(col,horizonLight(dir,sun),dusk);':''}
   ${harbour?'if(harbourLight>.0)col=mix(col,summer(dir),harbourLight);':''}
+  ${journey?'if(journey.x+journey.y>0.)col=mix(col,chapterSky(dir,sun),journey.x+journey.y);':''}
   return col;
  }`;
 export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
  const cycle=lighting(),{sun,horizon,zenith}=cycle;
- const skyBase=(look?.harbour?summerSky:'')+(look?westernSky+'\n':'')+skyCode(!!look,!!look?.harbour);
+ const skyBase=(look?.radiance??'')+'\n'+skyCode(!!look,!!look?.harbour,!!look?.journey);
  const shared={...look?.uniforms,sun:{value:sun},horizon:{value:horizon},zenith:{value:zenith},day:{value:1},cloudCover:{value:0}};
  const sky=new T.Mesh(new T.SphereGeometry(9100,40,24),new T.ShaderMaterial({
   uniforms:shared,side:T.BackSide,depthWrite:false,
@@ -36,8 +37,14 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
     ${look?'if(dusk<1.){':''}
     vec2 p=d.xz/max(.04,d.y)*vec2(.61,1.45);
     float cloud=n(p)*.56+n(p*2.32)*.24+n(p*4.6)*.12+n(p*11.)*.08;
-    col=mix(col,mix(zenith,mix(horizon,vec3(1.),.44),day),smoothstep(.53-.26*cloudCover,.76,cloud)*.65*smoothstep(.035,.19,d.y)${look?.harbour?'*(1.-harbourLight)':''}${look?'*(1.-dusk)':''});
+    col=mix(col,mix(zenith,mix(horizon,vec3(1.),.44),day),smoothstep(.53-.26*cloudCover,.76,cloud)*.65*smoothstep(.035,.19,d.y)${look?.harbour?'*(1.-harbourLight)':''}${look?.journey?'*(1.-journey.x-journey.y)':''}${look?'*(1.-dusk)':''});
     ${look?'}':''}
+    ${look?.journey?`if(journey.w>.1&&d.y>.075){
+     vec2 uv=d.xz/(.45+d.y)*104.;
+     vec2 p=fract(uv)-.5;
+     float k=h(floor(uv));
+     col+=vec3(.81,.87,1.)*(k>.991?1.:0.)*exp(-dot(p,p)*145.)*journey.w*smoothstep(.11,.34,d.y);
+    }`:''}
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
    }`
@@ -102,6 +109,14 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
      sea+=vec3(1.,.53,.204)*pow(max(0.,dot(ray,sun)),490.)*1.73;
      c=mix(c,mix(sea,vec3(.56,.33,.26),smoothstep(1300.,8000.,dist)),dusk);
     }`:''}
+    ${look?.journey?`if(journey.w>.001){
+     vec2 b=normalize(-view.xz);
+     float pillar=pow(clamp(dot(b,normalize(beacon))+.006*slope.x,0.,1.),354.);
+     float silk=pow(.5+.5*sin(74.*b.x+1.4*slope.y),8.);
+     vec3 blueWater=mix(vec3(.007,.011,.061),vec3(.04,.014,.094),clamp(.5+.63*slope.y,0.,1.));
+     c=mix(c,blueWater+.41*reflectedSky,.75*journey.w);
+     c+=journey.w*(vec3(1.,.49,.126)*pillar+vec3(.22,.081,.086)*silk)*(.5+.32*sin(uv.x*4.+slope.y*8.));
+    }`:''}
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
    }`
@@ -111,6 +126,8 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
  const mistBlue=new T.Color(0x93d7ef),dockShade=new T.Color(0x95c5ff),dockSun=new T.Color(0xffe3ad);
  const valleyMist=new T.Color(0xffefbb),leafShade=new T.Color(0x94cde3);
  const waterHaze=new T.Color(0xffae89),skylight=new T.Color(0x9ebfff),bounce=new T.Color(0xa08db3),gold=new T.Color(0xffb870);
+ const sunrise=new T.Color(0xffc18d),apricot=new T.Color(0xffdfa8),blueAir=new T.Color(0xa4cdfe);
+ const nocturne=new T.Color(0x62528f),orchid=new T.Color(0x9e9aff),copper=new T.Color(0xff9174);
  let clock=1;
  return (camera:T.Camera,dt:number,s:number,showers:boolean)=>{
   const {day,hemi:skyPower,direct,haze,cloud}=cycle.at(s,showers);
@@ -146,6 +163,32 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
    hemi.color.lerp(indigo,rain);hemi.intensity*=1-.34*rain;
    hemi.groundColor.lerp(cool,rain);light.intensity*=1-.61*rain;
    light.color.lerp(cool,rain);
+  }
+  if(look?.journey){
+   const {x:morning,y:hill,z:cliff,w:night}=look.uniforms.journey.value;
+   if(morning){
+    sun.lerp(offset.set(-.46,.156,-1).normalize(),morning).normalize();
+    fog.color.lerp(sunrise,morning);fog.density=T.MathUtils.lerp(fog.density,.00073,morning);
+    light.color.lerp(apricot,morning);hemi.color.lerp(blueAir,morning);
+    light.intensity*=1+.29*morning;
+   }
+   if(hill){
+    const valley=1-T.MathUtils.smoothstep(s,10200,11120);
+    const gold=look.uniforms.afternoon.value;
+    fog.density=T.MathUtils.lerp(fog.density,.00094,hill*valley);
+    fog.color.lerp(blueAir,hill*(1-gold)).lerp(apricot,hill*gold);
+    light.color.lerp(apricot,hill*.72);hemi.color.lerp(blueAir,.81*hill);
+    light.intensity*=1+.19*hill;
+   }
+   if(cliff){
+    fog.color.lerp(waterHaze,cliff).lerp(nocturne,night);
+    fog.density=T.MathUtils.lerp(fog.density,.00052+.00025*night,cliff);
+    hemi.color.lerp(orchid,night);hemi.groundColor.lerp(nocturne,night);
+    hemi.intensity*=1-.22*night;
+    light.color.lerp(copper,cliff);light.intensity*=1+.22*cliff;
+    horizon.lerp(nocturne,night);
+   }
+   look.uniforms.westSun.value.copy(sun);
   }
   offset.copy(sun).setY(Math.max(.56-.28*dusk,sun.y)).normalize().multiplyScalar(262);
   camera.getWorldDirection(light.target.position).multiplyScalar(56).add(camera.position);

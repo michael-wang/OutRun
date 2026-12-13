@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {CoastFarmSpray} from '../coast-farm-spray';
-import {westernSky,summerSky,bitumen,type Afterglow} from './afterglow';
+import {bitumen,type Afterglow} from './afterglow';
 import {stationWalk} from './places';
 import {streetLights} from './network';
 import {sample,point} from './route';
@@ -53,6 +53,21 @@ const saltRoad=`
   float salt=smoothstep(.46,.76,longGrit.g+.29*(baseGrit.g-.5));
   tar+=cloud*(.013+.064*pow(1.-clamp(ray.y,.0,1.),6.)+.31*edge*wash*salt);
   outgoingLight=mix(outgoingLight,tar,harbourLight);
+ }`;
+// Microtexture only. Keep the accepted dry line, grade and spray masks.
+const openRoad=`
+ float openAmount=(journey.x+journey.y)*(1.-harbourLight)*(1.-film);
+ if(openAmount>.001){
+  vec2 st=vRoad.yx;
+  vec3 speck=texture2D(grit,st*.32).rgb;
+  float patina=texture2D(grit,st*vec2(.086,.031)).g;
+  float nearRoad=1.-smoothstep(54.,154.,length(vRoadWorld-cameraPosition));
+  float tire=1.-smoothstep(.09,.48,abs(abs(mod(st.x+2.,4.)-2.)-1.12+.09*patina));
+  float fade=.87+nearRoad*(.48*(speck.r-.5)+.29*(patina-.5)-.102*tire);
+  vec3 tar=outgoingLight*vec3(.68,.81,.96)*fade;
+  tar+=vec3(.038,.057,.081)*smoothstep(7.,101.,length(vRoadWorld-cameraPosition));
+  tar+=journey.x*vec3(.077,.038,.012)*(.79+patina)*smoothstep(4.,12.,abs(st.x));
+  outgoingLight=mix(outgoingLight,tar,openAmount);
  }`;
 const wetCode=`
  if(film>.001){
@@ -149,8 +164,8 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
   const vary='varying vec3 vRoadWorld; varying vec2 vRoad;\n';
   shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\n vRoadWorld=position;vRoad=uv;');
-  const paving=look?'vec3 dryPaving=outgoingLight; if(dusk < .999){'+wetCode+'}\n'+bitumen+(look.harbour?saltRoad:''):wetCode;
-  shader.fragmentShader=(look?.harbour?summerSky:'')+(look?westernSky+'\nuniform sampler2D grit;\n':'')+vary+`uniform float film,shower,age,power; uniform vec4 bulb[8];
+  const paving=look?'vec3 dryPaving=outgoingLight; if(dusk < .999){'+wetCode+'}\n'+bitumen+(look.harbour?saltRoad:'')+(look.journey?openRoad:''):wetCode;
+  shader.fragmentShader=(look?look.radiance+'\nuniform sampler2D grit;\n':'')+vary+`uniform float film,shower,age,power; uniform vec4 bulb[8];
    uniform vec3 roadUp,sunDir,tone; uniform mat4 projectRoad;
    uniform sampler2D port,lows;\n`+shader.fragmentShader.replace('#include <opaque_fragment>',paving+'\n#include <opaque_fragment>');
  };
@@ -183,7 +198,7 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
   drops.attributes.position.needsUpdate=true;
  }
  let last=-1;
- function reflect(camera:T.PerspectiveCamera,s:number,time:number){
+ function reflect(camera:T.PerspectiveCamera,s:number,time:number,prepare?:T.Object3D){
   if(compact&&time>last&&time-last<.031)return;
   last=time;
   const p=sample(s+9),c=Math.cos(p.h),b=Math.sin(p.h);
@@ -197,10 +212,22 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
   uniforms.projectRoad.value.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse);
   const shadow=renderer.shadowMap.enabled,alpha=renderer.getClearAlpha();
   renderer.shadowMap.enabled=false;renderer.setClearAlpha(0);renderer.setRenderTarget(target);
-  renderer.render(scene,view);
-  renderer.setRenderTarget(null);renderer.setClearAlpha(alpha);renderer.shadowMap.enabled=shadow;
+  try{
+   renderer.render(scene,view);
+   // The reflected car uses a different colour space and no shadow map.
+   // Compile with the mirror still bound, even if the first van is out of view.
+   if(prepare)return renderer.compileAsync(prepare,view,scene);
+  }finally{
+   renderer.setRenderTarget(null);renderer.setClearAlpha(alpha);renderer.shadowMap.enabled=shadow;
+  }
  }
- return {mat,reset(){last=-1;spray.clear();veil.visible=false},
+ return {mat,
+  // Compile the shadow-free reflection variants on the starting grid. The
+  // first rain film only appears halfway through the full-length run.
+  warm(camera:T.PerspectiveCamera,s:number,coach?:T.Object3D){
+   const ready=reflect(camera,s,0,coach);last=-1;return ready;
+  },
+  reset(){last=-1;spray.clear();veil.visible=false},
   inspect:()=>({...spray.inspect(),film:uniforms.film.value,rain:uniforms.shower.value}),
   update(camera:T.PerspectiveCamera,s:number,time:number,speed:number,enabled:boolean,
     contacts:{surface:number[];name:string;rear:boolean;side:number}[],sun:T.Vector3,horizon:T.Color){

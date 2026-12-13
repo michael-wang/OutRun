@@ -1,3 +1,4 @@
+import {marketStall} from './street-art';
 import {Kit,onRoad} from '../../src/homeward/kit';
 import {iron,pale,red} from '../../src/homeward/places';
 import {sample} from '../../src/homeward/route';
@@ -5,7 +6,7 @@ import {person} from './street';
 import {rand} from './land';
 
 const bulbs=[0xffb64e,0xff7053,0xffecae,0x6bfff1];
-export function fair(far:Kit,k:Kit){
+export function fair(far:Kit,k:Kit,art?:Kit,ride?:Kit){
  // From the last headland the stalls give way to a grandstand on the landward side.
  const awnings=[0xa04539,0x247578,0xdb813b,0x5269a4];
  for(const side of [-1,1])for(let s=21204;s<21696;s+=12){
@@ -33,6 +34,7 @@ export function fair(far:Kit,k:Kit){
     stall.box(0x988d78,0,.74,.1,w*.62,1.46,1.91);
     for(const t of [-1,1])stall.pole(0xe19842,w*.36*t,.32,1,.64,.64);
    }else{
+    if(art)marketStall(art,stall,w,h,index,col);
     stall.box(0x9e6742,0,.59,0,w-.53,1.25,3.28);
     stall.box(col,0,h,0,w,.42,4.3,0,.17);
     for(const x of [-1,1])stall.pole(iron,x*(w*.5-.42),h*.5,0,.15,h);
@@ -101,7 +103,7 @@ export function fair(far:Kit,k:Kit){
   a.box(0x347459,0,.57,-24,6,1.21,2.32);
   for(let j=0;j<5;j++)person(a.child(j+rand()*.28-2,0,-21+rand()*2,-.24+rand()*.46),j===1?'wave':'stand');
  }
- const wheel=plaza.child(-48,28,8,.29);
+ const wheel=onRoad(ride??far,21709).child(-48,28,8,.29);
  for(const t of [-1,1])wheel.beam(iron,wheel.at(0,0,0),wheel.at(12*t,-28,0),1.46);
  wheel.shape(1,red,0,0,0,5,3,5,0,Math.PI/2);
  for(let i=0;i<24;i++){
@@ -109,12 +111,12 @@ export function fair(far:Kit,k:Kit){
   const a=v(i),b=v(i+1);
   wheel.beam(pale,a,b,.52);
   wheel.beam(pale,a,wheel.p,.19);
-  const g=new Kit(k.write,a,wheel.h);
+  const g=new Kit((ride??k).write,a,wheel.h);
   g.box(awnings[i%4],0,-1.56,0,3.6,3.21,4.1);
   g.shape(5,bulbs[i%4],0,-1.21,0,3.72,1.4,4.3);
   for(let t=.1;t<.95;t+=.13){
    const p=wheel.p.clone().lerp(a,t);
-   far.shape(5,bulbs[i%4],p.x,p.y,p.z+.31,.53,.53,.53);
+   (ride??far).shape(5,bulbs[i%4],p.x,p.y,p.z+.31,.53,.53,.53);
   }
  }
 }

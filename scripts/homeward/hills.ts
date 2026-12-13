@@ -1,3 +1,4 @@
+import {teaHouse} from './street-art';
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
 import {point} from '../../src/homeward/route';
 import {iron} from '../../src/homeward/places';
@@ -128,7 +129,7 @@ export function hills(k:Kit){
 
 // The shops face the farm lane at the back of the lamps and service wires.
 // Leave a break for every cottage, the cross-valley sight line and the tea fields.
-export function teaStreet(k:Kit){
+export function teaStreet(k:Kit,art?:Kit){
  const shops:[number,number,string,number][]=[
   [13399,-1,'雲嶺茶行',3],[13416,-1,'',2],[13434,-1,'手工茶點',2],
   [13501,-1,'',3],[13520,-1,'茶器',2],[13535,-1,'山泉豆花',3],
@@ -161,6 +162,7 @@ export function teaStreet(k:Kit){
   a.box(color,0,3.95,9.32,w,.82,.26);
   if(i%3)tin(a,w+1,12,h+.46,i%2?0x428184:0x91462d);
   else a.pole(0xa4beb7,-2,h+.89,2,1.58,2.08);
+  if(art)teaHouse(art,a,w,levels,i,!!name);
   if(!name)return;
   a.sign(name,color,0,4.2,9.5,w-.41,1.55);
   const flag=a.child(-side*(w*.49-1),7.1,6.62,-side*Math.PI/2);

@@ -34,9 +34,18 @@ export function onRoad(root:Kit,s:number,d=0,y=0,angle=0){
 }
 // Local -Z is forward. Sizes include wheels and roof.
 const rubber=0x262932,glass=0x254252,cream=0xffedca;
-export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike'|'pickup',paint:number,rider=paint!==0x987b65,local=false){
+export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike'|'pickup',paint:number,rider=paint!==0x987b65,local=false,trim=false){
  const bus=type==='bus',bike=type==='bike',van=type==='van';
  if(type==='pickup'){
+  if(trim){
+   k.box(glass,0,1.64,-.635,1.33,.59,.07);
+   k.box(rubber,0,.57,2.29,1.96,.19,.18);
+   for(const side of [-1,1]){
+    k.box(cream,side*.836,1.67,-.848,.098,.92,.104);
+    k.box(0x869195,side*.964,1.64,-1.97,.206,.241,.199);
+    for(let j=0;j<4;j++)k.box(0x869195,side*.93,1.13,j*.68-.143,.056,.581,.088);
+   }
+  }
   k.box(rubber,0,.53,0,1.66,.38,4.53);
   k.box(paint,0,1.02,-1.41,1.83,1,1.63);
   k.box(glass,0,1.7,-1.42,1.76,.74,1.5);
@@ -57,12 +66,37 @@ export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike'|'pickup',p
   return;
  }
  if(type==='scooter'||bike){
-  for(const z of [-.62,.61])k.shape(1,rubber,0,.3,z,.58,.13,.58,0,0,Math.PI/2);
+  for(const z of [-.62,.61]){
+   if(trim&&bike){
+    const at=(i:number)=>k.at(0,.31+.291*Math.cos(i*Math.PI/7),z+.291*Math.sin(i*Math.PI/7));
+    for(let i=0;i<14;i++){
+     k.beam(rubber,at(i),at(i+1),.047);
+     if(i%2===0)k.beam(0xb3bec7,k.at(0,.31,z),at(i),.009);
+    }
+    k.beam(paint,k.at(0,.32,z),k.at(0,.878,z>0?.11:-.49),.051);
+   }else{
+    k.shape(1,rubber,0,.3,z,.58,.13,.58,0,0,Math.PI/2);
+    if(trim)k.shape(1,0x94a4ab,0,.3,z,.346,.16,.346,0,0,Math.PI/2);
+   }
+  }
+  if(trim&&!bike){
+   k.orb(paint,0,.678,-.513,.53,.66,.371);
+   k.orb(paint,0,.93,-.459,.48,.21,.27);
+   k.shape(5,0xffebbc,0,.947,-.602,.31,.13,.043);
+   k.box(0x371f27,0,.66,.762,.341,.15,.075);
+   k.shape(5,0xff4327,0,.674,.806,.308,.097,.041);
+   k.box(rubber,0,.4,.702,.197,.32,.07,0,-.145);
+   for(const side of [-1,1]){
+    k.beam(rubber,k.at(side*.259,.998,-.47),k.at(side*.361,1.233,-.5),.028);
+    k.orb(0x6a8286,side*.367,1.227,-.498,.151,.082,.062);
+    k.box(0xff962d,side*.2,.647,.678,.077,.068,.122);
+   }
+  }
   k.box(paint,0,.39,0,bike?.075:.38,.18,1.25);
   k.box(paint,0,.7,-.52,bike?.065:.4,.73,.16,0,.24);
   k.box(rubber,0,.99,-.45,.62,.06,.09);
   k.orb(paint,0,.67,.38,bike?.14:.51,.36,.73);
-  k.box(rubber,0,.86,.3,.49,.09,.55);
+  k.box(rubber,0,.86,.3,trim&&bike?.211:.49,.09,trim&&bike?.26:.55);
   k.box(0xdf4733,0,.65,.74,.3,.13,.06);
   k.box(cream,0,.47,.76,.21,.12,.04);
   if(bike||rider){
@@ -82,7 +116,14 @@ export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike'|'pickup',p
     k.orb(rubber,0,1.58,-.16,.3,.34,.31);k.orb(cream,0,1.7,-.16,.38,.26,.39);
    }
    for(const t of [-1,1]){
-    k.beam(0x283444,k.at(t*.14,.91,.13),k.at(t*.18,.46,-.17),.12);
+    if(trim){
+     const knee=k.at(t*.175,.692,-.233),ankle=k.at(t*.169,bike?.34+t*.081:.426,-.063);
+     k.beam(0x25334b,k.at(t*.14,.91,.13),knee,.136);
+     k.beam(0x374b5b,knee,ankle,.118);
+     k.box(rubber,t*.169,ankle.y,-.12,.141,.087,.255);
+     k.orb(local?paint:0x344b64,t*.19,1.316,0,.176,.244,.171);
+     if(!local)k.orb(0x394453,t*.116,1.63,-.253,.114,.126,.13);
+    }else k.beam(0x283444,k.at(t*.14,.91,.13),k.at(t*.18,.46,-.17),.12);
     k.beam(0xb18671,k.at(t*.18,1.35,0),k.at(t*.26,.99,-.47),.088);
    }
   }

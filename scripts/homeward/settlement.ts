@@ -29,8 +29,8 @@ function house(a:Kit,w:number,d:number,floors:number,detail:boolean){
   a.pole(0x81969b,w*.22,h+2.63,-d*.24,1.51,.14);
  }
 }
-export function settlements(far:Kit,local:Kit){
- street(local);
+export function settlements(far:Kit,local:Kit,art?:Kit){
+ street(local,art);
  // Inland residential blocks stay behind the interrupted shop frontages.
  const fronts=[
  [-1467,2774,.97,350],[-2212,2640,.3,141],[1759,2780,.61,228]

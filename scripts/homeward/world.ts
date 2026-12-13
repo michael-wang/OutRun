@@ -1,3 +1,5 @@
+import {isletArt} from './islet-art';
+import {postcards} from './postcards';
 import {Kit,type Label} from '../../src/homeward/kit';
 import {island,outsidePlots,seaGate} from './island';
 import {uplands} from './uplands';
@@ -20,21 +22,35 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
   if(!blocks.has(key))blocks.set(key,[]);
   blocks.get(key)!.push(...v);
  },undefined,0,t=>labels.push(t));
+ const accents=new Map<string,number[]>(),lettering:Label[]=[];
+ const art=new Kit(v=>{
+  const key=Math.floor(v[2]/tileSize)+'_'+Math.floor(-v[4]/tileSize);
+  if(!accents.has(key))accents.set(key,[]);
+  accents.get(key)!.push(...v);
+ },undefined,0,t=>lettering.push(t));
  const main=new Kit(v=>far.push(...v),undefined,0,t=>labels.push(t));
  bridges(main,detail);boats(main,detail);trains(main,detail);
- settlements(main,detail);
+ settlements(main,detail,art);
  const wild=outsidePlots(detail);
  vegetation(outsidePlots(main),wild);views(wild,main);
- const boats07:number[]=[];
- waterfront(main,detail,new Kit(v=>boats07.push(...v)));hills(detail);links(main,detail);district(main,detail);fair(main,detail);uplands(main,detail);
+ const boats07:number[]=[],ride:number[]=[];
+ waterfront(main,detail,new Kit(v=>boats07.push(...v)));hills(detail);links(main,detail);district(main,detail);fair(main,detail,art,new Kit(v=>ride.push(...v)));uplands(main,detail);
  const {rotors,anchors}=island(main,detail);
- teaStreet(detail);
+ teaStreet(detail,art);
+ postcards(art);isletArt(art);
+ for(const key of accents.keys())if(!blocks.has(key))blocks.set(key,[]);
  const tiles=[...blocks].map(([key,v])=>{
   const [i,j]=key.split('_').map(Number);
   if(!v.every(Number.isFinite))throw new Error(key);
   save(key+'.bin',new Uint8Array(new Float32Array(v).buffer));
-  return {key,x:(i+.5)*tileSize,z:-(j+.5)*tileSize,count:v.length/12};
+  const extra=accents.get(key);
+  if(extra){
+   if(!extra.every(Number.isFinite))throw new Error('Non-finite art '+key);
+   save('art-'+key+'.bin',new Uint8Array(new Float32Array(extra).buffer));
+  }
+  return {key,art:extra?.length,x:(i+.5)*tileSize,z:-(j+.5)*tileSize,count:v.length/12};
  });
+ const wheelStart=far.length;far.push(...ride);
  const fleetStart=far.length;far.push(...boats07);
  save('far.bin',new Uint8Array(new Float32Array(far).buffer));
  const ground:number[]=[];
@@ -49,7 +65,7 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  const river=[];
  for(let x=-220;x<4460;x+=6)river.push([x,waterLevel(x)+.15,-creek(x),waterWidth(x)+1]);
  save('land.bin',new Uint8Array(new Float32Array(ground).buffer));
- save('atlas.json',JSON.stringify({fleetStart,tiles,labels,river,rotors,anchors}));
+ save('atlas.json',JSON.stringify({wheelStart,fleetStart,tiles,labels,lettering,river,rotors,anchors}));
  console.log({slots:tiles.length,local:tiles.reduce((s,t)=>s+t.count,0),permanent:far.length/12,labels:labels.length,landMB:ground.length*4/1e6});
  for(const [s,d] of [[under,0],[crossing,0],[tower,0],[finish,0],[21728,100],[15150,0],[3910,0],[5700,0]]){
   const p=point(s,d);console.log(s,'road, ground, dry margin',p.y.toFixed(1),land(p.x,-p.z).toFixed(1),shore(p.x,-p.z).toFixed(1));

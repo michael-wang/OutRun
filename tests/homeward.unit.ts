@@ -26,6 +26,56 @@ import {traffic,scooterLine} from '../src/homeward/traffic';
 import {lamp,lantern,cable,ropeway,shipPosition} from '../src/homeward/places';
 import {stages} from '../src/racing-stages';
 import {OVERSPEED_SAFETY_LIMIT} from '../src/arcade/flow-driving';
+import {passage} from '../src/homeward/passage';
+import {cabinPosition} from '../src/homeward/night-pier';
+import {isletArt} from '../scripts/homeward/islet-art';
+import {postcards} from '../scripts/homeward/postcards';
+import {closest} from '../scripts/homeward/land';
+
+describe('Homeward full art journey',()=>{
+ it('keeps the approved lighting windows clear and blends continuously through the hairpins',()=>{
+  for(const s of [2990,4850,14500,16670,17824])expect(passage(s).toArray()).toEqual([0,0,0,0]);
+  expect(passage(0).x).toBe(1);
+  expect(passage(9210).y).toBe(1);
+  expect(passage(finish).toArray()).toEqual([0,0,1,1]);
+  let prev=passage(0),largest=0;
+  for(let s=1;s<=finish;s++){
+   const next=passage(s);
+   largest=Math.max(largest,next.clone().sub(prev).length());
+   prev=next;
+  }
+  expect(largest).toBeLessThan(.0031);
+ });
+ it('hangs the gondolas evenly on one axle and keeps the lowest cabin above the plaza',()=>{
+  for(const time of [0,1,31.5,196,277]){
+   const a=cabinPosition(0,time);
+   expect(a.clone().add(cabinPosition(12,time)).length()).toBeLessThan(1e-6);
+   for(let i=0;i<24;i++){
+    const p=cabinPosition(i,time);
+    expect(p.length()).toBeCloseTo(24);
+    expect(p.y+28-3.25).toBeGreaterThan(.7);
+    expect(p.distanceTo(cabinPosition(i+1,time))).toBeGreaterThan(6);
+   }
+  }
+ });
+ it('keeps new terrain props clear of the racing line and the gallery ceiling high',()=>{
+  const labels:Label[]=[],violations:number[][]=[];
+  let count=0;
+  const k=new Kit(v=>{
+   const [, ,x,y,z]=v;
+   if(!v.every(Number.isFinite))throw new Error('invalid scenery');
+   count++;
+   const d=closest(x,-z);
+   if(d.s>0&&d.s<finish&&d.dist<11.9&&y-d.high<5&&y-d.high>-.55)violations.push([d.s,d.dist,y-d.high]);
+  },undefined,0,t=>labels.push(t));
+  postcards(k);isletArt(k);
+  expect(count).toBeGreaterThan(1000);
+  expect(violations.slice(0,3)).toEqual([]);
+  const label=labels.find(t=>t.text==='雲 頂 水 塔')!;
+  const view=point(9215).sub(new Vector3(label.x,label.y,label.z)).normalize();
+  expect(view.dot(new Vector3(-Math.sin(label.angle),0,Math.cos(label.angle)))).toBeGreaterThan(.9);
+ });
+});
 
 describe('Homeward harbour and mountain art',()=>{
  it('places the checkpoint crest at each real trigger and clears it behind the camera',()=>{
@@ -97,6 +147,9 @@ describe('Homeward station approaches',()=>{
   expect(lamps.update(car,15316,true)).toBe(0);expect(front.emissiveIntensity).toBe(.6);
   expect(lamps.update(car,14240,false)).toBe(0);
   expect(lamps.update(car,0,true)).toBe(0);
+  expect(lamps.update(car,21400,false,true)).toBe(1);
+  expect(lamps.update(car,21400,false,false)).toBe(0);
+  expect(lamps.update(car,0,false,true)).toBe(0);
  });
 });
 

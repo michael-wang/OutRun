@@ -24,6 +24,15 @@ export function slopes(look:Afterglow){
     float grassLight=.5+.33*stroke.g+.45*stroke.b+.24*wind;
     outgoingLight=mix(outgoingLight,outgoingLight*dye*grassLight,grass*(1.-dusk));
    }`:''}
+   ${look.journey?`
+   if(hill.x< -2230.&&hill.z< -3270.){
+    vec2 reef=hill.xz*vec2(.89,.96)+hill.y*vec2(.29,.81);
+    float fleck=texture2D(grit,reef*.16).g;
+    float bed=texture2D(grit,vec2(dot(hill.xz,vec2(.11,.31)),hill.y+hill.x*.078+3.*fleck)*.095).b;
+    float wet=1.-smoothstep(1.,8.,hill.y);
+    outgoingLight*=mix(vec3(.39,.317,.44),vec3(1.48,1.06,.81),bed*.59+.67*fleck);
+    outgoingLight=mix(outgoingLight,outgoingLight*.37+vec3(.006,.015,.037),wet);
+   }`:''}
    if(dusk>0.){
     vec2 p=hill.xz+hill.y*vec2(.64,.14);
     float band=texture2D(grit,p*.0027).g;

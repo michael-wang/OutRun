@@ -36,8 +36,8 @@ export function headlamps(){
  const treated=new WeakSet<T.Material>();
  let idle:number|undefined;
  return {
-  update(car:T.Object3D,s:number,enabled:boolean){
-   power.value=T.MathUtils.smoothstep(rainfront(s,enabled).cloud,.2,.69);
+  update(car:T.Object3D,s:number,enabled:boolean,evening=false){
+   power.value=Math.max(T.MathUtils.smoothstep(rainfront(s,enabled).cloud,.2,.69),evening?T.MathUtils.smoothstep(s,19300,20830):0);
    const bulb=car.userData.optionBLights.front as T.MeshStandardMaterial;
    idle??=bulb.emissiveIntensity;
    bulb.emissiveIntensity=idle+power.value*3;

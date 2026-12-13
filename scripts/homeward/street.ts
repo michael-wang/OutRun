@@ -1,3 +1,4 @@
+import {arcade} from './street-art';
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
 import {sample} from '../../src/homeward/route';
 import {iron,pale} from '../../src/homeward/places';
@@ -39,7 +40,7 @@ const zones=[
  {start:3568,end:3750,uses:['住','魚行','住','五金','住','住'],set:19},
  {start:17740,end:17928,uses:['民宿','住','海鮮','住','茶舖','住'],set:19},
 ];
-export function street(k:Kit){
+export function street(k:Kit,art?:Kit){
  for(const [zone,{start,end,uses,set}] of zones.entries()){
   const port=zone===5||zone===6||zone===7;
   let s=start,prev=-1,j=0;
@@ -113,6 +114,13 @@ export function street(k:Kit){
      face.box(shade,0,3,3.22,w-.4,.25,2.47,0,.16);
      for(let x=.71;x<w-.6;x+=1.06)face.box(pale,x-w/2,3.02,3.22,.33,.268,2.47,0,.16);
      face.box(0xb59767,-1,.68,2.3,2.63,1.21,1.22);
+    }
+   }
+   if(art){
+    arcade(art,face,w,floors,style,j+zone,shop,dusk);
+    if(!j&&[0,1,5,8].includes(zone)){
+     const wall=new Kit(art.write,face.p,face.h,art.label);
+     wall.sign(['潮汐街口','海風浴場','','','','白帆朝市','','','風口庄'][zone],0x164963,w*.5+.032,2.18,-d*.5,d-.35,3.89,-Math.PI/2);
     }
    }
    const count=convenience?6:shop?1+j%3:j%2;

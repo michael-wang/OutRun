@@ -52,8 +52,8 @@ export function scooterLine(s:number,d:number,at:number){
 export function actors(scene:T.Scene,look?:Afterglow){
  const paint=look?coachwork(look):undefined;
  const pool=traffic.map(([at,d,v,type,c])=>{
-  const obj=paint&&(at>=(look?.station?14670:15885)&&at<=17096||look?.harbour&&at>=2650&&at<5560)&&(type==='bus'||type==='car'||type==='van')
-   ?paint(type,c):model(k=>vehicle(k,type,c,true,type==='bike'&&v<5));
+  const obj=paint&&(look?.journey||at>=(look?.station?14670:15885)&&at<=17096||look?.harbour&&at>=2650&&at<5560)&&(type==='bus'||type==='car'||type==='van')
+   ?paint(type,c):model(k=>vehicle(k,type,c,true,type==='bike'&&v<5,look?.journey));
   obj.visible=false;scene.add(obj);
   const cape=type==='scooter'&&at>=12000&&at<15150?model(k=>{
    const coat=at%2?0x78c5bd:0xffc32f;
@@ -65,14 +65,14 @@ export function actors(scene:T.Scene,look?:Afterglow){
  });
  const bikes=[496,523,608,629,645,720,747,773,812,884,912,948,996,1060,1087,1138,1201,1224,1289,1378,1399,1452,1491,1550,1623,1650,1714,1763].map((at,i)=>{
   const local=i%3===1||i%7===0;
-  const obj=model(k=>vehicle(k,'bike',[0x217471,0xd98042,0x4388ad][i%3],true,local));
+  const obj=model(k=>vehicle(k,'bike',[0x217471,0xd98042,0x4388ad][i%3],true,local,look?.journey));
   scene.add(obj);return {at,obj,v:local?3.1:7.6,offset:local?.69:-.64};
  });
  // Riders enter from either bank. Use their own local clock on a checkpoint retry.
  const crossingBikes=[15668,15706,15886,15902,16076,16112,16124,16315,16338,16572,
   16605,16781,16980,16991,17009,17148,17288,17407,17435,17512].map((at,i)=>{
   const v=i%5<2?-6.4:8.1;
-  const obj=model(k=>vehicle(k,'bike',[0xf36337,0xf9c244,0x147187,0x6267b5][i%4],true));
+  const obj=model(k=>vehicle(k,'bike',[0xf36337,0xf9c244,0x147187,0x6267b5][i%4],true,false,look?.journey));
   scene.add(obj);return {at,obj,v,begin:-1};
  });
  const service=[[571,1],[1055,1],[1428,1],[2935,-1],[3080,-1],[6124,1],[6399,1]].map(([at,side])=>{
@@ -86,7 +86,15 @@ export function actors(scene:T.Scene,look?:Afterglow){
   scene.add(obj);
   return {b,obj,begin:-1,speed:6.3+.7*j};
  });
- const liner=model(cruise);
+ const liner=model(k=>{
+  cruise(k);
+  if(!look?.journey)return;
+  for(let j=0;j<7;j++){
+   const len=174-5*j;
+   k.shape(5,j%2?0xffcd77:0xffebbb,0,14.74+j*3.4,4,30.94,.25,len);
+  }
+  for(const t of [-1,1])k.shape(5,0xff922e,0,40.21,t*38,12.34,.81,14.66);
+ });
  liner.rotation.y=-Math.atan2(-186,-400);scene.add(liner);
  const cabins=[-1,1].map(track=>{
   const obj=model(k=>{
@@ -102,7 +110,18 @@ export function actors(scene:T.Scene,look?:Afterglow){
   return {track,obj};
  });
  const trains=[0,1].map(i=>{
-  const obj=model(train);scene.add(obj);
+  const obj=model(k=>{
+   train(k);
+   if(!look?.journey)return;
+   for(let j=0;j<5;j++){
+    const a=k.child(0,0,j*19.6);
+    for(let n=-4;n<=4;n++){
+     a.shape(7,0xffc577,0,2.78,n*1.8-.82,3.054,.93,1.394);
+     a.box(0x66777b,0,3.38,n*1.8-.82,3.08,.064,1.56);
+    }
+    a.box(0x164969,0,.96,0,3.08,.19,19.1);
+   }
+  });scene.add(obj);
   return {obj,k:railway(new Kit(()=>{}),i)};
  });
  const place=(obj:T.Group,s:number,x:number)=>{
@@ -204,5 +223,6 @@ export function actors(scene:T.Scene,look?:Afterglow){
    if(z< -540)obj.visible=false;
   }
  }
- return {reset,update};
+ // All painted cars, vans and coaches share one material in the full journey.
+ return {reset,update,coachworkSample:look?.journey?pool.find(a=>a.type==='van')?.obj:undefined};
 }

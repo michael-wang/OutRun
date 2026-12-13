@@ -50,6 +50,26 @@ function crest(c:Ink,index:number){
  c.fillStyle=foam;c.font='italic 1000 93px "Arial Black",Arial';c.fillText('0'+index,1140,148,100);
 }
 
+export function chequeredFinish(){
+ const {ink:c,map}=canvas(1536,256);
+ for(const side of [-1,1]){
+  c.save();c.translate(768,0);c.scale(side,1);
+  polygon(c,navy,177,30,740,62,767,131,705,214,156,188);
+  polygon(c,coral,268,46,746,71,702,155,186,153);
+  polygon(c,wave,204,174,693,162,712,206,147,187);
+  polygon(c,gold,213,32,739,53,742,68,223,59);
+  c.transform(1,.029,-.238,1,378,57);checks(c,0,0,32,10);
+  c.restore();
+ }
+ polygon(c,navy,367,43,1188,43,1116,207,333,207);
+ polygon(c,coral,388,163,1155,160,1116,200,374,195);
+ letters(c,'FINISH',756,169,166,606);
+ polygon(c,navy,570,179,973,179,931,249,542,249);
+ c.font='900 46px "Microsoft JhengHei",sans-serif';c.fillStyle=foam;c.textAlign='center';
+ c.fillText('白　燈　港',756,231);
+ return map;
+}
+
 function pennant(){
  const {map,ink:c}=canvas(128,512);
  polygon(c,navy,5,508,5,0,128,63,104,410,20,508);
@@ -78,7 +98,7 @@ export function arcadeGates(scene:T.Scene){
  const flash=new T.Sprite(new T.SpriteMaterial({map:feedback.map,fog:false,depthTest:false,depthWrite:false,transparent:true}));
  flash.renderOrder=200;scene.add(flash);
  let current=-1,stamp=-1,stampAt=-1;
- return (camera:T.PerspectiveCamera,s:number,clock:number,passed:number,split:number,time:string)=>{
+ function update(camera:T.PerspectiveCamera,s:number,clock:number,passed:number,split:number,time:string){
   const near=checkpointView(s);
   group.visible=near!==null;
   if(near){
@@ -122,5 +142,6 @@ export function arcadeGates(scene:T.Scene){
   flash.position.set(0,h*(camera.aspect<1?.23:.314)+h*(.1*(1-pop)+.08*out),-1)
    .applyQuaternion(camera.quaternion).add(camera.position);
   flash.material.opacity=pop*(1-out);flash.scale.set(width,width*144/768,1);
- };
+ }
+ return {group,update};
 }
