@@ -2,7 +2,7 @@ import {Vector3} from 'three';
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
 import {point} from '../../src/homeward/route';
 import {iron,pale,red,railway} from '../../src/homeward/places';
-import {closest,land,rand} from './land';
+import {closest,land,footing,rand} from './land';
 import {link} from './links';
 import {person} from './street';
 
@@ -286,11 +286,23 @@ function orchard(far:Kit,k:Kit){
     if(closest(p.x,-p.z).dist<67||s>14600&&Math.abs((p.x-1292)*.6+(-p.z-2745)*.8)<55||p.y<16){prev=undefined;continue}
     if(prev)link(k,prev,p,4.6,row===-1?0xad9871:row%3?0x798935:0x96aa50,1.5);
     if(row===5&&i%2)far.orb(0x577140,p.x,p.y+1.4,p.z,7,5.4,6.2);
-    if(row===-5&&i%4===0){
-     const a=new Kit(far.write,p,yaw);
-     a.box(i?pale:0xba8868,0,1,0,14,9,11);
-     a.box(i?0x468989:0xb34f34,0,5.85,0,16,.84,12,0,.1);
-     a.box(0x325265,0,3,0,14.2,1.6,11.2);
+    if(row===-5&&(i===-3||i===4&&s%3!==0)){
+     const a=new Kit(far.write,p.clone(),yaw+(i<0?0:Math.PI));
+     const {top,drop}=footing(a,17,13);
+     if(drop<4.5){
+      a.p.y=top;
+      const roof=i<0?0x33787d:0xb04c38;
+      a.box(0x908374,0,-(drop+3)/2,0,17,drop+3,13);
+      a.box(i<0?pale:0xe6b078,0,2.55,0,13,5.1,9);
+      for(const t of [-1,1]){
+       a.box(roof,0,5.8,t*2.86,15.9,.32,6.14,0,t*.29);
+       for(const x of [-4,4])a.box(0x3a5a67,x,3.12,t*4.54,3.5,1.91,.18);
+       a.box(0x526673,t*6.54,1.98,0,.12,3.96,4.45);
+      }
+      a.box(0xd5bda2,0,5.48,0,12.9,.94,4.55);
+      a.pole(0xb7c4c9,7.35,2.3,-3,2,4.6);
+      a.pole(iron,7.35,4.36,-3,2.1,.24);
+     }
     }
     prev=p;
    }

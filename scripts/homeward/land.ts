@@ -1,4 +1,5 @@
-import {access,oldStreet,valley,islandHomes} from '../../src/homeward/network';
+import {access,rim,oldStreet,valley,islandHomes} from '../../src/homeward/network';
+import type {Kit} from '../../src/homeward/kit';
 import {point,sample,crossfall} from '../../src/homeward/route';
 const {sin,cos,abs,hypot,max,min,exp,floor}=Math;
 export const clamp=(t:number)=>min(1,max(0,t));
@@ -6,6 +7,17 @@ export function smooth(t:number){t=clamp(t);return t*t*(3-2*t)}
 export function mix(a:number,b:number,t:number){return a+(b-a)*t}
 let seed=1539;
 export function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+// Sample the footprint, including each wall midpoint. A level pad retains
+// the uphill cut and extends down to the downhill side even on a cross-slope.
+export function footing(a:Kit,width:number,depth:number){
+ const elevations=[];
+ for(const i of [-.5,0,.5])for(const j of [-.5,0,.5]){
+  const p=a.at(width*i,0,depth*j);
+  elevations.push(land(p.x,-p.z));
+ }
+ const low=min(...elevations),high=max(...elevations);
+ return {top:high+.23,drop:high-low};
+}
 function hash(a:number,b:number){
  let i=Math.imul(a,163741)^Math.imul(b,17981);i=Math.imul(i^(i>>>15),0x7feb352d);
  return ((i^(i>>>13))>>>0)/2147483648-1;
@@ -202,6 +214,28 @@ function cove(x:number,n:number,near:ReturnType<typeof closest>){
  const r=noise(x/67,n/81)*12+noise(n/23,x/27)*4.8+noise(x/11,n/15)*1.6;
  const shoulder=near.s>20200?31:42;
  return Math.max(-coast+r,shoulder-near.dist+.52*r);
+}
+// Tidal cuts for the art pass. Leave the quays, the town behind the small
+// channel and the 2.60 km side road intact, including a full 5 m mesh cell
+// outside the driving surface. On the island preserve the lookout abutment.
+export function tideline(x:number,n:number,y:number){
+ if(n<2200||n>3250||x>220||x< -2980||x<0&&x> -1510)return y;
+ const {s,side,dist}=closest(x,n);
+ // The survey distance includes the distance along the road at the tightest
+ // bends. Only the lateral component measures clearance past the runoff.
+ const margin=abs(side)-rim(s,Math.sign(side));
+ if(margin<=5)return y;
+ let cut=0;
+ if(side<0&&s>2378&&s<2790){
+  const town=smooth((x-154)/17);
+  cut=smooth((s-2378)/33)*smooth((2790-s)/38)*smooth((abs(s-2600)-21)/31)
+      *max(town,smooth((s-2487)/32));
+ }else if(side>0&&s>19637&&s<21099){
+  cut=smooth((s-19637)/67)*smooth((21099-s)/72)*smooth((abs(s-20044)-23)/30)
+     *smooth((248-dist)/53);
+ }
+ const drop=smooth((margin-5)/(8+noise(x/28,n/28)*2.6));
+ return mix(y,min(y,-6),cut*drop);
 }
 export function shore(x:number,n:number){
  const edge=outerShore(x,n);

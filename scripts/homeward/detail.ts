@@ -103,6 +103,7 @@ export function views(local:Kit,far:Kit){
    const r=(wall?2.7:1.1)*(.55+rand());
    const angle=rand();
    if(at.dist<rim(at.s,Math.sign(at.side))+r*1.25+.5||driveway(at.s,Math.sign(at.side)))continue;
+   if(at.s>10139&&at.s<10348&&at.side>0)continue;
    k.shape(2,q%3===1?0x677c43:q%3===2?0x888459:0x837764,0,r*.11,0,1.4*r,.95*r,2*r,angle,.24,.18);
   }
  }

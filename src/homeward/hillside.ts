@@ -75,6 +75,21 @@ function frond(){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
  g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g;
 }
+// One small clump per instance, shared across the six level paddies.
+function rice(n:number){
+ const p:number[]=[],rgb:number[]=[];
+ for(let i=0;i<n;i++){
+  const z=(i+.5)/n-.5,x=.33*Math.sin(i*17);
+  for(const t of [-1,1]){
+   const y=.46+.16*Math.sin(i*14+t),w=.16+.41/n;
+   p.push(x-w,-.53,z,x+w,-.53,z,x+t*.29,y,z+t*.12);
+   rgb.push(.14,.32,.09,.36,.45,.024,.92+y*.82,.85+y*.38,.64);
+  }
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));return g;
+}
 const tea=new Set([0x6d8737,0x8b9c37,0x778d38,0x728333]);
 const stone=new Set([0x72655a,0x645d58,0x7c7365,0x695d58,0x8a7864,0x716d5b,0x8c7b65,0x706858]);
 function basalt(level:number){
@@ -108,12 +123,13 @@ export function hillside(trees:Camphor,compact:boolean,grit:T.Texture){
     #include <opaque_fragment>`);
   };
  }
- const near=[fir(compact?3:4),hedge(compact),frond(),basalt(1)];
- const far=[fir(2),hedge(true),near[2].clone(),basalt(0)];
+ const near=[fir(compact?3:4),hedge(compact),frond(),basalt(1),rice(compact?14:24)];
+ const far=[fir(2),hedge(true),near[2].clone(),basalt(0),rice(5)];
  return {
-  near,far,materials:[cedar,crop,plants,rock],
+  near,far,materials:[cedar,crop,plants,rock,plants],
   type(v:ArrayLike<number>,i:number){
    const id=v[i],c=v[i+1],w=v[i+5],h=v[i+6],green=(c>>8)&255;
+   if(id===0&&(c===0xe9b839||c===0x82b348))return 16;
    if(id===0&&tea.has(c)&&h<2)return 13;
    if(id===2&&stone.has(c)&&w>2)return 15;
    if(id===2&&(c===0x6b893f||c===0x49733c||c===0x658440||c===0x527344||c===0x719348||c===0x456a42||c===0x587832))return 14;
@@ -122,9 +138,11 @@ export function hillside(trees:Camphor,compact:boolean,grit:T.Texture){
    if(id===6&&w>1.9&&v[i+2]< -1500)return 10;
    if(id===2&&w>2&&h>1.2)return w>6.5?9:10;
   },
-  stain(col:T.Color,id:number,x:number,z:number){
+  stain(col:T.Color,id:number,x:number,z:number,rgb:number){
+   if(id===16)return col.setHex(rgb);
    const variation=.5+.5*Math.sin(x*7+z*4);
    if(id===12)return col.setRGB(.72+.79*variation,.72+.44*variation,.96+.09*variation);
+   if(id===13&&rgb===0x728333)return col.setRGB(.37+.3*variation,.62+.21*variation,.82);
    if(id===13)return col.setRGB(.8+.44*variation,.9+.2*variation,.88+.43*variation);
    return col.setScalar(.84+.35*variation);
   },

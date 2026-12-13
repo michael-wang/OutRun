@@ -83,16 +83,16 @@ function strings(){
   p.push(...v.toArray());rgb.push(...tmp.setHex(c).toArray());size.push(w);
  }
  for(const side of [-1,1])for(let s=21204;s<21696;s+=12){
-  const a=onRoad(new Kit(()=>{}),s,side*15.3);
+  const a=onRoad(new Kit(()=>{}),s,side*21).child(-side*5.7,0,0);
   for(let i=0;i<6;i++)add(a.at(0,5.81,i*2-5),bulbs[i%4],3.48);
  }
  for(const s of [17704,17760,17824,17905,17964]){
   const a=onRoad(new Kit(()=>{}),s);
   for(let i=-7;i<=7;i++)add(a.at(i*1.8,9+.0128*(i*1.8)**2,.49),0xff9425,6.51);
  }
- for(const y of [25.48,60.1,74.3,81.86])for(let i=0;i<16;i++){
-  const a=i*tau/16,r=y===25.48?13.1:10.6;
-  add(new T.Vector3(lamp.x+r*Math.cos(a),y,lamp.z+r*Math.sin(a)),0xff9038,7);
+ for(const [y,r] of [[25.48,12.3],[60.1,7.76],[74.3,10.1],[81.86,7.54]])for(let i=0;i<20;i++){
+  const a=i*tau/20;
+  add(new T.Vector3(lamp.x+(r+.146)*Math.cos(a),y+.326,lamp.z+(r+.146)*Math.sin(a)),0xff9038,6);
  }
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('light',new T.Float32BufferAttribute(rgb,3));

@@ -3,13 +3,18 @@ import {Vector3} from 'three';
 import {Kit,onRoad} from '../../src/homeward/kit';
 import {street} from './street';
 import {pale,iron} from '../../src/homeward/places';
-import {rand,outerShore as shore,closest,upland as land,waterWidth,creek} from './land';
+import {rand,footing,outerShore as shore,closest,upland as land,waterWidth,creek} from './land';
 
 const walls=[0xe4cfb7,0xd2be95,0xafc5b9,0xd4a07a,0xd3b5a2,0xd1d2bd,0xbb9780];
 const pick=<T>(a:T[])=>a[Math.floor(rand()*a.length)];
 function house(a:Kit,w:number,d:number,floors:number,detail:boolean){
+ const pad=footing(a,w+.6,d+.6);
+ // Keep the same random choices for all subsequent plots when a lot is too steep.
+ if(pad.drop>5)a=new Kit(()=>{});
+ a.p.y=pad.top;
+ a.box(0x958979,0,-(pad.drop+2)/2,0,w+.6,pad.drop+2,d+.6);
  const h=3.26*floors+.69,c=pick(walls),glass=pick([0x455759,0x416275,0x3f6863]);
- a.box(c,0,(h-4)/2,0,w,h+4,d);
+ a.box(c,0,h/2,0,w,h,d);
  for(let i=0;i<floors;i++){
   const y=1.85+3.26*i;
   a.box(glass,0,y,0,w*.77,1.63,d+.15);
@@ -58,7 +63,6 @@ export function settlements(far:Kit,local:Kit,art?:Kit){
    k.p.y=land(a,b);
    if(near.dist<64||k.p.y<4||Math.abs(b-creek(a))<waterWidth(a)+25||Math.abs(land(a+8,b)-k.p.y)>4)continue;
    house(k,8+rand()*6,11+rand()*5,1+Math.floor(rand()*2),false);
-   k.box(0xa69985,0,-1.74,0,19,3.46,23);
   }
  }
  for(let j=0;j<3;j++){
@@ -127,7 +131,8 @@ export function vegetation(far:Kit,local:Kit){
   const s=rand()*2990,k=onRoad(local,s,-20-rand()*14);
   if(s<130||s>1550&&s<2210||Math.abs(s-2538)<62||rand()<.36)continue;
   k.p.y=land(k.p.x,-k.p.z);
-  tree(k,8+rand()*6,2);
+  const h=8+rand()*6;
+  if(s<2378||s>=2790)tree(k,h,2);
  }
  // Cultivated patches follow the terraces. Break the rows for footpaths, drainage and tea carts.
  for(const [cx,cn,yaw] of [[2040,4580,.1],[2540,4690,.34],[3150,4740,.48],[3430,5020,.4],

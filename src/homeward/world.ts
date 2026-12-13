@@ -58,7 +58,7 @@ export function batches(parts:ArrayLike<number>,grove?:ReturnType<typeof windbre
   position.fromArray(parts,i+2);scale.fromArray(parts,i+5);rotation.fromArray(parts,i+8);
   m.setMatrixAt(j,matrix.compose(position,rotation,scale));
   const rgb=parts[i+1];
-  m.setColorAt(j,id>=12?wild!.stain(color,id,position.x,position.z):id>=9?trees!.tint(color,rgb,id):id===8?color.setHex(rgb<0x600000?0xa2c4db:0xffe6aa):color.setHex(rgb));
+  m.setColorAt(j,id>=12?wild!.stain(color,id,position.x,position.z,rgb):id>=9?trees!.tint(color,rgb,id):id===8?color.setHex(rgb<0x600000?0xa2c4db:0xffe6aa):color.setHex(rgb));
  }
  return root;
 }
@@ -372,7 +372,19 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
   const face=label(a);lamps.receive(face.material,'panel');scene.add(face);
  }
 }
-interface Tile{key:string;art?:number;x:number;z:number;count:number}
+interface Tile{key:string;offset:number;art?:number;x:number;z:number;count:number}
+export function tileIndex(tiles:Tile[],survey:Float32Array){
+ const index=new Map<string,Float32Array>();
+ let end=0;
+ for(const {key,offset,count,art=0} of tiles){
+  if(offset!==end||!Number.isInteger(count)||count<0||art%12||art<0||index.has(key))
+   throw Error('回帆線地圖與景物索引不符，請重新烘焙');
+  end+=count*12+art;
+  index.set(key,survey.subarray(offset,end));
+ }
+ if(!end||end!==survey.length)throw Error('回帆線景物資料不完整，請重新載入');
+ return index;
+}
 interface Atlas{wheelStart?:number;fleetStart?:number;lettering?:Label[];tiles:Tile[];labels:Label[];river:number[][];rotors:number[][];anchors:number[]}
 function turbines(scene:T.Scene,rotors:number[][]){
  const hubs=rotors.map(([x,y,z,angle,r])=>{
@@ -400,7 +412,9 @@ async function binary(name:string){return new Float32Array(await (await load(nam
 export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,look?:Afterglow){
  const pier=look?.journey?nightPier(scene,model):undefined;
  const detail=look?strait(scene,model):undefined;
- const [atlas,raw,far]=await Promise.all([load('atlas.json').then(r=>r.json() as Promise<Atlas>),binary('land'),binary('far')]);
+ const [atlas,raw,far,survey]=await Promise.all([load('atlas.json').then(r=>r.json() as Promise<Atlas>),binary(look?.journey?'journey-land':'land'),binary('far'),
+  look?.journey?binary('journey'):null]);
+ const packed=survey?tileIndex(atlas.tiles,survey):undefined;
  if(look?.journey){
   if(!atlas.lettering)throw new Error('請重新執行 npm run dev:homeward 載入全線美術');
   atlas.labels.push(...atlas.lettering);
@@ -464,9 +478,7 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
  function request(t:Tile){
   if(live.has(t.key))return Promise.resolve();
   if(loading.has(t.key))return loading.get(t.key)!;
-  const promise=Promise.all([binary(t.key),look?.journey&&t.art?binary('art-'+t.key):null]).then(([core,extra])=>{
-   const v=extra?new Float32Array(core.length+extra.length):core;
-   if(extra){v.set(core);v.set(extra,core.length)}
+  const promise=(packed?Promise.resolve(packed.get(t.key)!):binary(t.key)).then(v=>{
    const g=batches(v,grove,trees,wild);g.name=t.key;
    if(t.x>0&&t.x<1280&&t.z< -4000&&t.z> -4800)trees?.plant(v,g);
    const writing=atlas.labels.filter(a=>Math.abs(a.x-t.x)<=200&&Math.abs(a.z-t.z)<=200);

@@ -50,7 +50,7 @@ async function main(){
  fit();window.addEventListener('resize',()=>{fit();if(phase==='finished')render(0,0)});
  const car=createArcadePlayerCar();scene.add(car);
  if(pilot){
-  document.title=journey?'回帆線 ｜ 朝潮・暮燈　全線美術 05':harbour?'回帆線 ｜ 白帆初市 · 美術樣板 04':canopy?'回帆線 ｜ 樟影流金 · 美術樣板 03':station?'回帆線 ｜ 雨停之前 · 美術樣板 02':'回帆線 ｜ 雨後渡海 · 美術樣板 01';
+  document.title=journey?'回帆線 ｜ 朝潮・暮燈　全線美術 06':harbour?'回帆線 ｜ 白帆初市 · 美術樣板 04':canopy?'回帆線 ｜ 樟影流金 · 美術樣板 03':station?'回帆線 ｜ 雨停之前 · 美術樣板 02':'回帆線 ｜ 雨後渡海 · 美術樣板 01';
   el('hud').classList.add('sunset');
  }
  const look=pilot?await afterglow(station,canopy,harbour,journey):undefined;
@@ -87,8 +87,11 @@ async function main(){
  pad.analogDrive=true;
  const choices=['全程　潮汐街口','漁港與電車','梯田三折','水塔大迴轉','茶山回望','山村與明隧道','山海車站','回帆大橋','離島風口','浪切髮夾','燈塔衝線'];
  gates.forEach((v,i)=>{
+  if(journey&&v===2660)pick.add(new Option('橋下潮口　2.22 km','2220'));
   if(v===6620&&(canopy||query.get('at')===String(groveStart)))
    pick.add(new Option('樟樹林蔭道　4.37 km',String(groveStart)));
+  if(journey&&v===6620)pick.add(new Option('雙溪稻田　5.42 km','5420'));
+  if(journey&&v===10620)pick.add(new Option('山谷牧場　9.87 km','9870'));
   if(v===14450&&(station||query.get('at')===String(entrance)))
    pick.add(new Option('茶街往車站　14.10 km',String(entrance)));
   pick.add(new Option(choices[i]+'　'+km(v)+' km',String(v)));
@@ -232,7 +235,7 @@ async function main(){
  const selected=Number(query.get('at')??(journey?0:harbour?2660:canopy?groveStart:station?entrance:pilot?15295:0));
  const startAt=Array.from(pick.options).some(o=>+o.value===selected)?selected:0;
  pick.value=String(startAt);
- el('build').textContent=journey?'全線美術　05':harbour?'美術樣板　04':canopy?'美術樣板　03':station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
+ el('build').textContent=journey?'全線美術　06':harbour?'美術樣板　04':canopy?'美術樣板　03':station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
  const alternate=el('alternate') as HTMLAnchorElement;
  alternate.textContent=pilot?'比較灰模':'美術試駕';
  function switchLook(){

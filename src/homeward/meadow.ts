@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {point} from './route';
-import {rim,driveway,frontage} from './network';
+import {rim,driveway,frontage,access} from './network';
 import type {Camphor} from './camphor';
 
 // Index just the green 5 m terrain grid, not paved plots, bars of sand or
@@ -28,6 +28,44 @@ export function pasture(raw:Float32Array){
 
 function random(seed:number){
  return ()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+}
+// A repeating relief map underneath the geometry. Each patch has a dark root,
+// fine sunlit strokes and occasional seed heads. Match both edges of the tile.
+export function turf(){
+ const canvas=document.createElement('canvas'),side=512,r=random(6102);
+ canvas.width=canvas.height=side;
+ const c=canvas.getContext('2d')!;
+ c.fillStyle='#777777';c.fillRect(0,0,side,side);
+ for(let i=0;i<7800;i++){
+  const x=r()*side,y=r()*side,lean=2+4*Math.sin(.068*x+.032*y)+r()*3;
+  const length=3+r()*11;
+  const base=r()*80+56;
+  for(let j=0;j<4;j++){
+   const dx=lean+(r()-.5)*10,dy=-length*(.45+r()*.65),v=base+j*32;
+   c.fillStyle='rgb('+v+','+v+','+v+')';
+   const width=3.4-j*.8;
+   for(let a=x>500?-side:0;a<= (x<12?side:0);a+=side)
+    for(let b=0;b<=(y<17?side:0);b+=side){
+     c.beginPath();c.moveTo(x+a-width,y+b);c.lineTo(x+a+width,y+b);
+     c.lineTo(x+a+dx,y+b+dy);c.fill();
+    }
+  }
+ }
+ const tex=new T.CanvasTexture(canvas);
+ tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;
+ return tex;
+}
+
+export function grassZone(s:number,side:number){
+ if(s<3530||s>21170||s>15490&&s<17520||s>5650&&s<5810||
+   s>3840&&s<3990||s>12940&&s<13240||s>14610&&s<15490&&side>0||
+   s<3730&&side<0||s>6355&&s<6720&&side>0||s>17520&&s<18020||
+   s>=19500&&side>0||s>20400&&side<0||driveway(s,side)||frontage(s,side))return;
+ if(s>13240&&s<14610)return {scale:.38,tint:0x9ab57a};
+ if(s<4520||s>5380&&s<6760)return {scale:.85,tint:0xc2db71};
+ if(s>18020)return {scale:.74,tint:0xf1be75};
+ if(s>9350&&s<11840)return {scale:.71,tint:0x9abb65};
+ return {scale:s<5380?.51:.69,tint:s<5380?0x79a97d:0xbbc971};
 }
 function blades(compact:boolean){
  const p:number[]=[],colors:number[]=[],r=random(831);
@@ -62,13 +100,13 @@ export function meadow(scene:T.Scene,raw:Float32Array,trees:Camphor,compact:bool
   shader.vertexShader='uniform float breeze;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    vec3 root=instanceMatrix[3].xyz;
-   float farGrass=smoothstep(70.,${compact?'114.':'148.'},length(cameraPosition-root));
+   float farGrass=smoothstep(40.,${compact?'110.':'145.'},length(cameraPosition-root));
    float bend=sin(dot(root.xz,vec2(.39,.24))+breeze*1.85);
    transformed.x+=.17*max(0.,position.y)*bend;
-   transformed.y=mix(transformed.y,-.5,farGrass);`);
+   transformed.y=mix(transformed.y,-.38,farGrass);`);
  };
  trees.shade(mat);
- const perSide=compact?12:20,steps=compact?80:98;
+ const perSide=compact?15:24,steps=compact?80:98;
  const mesh=new T.InstancedMesh(shape,mat,steps*perSide*2);
  mesh.name='山徑 · 芒草';mesh.frustumCulled=false;
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);
@@ -81,21 +119,25 @@ export function meadow(scene:T.Scene,raw:Float32Array,trees:Camphor,compact:bool
   last=start;let count=0;
   for(let j=0;j<steps;j++){
    const u=start+j*2;
-   if(!(u>=3810&&u<5970||u>6760&&u<9300||u>9770&&u<12650||u>18100&&u<20500))continue;
    for(const side of [-1,1]){
-    if(driveway(u,side)||frontage(u,side)||u<4518&&Math.abs(u-4336)<48&&side>0)continue;
-    const rand=random((u*917+side)*1597),edge=rim(u,side)+1.65;
+    const zone=grassZone(u,side);if(!zone)continue;
+    const rand=random((u*917+side)*1597);
+    const edge=Math.max(rim(u,side)+1.43,(access(u,side)??0)+4.9);
+    const extent=41+9*Math.sin(.051*u)+11*Math.sin(.028*u+side);
     for(let k=0;k<perSide;k++){
-     const d=edge+rand()**1.5*26;
-     point(u+rand()*2,side*d,0,p);
+     const d=edge+rand()**2.2*extent;
+     const station=u+rand()*2;
+     if(side<0&&station>5984&&station<6151&&d>16&&d<43)continue;
+     point(station,side*d,0,p);
      const h=ground(p.x,-p.z);
      if(h===undefined||Math.abs(p.y-h)>15)continue;
      const patch=.54+.24*Math.sin(.41*p.x+.32*p.z)+.22*Math.cos(p.z*.65-.22*p.x);
-     const w=.75+rand()*.84;
-     size.set(w,(.23+patch**2*1.21)*(.73+.72*rand()),w);
+     const fringe=1-T.MathUtils.smoothstep(d-edge,6,extent);
+     const w=(.84+rand()*.78)*(.67+.39*fringe);
+     size.set(w,zone.scale*(.29+patch*patch*1.19)*(.8+.66*rand())*(.23+.85*fringe),w);
      matrix.makeRotationY(rand()*6.28).scale(size).setPosition(p.x,h-.018,p.z);
      mesh.setMatrixAt(count,matrix);
-     mesh.setColorAt(count++,color.setHex(patch>.72?0xffe596:0xd5f0b2).multiplyScalar(.68+rand()*.65));
+     mesh.setColorAt(count++,color.setHex(patch>.81?0xfad68b:zone.tint).multiplyScalar((.42+rand()*.49)*(.64+.36*fringe)));
     }
    }
   }

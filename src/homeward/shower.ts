@@ -126,7 +126,11 @@ export const reflectionLayer=2;
 export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
  const compact=matchMedia('(pointer: coarse)').matches;
  const ground=depressions();
- const lamps=Array.from(streetLights()).filter(v=>v.on).map(({s,x,arm})=>({s,p:point(s,x+arm,9.49)}));
+ // The post stands on banked ground, but its arm is horizontal in world space.
+ const lamps=Array.from(streetLights()).filter(v=>v.on).map(({s,x,arm})=>{
+  const p=point(s,x+arm);p.y=point(s,x).y+9.49;
+  return {s,p};
+ });
  const bulbs=Array.from({length:8},()=>new T.Vector4());
  // A single batch of soft halos. The mirror gets the fixtures, not a second set of halos.
  const halos=new T.BufferGeometry();
@@ -138,7 +142,7 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
    void main(){
     vec4 v=modelViewMatrix*vec4(position,1.);
     gl_Position=projectionMatrix*v;
-    gain=power*(1.-smoothstep(100.,370.,-v.z));
+    gain=power*(1.-smoothstep(88.,238.,length(v.xyz)));
     gl_PointSize=clamp(6.5*resolution/max(2.,-v.z),1.,200.);
    }`,
   fragmentShader:`varying float gain;

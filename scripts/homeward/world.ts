@@ -1,3 +1,4 @@
+import {countryside} from './countryside';
 import {isletArt} from './islet-art';
 import {postcards} from './postcards';
 import {Kit,type Label} from '../../src/homeward/kit';
@@ -12,7 +13,7 @@ import {waterfront} from './waterfront';
 import {hills,teaStreet} from './hills';
 import {views} from './detail';
 import {boats,bridges,trains} from './landmarks';
-import {creek,waterLevel,waterWidth,land,shore} from './land';
+import {creek,waterLevel,waterWidth,land,shore,tideline} from './land';
 import {point,under,tower,crossing,finish} from '../../src/homeward/route';
 const tileSize=400;
 export function bake(save:(name:string,data:string|Uint8Array)=>void){
@@ -37,8 +38,11 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  waterfront(main,detail,new Kit(v=>boats07.push(...v)));hills(detail);links(main,detail);district(main,detail);fair(main,detail,art,new Kit(v=>ride.push(...v)));uplands(main,detail);
  const {rotors,anchors}=island(main,detail);
  teaStreet(detail,art);
- postcards(art);isletArt(art);
+ postcards(art);isletArt(art);countryside(art);
  for(const key of accents.keys())if(!blocks.has(key))blocks.set(key,[]);
+ // One checked survey for a whole run. Only the neighbouring tiles are
+ // instantiated. Keep separate tile files for the earlier review modes.
+ let cursor=0;
  const tiles=[...blocks].map(([key,v])=>{
   const [i,j]=key.split('_').map(Number);
   if(!v.every(Number.isFinite))throw new Error(key);
@@ -48,8 +52,17 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
    if(!extra.every(Number.isFinite))throw new Error('Non-finite art '+key);
    save('art-'+key+'.bin',new Uint8Array(new Float32Array(extra).buffer));
   }
-  return {key,art:extra?.length,x:(i+.5)*tileSize,z:-(j+.5)*tileSize,count:v.length/12};
+  const offset=cursor;
+  cursor+=v.length+(extra?.length??0);
+  return {key,offset,art:extra?.length,x:(i+.5)*tileSize,z:-(j+.5)*tileSize,count:v.length/12};
  });
+ const survey=new Float32Array(cursor);
+ for(const {key,offset,count} of tiles){
+  survey.set(blocks.get(key)!,offset);
+  const extra=accents.get(key);
+  if(extra)survey.set(extra,offset+count*12);
+ }
+ save('journey.bin',new Uint8Array(survey.buffer));
  const wheelStart=far.length;far.push(...ride);
  const fleetStart=far.length;far.push(...boats07);
  save('far.bin',new Uint8Array(new Float32Array(far).buffer));
@@ -65,6 +78,18 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  const river=[];
  for(let x=-220;x<4460;x+=6)river.push([x,waterLevel(x)+.15,-creek(x),waterWidth(x)+1]);
  save('land.bin',new Uint8Array(new Float32Array(ground).buffer));
+ for(let i=0;i<ground.length;){
+  const count=ground[i++],indices=ground[i++];
+  for(let j=0;j<count;j++,i+=4){
+   const y=tideline(ground[i],-ground[i+2],ground[i+1]);
+   if(y<ground[i+1]-.05){
+    ground[i+1]=y;
+    ground[i+3]=ground[i]<0?0x887462:0xbeab8b;
+   }
+  }
+  i+=indices;
+ }
+ save('journey-land.bin',new Uint8Array(new Float32Array(ground).buffer));
  save('atlas.json',JSON.stringify({wheelStart,fleetStart,tiles,labels,lettering,river,rotors,anchors}));
  console.log({slots:tiles.length,local:tiles.reduce((s,t)=>s+t.count,0),permanent:far.length/12,labels:labels.length,landMB:ground.length*4/1e6});
  for(const [s,d] of [[under,0],[crossing,0],[tower,0],[finish,0],[21728,100],[15150,0],[3910,0],[5700,0]]){

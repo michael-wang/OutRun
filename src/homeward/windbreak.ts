@@ -2,15 +2,19 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {point} from './route';
 import type {Afterglow} from './afterglow';
+import {turf} from './meadow';
 
 // Broad brush-like slope variation, then a finer layer of dry grass over dark ground.
 // The source mesh, its colours and its normals are those of the accepted island.
 export function slopes(look:Afterglow){
  const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+ const ground=look.journey?turf():null;
+ m.addEventListener('dispose',()=>ground?.dispose());
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,look.uniforms);
+  shader.uniforms.turf={value:ground};
   shader.vertexShader='varying vec3 hill;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hill=position;');
-  shader.fragmentShader='uniform float dusk; uniform sampler2D grit; varying vec3 hill;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader='uniform float dusk; uniform sampler2D turf, grit; varying vec3 hill;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    ${look.canopy?`
    float grass=smoothstep(.004,.029,diffuseColor.g-diffuseColor.r)*smoothstep(.012,.064,diffuseColor.g-diffuseColor.b);
    if(grass>.0){
@@ -25,6 +29,18 @@ export function slopes(look:Afterglow){
     outgoingLight=mix(outgoingLight,outgoingLight*dye*grassLight,grass*(1.-dusk));
    }`:''}
    ${look.journey?`
+   if(grass>0.){
+    // Two different bearings break up long streaks across steep cuts.
+    vec2 field=hill.xz+hill.y*vec2(.18,.65);
+    float stalk=texture2D(turf,field*.071).r;
+    float clump=texture2D(turf,mat2(.8,.6,-.6,.8)*field*.023).r;
+    float moss=texture2D(grit,field*.018).g;
+    float detail=clamp((stalk-.53)*1.36+(clump-.53)*.78,-.48,.57);
+    float grove=smoothstep(4000.,4600.,-hill.z)*(1.-smoothstep(5100.,5550.,-hill.z));
+    vec3 tips=mix(vec3(1.1,1.,.8),vec3(.84,1.06,1.04),grove);
+    if(hill.x< -600.)tips=vec3(1.23,1.03,.73);
+    outgoingLight*=mix(vec3(1.),tips*(.94+.21*moss+detail),grass*(1.-.63*dusk));
+   }
    if(hill.x< -2230.&&hill.z< -3270.){
     vec2 reef=hill.xz*vec2(.89,.96)+hill.y*vec2(.29,.81);
     float fleck=texture2D(grit,reef*.16).g;

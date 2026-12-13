@@ -5,16 +5,17 @@ import {Object3D,InstancedMesh,Quaternion,Scene,Vector3} from 'three';
 import {strait} from '../src/homeward/strait';
 import {concourse} from '../src/homeward/mountain-station';
 import {headlamps} from '../src/homeward/headlamps';
-import {pasture} from '../src/homeward/meadow';
+import {grassZone,pasture} from '../src/homeward/meadow';
 import {checkpointView} from '../src/homeward/checkpoints';
 import {flights,flocks} from '../src/homeward/flocks';
 import {harbourScene} from '../src/homeward/harbour';
 import {Group,Mesh} from 'three';
 import {stationRamps,stationWalk} from '../src/homeward/places';
-import {model} from '../src/homeward/world';
+import {model,tileIndex} from '../src/homeward/world';
 import {waterMain} from '../scripts/homeward/landmarks';
 import {street} from '../scripts/homeward/street';
-import {shore,land} from '../scripts/homeward/land';
+import {countryside} from '../scripts/homeward/countryside';
+import {shore,land,tideline} from '../scripts/homeward/land';
 import {Kit,type Label} from '../src/homeward/kit';
 import {lighting,rainfront,streetPower} from '../src/homeward/day';
 import {depressions} from '../src/homeward/shower';
@@ -33,6 +34,34 @@ import {postcards} from '../scripts/homeward/postcards';
 import {closest} from '../scripts/homeward/land';
 
 describe('Homeward full art journey',()=>{
+ it('keeps base and art in one survey including art-only tiles and rejects mismatched loads',()=>{
+  const tiles=[{key:'valley',x:200,z:200,offset:0,count:2,art:12},{key:'pier',x:600,z:200,offset:36,count:0,art:24}];
+  const survey=Float32Array.from({length:60},(_,i)=>i);
+  const index=tileIndex(tiles,survey);
+  expect(index.get('valley')?.length).toBe(36);
+  expect(index.get('pier')?.[0]).toBe(36);
+  expect(index.get('pier')?.buffer).toBe(survey.buffer);
+  expect(()=>tileIndex(tiles,survey.subarray(0,36))).toThrow();
+  expect(()=>tileIndex([tiles[0],{...tiles[1],offset:24}],survey)).toThrow();
+ });
+ it('plants both creek approaches but not the river or bridge, and opens the sea outside the shoulder',()=>{
+  for(const side of [-1,1]){
+   for(const s of [5500,5620,5830,5980,6040,10180])expect(grassZone(s,side)).toBeDefined();
+   for(const s of [5700,16000])expect(grassZone(s,side)).toBeUndefined();
+  }
+  const height=(s:number,d:number)=>{
+   const p=point(s,d),y=land(p.x,-p.z);
+   return [y,tideline(p.x,-p.z,y)];
+  };
+  for(const [start,end,side] of [[2350,2850,-1],[19600,21100,1]]){
+   for(let s=start;s<end;s+=5){
+    const [y,art]=height(s,side*(rim(s,side)+4));
+    expect(art).toBe(y);
+   }
+  }
+  for(const s of [2440,2670,19800,20225,20610,20900])expect(height(s,s<3000?-32:34)[1]).toBeLessThan(0);
+  for(const s of [2600,20044])expect(height(s,s<3000?-28:26)[1]).toBeGreaterThan(0);
+ });
  it('keeps the approved lighting windows clear and blends continuously through the hairpins',()=>{
   for(const s of [2990,4850,14500,16670,17824])expect(passage(s).toArray()).toEqual([0,0,0,0]);
   expect(passage(0).x).toBe(1);
@@ -68,7 +97,7 @@ describe('Homeward full art journey',()=>{
    const d=closest(x,-z);
    if(d.s>0&&d.s<finish&&d.dist<11.9&&y-d.high<5&&y-d.high>-.55)violations.push([d.s,d.dist,y-d.high]);
   },undefined,0,t=>labels.push(t));
-  postcards(k);isletArt(k);
+  postcards(k);isletArt(k);countryside(k);
   expect(count).toBeGreaterThan(1000);
   expect(violations.slice(0,3)).toEqual([]);
   const label=labels.find(t=>t.text==='雲 頂 水 塔')!;

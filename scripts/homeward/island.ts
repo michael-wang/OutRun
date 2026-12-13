@@ -4,7 +4,7 @@ import {point} from '../../src/homeward/route';
 import {islandHomes} from '../../src/homeward/network';
 import {link} from './links';
 import {pale,iron,red,rays} from '../../src/homeward/places';
-import {land,shore,noise,rand,closest} from './land';
+import {land,shore,noise,rand,closest,tideline} from './land';
 import {person,tin} from './street';
 
 // Keep the original planting seed sequence on the mainland. The island has its own
@@ -130,6 +130,7 @@ function gardens(k:Kit){
    const r=1.2+rand()*4;
    const angle=rand()*2;
    if(side<0&&d<32&&islandHomes.some(([home])=>Math.abs(s-home)<36))continue;
+   if(tideline(x,n,a.p.y)<a.p.y-.1)continue;
    a.shape(6,i%3?0x5d783f:0x919641,0,.24*r,0,r*1.54,r*.81,r,angle,.1,-.19);
   }
  }
