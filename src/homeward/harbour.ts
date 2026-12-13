@@ -261,7 +261,9 @@ export function harbourScene(scene:T.Scene,proxies:T.Group,labels:Label[],
  return (s:number)=>{
   const visible=s>1700&&s<4680;
   proxies.visible=!visible;
-  if(visible&&!town){
+  // Build the near boats and market on the loading screen, before the
+  // first approach. The cheap fleet still owns the view until the reveal.
+  if(s<4680&&!town){
    const faces:Label[]=[],shape=new Skin();
    town=model(root=>{
     const k=new Kit(root.write,undefined,0,a=>faces.push(a));
@@ -272,9 +274,10 @@ export function harbourScene(scene:T.Scene,proxies:T.Group,labels:Label[],
    skin=shape.build();town.add(skin);
    for(const a of faces)town.add(label(a));
    town.name='白帆 · 早市';scene.add(town);
-  }else if(!visible&&town){
+  }else if(s>=4680&&town){
    town.removeFromParent();town.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
    skin!.geometry.dispose();skin!.material.dispose();town=undefined;skin=undefined;
   }
+  if(town)town.visible=visible;
  };
 }

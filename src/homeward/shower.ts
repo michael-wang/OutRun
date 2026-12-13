@@ -120,9 +120,9 @@ const wetCode=`
  }
 `;
 
-// Layer 2 contains street furniture, neighbourhoods and traffic only. No second
-// terrain, ocean, player, shadow pass or full-resolution framebuffer copy.
-export const reflectionLayer=2;
+// The shared player car uses layer 2 for its dynamic shadow. Keep its
+// high-detail body out of the small street/traffic reflection pass.
+export const reflectionLayer=4;
 export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
  const compact=matchMedia('(pointer: coarse)').matches;
  const ground=depressions();
@@ -201,9 +201,15 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
   }
   drops.attributes.position.needsUpdate=true;
  }
- let last=-1;
+ let last=-1,refreshed=false;
  function reflect(camera:T.PerspectiveCamera,s:number,time:number,prepare?:T.Object3D){
-  if(compact&&time>last&&time-last<.031)return;
+  // A frame slipping to 33 ms must not make every subsequent frame pay
+  // for a mirror. Keep the previous projection with its matching texture.
+  if(compact&&time>last&&(time-last<.031||refreshed&&time-last<.064)){
+   refreshed=false;
+   return;
+  }
+  refreshed=true;
   last=time;
   const p=sample(s+9),c=Math.cos(p.h),b=Math.sin(p.h);
   up.set(-p.bank*c-p.g*b,1,-p.bank*b+p.g*c).normalize();
@@ -231,7 +237,7 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
   warm(camera:T.PerspectiveCamera,s:number,coach?:T.Object3D){
    const ready=reflect(camera,s,0,coach);last=-1;return ready;
   },
-  reset(){last=-1;spray.clear();veil.visible=false},
+  reset(){last=-1;refreshed=false;spray.clear();veil.visible=false},
   inspect:()=>({...spray.inspect(),film:uniforms.film.value,rain:uniforms.shower.value}),
   update(camera:T.PerspectiveCamera,s:number,time:number,speed:number,enabled:boolean,
     contacts:{surface:number[];name:string;rear:boolean;side:number}[],sun:T.Vector3,horizon:T.Color){

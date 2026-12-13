@@ -32,8 +32,8 @@ const lit=new T.MeshBasicMaterial(),evening=new T.MeshBasicMaterial();
 const clay=new T.MeshLambertMaterial(),sail=new T.MeshLambertMaterial({side:T.DoubleSide});
 const surfaces=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
 const color=new T.Color(),position=new T.Vector3(),rotation=new T.Quaternion(),scale=new T.Vector3(),matrix=new T.Matrix4();
-export function batches(parts:ArrayLike<number>,grove?:ReturnType<typeof windbreak>,trees?:Camphor,wild?:Hillside){
- const geometry=grove?[...solids,grove.near]:solids;
+export function batches(parts:ArrayLike<number>,grove?:ReturnType<typeof windbreak>,trees?:Camphor,wild?:Hillside,compact=false){
+ const geometry=grove?[...solids,grove.near]:[...solids];
  if(grove&&trees)geometry.push(trees.branches,trees.bush,trees.trunk);
  if(wild)geometry.push(...wild.near);
  // The bake also contains gold lanterns, boulders and boats in the orb batch.
@@ -50,17 +50,36 @@ export function batches(parts:ArrayLike<number>,grove?:ReturnType<typeof windbre
  for(let i=0;i<parts.length;i+=12){
   const id=type(i);types[i/12]=id;counts[id]++;
  }
+ // Dense crowds used to straddle the whole 400 m tile, including behind
+ // the camera. Split only their small details for spatial culling and LOD.
+ const cells=new Map<number,number>();
+ const baseCount=geometry.length;
+ if(compact&&counts[2]>=150){
+  for(let j=0;j<types.length;j++){
+   const i=j*12;
+   if(types[j]!==2||Math.max(parts[i+5],parts[i+6],parts[i+7])>1.9)continue;
+   const key=Math.floor(parts[i+2]/64)*1024+Math.floor(parts[i+4]/64);
+   let slot=cells.get(key);
+   if(slot===undefined){
+    slot=geometry.length;cells.set(key,slot);geometry.push(orb);counts.push(0);
+   }
+   types[j]=slot;counts[slot]++;counts[2]--;
+  }
+ }
  const meshes=geometry.map((g,i)=>{
   if(!counts[i])return;
-  const paint=i>=12?wild!.materials[i-12]:i===11?trees!.timber:i>=9?trees!.leaf:i===8?grove!.material:
+  const paint=i>=baseCount?clay:i>=12?wild!.materials[i-12]:i===11?trees!.timber:i>=9?trees!.leaf:i===8?grove!.material:
    i===4?sail:i===5?lit:i===7?evening:clay;
   const m=new T.InstancedMesh(g,paint,counts[i]);
   m.castShadow=m.receiveShadow=i!==5&&i!==7&&i<9;
-  m.layers.enable(reflectionLayer);
+  // At 224 × 128, individual heads and hands cost more than the entire
+  // reflected street. Keep bodies, stalls, light boxes and vehicles.
+  if(i>=baseCount)m.name='small-crowd';
+  else m.layers.enable(reflectionLayer);
   root.add(m);counts[i]=0;return m;
  });
  for(let i=0;i<parts.length;i+=12){
-  const id=types[i/12],m=meshes[id]!,j=counts[id]++;
+  const slot=types[i/12],id=slot>=baseCount?2:slot,m=meshes[slot]!,j=counts[slot]++;
   position.fromArray(parts,i+2);scale.fromArray(parts,i+5);rotation.fromArray(parts,i+8);
   m.setMatrixAt(j,matrix.compose(position,rotation,scale));
   const rgb=parts[i+1];
@@ -148,7 +167,7 @@ function stationFeeder(scene:T.Scene,root:Kit,asphalt:T.MeshLambertMaterial){
  }
  scene.add(slab.build(),wet.build(asphalt,uv));
 }
-function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art:Afterglow|undefined,trees?:Camphor){
+function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art:Afterglow|undefined,trees?:Camphor,compact=false){
  const hardware=surfaces.clone(),boards=clay.clone();
  trees?.shade(hardware);
  lamps.receive(hardware,'hardware');lamps.receive(boards,'signs');
@@ -391,7 +410,9 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
   const face=label(a);lamps.receive(face.material,'panel');scene.add(face);
  }
  return (p:T.Vector3)=>{
-  for(const mesh of clusters)mesh.visible=mesh.boundingSphere!.distanceToPoint(p)<1500;
+  // Only reflector posts and driveway bollards. Even the widest one
+  // covers less than half a pixel from 650 m on the phone.
+  for(const mesh of clusters)mesh.visible=mesh.boundingSphere!.distanceToPoint(p)<(compact?650:1500);
  };
 }
 interface Tile{key:string;offset:number;art?:number;x:number;z:number;count:number}
@@ -494,7 +515,7 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
  }
  const skyline=batches(quay?far.subarray(0,look?.journey?atlas.wheelStart:atlas.fleetStart):far,wild?grove:undefined,wild?trees:undefined,wild);skyline.traverse(m=>m.layers.disable(reflectionLayer));
  scene.add(skyline);
- const roadside=roadway(scene,asphalt,lamps,look,trees);
+ const roadside=roadway(scene,asphalt,lamps,look,trees,compact&&!!look?.journey);
  const river=new Surface();
  for(let j=1;j<atlas.river.length;j++){
   const [x,y,z,w]=atlas.river[j-1],[u,v,k,r]=atlas.river[j];
@@ -523,7 +544,7 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
   if(live.has(t.key))return Promise.resolve();
   if(loading.has(t.key))return loading.get(t.key)!;
   const promise=(packed?Promise.resolve(packed.get(t.key)!):binary(t.key)).then(v=>{
-   const g=batches(v,grove,trees,wild);g.name=t.key;
+   const g=batches(v,grove,trees,wild,compact&&!!look?.journey);g.name=t.key;
    if(t.x>0&&t.x<1280&&t.z< -4000&&t.z> -4800)trees?.plant(v,g);
    const writing=atlas.labels.filter(a=>Math.abs(a.x-t.x)<=200&&Math.abs(a.z-t.z)<=200);
    if(faces&&writing.length)g.add(faces(writing));
@@ -567,7 +588,11 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
      const table=d>(compact?490:755)?proxies:originals;
      for(const m of g.children)if(m instanceof T.InstancedMesh){
       if(m.name==='camphor-verge')m.visible=d<(compact?430:535);
-      m.geometry=table.get(m.geometry)??m.geometry;
+      if(m.name==='small-crowd'){
+       if(!m.boundingSphere)m.computeBoundingSphere();
+       const gap=m.boundingSphere!.distanceToPoint(p);
+       m.geometry=gap>65?proxies.get(orb)!:orb;
+      }else m.geometry=table.get(m.geometry)??m.geometry;
      }
     }
     if(g&&d>1480){

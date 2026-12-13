@@ -3,7 +3,7 @@ import {point,sample,turns,finish,under,crossing,tower,half,laneWidth,checkpoint
 import {tick,newDrive} from '../src/homeward/drive';
 import {IcosahedronGeometry,Object3D,InstancedMesh,Quaternion,Scene,Vector3} from 'three';
 import {strait} from '../src/homeward/strait';
-import {concourse} from '../src/homeward/mountain-station';
+import {concourse,mountainStation} from '../src/homeward/mountain-station';
 import {headlamps} from '../src/homeward/headlamps';
 import {grassZone,meadow,pasture} from '../src/homeward/meadow';
 import {checkpointView} from '../src/homeward/checkpoints';
@@ -11,7 +11,7 @@ import {flights,flocks} from '../src/homeward/flocks';
 import {harbourScene} from '../src/homeward/harbour';
 import {Group,Mesh} from 'three';
 import {stationRamps,stationWalk} from '../src/homeward/places';
-import {model,tileIndex} from '../src/homeward/world';
+import {batches,model,tileIndex} from '../src/homeward/world';
 import {waterMain} from '../scripts/homeward/landmarks';
 import {street} from '../scripts/homeward/street';
 import {countryside} from '../scripts/homeward/countryside';
@@ -19,7 +19,8 @@ import {portLanes} from '../scripts/homeward/settlement';
 import {shore,land,tideline,grazingLand} from '../scripts/homeward/land';
 import {Kit,type Label} from '../src/homeward/kit';
 import {lighting,rainfront,streetPower} from '../src/homeward/day';
-import {depressions} from '../src/homeward/shower';
+import {depressions,reflectionLayer} from '../src/homeward/shower';
+import {markCoastShadowCaster} from '../src/coast-shadow-layers';
 import {sweptPuddle} from '../src/coast-farm-spray';
 import {seaGate} from '../scripts/homeward/island';
 import {access,branches,guard,gateFoot,cycleway,passing,bridgeCycle,bridgePath,pathHeight,runoffs,dirt,streetLights,laneOffset,lanes,rim} from '../src/homeward/network';
@@ -35,6 +36,30 @@ import {postcards} from '../scripts/homeward/postcards';
 import {closest} from '../scripts/homeward/land';
 
 describe('Homeward full art journey',()=>{
+ it('reflects the street without submitting the shared player shadow meshes',()=>{
+  const player=markCoastShadowCaster(new Mesh(),'dynamic','player');
+  const street=model(k=>k.box(0xffbc78,1,2,3,1,2,3)).children[0];
+  expect(player.layers.isEnabled(0)).toBe(true);
+  expect(player.layers.isEnabled(reflectionLayer)).toBe(false);
+  expect(street.layers.isEnabled(reflectionLayer)).toBe(true);
+ });
+ it('partitions small crowd details without losing transforms, colours or large props',()=>{
+  const parts:number[]=[],kit=new Kit(v=>parts.push(...v));
+  for(let i=0;i<420;i++)kit.orb(i%2?0xed6a60:0x126ab7,-1560+i%4*100,1,-2112-i%3,.35,.4);
+  kit.orb(0xffffff,-1400,5,-2120,8,9);
+  const original=batches(parts),mobile=batches(parts,undefined,undefined,undefined,true);
+  function instances(group:Group){
+   return (group.children as InstancedMesh[]).flatMap(m=>Array.from({length:m.count},(_,i)=>
+    [m.instanceMatrix.array.slice(i*16,i*16+16),m.instanceColor!.array.slice(i*3,i*3+3)].join('/'))).sort();
+  }
+  const cells=mobile.children.filter(m=>m.name==='small-crowd');
+  expect(cells).toHaveLength(8);
+  expect(cells.every(m=>!m.layers.isEnabled(reflectionLayer))).toBe(true);
+  expect(mobile.children[0].layers.isEnabled(reflectionLayer)).toBe(true);
+  expect((mobile.children[0] as InstancedMesh).count).toBe(1);
+  expect(instances(mobile)).toEqual(instances(original));
+  expect(batches(parts).children).toHaveLength(1);
+ });
  it('shares vertices across crowd instances without changing faces, normal or UV seams',()=>{
   const mesh=model(k=>k.orb(0xffffff,0,0,0,1,1)).children[0] as InstancedMesh;
   const original=new IcosahedronGeometry(.52,1),expanded=mesh.geometry.toNonIndexed();
@@ -200,7 +225,11 @@ describe('Homeward harbour and mountain art',()=>{
  it('shows the auction marque to approaching traffic and releases one near fleet on exit',()=>{
   const scene=new Scene(),fleet=new Group(),labels:Label[]=[];
   const update=harbourScene(scene,fleet,[],model,a=>{labels.push(a);return new Mesh()});
+  update(0);
+  const prepared=scene.children[0];
+  expect(prepared.visible).toBe(false);expect(fleet.visible).toBe(true);
   update(2900);update(3310);expect(fleet.visible).toBe(false);expect(scene.children).toHaveLength(1);
+  expect(scene.children[0]).toBe(prepared);expect(prepared.visible).toBe(true);
   const a=labels.find(v=>v.text==='白帆漁港')!;
   const v=point(3330).sub(new Vector3(a.x,a.y,a.z)).normalize();
   expect(v.dot(new Vector3(-Math.sin(a.angle),0,Math.cos(a.angle)))).toBeGreaterThan(.72);
@@ -210,6 +239,18 @@ describe('Homeward harbour and mountain art',()=>{
 });
 
 describe('Homeward station approaches',()=>{
+ it('reuses the prepared tea street at the reveal and frees it after the station',()=>{
+  const scene=new Scene();
+  const update=mountainStation(scene,model,[],()=>new Mesh());
+  update(0);
+  const street=scene.getObjectByName('站前 · 茶街')!;
+  expect(street.visible).toBe(false);
+  update(13420);
+  expect(scene.getObjectByName(street.name)).toBe(street);
+  expect(street.visible).toBe(true);
+  update(16000);
+  expect(street.parent).toBeNull();
+ });
  it('eases both ramp mouths along the auxiliary lane and clears ground at both verges',()=>{
   for(const {at,dir,curve} of stationRamps()){
    const p=point(at,access(at,1)!, .016);

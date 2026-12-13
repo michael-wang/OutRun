@@ -311,7 +311,9 @@ export function mountainStation(scene:T.Scene,model:Model,signs:Label[],label:(a
  }
  let concourseGroup:T.Group|undefined,street:T.Group|undefined;
  return (s:number)=>{
-  if(s>=13420&&s<=14820){
+  // Assemble the tea shops once while preparing the start, like the port.
+  // Keep the original reveal and release point. The concourse streams separately.
+  if(s<=14820){
    if(!street){
     const plaques:T.Mesh[]=[];
     street=model(k=>{
@@ -321,6 +323,7 @@ export function mountainStation(scene:T.Scene,model:Model,signs:Label[],label:(a
     lightWindows(street);
     street.name='站前 · 茶街';street.add(...plaques);scene.add(street);
    }
+   street.visible=s>=13420;
   }else if(street){
    for(const m of street.children)if(m instanceof T.InstancedMesh)m.dispose();
    street.removeFromParent();street=undefined;

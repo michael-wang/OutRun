@@ -7,6 +7,9 @@ const skyCode=(paint:boolean,harbour:boolean,journey:boolean)=>`
  uniform vec3 sun,horizon,zenith;
  uniform float day,cloudCover;
  vec3 sky(vec3 dir){
+  ${journey?'if(journey.x+journey.y>=1.)return chapterSky(dir,sun);':''}
+  ${harbour?'if(harbourLight>=1.)return summer(dir);':''}
+  ${paint?'if(dusk>=1.)return horizonLight(dir,sun);':''}
   float up=max(dir.y,0.);
   vec3 col=mix(horizon,zenith,smoothstep(0.,.44,up));
   float halo=clamp(dot(dir,sun),0.,1.);
@@ -34,7 +37,7 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
    }
    void main(){
     vec3 d=normalize(v),col=sky(d);
-    ${look?'if(dusk<1.){':''}
+    ${look?'if(dusk<1.'+(look.harbour?'&&harbourLight<1.':'')+(look.journey?'&&journey.x+journey.y<1.':'')+'){':''}
     vec2 p=d.xz/max(.04,d.y)*vec2(.61,1.45);
     float cloud=n(p)*.56+n(p*2.32)*.24+n(p*4.6)*.12+n(p*11.)*.08;
     col=mix(col,mix(zenith,mix(horizon,vec3(1.),.44),day),smoothstep(.53-.26*cloudCover,.76,cloud)*.65*smoothstep(.035,.19,d.y)${look?.harbour?'*(1.-harbourLight)':''}${look?.journey?'*(1.-journey.x-journey.y)':''}${look?'*(1.-dusk)':''});
@@ -149,6 +152,9 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
     #include <colorspace_fragment>
    }`
  }));
+ // Shade water after opaque land and roads so hidden pixels can fail depth
+ // before sampling the four wave bands and the sky.
+ mesh.renderOrder=5;
  mesh.name='回帆灣 · Ultra Water';mesh.frustumCulled=false;scene.add(mesh);
  const rainMist=new T.Color(0x6583a3),indigo=new T.Color(0x89bcff),cool=new T.Color(0x8b9ccc);
  const mistBlue=new T.Color(0x93d7ef),dockShade=new T.Color(0x95c5ff),dockSun=new T.Color(0xffe3ad);
