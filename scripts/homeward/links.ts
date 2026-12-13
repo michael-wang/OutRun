@@ -30,29 +30,28 @@ function station(k:Kit){
  const base=railway(k,1),pt=(x:number,z:number,h:number)=>base.at(x,h,z);
  stop(base.child(47,-.355,-87),'山海站・海濱線');
  // Follow the contour down beside the main viaduct, then climb over the wires beyond the platforms.
- const path=[point(14616,1.5*laneWidth,.03),point(14654,8.4,.04),point(14700,13.8,.05),
-  point(14742,19,.12),pt(335,-121,24.75),pt(286,-113,21),pt(225,-96,16),
+ // The two road mouths are continuous wet ribbons built with the main road.
+ const path=[pt(335,-121,24.75),pt(286,-113,21),pt(225,-96,16),
   pt(169,-76,11),pt(112,-57,5.9),pt(83,-49,3),pt(66,-49,1.38),
   pt(55,-59,.15),pt(52,-72,-.28),pt(52,-109,-.28),pt(52,-148,2.6),
   pt(49,-187,6.4),pt(39,-212,8.8),pt(20,-226,10.2),pt(-9,-229,10.4),
-  pt(-34,-222,10),pt(-60,-202,9),pt(-75,-171,7.9),pt(-87,-132,6.1),
-  pt(-103,-101,4.34),pt(-129,-77,2.6),point(15316,12.6,.02)];
+  pt(-34,-222,10),pt(-60,-202,9),pt(-75,-171,7.9)];
  for(let i=1;i<path.length;i++){
   const a=path[i-1],b=path[i];
   const p=link(k,a,b,7.3,0x676b6d,.71);
   for(const side of [-1,1]){
    const edge=side*3.42;
    const u=new Vector3(edge*Math.cos(p.h),.05,edge*Math.sin(p.h));
-   if(i>=3)k.beam(pale,a.clone().add(u),b.clone().add(u),.12);
-   if(i>=4&&i<=10||i>14&&i<path.length-1){
+   k.beam(pale,a.clone().add(u),b.clone().add(u),.12);
+   if(i<=6||i>10){
     u.y=.71;k.beam(iron,a.clone().add(u),b.clone().add(u),.26);
     p.pole(iron,edge,.35,0,.21,.77);
    }
   }
-  if(i<3||i>=11&&i<=14)continue;
+  if(i>=7&&i<=10)continue;
   const h=a.y-land(a.x,-a.z);
   if(h>1)k.pole(0xb1ac9c,a.x,a.y-h*.5-1,a.z,2.24,h+1);
-  if(i===6||i===21)vehicle(p.child(1.1,.13,0),'van',0xc98b53);
+  if(i===2||i===17)vehicle(p.child(1.1,.13,0),'van',0xc98b53);
  }
 }
 function crossing(k:Kit,s:number){

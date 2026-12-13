@@ -107,6 +107,7 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
  }));
  mesh.name='回帆灣 · Ultra Water';mesh.frustumCulled=false;scene.add(mesh);
  const rainMist=new T.Color(0x6583a3),indigo=new T.Color(0x89bcff),cool=new T.Color(0x8b9ccc);
+ const valleyMist=new T.Color(0xffefbb),leafShade=new T.Color(0x94cde3);
  const waterHaze=new T.Color(0xffae89),skylight=new T.Color(0x9ebfff),bounce=new T.Color(0xa08db3),gold=new T.Color(0xffb870);
  let clock=1;
  return (camera:T.Camera,dt:number,s:number,showers:boolean)=>{
@@ -117,6 +118,12 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
   light.color.copy(cycle.tint);light.intensity=direct;
   hemi.intensity=skyPower;hemi.color.setRGB(.46+.54*day,.58+.36*day,1);
   const dusk=look?.light(s,sun,showers)??0;
+  if(look?.canopy){
+   const t=T.MathUtils.smoothstep(s,4450,4690)*(1-T.MathUtils.smoothstep(s,5400,5670));
+   fog.color.lerp(valleyMist,t);fog.density=T.MathUtils.lerp(haze,.0038,t);
+   hemi.color.lerp(leafShade,t);light.intensity*=1+.2*t;
+   sun.lerp(offset.set(.54,.81,.63).normalize(),t).normalize();
+  }
   if(dusk>0){
    fog.color.lerp(waterHaze,dusk);fog.density*=1+.95*dusk;
    hemi.color.lerp(skylight,dusk);hemi.groundColor.setHex(0x9c99ac).lerp(bounce,dusk);

@@ -9,6 +9,7 @@ import {brakeSkid,rivieraBodyRoll} from '../arcade/motion';
 import {TireEffects,driftTrailIntensity} from '../tire-effects';
 import {bendGuides} from '../arcade/bend-guides';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
+import {headlamps} from './headlamps';
 import {shower} from './shower';
 import {afterglow} from './afterglow';
 import {environment} from './environment';
@@ -27,7 +28,8 @@ const km=(n:number)=>(n/1000).toFixed(2);
 const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
 async function main(){
  const query=new URLSearchParams(location.search);
- const station=query.get('look')==='station';
+ const canopy=query.get('look')==='canopy',groveStart=4370;
+ const station=canopy||query.get('look')==='station';
  const pilot=station||query.get('look')==='sunset';
  const entrance=14100;
  const compact=pilot&&matchMedia('(pointer: coarse)').matches;
@@ -44,18 +46,21 @@ async function main(){
  fit();window.addEventListener('resize',()=>{fit();if(phase==='finished')render(0,0)});
  const car=createArcadePlayerCar();scene.add(car);
  if(pilot){
-  document.title=station?'回帆線 ｜ 雨停之前 · 美術樣板 02':'回帆線 ｜ 雨後渡海 · 美術樣板 01';
+  document.title=canopy?'回帆線 ｜ 樟影流金 · 美術樣板 03':station?'回帆線 ｜ 雨停之前 · 美術樣板 02':'回帆線 ｜ 雨後渡海 · 美術樣板 01';
   el('hud').classList.add('sunset');
  }
- const look=pilot?await afterglow(station):undefined;
+ const look=pilot?await afterglow(station,canopy):undefined;
  const ocean=environment(scene,renderer,look),celebrate=celebration(scene);
  const cheers=el('cheers') as HTMLInputElement;
  let audio:AudioContext|undefined,finale=-1;
  const weather=shower(scene,renderer,look),rain=el('rain') as HTMLInputElement;
- const [map]=await Promise.all([world(scene,weather.mat,look),preparePlayerCarPresentation(car,new AbortController().signal)]);
- look?.enamel(car);
+ const lamps=headlamps();
+ lamps.receive(weather.mat,'pavement');
+ const [map]=await Promise.all([world(scene,weather.mat,lamps,look),preparePlayerCarPresentation(car,new AbortController().signal)]);
+ look?.enamel(car);map.shadeCar(car);
  const traffic=actors(scene,look),tires=new TireEffects(scene),dust=new TireEffects(scene,'dust');
  const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,guideOffset(s,side)));
+ for(const panel of scene.getObjectByName('approach-bend-guides')!.children)lamps.receive((panel as T.Mesh).material as T.Material,'panel');
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(1.25,2.63,1);scene.add(shadow);
  const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});
@@ -76,6 +81,8 @@ async function main(){
  pad.analogDrive=true;
  const choices=['全程　潮汐街口','漁港與電車','梯田三折','水塔大迴轉','茶山回望','山村與明隧道','山海車站','回帆大橋','離島風口','浪切髮夾','燈塔衝線'];
  gates.forEach((v,i)=>{
+  if(v===6620&&(canopy||query.get('at')===String(groveStart)))
+   pick.add(new Option('樟樹林蔭道　4.37 km',String(groveStart)));
   if(v===14450&&(station||query.get('at')===String(entrance)))
    pick.add(new Option('茶街往車站　14.10 km',String(entrance)));
   pick.add(new Option(choices[i]+'　'+km(v)+' km',String(v)));
@@ -143,6 +150,7 @@ async function main(){
   car.rotation.set(-Math.atan(grade),Math.PI-p.h-m.heading-m.rotation,rivieraBodyRoll(-m.steering),'YXZ');
   car.quaternion.premultiply(lean);
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
+  lamps.update(car,s,rain.checked);
   car.userData.brakeLights?.set(brake>.22);
   point(s,m.lateral,.038,shadow.position);shadow.rotation.set(-Math.PI/2-Math.atan(grade),-p.h-m.heading-m.rotation,0,'YXZ');
   shadow.quaternion.premultiply(lean);
@@ -212,23 +220,26 @@ async function main(){
   }else if(playing()||phase==='ready'||drive.s!==from)render(dt,drive.s-from);
   requestAnimationFrame(frame);
  }
- const selected=Number(query.get('at')??(station?entrance:pilot?15295:0));
+ const selected=Number(query.get('at')??(canopy?groveStart:station?entrance:pilot?15295:0));
  const startAt=Array.from(pick.options).some(o=>+o.value===selected)?selected:0;
  pick.value=String(startAt);
- el('build').textContent=station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
+ el('build').textContent=canopy?'美術樣板　03':station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
  const alternate=el('alternate') as HTMLAnchorElement;
  alternate.textContent=pilot?'比較灰模':'美術試駕';
  function switchLook(){
-  const at=!pilot&&!query.has('at')&&+pick.value===0?entrance:+pick.value;
-  const next=pilot?'grey':query.get('from')==='sunset'?'sunset':'station';
+  const at=!pilot&&!query.has('at')&&+pick.value===0?groveStart:+pick.value;
+  const next=pilot?'grey':query.get('from')==='sunset'?'sunset':query.get('from')==='station'?'station':'canopy';
   alternate.href='?look='+next+'&at='+at+(pilot?'&from='+query.get('look'):'');
  }
  pick.addEventListener('change',switchLook);
  alternate.addEventListener('click',switchLook);switchLook();
- await map.ready(startAt);
+ // A glimpse of the distant wet highway through the first clearing otherwise
+ // compiles its full rain/reflection shader in the middle of the approach.
+ const paving=canopy&&scene.children.find(o=>o instanceof T.Mesh&&o.material===weather.mat);
+ await Promise.all([map.ready(startAt),paving&&renderer.compileAsync(paving,camera,scene)]);
  drive=newDrive(startAt);lastStart=startAt;
  traffic.update(drive,0);
- sheet('回帆線',station?'雨停之前　 /　茶街、山海車站、回帆大橋':pilot?'雨後渡海　 /　引橋至風口庄　 /　約 37 秒':'21.60 km　 /　44 彎　 /　單程約 4 分半');
+ sheet('回帆線',canopy?'樟影流金　 /　入林、雙彎、溪谷高架':station?'雨停之前　 /　茶街、山海車站、回帆大橋':pilot?'雨後渡海　 /　引橋至風口庄　 /　約 37 秒':'21.60 km　 /　44 彎　 /　單程約 4 分半');
  menu.hidden=false;
  render(.016,0);
  if(import.meta.env.DEV){

@@ -1,6 +1,7 @@
 import {Kit} from './kit';
 import {point,sample} from './route';
-import {Vector3} from 'three';
+import {CubicBezierCurve3,Vector3} from 'three';
+import {access} from './network';
 // Festival lawn anchor, flight elevation, half-span, colours and lateral flight offset.
 export const rays=[
  [20442,-32,35,10,0xfab447,0xed5934,-30],[20521,-52,57,17,0x27c4c6,0x1f4585,3],
@@ -17,6 +18,23 @@ export const rails=[
 export function railway(root:Kit,i:number){
  const r=rails[i],p=point(r.s);p.y=r.y;
  return new Kit(root.write,p,r.h,root.label);
+}
+// Each ribbon runs from the highway towards the valley. Its first tangent
+// follows the auxiliary lane and the last follows the next surveyed slab.
+export function stationRamps(){
+ const base=railway(new Kit(()=>{}),1);
+ const out=base.at(335,24.75,-121),back=base.at(-75,7.9,-171);
+ return [
+  {at:14740,dir:1,end:out,next:base.at(286,21,-113),reach:21,tail:16},
+  {at:15316,dir:-1,end:back,next:base.at(-60,9,-202),reach:74,tail:43}
+ ].map(({at,dir,end,next,reach,tail})=>{
+  const start=point(at,access(at,1)!, .016);
+  const along=dir>0?start.clone().sub(point(at-1,access(at-1,1)!, .016)):
+   start.clone().sub(point(at+1,access(at+1,1)!, .016));
+  const curve=new CubicBezierCurve3(start,start.clone().addScaledVector(along.normalize(),reach),
+   end.clone().addScaledVector(next.sub(end).normalize(),-tail),end);
+  return {at,dir,curve};
+ });
 }
 export const spans=[[3810,4300],[5500,5940],[14940,15280],[15520,17485]];
 export const promenade=[700,1360] as const;

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {camphor,type Camphor} from './camphor';
 import {slopes,windbreak} from './windbreak';
 import {mountainStation} from './mountain-station';
 import {strait} from './strait';
@@ -6,6 +7,8 @@ import type {Afterglow} from './afterglow';
 import {streetPower} from './day';
 import {kites} from './kites';
 import {reflectionLayer} from './shower';
+import type {Headlamps} from './headlamps';
+import {stationRamps} from './places';
 import {Kit,onRoad,type Label} from './kit';
 import {checkpoints,finish,laneWidth,opening,point,sample,turns} from './route';
 import {lanes,guard,rim,guideOffset,gateFoot,frontage,localEdges,driveway,bridgePath,pathWidth,pathHeight,bridgeCycle,access,canopy,cycleway,bikeway,cycleWidth,crossingOpen,urbano} from './network';
@@ -20,10 +23,12 @@ const lit=new T.MeshBasicMaterial(),evening=new T.MeshBasicMaterial();
 const clay=new T.MeshLambertMaterial(),sail=new T.MeshLambertMaterial({side:T.DoubleSide});
 const surfaces=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
 const color=new T.Color(),position=new T.Vector3(),rotation=new T.Quaternion(),scale=new T.Vector3(),matrix=new T.Matrix4();
-export function batches(parts:ArrayLike<number>,grove?:ReturnType<typeof windbreak>){
+export function batches(parts:ArrayLike<number>,grove?:ReturnType<typeof windbreak>,trees?:Camphor){
  const geometry=grove?[...solids,grove.near]:solids;
+ if(grove&&trees)geometry.push(trees.branches,trees.bush,trees.trunk);
  // The bake also contains gold lanterns, boulders and boats in the orb batch.
  const type=(i:number)=>{
+  const custom=trees?.type(parts,i);if(custom)return custom;
   if(!grove||parts[i]!==2||parts[i+5]<3||parts[i+2]>=-890||parts[i+2]<=-1750||
     parts[i+4]>=-2180||parts[i+4]<=-3220)return parts[i];
   const rgb=parts[i+1],green=(rgb>>8)&255;
@@ -34,15 +39,19 @@ export function batches(parts:ArrayLike<number>,grove?:ReturnType<typeof windbre
  for(let i=0;i<parts.length;i+=12)counts[type(i)]++;
  const meshes=geometry.map((g,i)=>{
   if(!counts[i])return;
-  const m=new T.InstancedMesh(g,i===8?grove!.material:i===4?sail:i===5?lit:i===7?evening:clay,counts[i]);
-  m.castShadow=m.receiveShadow=i!==5&&i!==7;
+  const paint=i===11?trees!.timber:i>=9?trees!.leaf:i===8?grove!.material:
+   i===4?sail:i===5?lit:i===7?evening:clay;
+  const m=new T.InstancedMesh(g,paint,counts[i]);
+  m.castShadow=m.receiveShadow=i!==5&&i!==7&&i<9;
   m.layers.enable(reflectionLayer);
   root.add(m);counts[i]=0;return m;
  });
  for(let i=0;i<parts.length;i+=12){
   const id=type(i),m=meshes[id]!,j=counts[id]++;
   position.fromArray(parts,i+2);scale.fromArray(parts,i+5);rotation.fromArray(parts,i+8);
-  m.setMatrixAt(j,matrix.compose(position,rotation,scale));m.setColorAt(j,id===8?color.setHex(parts[i+1]<0x600000?0xa2c4db:0xffe6aa):color.setHex(parts[i+1]));
+  m.setMatrixAt(j,matrix.compose(position,rotation,scale));
+  const rgb=parts[i+1];
+  m.setColorAt(j,id>=9?trees!.tint(color,rgb,id):id===8?color.setHex(rgb<0x600000?0xa2c4db:0xffe6aa):color.setHex(rgb));
  }
  return root;
 }
@@ -87,7 +96,49 @@ class Surface{
   const mesh=new T.Mesh(g,material);mesh.receiveShadow=true;return mesh;
  }
 }
-function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
+// Continue the auxiliary lane across the valley on a swept deck. Evaluate both
+// edges in the same frame, including the backwards-built return ramp.
+function stationFeeder(scene:T.Scene,root:Kit,asphalt:T.MeshLambertMaterial){
+ const slab=new Surface(),wet=new Surface(),uv:number[]=[];
+ for(const {at,dir,curve} of stationRamps()){
+  const length=curve.getLength(),steps=Math.ceil(length/2.6);
+  const cross=(t:number)=>{
+   const center=curve.getPointAt(t),v=curve.getTangentAt(t);
+   const right=new T.Vector3(-v.z,0,v.x).normalize().multiplyScalar(dir);
+   const mix=T.MathUtils.smoothstep(t,.16,.94),w=2.37+1.28*mix;
+   const edge=(x:number,y=0)=>{
+    const p=center.clone().addScaledVector(right,x);p.y+=y;return p;
+   };
+   return {center,edge,w,mark:w-.15-.08*mix,s:at+dir*t*length};
+  };
+  let a=cross(0);
+  for(let i=1;i<=steps;i++){
+   const b=cross(i/steps);
+   wet.strip(a.edge(-a.w),a.edge(a.w),b.edge(-b.w),b.edge(b.w),0x626970);
+   const d=access(at,1)!;
+   uv.push(a.s,d-a.w,a.s,d+a.w,b.s,d-b.w,b.s,d+b.w);
+   for(const side of [-1,1]){
+    const x=a.mark*side,y=b.mark*side;
+    slab.strip(a.edge(x-.071,.04),a.edge(x+.071,.04),b.edge(y-.071,.04),b.edge(y+.071,.04),0xf3eace);
+    slab.strip(a.edge(a.w*side,-.86),a.edge(a.w*side),b.edge(b.w*side,-.86),b.edge(b.w*side),0xa19c8d);
+    if(side<0&&i<5)continue;
+    root.beam(0x697a7d,a.edge(x,.71),b.edge(y,.71),.24);
+    if(i%2===0||i===steps){
+     const p=b.edge(y,.36);root.pole(0x657376,p.x,p.y,p.z,.17,.73);
+    }
+   }
+   if(i%8===4){
+    const p=b.center;root.pole(0xb1ac9c,p.x,p.y-5.44,p.z,1.54,9.44);
+   }
+   a=b;
+  }
+ }
+ scene.add(slab.build(),wet.build(asphalt,uv));
+}
+function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,trees?:Camphor){
+ const hardware=surfaces.clone(),boards=clay.clone();
+ trees?.shade(hardware);
+ lamps.receive(hardware,'hardware');lamps.receive(boards,'signs');
  const signs:Label[]=[],props:number[]=[];
  const root=new Kit(v=>props.push(...v),undefined,0,t=>signs.push(t));
  for(let lo=-80;lo<finish+120;lo+=400){
@@ -105,7 +156,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
    };
    const line=(d:number,f:number,w:number,c:number,y=.028)=>strip(d-w,d+w,f-w,f+w,y,c);
    const tree=canopy(s);
-   if(tree>0){
+   if(tree>0&&!trees){
     // Sample in world metres and share corner colours. No shadow maps are needed on touch devices.
     const width=42,base=surface.p.length/3;
     for(let z=0;z<=8;z++)for(let j=0;j<=width;j++){
@@ -167,7 +218,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
      onRoad(root,s,a+2.11*start,y).pole(0x356a78,0,.66,0,.14,1.36);
     }
     v(shoulder,r,target,q,.005,0x666868);
-    if(!node&&!service&&(!mouth||from.t>.42)){
+    if(!node&&(!mouth||from.t>.42)){
      line((shoulder-.12)*side,(target-.12)*side,.087,side<0?0xffb740:0xfffce2,.038);
     }
     v(r,r,q,q,-.44,0x989688,0);
@@ -190,7 +241,15 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
      if(from.t>.54&&!node){
       line((ramp-w+.15)*side,(next-w+.15)*side,.071,0xe9e3cd);
       line((ramp+w-.15)*side,(next+w-.15)*side,.071,0xf3eace);
-      if(s%16===0&&from.t<.995)v(shoulder+.32,ramp-w-.24,target+.32,next-w-.24,.046,0xeae5ce);
+      if(from.branch?.drop===14744){
+       // Chevron hatching opens towards the fork and points into the merge.
+       const join=s>=from.branch.join;
+       if(s%8===0&&ramp-w-shoulder>1.15){
+        const x=shoulder+.24,y=next-w-.24;
+        const a=join?e-1:s,b=join?s:e-1;
+        surface.strip(point(a,x,.057),point(a+.52,x,.057),point(b,y,.057),point(b+.52,y,.057),0xefe7d6);
+       }
+      }else if(s%16===0&&from.t<.995)v(shoulder+.32,ramp-w-.24,target+.32,next-w-.24,.046,0xeae5ce);
      }
      if(from.t>.8&&!node&&s%20===0&&!guard(s,side)){
       const a=onRoad(root,s,side*(r+.26));
@@ -244,7 +303,10 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
      if(s%12===0){
       const post=onRoad(root,s,rail*side);
       post.box(0x746858,0,.52,0,.13,.96,.15);
-      if(s%36===0)post.box(0xf0ca5b,0,1.04,0,.21,.27,.17);
+      if(s>11800&&s<15240){
+       post.box(0x425057,0,.98,0,.29,.48,.14);
+       post.box(side>0?0xfff2d1:0xffb523,0,.99,.084,.24,.32,.048);
+      }else if(s%36===0)post.box(0xf0ca5b,0,1.04,0,.21,.27,.17);
      }
     }else if(!node&&!mouth&&!service&&!deck&&s<finish){
      // Flush kerb cuts at the arcades, garages and temple forecourt.
@@ -257,7 +319,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
     for(let i=0;i<30;i++)strip(-w+i*w/15,-w+(i+1)*w/15,-w+i*w/15,-w+(i+1)*w/15,.055,i%2?0xfaf5d8:0x38404b);
    }
   }
-  scene.add(surface.build());
+  scene.add(surface.build(hardware));
   if(uv.length)scene.add(wet.build(asphalt,uv));
  }
  for(const s of [...checkpoints,finish]){
@@ -287,7 +349,13 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial){
   const a=onRoad(root,s,rim(s,1)+2.91);
   a.box(0x526463,0,2.02,0,.15,4.02,.18);a.sign(msg,0xa04024,0,4.34,.18,6.9,1.75);
  }
- scene.add(batches(props));for(const a of signs)scene.add(label(a));
+ stationFeeder(scene,root,asphalt);
+ const equipment=batches(props);
+ equipment.traverse(m=>{if(m instanceof T.Mesh&&m.material===clay)m.material=boards});
+ scene.add(equipment);
+ for(const a of signs){
+  const face=label(a);lamps.receive(face.material,'panel');scene.add(face);
+ }
 }
 interface Tile{key:string;x:number;z:number;count:number}
 interface Atlas{tiles:Tile[];labels:Label[];river:number[][];rotors:number[][];anchors:number[]}
@@ -314,13 +382,15 @@ async function load(file:string){
  return r;
 }
 async function binary(name:string){return new Float32Array(await (await load(name+'.bin')).arrayBuffer())}
-export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,look?:Afterglow){
+export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,look?:Afterglow){
  const detail=look?strait(scene,model):undefined;
  const [atlas,raw,far]=await Promise.all([load('atlas.json').then(r=>r.json() as Promise<Atlas>),binary('land'),binary('far')]);
  const station=look?.station?mountainStation(scene,model,atlas.labels,label):undefined;
  const compact=!!look&&matchMedia('(pointer: coarse)').matches;
  const grove=look?windbreak(scene,raw,compact):undefined;
  const terrain=look?slopes(look):surfaces;
+ const trees=look?.canopy?camphor(scene,look,compact):undefined;
+ trees?.shade(terrain);
  // Switch shared geometry on distant scenery batches. Instance transforms, tint
  // and bounds remain valid, and the tile still owns and recycles its buffers.
  const proxies=look?new Map([
@@ -329,10 +399,15 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,look?:Af
   [solids[1],new T.CylinderGeometry(.5,.5,1,5)],
   [solids[3],new T.ConeGeometry(.5,1,5)],
  ]):undefined;
+ if(trees){
+  proxies?.set(trees.branches,trees.bush.clone());
+  proxies?.set(trees.bush,trees.distantLeaves);
+  proxies?.set(trees.trunk,trees.distantTrunk);
+ }
  const originals=new Map(proxies&&Array.from(proxies,([from,to])=>[to,from]));
  const wind=turbines(scene,atlas.rotors),festival=kites(scene,atlas.anchors);
  const skyline=batches(far);skyline.traverse(m=>m.layers.disable(reflectionLayer));
- scene.add(skyline);roadway(scene,asphalt);
+ scene.add(skyline);roadway(scene,asphalt,lamps,trees);
  const river=new Surface();
  for(let j=1;j<atlas.river.length;j++){
   const [x,y,z,w]=atlas.river[j-1],[u,v,k,r]=atlas.river[j];
@@ -352,7 +427,8 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,look?:Af
   if(live.has(t.key))return Promise.resolve();
   if(loading.has(t.key))return loading.get(t.key)!;
   const promise=binary(t.key).then(v=>{
-   const g=batches(v,grove);g.name=t.key;
+   const g=batches(v,grove,trees);g.name=t.key;
+   if(t.x>0&&t.x<1280&&t.z< -4000&&t.z> -4800)trees?.plant(v,g);
    for(const a of atlas.labels)if(Math.abs(a.x-t.x)<=200&&Math.abs(a.z-t.z)<=200)g.add(label(a));
    scene.add(g);live.set(t.key,g);
   }).catch(e=>{failures++;throw e}).finally(()=>loading.delete(t.key));
@@ -360,6 +436,17 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,look?:Af
  }
  let last=-1000;
  return {
+  shadeCar(car:T.Group){
+   if(!trees)return;
+   const seen=new Set<T.Material>();
+   car.traverse(o=>{
+    if(!(o instanceof T.Mesh))return;
+    for(const m of Array.isArray(o.material)?o.material:[o.material]){
+     if(seen.has(m)||!(m instanceof T.MeshStandardMaterial))continue;
+     seen.add(m);trees.shade(m,true);
+    }
+   });
+  },
   async ready(s:number){
    const p=point(s);
    await Promise.all(atlas.tiles.filter(t=>dist(t,p)<960).map(request));last=-1000;
@@ -368,14 +455,18 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,look?:Af
    evening.color.setScalar(.15+1.35*streetPower(s,showers));
    wind(elapsed);festival(elapsed,s);
    if(Math.abs(s-last)<30)return;
-   detail?.(s);grove?.update(s);station?.(s);
+   detail?.(s);grove?.update(s);trees?.update(s);station?.(s);
    last=s;const p=point(s),ahead=point(s+410);
    for(const t of atlas.tiles){
     const d=dist(t,p),g=live.get(t.key);
     if(!g&&(d<840||dist(t,ahead)<890))void request(t).catch(console.error);
     if(g&&proxies){
+     // Hide detail only behind effectively opaque forest mist. The nearest
+     // corner of a 400 m tile must still be more than 600 m away.
+     if(trees)g.visible=s<4680||s>5410||d<910;
      const table=d>(compact?490:755)?proxies:originals;
      for(const m of g.children)if(m instanceof T.InstancedMesh){
+      if(m.name==='camphor-verge')m.visible=d<(compact?430:535);
       m.geometry=table.get(m.geometry)??m.geometry;
      }
     }

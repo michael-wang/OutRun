@@ -64,7 +64,7 @@ function aggregate(){
  map.generateMipmaps=true;map.needsUpdate=true;
  return map;
 }
-export async function afterglow(station=false){
+export async function afterglow(station=false,canopy=false){
  const sky=await new T.TextureLoader().loadAsync(new URL('./western-squall.webp',import.meta.url).href);
  sky.colorSpace=T.SRGBColorSpace;
  const frame=sample(stationWalk);
@@ -116,7 +116,7 @@ export async function afterglow(station=false){
    }
   });
  }
- return {station,uniforms,light,enamel};
+ return {canopy,station,uniforms,light,enamel};
 }
 export type Afterglow=Awaited<ReturnType<typeof afterglow>>;
 

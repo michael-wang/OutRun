@@ -1,10 +1,11 @@
 import {describe,it,expect} from 'vitest';
 import {point,sample,turns,finish,under,crossing,tower,half,laneWidth,checkpoints,banks,crossfall,opening} from '../src/homeward/route';
 import {tick,newDrive} from '../src/homeward/drive';
-import {InstancedMesh,Quaternion,Scene,Vector3} from 'three';
+import {Object3D,InstancedMesh,Quaternion,Scene,Vector3} from 'three';
 import {strait} from '../src/homeward/strait';
 import {concourse} from '../src/homeward/mountain-station';
-import {stationWalk} from '../src/homeward/places';
+import {headlamps} from '../src/homeward/headlamps';
+import {stationRamps,stationWalk} from '../src/homeward/places';
 import {model} from '../src/homeward/world';
 import {waterMain} from '../scripts/homeward/landmarks';
 import {street} from '../scripts/homeward/street';
@@ -20,6 +21,36 @@ import {traffic,scooterLine} from '../src/homeward/traffic';
 import {lamp,lantern,cable,ropeway,shipPosition} from '../src/homeward/places';
 import {stages} from '../src/racing-stages';
 import {OVERSPEED_SAFETY_LIMIT} from '../src/arcade/flow-driving';
+
+describe('Homeward station approaches',()=>{
+ it('eases both ramp mouths along the auxiliary lane and clears ground at both verges',()=>{
+  for(const {at,dir,curve} of stationRamps()){
+   const p=point(at,access(at,1)!, .016);
+   expect(curve.v0.distanceTo(p)).toBeLessThan(.001);
+   const incoming=p.sub(point(at-dir*4,access(at-dir*4,1)!, .016));
+   expect(curve.getTangentAt(0).angleTo(incoming)).toBeLessThan(.021);
+   let prev=curve.getTangentAt(0);
+   for(let i=0;i<=100;i++){
+    const t=i/100,v=curve.getTangentAt(t),p=curve.getPointAt(t);
+    expect(prev.angleTo(v)*100/curve.getLength()).toBeLessThan(.04);
+    prev=v;
+    for(const side of [-1,1]){
+     const w=side*(2.37+1.28*t);
+     expect(p.y-land(p.x-v.z*w,-p.z-v.x*w)).toBeGreaterThan(.12);
+    }
+   }
+  }
+ });
+ it('fades the actual bulbs with cloud cover and restores running lights on replay or dry weather',()=>{
+  const car=new Object3D(),front={emissiveIntensity:.6},lamps=headlamps();
+  car.userData.optionBLights={front};
+  expect(lamps.update(car,14240,true)).toBe(1);expect(front.emissiveIntensity).toBeGreaterThan(3);
+  expect(lamps.update(car,14900,true)).toBeLessThan(1);
+  expect(lamps.update(car,15316,true)).toBe(0);expect(front.emissiveIntensity).toBe(.6);
+  expect(lamps.update(car,14240,false)).toBe(0);
+  expect(lamps.update(car,0,true)).toBe(0);
+ });
+});
 
 describe('Homeward bridge art sample',()=>{
  it('keeps the glazed station passage and its lift cores clear of both shoulders',()=>{

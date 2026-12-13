@@ -86,7 +86,7 @@ export function oldStreet(s:number){
 }
 export function access(s:number,side:number){
  const b=lanes(s).branch;
- if(!b||b.side!==side||b.drop===6200&&s>valley.end||b.drop===14744&&s<15316)return;
+ if(!b||b.side!==side||b.drop===6200&&s>valley.end||b.drop===14744&&s>=b.drop&&s<b.join)return;
  const t=MathUtils.smoothstep(s,b.leave,b.drop)-MathUtils.smoothstep(s,b.join,b.back);
  const distance=b.side<0?16.15:b.drop===6200&&s<b.join?oldStreet(s):12.6;
  return 1.5*laneWidth+(distance-1.5*laneWidth)*t;
