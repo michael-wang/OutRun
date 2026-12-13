@@ -1,5 +1,7 @@
 # R5 — authored map remake kickoff (2026-11-12)
 
+> 歷史版本。保留當時的設計取捨、問題和驗收，舊任務與站號已失效。現況見[架構](CURRENT_ARCHITECTURE.md)及[賽道索引](route/README.md)。
+
 Status: **next active development phase**, R4 accepted.
 This is an art/engineering brief for the first road whitebox, **not**
 a finished map specification or a reason to rebuild the renderer.

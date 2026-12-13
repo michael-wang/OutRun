@@ -1,5 +1,7 @@
 # Next engine slice — material-aware contact and authored road relief
 
+> 保留已討論的設計方向。後續工作與優先順序依 Michael 最新授權，技術方案可按[現行架構](CURRENT_ARCHITECTURE.md)調整。
+
 Status: **accepted design direction / deferred implementation**, 2026-11-12.
 Not a prerequisite for `v0.10.0` or completion of the current coast.
 

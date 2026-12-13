@@ -1,5 +1,7 @@
 # R5d-H1aR — ZERO-EXTRA-COST character 3D pipeline
 
+> 美術試作沿革。保留版本決策及授權限制，當時的工具、順序、分工與停工條件不延用。參閱[美術原則](ART_TECH_CO_DESIGN_PRINCIPLES.md)及[素材指南](ASSETS.md)。
+
 Decision: 2026-11-14. **Owner budget for additional paid AI / 3D services is exactly NT$0. This supersedes all earlier suggestions to use a paid fal / Meshy / Tripo service.**
 
 ## Approved look / deliverable

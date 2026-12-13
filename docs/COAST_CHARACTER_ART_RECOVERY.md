@@ -1,5 +1,7 @@
 # OutRun R5d — character art recovery: H1a visual rejection and new asset-authoring gate
 
+> 美術試作沿革。保留版本決策及授權限制，當時的工具、順序、分工與停工條件不延用。參閱[美術原則](ART_TECH_CO_DESIGN_PRINCIPLES.md)及[素材指南](ASSETS.md)。
+
 Date: 2026-11-14. Status: **H1a v0.10.18 is technically verified but VISUALLY REJECTED by the owner**. Do not promote the appearance to main, do not clone the face into the male driver, and do not continue the same parametric-face refinement loop.
 
 ## 2026-11-14 owner-approved new heroine identity (supersedes 2D exploration status)

@@ -1,5 +1,7 @@
 # Option B G3 — local playable review
 
+> 私人原型紀錄。當時的指令與網址已停用，混元模型仍限本機。現行車體與權利見[使用範圍](OPTION_B_G4.md)。
+
 Issue #66 continues the accepted G1/G2 prototype directly on dev, version 0.10.33. This is **LOCAL-DEMO ONLY**: the public repository contains code, recipe and tests, not the private model or screenshots. No main release or deployment is authorized.
 
 Run `npm run dev -- --port 5183 --strictPort` with the selected private GLB copied to `.local/option-b.glb`, then open `http://127.0.0.1:5183/?hero3d=1`. Omit the query for the unchanged default car. Missing/malformed assets retain the original car with a visible fallback notice.

@@ -1,13 +1,19 @@
-# ADR-009 — finite stages and bounded scene resources
+# ADR-009 · 有界資源與連續世界
 
-**Status:** accepted. Supersedes obsolete infinite/unbounded journey specifications.
+2026-12-13 更新。此決策適用於預製競速賽道。各賽道可自行選擇載入、保留和回收方法。
 
-1. Courses are authored, **finite** pieces of gameplay; each has a known road extent and bounded asset budget. No infinite procedural racing requirement.
-2. Logical road data is the shared truth for rendering, collision, player controls, rivals and roadside placement. Chunk generation/streaming is merely an implementation detail, not an alternate road model.
-3. Road safety comes before optional scenery. If the drivable road is unavailable, stop safely and show loading feedback; never simulate driving on a missing surface.
-4. Road and scenery can be prepared in Worker/build time and materialized incrementally. Reuse instanced geometries, textures and shader variants. Avoid long main-thread jobs that freeze driving.
-5. Keep explicit stage/chunk ownership and release retired GPU buffers/materials correctly; share reused resources without double-dispose. Retain safe overlaps where a transition is actually required.
-6. Keep approved gold rice fields, sunset coast, and Ultra Water until the owner wants a change. Physical device FPS evidence is useful, but **not** a mandatory release gate for every object. Surface serious regressions as P1.
-7. Prefer hand-authored road and hero scenery, data-described placements, then small deterministic filler. No speculative scenery generator or emotional director in production.
+## 要守住的結果
 
-Legacy P0/P1/P2 streaming implementation roadmaps and measurements were historical experiments, not current work orders. Recover them from Git history only when needed.
+- **世界連續。** 玩家從不同位置看見同一地標時，其方位、尺度與地理關係要一致。回帆線起跑可能看見終點島嶼，橋下、山坡和橋面會反覆看見同一座大橋。里程相隔很遠的兩段路也可能緊鄰。不能只因通過某個里程就讓仍在視野中的景物消失。
+- **道路安全。** 顯示、車輛、碰撞、AI 和場景定位使用一致的道路資料。前方可駕駛範圍與必要碰撞優先就緒。資料不足時安全暫停並提示載入，絕不讓玩家駛入缺路區。必要遊戲狀態不因視覺物件卸載而遺失。
+- **成本有界。** 控制首載、主執行緒工作、峰值與穩態記憶體、GPU 占用和幀時間。常駐地標、遠景、快取、切換重疊及暫存也計入預算。反覆進出或重試不應累積無主資源。
+
+## 方法由場景決定
+
+距離或抵達時間可預測下一個駕駛需求。另看現在與即將出現的視線、遊戲作用、下次使用時間和重載成本，決定保留、降階、預取或釋放。可選空間索引、分段載入、LOD、共享快取、必要地標常駐或其他合適方案。例如何時可換成簡化橋塔，取決於畫面中能辨認的輪廓與纜線。
+
+共享資源在最後一個使用者釋放後才可銷毀。取消或逾時的非同步結果不得回寫到已退出的場景。依成本回收緩衝、材質、紋理及背景工作，避免重複釋放。
+
+## 如何驗證
+
+改動時用有代表性的高速進場、折返、遠眺、密集場景、重試與退出檢查缺路、跳變、卡頓和資源回落。記錄同機、同設定的冷啟動、幀時間、持續 FPS、峰值及重訪後占用。回帆線 Pixel 8 目標至少 30 FPS，理想 50 以上。實際記憶體上限依裝置基準和量測決定，尚未量測要明示。近景物件數有界無法單獨證明整體達標。

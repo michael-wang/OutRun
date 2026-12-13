@@ -1,4 +1,6 @@
 # Coastal Highway — Character Master / Gameplay Variant Strategy
+
+> 美術試作沿革。保留版本決策及授權限制，當時的工具、順序、分工與停工條件不延用。參閱[美術原則](ART_TECH_CO_DESIGN_PRINCIPLES.md)及[素材指南](ASSETS.md)。
 Date: 2026-11-14
 Status: owner direction; H0 visual review complete; H1/H2 3D work pending owner visual acceptance.
 Reference: [Style Option B](../art/reference/coast/03_STYLE_B_coastal_highway.png).

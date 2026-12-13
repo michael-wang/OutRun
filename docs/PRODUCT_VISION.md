@@ -1,42 +1,25 @@
-# 極速漫遊 — current product vision
+# 極速漫遊的產品方向
 
-An original arcade racing road trip inspired by the *feeling* of classic coastal racing games, not a recreation of protected vehicles, tracks or music.
+Michael 於 2026-12-13 確認。這是一款免費、給親友玩的原創街機賽車遊戲。每條競速路線都精心預製。
 
-**Now playable:** v0.10.0 development coastal highway at sunset, eight entrants, mixed traffic, steering/accelerator/brake, timed race, optional PS4 controller and touch controls, Ultra Water sea, restart and race recovery.
+## 玩家帶走的三種感受
 
-**Next product priority:** Remake the **first map as a learn-by-driving experience**. Begin with easy acceleration, comfortable non-drift sweepers and a banked S-curve, gradually introduce civilian traffic and staged accidents, then introduce two drift corners. Afterwards alternate hero scenery with real race challenges and conclude with a finish sprint. The owner approves by driving the course, not by abstract intensity scores.
+1. **愉快而有挑戰的高速駕駛。** 操作容易上手，速度、煞車點和路線選擇值得判斷。高負荷彎道之間安排恢復與加速的空間。對手靠走線、煞車及處理車流競爭，避免依名次強拉速度。
+2. **美麗、可信且有地域特色的世界。** 想像居民每天怎樣出門、過街、停車、回家。從海岸到山上回望，先前穿過的城鎮仍應有縱深，地標和地形要對得上。
+3. **精心設計、令人難忘的旅程。** 安排行進中看見地標的時機、視線展開的長度與抵達的感受。讓玩家在有能力欣賞的時候看見主景，終點也值得造訪。
 
-**Art direction:** Author road first, then hero scenery, supporting scenery and restrained filler. Important views are planned (curve → reveal → vista), not selected by luck from randomized layouts. Ground, mountains and scenery must also pass **moving-camera parallax tests**, not just still screenshots. Scene events are authored windows with seeded safe variations, not indiscriminate random traffic.
+重玩意願是優秀體驗的自然結果。無須獨立達成重玩指標。不得為此犧牲賽道品質、強制加入隨機性或建造不必要的程序生成系統。程序化工具可協助製作，既有交通與環境變化可服務場景，只要保留設計意圖、可讀性與安全。
 
-**Engineering:** Keep Three.js and Ultra Water. Create general reusable rendering/game capabilities, then place assets using stage data. Other modeling tools (Blender, 67.js, etc.) may export assets, but must not force a runtime engine migration.
+## 如何判斷完成
 
-**Second stage:** Previous city/canyon journey proposals are not a product commitment. The next stage will be rebuilt from the new authoring workflow; no compatibility requirement for old L1/L2/L3 or scenic director.
+Michael 在可識別版本上判斷 H1 駕駛體驗、H2 場景構圖與 H3 最終體驗。灰模需能看清主景尺度、視線、生活動線與空間關係。H2 通過後進正式資產製作。美術風格通過僅涵蓋所驗收內容，H3 還包括比賽、音效和完整遊玩。保留已驗收成果，重大改動只重驗受影響範圍。
 
-**Shipping:** Individual game, friends-and-family playtests. Block only P0; report P1 and let the owner decide. Keep rapid edit → drive → publish.
+[共用玩法](core-race-mechanics.md)維持操作一致。[美術原則](ART_TECH_CO_DESIGN_PRINCIPLES.md)說明高速視角下的取捨。[賽道入口與規格](../README.md)按路線查閱。當前任務以 Michael 最新授權為準。
 
-**R5c first-map expansion:** The accepted initial driving tutorial
-now flows into a 30km scenic/competitive grand tour: bay views,
-cliff chase, inland rice plateau, mountain/shore switchbacks,
-open-water bridge opportunity, two late technical turns and a
-true finish sprint. Five Hero Scenery locations are marked but
-their large 3D assets are not yet modeled. The entire ocean
-edge has low visible protective railing, so the driving boundary
-is visually credible. Rival competitiveness comes from actual
-braking, line selection and traffic, never rank-based rubber banding.
+## 未排程構想 · 場景工作室（2026-11-23）
 
-## 2026-11-23 — Scene Studio as the next production workflow
+[Scene Studio 構想](SCENE_STUDIO.md)與 [Issue #77](https://github.com/michael-wang/OutRun/issues/77)記錄在遊戲場景內編輯、保存並試駕的願景。實作方式與優先順序待另行決定。
 
-Michael's desired environment production workflow is a **browser-based, segment-scoped authoring tool on the actual running Three.js stage**, inspired by STREETFORM's selectable building, free 3D camera, sliders, and PBR/clay/wireframe views. Every scenic stretch should ultimately be browsable, editable, and **persistable to the actual stage source**; the designer then drives the same scene to accept it. This is not the same as improving individual geometry generators or building a separate impressive static demo.
+## 未排程構想 · 深夜漫遊模式（2026-11-26）
 
-**Priority order for scenery:** prove a high-quality PC look (asphalt, rock coast, near mountains, real forest layers and cohesive sunlight) before systematically optimizing the approved look for Pixel 8 ~30 FPS. Preserve the existing authored road/physics, Ultra Water, existing accepted content and dev-first release policy. Scope, save safety, staged M0 implementation and evidence gates: [Scene Studio](SCENE_STUDIO.md); [Issue #77](https://github.com/michael-wang/OutRun/issues/77). **Recorded design direction only; editor is not implemented or accepted yet.**
-
-## 2026-11-26 — 深夜漫遊模式 / Night Cruise (working title)
-
-**Status: important idea / deferred, owner-approved to record only; not authorized for implementation.** The goal is a relaxing, noncompetitive driving experience: enjoy the journey rather than maximize speed. Long or potentially endless low-difficulty roads, no ranking, timer or mandatory finish; sparse noncompetitive passing/oncoming traffic, minimal optional HUD, gentle driving rhythm. Moonlight, subtle weather/lighting changes, ocean ambience and soft music (e.g. jazz) are candidate atmosphere choices.
-
-- City: reuse the emerging parametric building system (frontage width, height, spacing, style and materials) to generate coherent neighborhoods with variety.
-- Coast: generate whole landscape segments rather than isolated objects. Parameterize sandy beaches, rocky shores, cliffs, plains, road curvature/elevation/distance from sea, vegetation, and landmarks such as lighthouses, fishing harbors and viewpoints. Reuse Asset Library → Scenic Package → Stage Layout and connectors where practical.
-- Route composition: use geography-aware adjacency and transitions, authored scenic reveals with seeded variation, recent-history/repetition constraints and gradual environmental changes. Avoid arbitrary random joins, obvious repeated sequences or overstimulating density. Keep authored competitive stages separate; procedural extension must prove visual coherence and performance before adoption.
-- Future exploration: after city parameterization matures, assess a short coastal prototype and feasibility of streaming longer routes on Pixel 8; the exact generation architecture, duration, audio and standalone-game possibility remain open. No current milestone, runtime change, release or Judy work order is implied.
-
-Dashboard: surface this under future ideas/design discussion history (dated 2026-11-26, important, deferred), linking to this canonical section rather than treating it as an active milestone. Preserve future discussion ideas and decisions with their dates and status.
+獨立保留的未來構想，尚未排入開發。以夜色、海聲與音樂陪伴輕鬆駕駛，減少競爭、計時及介面干擾。長途或無固定終點的路線、參數化街區及地理連貫的場景銜接可以另案探索。競速賽道不承擔這些需求。

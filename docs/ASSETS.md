@@ -1,7 +1,12 @@
-# Current assets and third-party provenance
+# 素材來源與使用範圍
 
-- Runtime framework: Three.js (`three`), plus `html2canvas`. Versions and dependency sources are locked in `package-lock.json`.
-- The game currently includes in-repository car/scene geometry code, GLB/texture/audio assets, a vendorized Ultra Water implementation and other vendor code under `src/vendor/`. Asset licenses and origins need review before commercial distribution; do not assume every asset is original simply because it is in the repository.
-- Development tools include Vite, TypeScript, Vitest, Playwright and the tree-generation pipeline (`@dgreenheck/ez-tree`). Consult their bundled licenses and original vendor notices.
-- New Blender/67.js outputs must have recorded origins, clear rights, reasonable mobile geometry/material budgets, and stable local asset references (no runtime reliance on editor/cloud URLs).
-- Historical per-version asset descriptions have been retired from the active docs. They remain available in Git history.
+取得或製作資產時，記下作者、來源、授權範圍、必要署名、可編輯母檔、匯出關係及雜湊。尊重第三方與私人權利。只有已明確獲准的素材可放進公開 repo 或發布成品。使用範圍或素材有實質改變時才重查相關限制。新素材需有穩定的執行路徑與合理的幾何、材質及記憶體成本，不依賴私人編輯器網址。
+
+| 需要確認 | 查閱位置 |
+| --- | --- |
+| 車體與輪圈 | [原創 Riviera 62 A/r6](../art/source/vehicles/riviera62/README.md)是已驗收車體。混元 Option B 僅限[本機私人預覽](OPTION_B_G4.md)，原檔、參考圖和私人包不得對外散布。 |
+| 乘客 | [造型設計決策](COAST_HEROINE_FINAL_PRODUCTION.md)、[R6d 來源保管](ASSET_SOURCE_CUSTODY.md)、[乘客聲音](../src/assets/passenger-audio.md)。設計核可不擴張來源公開範圍。 |
+| 場景 | [海岸原創參考圖](../art/reference/coast/kenting-beach/README.md)、[第二版構圖](../art/reference/coast/kenting-beach-2/README.md)、[回帆線美術及來源](route/homeward.md)。第三方參考照片另計。 |
+| 套件與第三方程式 | 以 [lockfile](../package-lock.json) 及隨附授權為準。保留 [Ultra Water](../src/ultra-water/THIRD_PARTY_NOTICES.md)、[發布聲明](../public/licenses/ULTRA-WATER.txt)、[農場素材](../public/assets/coast-farm/LICENSE.md)及 [vendor](../src/vendor/) 的來源與署名。 |
+
+[來源保管](ASSET_SOURCE_CUSTODY.md)與[發布前檢查](BETA_RELEASE_RUNBOOK.md)各有範圍。`npm run assets:check` 與 `npm run assets:test` 驗證清單及相關測試，不能替代權利確認或原生檔還原。

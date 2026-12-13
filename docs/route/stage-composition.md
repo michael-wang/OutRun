@@ -1,4 +1,24 @@
-# Coastal Highway route composition
+# 海濱公路 · 暮潮線
+
+行駛里程 9.80 km。以 [road.json](../../content/stages/coast/road.json) 的起跑站號 350 m 為原點，終點站號 10,150 m。HUD 里程和道路站號分開標示。場景來源及投影見[資料說明](../../content/README.md)。與封測比較時請核對[指定候選](../releases/beta-evidence.json)。
+
+## 現行路線
+
+| HUD km | Driver experience |
+| --- | --- |
+| 0.00–0.90 | Farm courtyards and a canal edge. A first sweep at 105 m leads to traffic, then an open S. |
+| 0.90–2.45 | Two tilted headlands, an accident scene with a recovery lane, and the first braking corners. |
+| 2.45–3.47 | Release into a shallow river valley with flat fields, loading sheds and farm homes. |
+| 3.47–4.51 | A tighter saddle and a cut slope hide the bay until the turn opens. |
+| 4.51–5.72 | Kenting water, swimmers and lighthouse in the sunset sightline. |
+| 5.72–6.75 | Exposed tidal rocks and water channels lead toward the port. |
+| 6.75–7.45 | A high overlook gives the working harbour, its fleet and its quiet basin room. |
+| 7.45–8.75 | The long blue ridge brings the rock face back alongside traffic. |
+| 8.75–9.80 | Fields open out again. Pools from the roadside lamps mark the final run. |
+
+## 版本沿革
+
+以下保留各輪試駕、配置決策與未解問題，僅描述當時版本。舊埠號、14.2 km 站位、派工與待驗收狀態不適用現行版本。
 
 ### Local 5482: scenery production closeout and finale review
 
@@ -136,17 +156,7 @@ Four individual challengers can join around HUD km 0.30, 2.51, 4.78 and 7.46. A 
 
 The local Composition trial starts from a new, station-authored alignment. The playable distance from grid to finish is 9.80 km. The 14.20 km 5396 course and the 5394 City candidate remain available for comparison. Published builds have their own release decision.
 
-| HUD km | Driver experience |
-| --- | --- |
-| 0.00–0.90 | Farm courtyards and a canal edge. A first sweep at 105 m leads to traffic, then an open S. |
-| 0.90–2.45 | Two tilted headlands, an accident scene with a recovery lane, and the first braking corners. |
-| 2.45–3.47 | Release into a shallow river valley with flat fields, loading sheds and farm homes. |
-| 3.47–4.51 | A tighter saddle and a cut slope hide the bay until the turn opens. |
-| 4.51–5.72 | Kenting water, swimmers and lighthouse in the sunset sightline. |
-| 5.72–6.75 | Exposed tidal rocks and water channels lead toward the port. |
-| 6.75–7.45 | A high overlook gives the working harbour, its fleet and its quiet basin room. |
-| 7.45–8.75 | The long blue ridge brings the rock face back alongside traffic. |
-| 8.75–9.80 | Fields open out again. Pools from the roadside lamps mark the final run. |
+See the route table at the top of this page.
 
 The lap starts at internal station 350 m. The guided opener ends at station 1250. Including the accident and two braking/drifting exercises, the final early challenge ends at 2760 (HUD 2.41 km), compared with 4350 (HUD 4.00 km) on 5396. The HUD checkpoint positions are 0.90, 2.82, 4.65, 6.65, 8.60 and 9.80 km. On the final Windows Chrome race, the respective arrival times were 21.30, 51.67, 80.52, 112.26, 143.13 and 161.97 s. A script applied throttle, steering and brakes; normal rivals, traffic, physics and collision rules were active.
 
@@ -160,7 +170,7 @@ The Macro race and subsequent Composition runs were checked from the normal firs
 
 **Road frame:** Kenting lighthouse track 6020; Working Harbour track 7100–7540, use the seaward early reveal and the existing descent to the unchanged cliff contest at 8410. Exit lighthouse track 7507. HUD = track − 350 m. No added connectors, road reshaping, progress Pace, or camera changes. In published `dev` the older Working Harbour anchor is still historical; the new layout discussed below is the isolated local candidate.
 
-## Active runtime order and boundaries
+## R1b runtime order and boundaries (historical)
 
 Default Vite/production selection: `VITE_KENTING_INSTALLATION` unset → `immediate`.
 

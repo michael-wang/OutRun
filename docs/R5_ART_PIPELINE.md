@@ -1,5 +1,7 @@
 # R5 — Julia / Codex / owner collaboration and Blender asset pipeline
 
+> 美術試作沿革。保留版本決策及授權限制，當時的工具、順序、分工與停工條件不延用。參閱[美術原則](ART_TECH_CO_DESIGN_PRINCIPLES.md)及[素材指南](ASSETS.md)。
+
 Status: **production plan only**, November 2026.
 
 ## Accountable roles

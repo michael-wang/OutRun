@@ -1,54 +1,20 @@
-# Asset Source Custody — 個人專案的 GitHub-first 資產版本管理
+# 可編輯素材的保管與復原
 
-**生效：2026-11-21；Michael 核准簡單方案 A。** 本專案是個人 hobby project：對**已確認可公開、可合法收錄**的小型 Blender／原始美術／音訊工程檔，直接放進現有 public [OutRun Repo](https://github.com/michael-wang/OutRun) 的 `dev` 版本管理，與匯出結果、程式和測試一起維護。**不把 D: Asset Vault、第二套私有 Repo、雲端備份或 Git LFS 當成這項任務的先決條件。** 超大型或不適合公開的素材，才另議 Git LFS／私有存放；本許可不自動適用第三方／Hunyuan 來源、私人圖像或未核准內容。
+Michael 核准可合法公開的小型母檔直接由公開 OutRun repo 的 dev 版本管理。超大、私人或權利未清的檔案保留在受控位置。是否另用 LFS 或其他儲存取決於檔案和授權，無固定第二套備份要求。公開範圍逐項確認，詳見[素材指南](ASSETS.md)。
 
-## 唯一權威資產與本次 R6d 缺口
+## 重要來源的交付證據
 
-| 目的 | 路徑與狀態 |
+- 保存設計或原生工程、依賴、匯出方法、遊戲成品、權利紀錄與 SHA-256。[保管清單](../asset-pipeline/source-custody.json)只涵蓋列明項目。匯出用 GLB 不能替代可編輯母檔。
+- 獲准公開時只提交已核實的檔案。需遠端保管的項目在獲授權推送後，核對實際遠端提交和二進位內容。保留原件，不能用本機路徑或指標檔作為完成證據。
+- 從版本化來源還原到獨立位置，用原生工具開啟、核對內容並做最小編輯與重開測試。另記上游依賴與重新匯出結果。`npm run assets:source:audit`、`npm run assets:source:test` 和 `npm run assets:source:check` 可查驗清單、檔案與 Git 身分，不能證明可編輯性或授權。
+
+## R6d 髮型
+
+| 項目 | 已知事實 |
 | --- | --- |
-| **預定 Git 原生母檔** | `art/source/characters/r6d-cover-locks.blend` — **尚待 Judy 從原工作區導入並 Push；目前不能聲稱已入庫。** |
-| 目前 Windows 工作母檔 | `art-prototype/output/r6d-cover-locks.blend` — `.gitignore` 排除；保留原件，不移動／覆寫 |
-| 已追蹤的遊戲髮型 | `public/assets/characters/coast-blonde-r6d.glb` — 現有接受版 |
-| 已追蹤的製作腳本 | `scripts/blender/export_r6d_locks.py` — 讀取已追蹤的 `coast-blonde-r6b.glb` 與 `coast-blonde-r6b-upper.glb` |
-| 資產登記 | [source-custody.json](../asset-pipeline/source-custody.json) — R6d 的原始 SHA-256 已由 Michael 的本機輸出提供，仍待 Git 入庫／真正開檔驗證 |
+| 原生檔 | [r6d-cover-locks.blend](../art/source/characters/r6d-cover-locks.blend) 已由 [f475a12](https://github.com/michael-wang/OutRun/commit/f475a128388d8057949a689fc1db2904e176c77a) 入庫。Michael 的公開許可限此母檔。保留 `art-prototype/output/r6d-cover-locks.blend` 工作原件。 |
+| 內容 | 234,292 bytes，SHA-256 為 `5f45360a12be38a7a02777b5b9599964d051a05370f4ab5dd974e56c8017f261`。 |
+| 成品與上游 | [遊戲髮型](../public/assets/characters/coast-blonde-r6d.glb)、[匯出腳本](../scripts/blender/export_r6d_locks.py)、R6b core 與 upper GLB、[製作紀錄](art-review/r6d/README.md)。 |
+| 驗證範圍 | [Issue #70 交付紀錄](https://github.com/michael-wang/OutRun/issues/70#issuecomment-7062382244)記載遠端下載、Git 還原、Blender 開啟及修改副本後重開。未驗證重匯出逐位元一致。清單仍保留 `PENDING_GIT_CHECKIN`，依該案約定待 Julia 獨立複核後才能改為 `GIT_TRACKED_VERIFIED` 並結案。 |
 
-R6d 已通過使用者的**遊戲外觀**驗收；舊的 `asset-pipeline/pilot.json` 與 [P0 研究](ASSET_STORAGE_AND_RETENTION.md) 均是當時的技術快照（曾顯示 `source.file: null`），不代表現在要採用昂貴的多地儲存架構。R6f/R6g 仍屬歷史 QA 比較，並非預設遊戲頭髮。
-
-## 誰負責？
-
-| 職責 | 必要工作 |
-| --- | --- |
-| **Technical Artist / Codex** | 保存真正可編輯的來源、上游依賴、匯出腳本、授權資訊；不以 GLB 冒充母檔 |
-| **Judy / Asset Librarian** | 盤點本機原檔；核對公開許可、SHA-256；複製到 Git 的 `art/source/`、提交／Push；確認遠端可讀；從**Git 版本**還原到新位置並在 Blender 開啟驗證，整理交接 |
-| **Julia / Technical Reviewer** | 查驗 Manifest、實際 GitHub 提交、輸出雜湊／依賴、還原報告；判定來源流程可否結案，明確列出未知 |
-| **Michael / Owner** | 決定最終外觀與何種原始素材可公開，不必追每次 `git add` |
-
-**Source of Truth：** 小型且已核准公開的原生母檔 → GitHub `dev`。遊戲執行用的 GLB 仍放在 `public/assets/`。試驗輸出與快取仍可忽略，不能因為工作目錄在 `.gitignore` 中就永久不保管已驗收母檔。
-
-## 每一個重要資產的簡單結案門檻
-
-1. **確認來源與公開權利**：只選具明確許可的檔案，不做整個 `art-prototype/`／`art-prototype/output/` 一次性匯入。大型檔或授權存疑，保留本機並另列待決。
-2. **Git Check-in**：採用固定可讀的 `art/source/<類別>/` 路徑，完整保留原始 bytes；計算 SHA-256 並更新 `asset-pipeline/source-custody.json`；與必要來源／匯出腳本關聯。使用常規 Git Commit + Push `dev`（不得碰 `main`），核實遠端 Commit 真的包含二進位原檔，而非只有 Manifest、Git LFS pointer 或一段本機路徑。
-3. **還原／可編輯性**：從已提交的 Git Blob 或乾淨工作目錄副本還原到**新暫存位置**，用 Blender 真正開啟，檢查模型、必要骨架／材質，做小範圍可編輯性驗證；不要修改或覆蓋原母檔。若可以驗證重新匯出，記錄結果及是否與既有遊戲 GLB 一致；不能用檔案 hash 單獨宣稱 Blender 通過。
-4. **Source Gate**：`npm run assets:source:check` 必須確認已固定雜湊與 Git HEAD 的原始內容一致；Judy 回報 Push 與 Blender 檢查證據、Julia 獨立檢視後，才能將保管狀態從 `PENDING_GIT_CHECKIN` 更新為 `GIT_TRACKED_VERIFIED` 並關閉交付任務。遊戲功能、美術、真機與公開商用權限屬不同 Gate，不自動視為通過。
-
-**No forced second backup:** GitHub + 本機 Copy 對目前 hobby project 已是 Michael 選擇的合理版本化基礎。若未來要防範帳號失效、完整 Git 歷史遺失，再考慮額外獨立備份；這是升級選項，**不是目前 R6d 關卡的阻擋項**。
-
-## R6d 本機交接（由 Judy 執行，非 Julia 雲端直接操作）
-
-已由 Michael 在 Windows 上確認舊來源存在；SHA-256：
-
-`5f45360a12be38a7a02777b5b9599964d051a05370f4ab5dd974e56c8017f261`
-
-Judy 先 `git pull --ff-only origin dev`，在**沒有改動舊來源**的前提下複製：
-
-```bash
-mkdir -p art/source/characters
-cp -n art-prototype/output/r6d-cover-locks.blend art/source/characters/r6d-cover-locks.blend
-sha256sum art/source/characters/r6d-cover-locks.blend
-npm run assets:source:test
-```
-
-這是備妥提交的初始步驟，不代表已經推送成功。確認來源和 Git 狀態後，僅 stage 許可的母檔及必要 Manifest 更新，再 Commit/Push。此時才執行 `npm run assets:source:check`，並從該 Commit 還原測試；詳見 [Issue #70](https://github.com/michael-wang/OutRun/issues/70)。
-
-不得用 `git add -A`（可能把其他未追蹤私人素材一起加入），不得用 `git clean -fd`，不得刪除 `art-prototype/output/`。只有核准這份 R6d 原生母檔的公開許可；不推論為所有角色、車體、第三方照片、Hunyuan 模型的全面公開授權。
+[早期儲存研究](ASSET_STORAGE_AND_RETENTION.md)保留當時試驗與限制。角色外觀驗收、原始檔保管與散布許可是不同決定。

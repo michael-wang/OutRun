@@ -1,4 +1,6 @@
 # Coastal Highway — first scenic storyboard (R0, Julia direction)
+
+> 歷史版本。保留當時的設計取捨、問題和驗收，舊任務與站號已失效。現況見[架構](CURRENT_ARCHITECTURE.md)及[賽道索引](route/README.md)。
 Date: 2026-11-14. **Creative shot briefs**, not implemented geometry. The authored road and contest gates remain authoritative.
 
 ## Rule: scene identity before scene location

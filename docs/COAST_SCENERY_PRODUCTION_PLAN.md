@@ -1,5 +1,7 @@
 # Coastal Highway — Scenery Production Plan v1.1
 
+> 歷史版本。保留當時的設計取捨、問題和驗收，舊任務與站號已失效。現況見[架構](CURRENT_ARCHITECTURE.md)及[賽道索引](route/README.md)。
+
 > **Current scheduling authority:** the [Tracker](PRODUCTION_PIPELINE_TRACKER.md) supersedes the dated parallel hero/scenery delivery order below: P0 → P1 Riviera proof → P2 portable scenic proof; character expansion is on hold. Retain the asset/package/layout principles and acceptance criteria as reference, not permission for mass production. P0-1 does not execute #34/#35.
 
 Date: 2026-11-14

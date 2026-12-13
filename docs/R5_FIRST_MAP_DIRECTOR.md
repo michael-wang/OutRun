@@ -1,5 +1,7 @@
 # R5 first map — authored teaching and event director (2026-11)
 
+> 歷史版本。保留當時的設計取捨、問題和驗收，舊任務與站號已失效。現況見[架構](CURRENT_ARCHITECTURE.md)及[賽道索引](route/README.md)。
+
 Status: owner direction translated into an **authoring brief**, not yet
 implemented. Does not authorize release to `main`.
 

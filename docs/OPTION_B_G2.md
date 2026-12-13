@@ -1,5 +1,7 @@
 # Option B G2 exterior — LOCAL-DEMO ONLY
 
+> 私人原型紀錄。當時的指令與網址已停用，混元模型仍限本機。現行車體與權利見[使用範圍](OPTION_B_G4.md)。
+
 Issue #65 continues G1 on the same cumulative Draft PR #64. Default car, driving physics, wheel contact, race, camera, audio and characters remain authoritative. Use `http://127.0.0.1:5183/?hero3d=1` on the owner's PC; omit the query to use the original car. This is not a hosted demo. No binary art, input images, screenshots or detailed logs are in the public branch.
 
 ## Current local asset and recipe

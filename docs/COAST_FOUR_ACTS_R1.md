@@ -1,5 +1,7 @@
 # Coast Scenic Journey — Four Acts (R1)
 
+> 歷史版本。保留當時的設計取捨、問題和驗收，舊任務與站號已失效。現況見[架構](CURRENT_ARCHITECTURE.md)及[賽道索引](route/README.md)。
+
 Status: `dev` playable implementation, pending hands-on Pixel 8 art/FPS acceptance. This is NOT a request to change the driving/handling, approved mountains or Ultra Water.
 
 ## One continuous 10 km journey

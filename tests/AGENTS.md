@@ -1,12 +1,16 @@
-# Tests — independent QA guidance
+# 驗證依變更影響決定
 
-The test suite is a tool, not the definition of a successful personal-game release.
+| 影響 | 要確認的結果 |
+| --- | --- |
+| 純文件 | 來源、連結與規則一致。指令變更另驗證實際載入、順序與截斷。 |
+| 局部美術 | 正式追車鏡頭原速檢查前後轉場、相關遠眺與回望。 |
+| 全線美術 | 原速跑完全線，確認讀彎、景觀節奏、轉場和終點。 |
+| 共用車控、物理、相機 | 依 `src/racing-stages.ts` 從正常選單完整回歸所有可玩賽道，含新入口。按[共用玩法](../docs/core-race-mechanics.md)核對。 |
+| 渲染、串流或資源管理 | 在所有受影響賽道查道路安全、載入、幀時間、峰值及回收，含重試與重訪。 |
+| 發布 | 遵循[發布手冊](../docs/BETA_RELEASE_RUNBOOK.md)，含成品與上線檢查。 |
 
-- **P0 (blocking):** prevent fundamental launch/playability failures such as missing road, game startup failure or impossible driving.
-- **P1 (report, not blocking):** serious race state loss, crash, broken recovery or major collision/AI malfunction. Report the failure to the owner with its real player impact.
-- P2/P3 UI alignment, detailed art, audio polish, legacy lab behavior and browser timing: run **on demand**, not as a release gate.
-- Favor behavior and invariants over assertions tied to source text, private variable names or exact DOM structure. Drop tests for retired features once their dependencies are removed.
-- Do not hide a real P0 as a flaky test. Distinguish test-environment limitations from observable game failures.
-- `npm run test:p0`, `npm run test:p1`, `npm test` (all retained unit tests); `npm run build` checks TypeScript and production output.
+優先測行為與不變條件。保留道路與 Worker 一致性、交通、碰撞、護欄和場景回歸。記錄候選、環境、可重現影響和未測項目。模擬手把、觸控視窗與真機結果分列。
 
-- R3 closed: compare the authored road and Worker contract directly; retired Pilot/Trip seeds and Brick/L2 review labs are not test inputs. Preserve current coastal scenery, AI/traffic, guardrail and road-safety regressions.
+- P0 阻擋發布，例如無法啟動、缺路或無法正常駕駛。不可歸為偶發而略過。
+- P1 重大賽事、恢復、碰撞或 AI 故障須回報，由 Michael 裁決。P2／P3 按需驗證。
+- `npm run test:p0`、`npm run test:p1` 只涵蓋指定集合。`npm test` 跑單元套件，`npm run build` 檢查型別與正式建置。`npm run verify:dev` 組合清潔度、場景、建置與單元檢查。依影響補足自動測試未覆蓋的實際入口。

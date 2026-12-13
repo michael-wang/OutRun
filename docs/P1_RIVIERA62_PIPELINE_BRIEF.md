@@ -1,5 +1,7 @@
 # P1-0 — Riviera 62 主角車製作流程驗證 Brief
 
+> 舊試驗紀錄。派工與重試限制只適用當時版本。重現見[試驗工具](TASK_CONTRACTS.md)，現行權利與保管見[素材指南](ASSETS.md)。
+
 **日期：2026-11-16（台灣時間）**  
 **任務類型：DESIGN / PIPELINE BRIEF（文件與下游契約；不是建模、製作、發布任務）**  
 **現行狀態（2026-11-17）：P1-0/P1-1 PASS；Hunyuan Shape 技術 PASS；Michael 實際試駕 Option B，Julia 給 G1/G2 dev-only 原型 PASS，累積 [PR #64](https://github.com/michael-wang/OutRun/pull/64) 已合併至 dev（`c0e63e8`）。[最新 P1-G3 Issue #66](https://github.com/michael-wang/OutRun/issues/66) 已授權 Judy 直接在 dev 推進兩大目標：依 [私人設計／遊戲對照頁](https://chatgpt.com/space/page_abf24af3c7808191b6bce5b8b2842bf4) 修正車尾牌面／LED／雙排氣與輪拱一體曲面；右蘑菇頭水平環視，**L3 按下回正常追車、R3 保留截圖**。G3 未宣稱已開工或 PASS；正式 Pixel 8、main 發布及 Hunyuan 私人模型公開仍未授權。**  

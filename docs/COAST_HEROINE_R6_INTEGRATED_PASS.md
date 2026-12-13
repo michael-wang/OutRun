@@ -1,4 +1,6 @@
 # R6 — Riviera heroine/driver 1.0 + fine Spring Bone hair + real cabin wind
+
+> 美術試作沿革。保留版本決策及授權限制，當時的工具、順序、分工與停工條件不延用。參閱[美術原則](ART_TECH_CO_DESIGN_PRINCIPLES.md)及[素材指南](ASSETS.md)。
 Date: 2026-11-14
 Status: **OWNER APPROVED — all three are ONE integrated playable slice**.
 Audience: Julia (art/product/tech) and Codex (local implementation), followed by owner Pixel 8 playtest.

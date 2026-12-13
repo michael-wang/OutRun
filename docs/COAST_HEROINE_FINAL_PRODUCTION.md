@@ -1,5 +1,7 @@
 # R7H — 女主角最終角色製作規格 / Heroine Completion Contract
 
+> 保留 Michael 已核可的角色設計與參考圖範圍。下方舊排程、製作分工和工單狀態僅供追溯。使用與公開權限見[素材指南](ASSETS.md)。
+
 ## 最新女主角設計圖 — 2026-11-18（OWNER APPROVED, DESIGN ONLY）
 
 **目前唯一最新的全身服裝／造型視覺設計基準：**[2026-11-18 女主角設計圖（實際 PNG 附檔）](https://chatgpt.com/space/page_856b88a66e808191b39426c84396ddd3)；PNG SHA-256 `abfecddcc8a36ea5c31372df25ff5e505d7ba5dafe5f90e2b144a820687c8dae`，1672×941。

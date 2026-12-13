@@ -1,5 +1,7 @@
 # Coastal Highway — Hero Vehicle & Character art track (Priority S)
 
+> 美術試作沿革。保留版本決策及授權限制，當時的工具、順序、分工與停工條件不延用。參閱[美術原則](ART_TECH_CO_DESIGN_PRINCIPLES.md)及[素材指南](ASSETS.md)。
+
 ## Hardtop rivals (November 29, local 5478)
 Only the player drives the open Riviera 62 with the two leads. Coast and City rivals share a lightweight hardtop fastback with opaque glazing and no passenger/driver meshes, hair, rigs or animation. Bright aqua and warm gold improve identification under dusk and shadow while preserving brake lights, wheelbase and existing mobile LOD/shadow treatment; driving AI, collisions and scoring are unchanged. Not a new Blender/GLB asset or public release.
 

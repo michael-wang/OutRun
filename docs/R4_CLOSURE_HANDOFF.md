@@ -1,5 +1,7 @@
 # R4 — scene capability refactor handoff
 
+> 歷史版本。保留當時的設計取捨、問題和驗收，舊任務與站號已失效。現況見[架構](CURRENT_ARCHITECTURE.md)及[賽道索引](route/README.md)。
+
 Status: **R4 owner acceptance confirmed 2026-11-12**. Development
 version now `v0.10.0` on `dev`, not tagged/released on `main`.
 The R4c signed-zero test reported at 437/438 passing has been corrected;

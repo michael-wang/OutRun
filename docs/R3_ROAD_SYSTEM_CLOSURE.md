@@ -1,5 +1,7 @@
 # R3 — Authored road architecture closure (2026-11-12)
 
+> 歷史版本。保留當時的設計取捨、問題和驗收，舊任務與站號已失效。現況見[架構](CURRENT_ARCHITECTURE.md)及[賽道索引](route/README.md)。
+
 **Status:** R3 code migration and CI verified; owner Pixel 8 acceptance pending.
 
 ## The playable route

@@ -1,4 +1,6 @@
 # Coastal Highway — Art Bible v1.1
+
+> 適用海濱公路的美術決策及原始提案。保留已核可構圖，站位以[現行路線](route/stage-composition.md)為準。其他賽道可獨立選擇風格。
 Date: 2026-11-14
 Status: owner-selected art direction; first in-game asset samples still require owner approval.
 Scope: the original arcade racing game 極速漫遊 / OutRun, coastal playable stage only.

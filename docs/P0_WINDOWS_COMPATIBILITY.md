@@ -1,5 +1,7 @@
 # P0 Windows compatibility correction — local review checkpoint
 
+> 舊試驗紀錄。派工與重試限制只適用當時版本。重現見[試驗工具](TASK_CONTRACTS.md)，現行權利與保管見[素材指南](ASSETS.md)。
+
 Michael authorized this separately bounded correction after Julia's initial
 review of Draft PR #56. Parent checkpoint is
 `4c7e3b634bc52965c0e5d7f16791f290ef25302d`; the original ten commits remain

@@ -1,5 +1,7 @@
 # P0 pilot — final branch review package
 
+> 舊試驗紀錄。派工與重試限制只適用當時版本。重現見[試驗工具](TASK_CONTRACTS.md)，現行權利與保管見[素材指南](ASSETS.md)。
+
 ## Current closeout addendum — 2026-11-16 UTC
 
 **Local review checkpoint recorded 2026-11-16 UTC: Linux checks had passed; all 14 live Issue dispatch classifications had been synchronized and independently read back; documentation closeout was awaiting Julia's independent diff review.** This dated snapshot supersedes the earlier pre-publication status below, including pending-push/PR, no-live-edits, unsynchronized and Windows/Linux-untested statements. For subsequent delivery status, consult [PR #56's actual head and description](https://github.com/michael-wang/OutRun/pull/56); review acceptance requires its explicit review record. This checkpoint does not assert a later push or completed final review. P0 is not self-awarded final acceptance.

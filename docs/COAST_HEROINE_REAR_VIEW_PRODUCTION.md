@@ -1,4 +1,6 @@
 # Coastal Highway — Heroine race-view pipeline / rear hair design (R0)
+
+> 美術試作沿革。保留版本決策及授權限制，當時的工具、順序、分工與停工條件不延用。參閱[美術原則](ART_TECH_CO_DESIGN_PRINCIPLES.md)及[素材指南](ASSETS.md)。
 Date: 2026-11-14
 Status: Owner accepts the current **colored Hunyuan3D-2.1 heroine as lookdev base**, not a game-ready asset. Next milestone is **back-of-head readability + natural wind movement**, not facial polish.
 

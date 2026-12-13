@@ -1,5 +1,7 @@
 # Dot × Codex — P0 supervision pilot (2026-11-16)
 
+> 舊試驗紀錄。派工與重試限制只適用當時版本。重現見[試驗工具](TASK_CONTRACTS.md)，現行權利與保管見[素材指南](ASSETS.md)。
+
 **Status: P0-1 PARTIAL/unsynchronized; P0-2 PASS (technical only); P0-3 PASS (technical scope only); P0-4 PASS (technical scope only); final branch report/diff review before push and Draft PR.**
 
 **Current review checkpoint:** Michael authorized the full P0-1–P0-4 pilot and final Draft PR into dev. Julia accepted P0-2/P0-3/P0-4 within their recorded technical limits, including both P0-4 correction passes. No third P0-4 correction is permitted. Michael directs no edits to the 14 public Issues; preserve branch-local recommendations/errors and P0-1 PARTIAL. Prepare final branch documentation/status, then stop for Julia’s final diff review before push/Draft PR. No P1/P2 work, migration, cleanup, paid calls or merge. This gate does not revoke existing full-pilot authorization. See [final report](DOT_P0_PILOT_REPORT.md).

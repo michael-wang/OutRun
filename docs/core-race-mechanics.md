@@ -1,15 +1,25 @@
-# Core race mechanics vs. course data
+# 共用駕駛與競賽規格
 
-One driver, three courses. Coast, City and Wild Ridge should differ in inputs to the shared game rules, not in the rules themselves.
+玩家、對手與民車維持 [1.0× 世界移動](../src/pace.ts)。製路的校準倍率獨立保留，不能用改動走線的方式調速。改變正式倍率須 Michael 確認。各線共用玩家車輛模型、動力、操控、碰撞回饋與正式追車鏡頭。路線介面提供座標方向、道路幾何、坡度、路寬、橫坡、材質及接觸資料。各線的地形和車流造成差異，避免用隱藏操控參數製造難度。
 
-| Core | Same across courses | Course inputs, not gameplay overrides |
-| --- | --- | --- |
-| Controls and vehicle dynamics | Steering, pedal combination, standard gamepad, Easy grip/slip, powertrain and shifting | Road coordinates and signed grade, lane width, bank, surface grip and drag |
-| Chase camera and player presentation | Same rig, field of view, steering sway/roll, speed heave, contact shake, body lean and high-speed suspension | Road geometry and obstacles, plus layered contact/surface motion |
-| Surface feedback | Common additive chassis roughness rule | Loose aggregate, mud, joints; moving bridges add their own deck motion. Water spray and sound are conditional effects. |
-| Race flow and information | Ready/start, active, pause, finish, timeout, replay and reload recovery; shared race clock, checkpoints/bonuses, speed, results and rival identity | Checkpoint locations and time budgets, finish scenery and music |
-| Contact and competition | Same collision rules for equivalent actors, no pass-through, shared feedback semantics | Measured overlap/relative speed, mass, stationary or oncoming actor, two-wheelers, rock or terrain |
+## 已驗收的駕駛感
 
-Verify parity from the normal menu, with the same input and comparable road, not by comparing different bends or different materials. Accessibility settings apply to all stages. A stage may use a different camera for non-driving presentations or developer diagnostics; neither is a driving rule.
+- Easy「一把進彎」允許高速果斷轉入急彎，無須特定煞車順序。一般小幅轉向和直線急煞不應引發甩尾。鬆開再補油是可選技巧。保留抓地、滑移和收回時的後輪提示。
+- 不因轉向、道路曲率或乾淨滑移本身切掉縱向驅動力。柏油路肩維持鋪面特性。土石、濕滑等材質依實際表面提供抓地及阻力，與撞擊及駕駛煞車分開。
+- 坡度保留方向，同輸入下陡上坡更慢、陡下坡加速更多。平地終速約 300 km/h，允許下坡超速，回到平地自然回落。
+- 視角、轉向擺動、速度起伏、撞擊震動、車身側傾與懸吊遵循同一基準。材質粗糙和橋面運動可疊加。水花和聲效依現場條件觸發。展示或診斷鏡頭另計。
+- 同類碰撞遵循同一規則，考慮相對運動、質量和實際重疊。冷卻期間仍有碰撞形體。事故車位移、反光牌一次性撞飛及場外接觸由遊戲狀態決定，跨串流及檢查點恢復時保留必要狀態。
 
-Current audit: all three use the same Easy dynamics and checkpoint/result core. The chase rig and chassis motion are now shared; actual terrain roughness remains additive. The normal Wild Ridge start is stationary like the other two; the opening gate budget increases from 48 to 53 seconds (same-line Windows captures: 42.23 seconds rolling, 46.56 seconds standing). City mixed pedals, moving collision response, collision sparks, and the redundant checkpoint callout were aligned. Wild Ridge keeps the collision shape active while the impulse is cooling down. Ordinary moving impacts use one severity curve; route adapters still supply contact geometry and measured motion. Reload recovery is now shared across the three stage entries. It returns to a paused version of the last race on the same browser and origin: elapsed race time, grid/road position, vehicle momentum, checkpoints and awards, and rival state are restored. Loading and offline time never count as driving. Transient effects/ambient actors can be reconstructed; the scene is not an exact recording. Again/restart, intentional exit, finish and timeout clear the active save. Practice mode does not save a race. All three feed the same passing-traffic audio mixer; an ambulance uses listener-relative position and audibly different ahead/behind timbre.
+## 已整合賽事
+
+海濱公路、城際快線和野脊線共用準備、立即 START、暫停、計時、通過點加秒、終點、逾時與重跑規則。各線可調整通過點位置與時間。野脊線已改為靜止起跑，首段時間由 48 秒調為 53 秒。回帆線目前有獨立試駕入口，進度見[路線文件](route/homeward.md)，不能由共用車控推定完整賽事已驗收。
+
+在同一瀏覽器與來源重載，未結束的賽事應回到暫停狀態，保留計時、位置、動量、通過點、獎勵和對手狀態。載入與離線時間不計入駕駛。瞬時效果可重建。重開、主動離開、完賽或逾時會清除進行中的存檔，練習模式不存賽事。超車聲場依相對位置變化，救護車前後音色可辨。乘客動作適用範圍見[超車反應](COAST_HEROINE_OVERTAKE_REACTION.md)。
+
+## 共用操控、物理或相機改動時
+
+從[選單](../src/racing-stages.ts)列出實際可玩入口，逐線跑完。新增入口須納入覆蓋。以相同輸入、相近坡度與材質比較，並驗證可用的鍵盤、手把、觸控及輔助設定。
+
+1. 首次確認立即生效，跨畫面長按不重複觸發。起跑首幀可操作。觸控踏板能連續互滑，放開或取消不黏鍵。支援環視及拍照時 L3 重設追車、R3 拍照。
+2. 比較小舵量抓地、急彎持續滑移、後輪提示、回正與直線重煞。改動難彎時在同一入口對照成功快線和錯失路線。坡度與終速用實際路線、接近 300 km/h 全油門驗證。
+3. 檢查車流、接觸、暫停、恢復、通過點、完賽和重跑。由暫停返回主選單時載入遮罩必須消失。記錄試駕版的功能差異和實體裝置限制。
