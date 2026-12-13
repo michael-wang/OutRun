@@ -25,7 +25,8 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  settlements(main,detail);
  const wild=outsidePlots(detail);
  vegetation(outsidePlots(main),wild);views(wild,main);
- waterfront(main,detail);hills(detail);links(main,detail);district(main,detail);fair(main,detail);uplands(main,detail);
+ const boats07:number[]=[];
+ waterfront(main,detail,new Kit(v=>boats07.push(...v)));hills(detail);links(main,detail);district(main,detail);fair(main,detail);uplands(main,detail);
  const {rotors,anchors}=island(main,detail);
  teaStreet(detail);
  const tiles=[...blocks].map(([key,v])=>{
@@ -34,6 +35,7 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
   save(key+'.bin',new Uint8Array(new Float32Array(v).buffer));
   return {key,x:(i+.5)*tileSize,z:-(j+.5)*tileSize,count:v.length/12};
  });
+ const fleetStart=far.length;far.push(...boats07);
  save('far.bin',new Uint8Array(new Float32Array(far).buffer));
  const ground:number[]=[];
  for(let x=-4400;x<8000;x+=400)for(let n=-2800;n<9600;n+=400){
@@ -47,7 +49,7 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  const river=[];
  for(let x=-220;x<4460;x+=6)river.push([x,waterLevel(x)+.15,-creek(x),waterWidth(x)+1]);
  save('land.bin',new Uint8Array(new Float32Array(ground).buffer));
- save('atlas.json',JSON.stringify({tiles,labels,river,rotors,anchors}));
+ save('atlas.json',JSON.stringify({fleetStart,tiles,labels,river,rotors,anchors}));
  console.log({slots:tiles.length,local:tiles.reduce((s,t)=>s+t.count,0),permanent:far.length/12,labels:labels.length,landMB:ground.length*4/1e6});
  for(const [s,d] of [[under,0],[crossing,0],[tower,0],[finish,0],[21728,100],[15150,0],[3910,0],[5700,0]]){
   const p=point(s,d);console.log(s,'road, ground, dry margin',p.y.toFixed(1),land(p.x,-p.z).toFixed(1),shore(p.x,-p.z).toFixed(1));

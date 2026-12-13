@@ -5,6 +5,11 @@ import {Object3D,InstancedMesh,Quaternion,Scene,Vector3} from 'three';
 import {strait} from '../src/homeward/strait';
 import {concourse} from '../src/homeward/mountain-station';
 import {headlamps} from '../src/homeward/headlamps';
+import {pasture} from '../src/homeward/meadow';
+import {checkpointView} from '../src/homeward/checkpoints';
+import {flights,flocks} from '../src/homeward/flocks';
+import {harbourScene} from '../src/homeward/harbour';
+import {Group,Mesh} from 'three';
 import {stationRamps,stationWalk} from '../src/homeward/places';
 import {model} from '../src/homeward/world';
 import {waterMain} from '../scripts/homeward/landmarks';
@@ -21,6 +26,49 @@ import {traffic,scooterLine} from '../src/homeward/traffic';
 import {lamp,lantern,cable,ropeway,shipPosition} from '../src/homeward/places';
 import {stages} from '../src/racing-stages';
 import {OVERSPEED_SAFETY_LIMIT} from '../src/arcade/flow-driving';
+
+describe('Homeward harbour and mountain art',()=>{
+ it('places the checkpoint crest at each real trigger and clears it behind the camera',()=>{
+  for(const [index,at] of checkpoints.entries()){
+   expect(checkpointView(at-120)).toEqual({index,at,lead:120});
+   expect(checkpointView(at)?.index).toBe(index);
+   expect(checkpointView(at+7)).toBeNull();
+  }
+  expect(checkpointView(finish)).toBeNull();
+ });
+ it('fits blade roots to both diagonals of the ground and skips non-green ground',()=>{
+  function field(x:number,c=0x61914a){
+   return pasture(new Float32Array([4,0,x,4,0,c,x+5,6,0,c,x,6,-5,c,x+5,12,-5,c]));
+  }
+  expect(field(0)(2.5,2.5)).toBeCloseTo(6);
+  expect(field(5)(7.5,2.5)).toBeCloseTo(8);
+  expect(field(0,0xe7c594)(2,3)).toBeUndefined();
+  expect(field(0)(0,10)).toBeUndefined();
+ });
+ it('keeps birds in one animated batch above the road, including after a section restart',()=>{
+  const scene=new Scene(),update=flocks(scene),mesh=scene.children[0] as Mesh;
+  for(const [at] of flights){
+   update(at-90,1);
+   const g=mesh.geometry,p=g.getAttribute('position'),first=p.getY(0);
+   expect(mesh.visible).toBe(true);
+   expect(g.drawRange.count).toBeLessThanOrEqual(p.count);
+   for(let i=0;i<g.drawRange.count;i++)expect(p.getY(i)).toBeGreaterThan(sample(at).y+6);
+   update(at-88,1.2);expect(p.getY(0)).not.toBe(first);
+   update(at-90,0);expect(p.getY(0)).toBeCloseTo(first);
+  }
+  update(13040,1);expect(mesh.visible).toBe(false);expect(scene.children).toHaveLength(1);
+ });
+ it('shows the auction marque to approaching traffic and releases one near fleet on exit',()=>{
+  const scene=new Scene(),fleet=new Group(),labels:Label[]=[];
+  const update=harbourScene(scene,fleet,[],model,a=>{labels.push(a);return new Mesh()});
+  update(2900);update(3310);expect(fleet.visible).toBe(false);expect(scene.children).toHaveLength(1);
+  const a=labels.find(v=>v.text==='白帆漁港')!;
+  const v=point(3330).sub(new Vector3(a.x,a.y,a.z)).normalize();
+  expect(v.dot(new Vector3(-Math.sin(a.angle),0,Math.cos(a.angle)))).toBeGreaterThan(.72);
+  update(5090);expect(fleet.visible).toBe(true);expect(scene.children).toHaveLength(0);
+  update(2660);expect(scene.children).toHaveLength(1);
+ });
+});
 
 describe('Homeward station approaches',()=>{
  it('eases both ramp mouths along the auxiliary lane and clears ground at both verges',()=>{

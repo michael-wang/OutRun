@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {harbourScene} from './harbour';
+import {meadow} from './meadow';
 import {camphor,type Camphor} from './camphor';
 import {slopes,windbreak} from './windbreak';
 import {mountainStation} from './mountain-station';
@@ -135,7 +137,7 @@ function stationFeeder(scene:T.Scene,root:Kit,asphalt:T.MeshLambertMaterial){
  }
  scene.add(slab.build(),wet.build(asphalt,uv));
 }
-function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,trees?:Camphor){
+function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art:Afterglow|undefined,trees?:Camphor){
  const hardware=surfaces.clone(),boards=clay.clone();
  trees?.shade(hardware);
  lamps.receive(hardware,'hardware');lamps.receive(boards,'signs');
@@ -150,7 +152,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,tre
    const under=s>2524&&s<2552||s>=12960&&s<13230||s>=3896&&s<3920;
    const shade=under?.53:1;
    const strip=(a:number,b:number,c:number,d:number,y:number,col:number,dim=shade,z=y)=>{
-    const paved=s>=12000&&(col===0x535960||col===0x666868||col===0x666970||col===0x626970&&a!==b);
+    const paved=(s>=12000||art?.harbour&&s>=2160&&s<4560)&&(col===0x535960||col===0x666868||col===0x666970||col===0x626970&&a!==b);
     if(paved)uv.push(s,a,s,b,e,c,e,d);
     (paved?wet:surface).strip(point(s,a,y),point(s,b,z),point(e,c,y),point(e,d,z),col,dim);
    };
@@ -314,7 +316,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,tre
      v(r,r+.26,q,q+.26,.016,0xddd8c5,.124);
     }
    }
-   if(Math.abs(s-finish)<4||s===0||checkpoints.some(d=>Math.abs(d-s)<2)){
+   if(Math.abs(s-finish)<4||s===0||!art&&checkpoints.some(d=>Math.abs(d-s)<2)){
     const w=r-laneWidth;
     for(let i=0;i<30;i++)strip(-w+i*w/15,-w+(i+1)*w/15,-w+i*w/15,-w+(i+1)*w/15,.055,i%2?0xfaf5d8:0x38404b);
    }
@@ -324,6 +326,13 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,tre
  }
  for(const s of [...checkpoints,finish]){
   const a=onRoad(root,s),last=s===finish;
+  if(art&&!last){
+   const grid=new Surface(),w=lanes(s).edge-laneWidth;
+   const edge=(i:number,j:number)=>point(s+(j-1)*.68,(i/24*2-1)*w,.056);
+   for(let j=0;j<2;j++)for(let i=0;i<24;i++)
+    grid.strip(edge(i,j),edge(i+1,j),edge(i,j+1),edge(i+1,j+1),(i+j)%2?0xfff5d7:0x133654);
+   scene.add(grid.build(hardware));continue;
+  }
   const left=gateFoot(s,-1),right=gateFoot(s,1);
   for(const x of [-left,right]){
    const foot=onRoad(root,s,x);
@@ -358,7 +367,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,tre
  }
 }
 interface Tile{key:string;x:number;z:number;count:number}
-interface Atlas{tiles:Tile[];labels:Label[];river:number[][];rotors:number[][];anchors:number[]}
+interface Atlas{fleetStart?:number;tiles:Tile[];labels:Label[];river:number[][];rotors:number[][];anchors:number[]}
 function turbines(scene:T.Scene,rotors:number[][]){
  const hubs=rotors.map(([x,y,z,angle,r])=>{
   const frame=new T.Group();frame.position.set(x,y,z);frame.rotation.y=-angle;
@@ -391,6 +400,7 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
  const terrain=look?slopes(look):surfaces;
  const trees=look?.canopy?camphor(scene,look,compact):undefined;
  trees?.shade(terrain);
+ const herbs=trees?meadow(scene,raw,trees,compact):undefined;
  // Switch shared geometry on distant scenery batches. Instance transforms, tint
  // and bounds remain valid, and the tile still owns and recycles its buffers.
  const proxies=look?new Map([
@@ -406,8 +416,13 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
  }
  const originals=new Map(proxies&&Array.from(proxies,([from,to])=>[to,from]));
  const wind=turbines(scene,atlas.rotors),festival=kites(scene,atlas.anchors);
- const skyline=batches(far);skyline.traverse(m=>m.layers.disable(reflectionLayer));
- scene.add(skyline);roadway(scene,asphalt,lamps,trees);
+ let quay:ReturnType<typeof harbourScene>|undefined;
+ if(look?.harbour&&atlas.fleetStart!==undefined){
+  const fleet=batches(far.subarray(atlas.fleetStart));scene.add(fleet);
+  quay=harbourScene(scene,fleet,atlas.labels,model,label);
+ }
+ const skyline=batches(quay?far.subarray(0,atlas.fleetStart):far);skyline.traverse(m=>m.layers.disable(reflectionLayer));
+ scene.add(skyline);roadway(scene,asphalt,lamps,look,trees);
  const river=new Surface();
  for(let j=1;j<atlas.river.length;j++){
   const [x,y,z,w]=atlas.river[j-1],[u,v,k,r]=atlas.river[j];
@@ -453,9 +468,9 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
   },
   update(s:number,elapsed:number,showers:boolean){
    evening.color.setScalar(.15+1.35*streetPower(s,showers));
-   wind(elapsed);festival(elapsed,s);
+   wind(elapsed);festival(elapsed,s);herbs?.(s,elapsed);
    if(Math.abs(s-last)<30)return;
-   detail?.(s);grove?.update(s);trees?.update(s);station?.(s);
+   quay?.(s);detail?.(s);grove?.update(s);trees?.update(s);station?.(s);
    last=s;const p=point(s),ahead=point(s+410);
    for(const t of atlas.tiles){
     const d=dist(t,p),g=live.get(t.key);

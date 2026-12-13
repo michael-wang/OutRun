@@ -1,9 +1,9 @@
 import * as T from 'three';
-import {westernSky,type Afterglow} from './afterglow';
+import {westernSky,summerSky,type Afterglow} from './afterglow';
 import {lighting} from './day';
 // @ts-ignore Project-vendored MIT Ultra Water simulation has no declarations.
 import {OceanSim,defaultOceanParams} from '../ultra-water/water/OceanSim.js';
-const skyCode=(paint:boolean)=>`
+const skyCode=(paint:boolean,harbour:boolean)=>`
  uniform vec3 sun,horizon,zenith;
  uniform float day,cloudCover;
  vec3 sky(vec3 dir){
@@ -13,11 +13,12 @@ const skyCode=(paint:boolean)=>`
   col+=(1.-cloudCover)*day*day*(vec3(.42,.23,.10)*pow(halo,8.)+vec3(.8,.52,.24)*pow(halo,400.));
   col=mix(col,vec3(1.,.99,.81),(1.-cloudCover)*smoothstep(.99968,.99976,halo));
   ${paint?'col=mix(col,west(dir,sun),dusk);':''}
+  ${harbour?'if(harbourLight>.0)col=mix(col,summer(dir),harbourLight);':''}
   return col;
  }`;
 export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
  const cycle=lighting(),{sun,horizon,zenith}=cycle;
- const skyBase=(look?westernSky+'\n':'')+skyCode(!!look);
+ const skyBase=(look?.harbour?summerSky:'')+(look?westernSky+'\n':'')+skyCode(!!look,!!look?.harbour);
  const shared={...look?.uniforms,sun:{value:sun},horizon:{value:horizon},zenith:{value:zenith},day:{value:1},cloudCover:{value:0}};
  const sky=new T.Mesh(new T.SphereGeometry(9100,40,24),new T.ShaderMaterial({
   uniforms:shared,side:T.BackSide,depthWrite:false,
@@ -35,7 +36,7 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
     ${look?'if(dusk<1.){':''}
     vec2 p=d.xz/max(.04,d.y)*vec2(.61,1.45);
     float cloud=n(p)*.56+n(p*2.32)*.24+n(p*4.6)*.12+n(p*11.)*.08;
-    col=mix(col,mix(zenith,mix(horizon,vec3(1.),.44),day),smoothstep(.53-.26*cloudCover,.76,cloud)*.65*smoothstep(.035,.19,d.y)${look?'*(1.-dusk)':''});
+    col=mix(col,mix(zenith,mix(horizon,vec3(1.),.44),day),smoothstep(.53-.26*cloudCover,.76,cloud)*.65*smoothstep(.035,.19,d.y)${look?.harbour?'*(1.-harbourLight)':''}${look?'*(1.-dusk)':''});
     ${look?'}':''}
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
@@ -107,6 +108,7 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
  }));
  mesh.name='回帆灣 · Ultra Water';mesh.frustumCulled=false;scene.add(mesh);
  const rainMist=new T.Color(0x6583a3),indigo=new T.Color(0x89bcff),cool=new T.Color(0x8b9ccc);
+ const mistBlue=new T.Color(0x93d7ef),dockShade=new T.Color(0x95c5ff),dockSun=new T.Color(0xffe3ad);
  const valleyMist=new T.Color(0xffefbb),leafShade=new T.Color(0x94cde3);
  const waterHaze=new T.Color(0xffae89),skylight=new T.Color(0x9ebfff),bounce=new T.Color(0xa08db3),gold=new T.Color(0xffb870);
  let clock=1;
@@ -118,6 +120,13 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
   light.color.copy(cycle.tint);light.intensity=direct;
   hemi.intensity=skyPower;hemi.color.setRGB(.46+.54*day,.58+.36*day,1);
   const dusk=look?.light(s,sun,showers)??0;
+  const port=look?.uniforms.harbourLight.value??0;
+  if(port){
+   sun.lerp(offset.set(-1,.75,-.06).normalize(),port).normalize();
+   fog.color.lerp(mistBlue,port);fog.density=T.MathUtils.lerp(haze,.00087,port);
+   hemi.color.lerp(dockShade,port);light.color.lerp(dockSun,port);
+   light.intensity*=1+.28*port;
+  }
   if(look?.canopy){
    const t=T.MathUtils.smoothstep(s,4450,4690)*(1-T.MathUtils.smoothstep(s,5400,5670));
    fog.color.lerp(valleyMist,t);fog.density=T.MathUtils.lerp(haze,.0038,t);

@@ -9,6 +9,8 @@ import {brakeSkid,rivieraBodyRoll} from '../arcade/motion';
 import {TireEffects,driftTrailIntensity} from '../tire-effects';
 import {bendGuides} from '../arcade/bend-guides';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
+import {flocks} from './flocks';
+import {arcadeGates} from './checkpoints';
 import {headlamps} from './headlamps';
 import {shower} from './shower';
 import {afterglow} from './afterglow';
@@ -28,7 +30,8 @@ const km=(n:number)=>(n/1000).toFixed(2);
 const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
 async function main(){
  const query=new URLSearchParams(location.search);
- const canopy=query.get('look')==='canopy',groveStart=4370;
+ const harbour=query.get('look')==='harbour';
+ const canopy=harbour||query.get('look')==='canopy',groveStart=4370;
  const station=canopy||query.get('look')==='station';
  const pilot=station||query.get('look')==='sunset';
  const entrance=14100;
@@ -46,15 +49,17 @@ async function main(){
  fit();window.addEventListener('resize',()=>{fit();if(phase==='finished')render(0,0)});
  const car=createArcadePlayerCar();scene.add(car);
  if(pilot){
-  document.title=canopy?'回帆線 ｜ 樟影流金 · 美術樣板 03':station?'回帆線 ｜ 雨停之前 · 美術樣板 02':'回帆線 ｜ 雨後渡海 · 美術樣板 01';
+  document.title=harbour?'回帆線 ｜ 白帆初市 · 美術樣板 04':canopy?'回帆線 ｜ 樟影流金 · 美術樣板 03':station?'回帆線 ｜ 雨停之前 · 美術樣板 02':'回帆線 ｜ 雨後渡海 · 美術樣板 01';
   el('hud').classList.add('sunset');
  }
- const look=pilot?await afterglow(station,canopy):undefined;
+ const look=pilot?await afterglow(station,canopy,harbour):undefined;
  const ocean=environment(scene,renderer,look),celebrate=celebration(scene);
  const cheers=el('cheers') as HTMLInputElement;
  let audio:AudioContext|undefined,finale=-1;
  const weather=shower(scene,renderer,look),rain=el('rain') as HTMLInputElement;
  const lamps=headlamps();
+ const skyLife=pilot?flocks(scene):undefined;
+ const flags=pilot?arcadeGates(scene):undefined;
  lamps.receive(weather.mat,'pavement');
  const [map]=await Promise.all([world(scene,weather.mat,lamps,look),preparePlayerCarPresentation(car,new AbortController().signal)]);
  look?.enamel(car);map.shadeCar(car);
@@ -188,12 +193,14 @@ async function main(){
   panels.update(s);map.update(s,elapsed+t,rain.checked);
   const {sun,horizon}=ocean(camera,dt,s,rain.checked);
   weather.update(camera,s,elapsed+t,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59),rain.checked,contacts,sun,horizon);
+  skyLife?.(s,elapsed);
+  flags?.(camera,s,elapsed,drive.checkpoint,split,time(split));
   celebrate(camera,dt,finale,look?.uniforms.dusk.value);
   hud.update(m.speed*3.6,drive.gear.gear);
   el('place').textContent=[...sections].reverse().find(a=>s>=a[0])![1];
   el('distance').textContent=km(drive.s)+' / 21.60';el('watch').textContent=time(elapsed);
   el('fill').style.width=(s/finish*100)+'%';
-  el('notice').textContent=drive.cooldown>.45?'碰撞':drive.gravel>.04?'砂土減速':split&&elapsed-split<2.4?'通過點　'+time(split):'';
+  el('notice').textContent=drive.cooldown>.45?'碰撞':drive.gravel>.04?'砂土減速':!flags&&split&&elapsed-split<2.4?'通過點　'+time(split):'';
   renderer.render(scene,camera);
  }
  function frame(now:number){
@@ -220,15 +227,16 @@ async function main(){
   }else if(playing()||phase==='ready'||drive.s!==from)render(dt,drive.s-from);
   requestAnimationFrame(frame);
  }
- const selected=Number(query.get('at')??(canopy?groveStart:station?entrance:pilot?15295:0));
+ const selected=Number(query.get('at')??(harbour?2660:canopy?groveStart:station?entrance:pilot?15295:0));
  const startAt=Array.from(pick.options).some(o=>+o.value===selected)?selected:0;
  pick.value=String(startAt);
- el('build').textContent=canopy?'美術樣板　03':station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
+ el('build').textContent=harbour?'美術樣板　04':canopy?'美術樣板　03':station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
  const alternate=el('alternate') as HTMLAnchorElement;
  alternate.textContent=pilot?'比較灰模':'美術試駕';
  function switchLook(){
-  const at=!pilot&&!query.has('at')&&+pick.value===0?groveStart:+pick.value;
-  const next=pilot?'grey':query.get('from')==='sunset'?'sunset':query.get('from')==='station'?'station':'canopy';
+  const at=!pilot&&!query.has('at')&&+pick.value===0?2660:+pick.value;
+  const from=query.get('from')??'';
+  const next=pilot?'grey':['sunset','station','canopy'].includes(from)?from:'harbour';
   alternate.href='?look='+next+'&at='+at+(pilot?'&from='+query.get('look'):'');
  }
  pick.addEventListener('change',switchLook);
@@ -239,7 +247,7 @@ async function main(){
  await Promise.all([map.ready(startAt),paving&&renderer.compileAsync(paving,camera,scene)]);
  drive=newDrive(startAt);lastStart=startAt;
  traffic.update(drive,0);
- sheet('回帆線',canopy?'樟影流金　 /　入林、雙彎、溪谷高架':station?'雨停之前　 /　茶街、山海車站、回帆大橋':pilot?'雨後渡海　 /　引橋至風口庄　 /　約 37 秒':'21.60 km　 /　44 彎　 /　單程約 4 分半');
+ sheet('回帆線',harbour?'白帆初市　 /　港灣、魚市、溪口電車、樟樹林':canopy?'樟影流金　 /　入林、雙彎、溪谷高架':station?'雨停之前　 /　茶街、山海車站、回帆大橋':pilot?'雨後渡海　 /　引橋至風口庄　 /　約 37 秒':'21.60 km　 /　44 彎　 /　單程約 4 分半');
  menu.hidden=false;
  render(.016,0);
  if(import.meta.env.DEV){

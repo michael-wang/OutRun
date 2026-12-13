@@ -11,6 +11,19 @@ export function slopes(look:Afterglow){
   Object.assign(shader.uniforms,look.uniforms);
   shader.vertexShader='varying vec3 hill;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hill=position;');
   shader.fragmentShader='uniform float dusk; uniform sampler2D grit; varying vec3 hill;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   ${look.canopy?`
+   float grass=smoothstep(.004,.029,diffuseColor.g-diffuseColor.r)*smoothstep(.012,.064,diffuseColor.g-diffuseColor.b);
+   if(grass>.0){
+    vec2 meadowUV=hill.xz+hill.y*vec2(.4,.17);
+    float broad=texture2D(grit,meadowUV*.006).g;
+    float pastureTint=texture2D(grit,meadowUV*.042).g;
+    vec3 stroke=texture2D(grit,meadowUV*vec2(.135,.092)).rgb;
+    float wind=texture2D(grit,meadowUV.yx*.29).b;
+    float warmth=smoothstep(.28,.75,.46*broad+.37*pastureTint+.17*stroke.g);
+    vec3 dye=mix(vec3(.21,.65,.86),vec3(1.24,1.21,.57),warmth);
+    float grassLight=.5+.33*stroke.g+.45*stroke.b+.24*wind;
+    outgoingLight=mix(outgoingLight,outgoingLight*dye*grassLight,grass*(1.-dusk));
+   }`:''}
    if(dusk>0.){
     vec2 p=hill.xz+hill.y*vec2(.64,.14);
     float band=texture2D(grit,p*.0027).g;

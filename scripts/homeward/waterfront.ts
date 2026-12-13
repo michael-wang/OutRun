@@ -1,10 +1,10 @@
 import {Vector3} from 'three';
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
-import {iron,pale,red} from '../../src/homeward/places';
+import {berths,iron,pale,red} from '../../src/homeward/places';
 import {rand,shore,land,closest} from './land';
 import {person,tin} from './street';
 
-export function waterfront(far:Kit,local:Kit){
+export function waterfront(far:Kit,local:Kit,fleet=far){
  // Open harbour on the outside of the left sweep. Set fishing boats broadside on long berths.
  const wharf=onRoad(far,3200),k=onRoad(local,3200);
  wharf.p.y=k.p.y=0;
@@ -15,8 +15,9 @@ export function waterfront(far:Kit,local:Kit){
   p.box(0xbab5a1,0,1.3,0,103,4.6,7);
   for(let i=0;i<8;i++)p.pole(iron,-48+13*i,3.84,2.88,.6,.82);
  }
- for(const [i,f] of [-51,-8,32,88,132,168,222,265,307].entries()){
-  const p=wharf.child(i<6?-45:-61,0,-f,rand()*.15-.07);
+ const line=new Kit(fleet.write,wharf.p,wharf.h);
+ for(const [i,f] of berths.entries()){
+  const p=line.child(i<6?-45:-61,0,-f,rand()*.15-.07);
   const paint=[0x267ca1,0xe97545,0x246d68,pale][i%4];
   p.orb(0x213e50,0,.36,0,9.8,5.25,33);
   p.box(paint,0,2,0,8.9,2,27.4);

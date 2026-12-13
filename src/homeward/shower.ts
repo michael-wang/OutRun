@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {CoastFarmSpray} from '../coast-farm-spray';
-import {westernSky,bitumen,type Afterglow} from './afterglow';
+import {westernSky,summerSky,bitumen,type Afterglow} from './afterglow';
 import {stationWalk} from './places';
 import {streetLights} from './network';
 import {sample,point} from './route';
@@ -34,6 +34,26 @@ export function depressions(){
  }};
 }
 
+// Salt-streaked aggregate and a sheen at the very edge of the working quay.
+// The racing line is dry. There is no rain buffer refresh or wheel spray here.
+const saltRoad=`
+ if(harbourLight>0. && vRoad.x<4600.){
+  vec2 uvM=vRoad.yx;
+  vec4 baseGrit=texture2D(grit,uvM/6.1);
+  vec4 longGrit=texture2D(grit,uvM*vec2(.057,.012));
+  float nearSalt=1.-smoothstep(42.,148.,length(vRoadWorld-cameraPosition));
+  float tracks=abs(fract((vRoad.y+.1)*.5)-.5);
+  float grain=(baseGrit.r-.5)*.54+(longGrit.b-.5)*.24;
+  float wear=1.-.14*smoothstep(.2,.47,tracks);
+  vec3 tar=outgoingLight*vec3(.68,.81,.96)*wear*(.89+grain*nearSalt+.35*longGrit.g);
+  vec3 ray=reflect(normalize(vRoadWorld-cameraPosition),vec3(0.,1.,0.));
+  vec3 cloud=summer(ray);
+  float edge=smoothstep(5.5,11.,abs(vRoad.y));
+  float wash=smoothstep(2930.,3090.,vRoad.x)*(1.-smoothstep(3450.,3670.,vRoad.x));
+  float salt=smoothstep(.46,.76,longGrit.g+.29*(baseGrit.g-.5));
+  tar+=cloud*(.013+.064*pow(1.-clamp(ray.y,.0,1.),6.)+.31*edge*wash*salt);
+  outgoingLight=mix(outgoingLight,tar,harbourLight);
+ }`;
 const wetCode=`
  if(film>.001){
  vec2 st=vRoad;
@@ -129,8 +149,8 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
   const vary='varying vec3 vRoadWorld; varying vec2 vRoad;\n';
   shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\n vRoadWorld=position;vRoad=uv;');
-  const paving=look?'vec3 dryPaving=outgoingLight; if(dusk < .999){'+wetCode+'}\n'+bitumen:wetCode;
-  shader.fragmentShader=(look?westernSky+'\nuniform sampler2D grit;\n':'')+vary+`uniform float film,shower,age,power; uniform vec4 bulb[8];
+  const paving=look?'vec3 dryPaving=outgoingLight; if(dusk < .999){'+wetCode+'}\n'+bitumen+(look.harbour?saltRoad:''):wetCode;
+  shader.fragmentShader=(look?.harbour?summerSky:'')+(look?westernSky+'\nuniform sampler2D grit;\n':'')+vary+`uniform float film,shower,age,power; uniform vec4 bulb[8];
    uniform vec3 roadUp,sunDir,tone; uniform mat4 projectRoad;
    uniform sampler2D port,lows;\n`+shader.fragmentShader.replace('#include <opaque_fragment>',paving+'\n#include <opaque_fragment>');
  };

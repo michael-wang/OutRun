@@ -52,7 +52,7 @@ export function scooterLine(s:number,d:number,at:number){
 export function actors(scene:T.Scene,look?:Afterglow){
  const paint=look?coachwork(look):undefined;
  const pool=traffic.map(([at,d,v,type,c])=>{
-  const obj=paint&&at>=(look?.station?14670:15885)&&at<=17096&&(type==='bus'||type==='car'||type==='van')
+  const obj=paint&&(at>=(look?.station?14670:15885)&&at<=17096||look?.harbour&&at>=2650&&at<5560)&&(type==='bus'||type==='car'||type==='van')
    ?paint(type,c):model(k=>vehicle(k,type,c,true,type==='bike'&&v<5));
   obj.visible=false;scene.add(obj);
   const cape=type==='scooter'&&at>=12000&&at<15150?model(k=>{
@@ -199,7 +199,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
   for(const [i,{obj,k}] of trains.entries()){
    obj.visible=i===0?d.s>3100&&d.s<4380:d.s>13600&&d.s<15800;
    if(!obj.visible)continue;
-   const z=i===0?94-(d.elapsed-approach)*22:-149;
+   const z=i===0?look?.harbour?94-(approach<0?(d.s-3400)/78:d.elapsed-approach)*22:94-(d.elapsed-approach)*22:-149;
    obj.position.copy(k.at(-2.55,.1,z));obj.rotation.y=-k.h;
    if(z< -540)obj.visible=false;
   }

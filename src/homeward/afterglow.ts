@@ -64,16 +64,34 @@ function aggregate(){
  map.generateMipmaps=true;map.needsUpdate=true;
  return map;
 }
-export async function afterglow(station=false,canopy=false){
+// Orient the tall bank just offshore. Cloud direction is independent of
+// camera yaw, shared by Ultra Water and the car's clear coat.
+export const summerSky=`
+ uniform float harbourLight;
+ uniform sampler2D cumulus;
+ vec3 summer(vec3 ray){
+  float az=atan(ray.x,-ray.z);
+  float edge=max(abs(az)-.99,0.);
+  float u=.48+.32*(clamp(az,-.99,.99)+sign(az)*edge/(1.+edge*3.1));
+  float v=max(0.,ray.y)*2.51;
+  vec3 cloud=texture2D(cumulus,vec2(clamp(u,.004,.996),clamp(v,.004,.996))).rgb;
+  vec3 air=mix(vec3(.54,.9,.98),vec3(.012,.15,.59),smoothstep(-.05,.45,ray.y));
+  vec3 c=mix(air,cloud,(1.-smoothstep(.79,1.,v))*(1.-smoothstep(1.6,2.72,abs(az))));
+  return mix(vec3(.91,.965,.88),c,smoothstep(-.053,.067,ray.y));
+ }`;
+export async function afterglow(station=false,canopy=false,harbour=false){
  const sky=await new T.TextureLoader().loadAsync(new URL('./western-squall.webp',import.meta.url).href);
  sky.colorSpace=T.SRGBColorSpace;
+ const summer=harbour?await new T.TextureLoader().loadAsync(new URL('./harbour-cumulus.webp',import.meta.url).href):sky;
+ summer.colorSpace=T.SRGBColorSpace;
  const frame=sample(stationWalk);
  const axis=new T.Vector2(Math.cos(frame.h),Math.sin(frame.h));
- const uniforms={spanCenter:{value:point(stationWalk)},spanAxis:{value:axis},westernClouds:{value:sky},grit:{value:aggregate()},dusk:{value:0},storm:{value:0},westSun:{value:new T.Vector3()}};
+ const uniforms={harbourLight:{value:0},cumulus:{value:summer},spanCenter:{value:point(stationWalk)},spanAxis:{value:axis},westernClouds:{value:sky},grit:{value:aggregate()},dusk:{value:0},storm:{value:0},westSun:{value:new T.Vector3()}};
  const smooth=T.MathUtils.smoothstep;
  function light(s:number,sun:T.Vector3,showers:boolean){
   const t=smooth(s,14840,15710)*(1-smooth(s,17950,18850));
   const rain=station&&showers?smooth(s,13560,14060)*(1-smooth(s,14990,15295)):0;
+  uniforms.harbourLight.value=harbour?smooth(s,2200,2590)*(1-smooth(s,4190,4550)):0;
   uniforms.storm.value=rain;
   uniforms.dusk.value=t+rain*(1-t);
   uniforms.westSun.value.copy(sun);
@@ -90,7 +108,15 @@ export async function afterglow(station=false,canopy=false){
     const init=m.onBeforeCompile.bind(m);
     m.onBeforeCompile=(shader,r)=>{
      init(shader,r);Object.assign(shader.uniforms,uniforms);
-     shader.fragmentShader=westernSky+'\nuniform vec3 westSun,spanCenter; uniform vec2 spanAxis;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     shader.fragmentShader=(harbour?summerSky:'')+westernSky+'\nuniform vec3 westSun,spanCenter; uniform vec2 spanAxis;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      ${harbour?`if(harbourLight>0.){
+       vec3 eye=normalize(vViewPosition);
+       vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+       float facing=1.-clamp(dot(eye,normal),0.,1.);
+       vec3 blue=summer(ray);
+       float reflected=(.055+.32*facing*facing)*smoothstep(-.09,.19,ray.y);
+       outgoingLight=mix(outgoingLight,outgoingLight*vec3(1.18,.79,.54)+blue*vec3(1.,.88,.54)*reflected,harbourLight);
+      }`:''}
       if(dusk>.0){
        vec3 V=normalize(vViewPosition);
        vec3 ray=inverseTransformDirection(reflect(-V,normal),viewMatrix);
@@ -116,7 +142,7 @@ export async function afterglow(station=false,canopy=false){
    }
   });
  }
- return {canopy,station,uniforms,light,enamel};
+ return {harbour,canopy,station,uniforms,light,enamel};
 }
 export type Afterglow=Awaited<ReturnType<typeof afterglow>>;
 

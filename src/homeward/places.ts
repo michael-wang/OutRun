@@ -9,6 +9,7 @@ export const rays=[
  [20931,-35,53,12,0x42cbd7,0x28559b,-10],
 ] as const;
 export const pale=0xf0e4c7,iron=0x57696b,red=0xc74a31;
+export const berths=[-51,-8,32,88,132,168,222,265,307];
 export const stationWalk=15087;
 export const rails=[
  {s:3910,h:Math.atan2(-.8,.6),y:25.8},
