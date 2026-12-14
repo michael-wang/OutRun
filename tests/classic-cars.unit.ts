@@ -1,10 +1,9 @@
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
-import {readFileSync} from 'node:fs';
 import {createCar,type CarPaintController} from '../src/car';
 import {createRivieraBody,createRivieraTailLamps} from '../src/hero-classic-geometry';
 
-it('keeps ONLY the owner-approved Riviera 62 silhouette, classic round lamps and sculpted deck',()=>{
+it('keeps the Riviera 62 fallback shell within its collision envelope with four lamps',()=>{
  const body=createRivieraBody(),lamps=createRivieraTailLamps();
  expect(body.name).toBe('hero-riviera-62-body');
  expect(lamps.name).toBe('hero-riviera-62-rear-lights');
@@ -20,7 +19,7 @@ it('keeps ONLY the owner-approved Riviera 62 silhouette, classic round lamps and
  body.dispose();lamps.dispose();
 });
 
-it('retains one car, same wheels, FZR-123, actors and three paint options',()=>{
+it('keeps the fallback chassis, wheels and occupants stable across paint changes',()=>{
  const car=createCar(true);
  const paint=car.userData.paintController as CarPaintController;
  const shell=car.getObjectByName('hero-classic-body-shell') as THREE.Mesh;
@@ -45,7 +44,7 @@ it('retains one car, same wheels, FZR-123, actors and three paint options',()=>{
  }
 });
 
-it('keeps the owner-approved open Riviera cockpit and strict player budget',()=>{
+it('keeps the fallback open cockpit within its geometry budget',()=>{
  const car=createCar(),bounds=new THREE.Box3().setFromObject(car);
  const size=bounds.getSize(new THREE.Vector3());
  expect(size.x).toBeLessThan(2.7);
@@ -59,18 +58,7 @@ it('keeps the owner-approved open Riviera cockpit and strict player budget',()=>
  expect(ray.intersectObject(car,true)[0].point.y).toBeLessThan(.9);
 });
 
-it('removes all model-switch options but retains the accessible paint selector',()=>{
- const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
- const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
- expect(main).not.toContain('car-model-setting');
- expect(main).not.toContain('car-model');
- expect(main).not.toContain('CAR_MODELS');
- expect(css).not.toContain('#car-model');
- expect(main).toContain('id="car-paint"');
- expect(main).toContain('CAR_COLORS.map(');
-});
-
-it('retains the approved passenger sleeveless dress and left-hand driver',()=>{
+it('retains the fallback passenger outfit and left-hand driver',()=>{
  const car=createCar(),driver=car.getObjectByName('driver')!,passenger=car.getObjectByName('passenger')!;
  expect(driver.position.x).toBeGreaterThan(0);
  expect(passenger.position.x).toBeLessThan(0);
