@@ -42,13 +42,17 @@ self.addEventListener('fetch', event => {
 
   // On reload, always check the published HTML instead of silently replaying
   // an old cache. Offline navigation still uses the complete precached build.
-  if (event.request.mode === 'navigate' && (key === entry || url.href === scope)) {
+  const homewardEntry = new URL('src/homeward/index.html', scope).href;
+  const homewardRoot = new URL('src/homeward/', scope).href;
+  const page = key === entry || url.href === scope ? entry :
+    url.href === homewardRoot || url.href === homewardEntry ? homewardEntry : null;
+  if (event.request.mode === 'navigate' && page) {
     event.respondWith((async () => {
       try {
         const live = await fetch(event.request, {cache: 'no-cache'});
         if (live.ok) return live;
       } catch { /* Offline: serve the precached shell. */ }
-      return (await (await caches.open(cacheName)).match(entry)) || Response.error();
+      return (await (await caches.open(cacheName)).match(page)) || Response.error();
     })());
     return;
   }

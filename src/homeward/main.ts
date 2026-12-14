@@ -273,6 +273,10 @@ async function main(){
  render(.016,0);
  if(journey)await weather.warm(camera,startAt,coach);
  menu.hidden=false;
+ if(import.meta.env.PROD&&isSecureContext&&'serviceWorker' in navigator){
+  void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'})
+   .catch(error=>console.warn('Offline mode unavailable',error));
+ }
  if(import.meta.env.DEV){
   Object.assign(window,{homewardReview:{
    state:()=>({phase,...drive,start:lastStart,stream:map.inspect(),weather:weather.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
