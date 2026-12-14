@@ -1,7 +1,9 @@
 import {describe,it,expect} from 'vitest';
 import {point,sample,turns,finish,under,crossing,tower,half,laneWidth,checkpoints,banks,crossfall,opening} from '../src/homeward/route';
 import {tick,newDrive} from '../src/homeward/drive';
-import {IcosahedronGeometry,Object3D,InstancedMesh,Quaternion,Scene,Vector3} from 'three';
+import {IcosahedronGeometry,MathUtils,Object3D,InstancedMesh,Quaternion,Scene,Vector3} from 'three';
+import {present as concreteContact} from '../src/homeward/d12/blocks';
+import {visible as visibleConcrete} from '../src/homeward/d12/spacing.js';
 import {strait} from '../src/homeward/strait';
 import {concourse,mountainStation} from '../src/homeward/mountain-station';
 import {headlamps} from '../src/homeward/headlamps';
@@ -273,8 +275,10 @@ describe('Homeward station approaches',()=>{
   const car=new Object3D(),front={emissiveIntensity:.6},lamps=headlamps();
   car.userData.optionBLights={front};
   expect(lamps.update(car,14240,true)).toBe(1);expect(front.emissiveIntensity).toBeGreaterThan(3);
-  expect(lamps.update(car,14900,true)).toBeLessThan(1);
-  expect(lamps.update(car,15316,true)).toBe(0);expect(front.emissiveIntensity).toBe(.6);
+  expect(lamps.update(car,12500,true)).toBe(0); // Before visible rain.
+  expect(lamps.update(car,14900,true)).toBe(1); // Still wet near the station.
+  const fade=lamps.update(car,15100,true);expect(fade).toBeGreaterThan(0);expect(fade).toBeLessThan(1);
+  expect(lamps.update(car,15400,true)).toBe(0);expect(front.emissiveIntensity).toBe(.6);
   expect(lamps.update(car,14240,false)).toBe(0);
   expect(lamps.update(car,0,true)).toBe(0);
   expect(lamps.update(car,21400,false,true)).toBe(1);
@@ -373,16 +377,18 @@ describe('Homeward greybox',()=>{
    if(Math.hypot(a.x-b.x,a.z-b.z)<24)expect(a.text).not.toEqual(b.text);
   }
  });
- it('keeps a full lane of pavement on each side, including three and six lane sections',()=>{
+ it('preserves normal full-width shoulders and the approved two-lane D12 island taper',()=>{
   expect(laneWidth).toBe(4);
-  let four=0;
+  let four=0,islandReplacement=0;
   for(let s=0;s<finish;s+=4){
    const {edge,t,extra}=lanes(s);
    if(edge===half)four+=4;
-   if(Math.abs(edge*2-laneWidth*(4-t+2*extra+2))>1e-6||Math.abs(edge-rim(s+4))>.16)
+   const coastal=MathUtils.smoothstep(s,18556,18712)-MathUtils.smoothstep(s,20716,20996);
+   if(coastal>0&&t===0&&extra===0)islandReplacement+=4;
+   if(Math.abs(edge*2-(laneWidth*(4-t+2*extra+2)-11*coastal))>1e-6||Math.abs(edge-rim(s+4))>(coastal>0?.22:.16))
     throw Error('cross section at '+s);
   }
-  expect(four).toBeGreaterThan(finish*2/3);
+  expect(four+islandReplacement).toBeGreaterThan(finish*2/3); expect(four).toBeGreaterThan(12000);
   for(const [start,open,merge,end] of passing){
    for(const s of [start,end])expect(rim(s)).toBe(12);
    for(const s of [open,merge]){
@@ -392,6 +398,10 @@ describe('Homeward greybox',()=>{
    }
   }
   expect(rim(10000)).toBe(12);
+  expect(rim(19350)).toBe(6.5); // Two 4 m lanes plus 2.5 m pavement on both sides.
+  expect(rim(18556)).toBe(12);expect(rim(20996)).toBe(12);
+  for(const s of [18960,18964,18968])expect(concreteContact(s,1)||concreteContact(s,-1)).toBe(true);
+  expect([18960,18964,18968].filter(visibleConcrete)).toEqual([18960]);
  });
  it('connects local lanes, the valley terminus and the separate station feeder',()=>{
   for(const b of branches){
@@ -509,9 +519,13 @@ describe('Homeward greybox',()=>{
  });
  it('raises the outside edge gradually, and returns to level before bridge decks',()=>{
   expect(banks).toHaveLength(16);
+  const coast=new Map([[18830,.022],[19350,-.025],[19800,-.036],[20220,-.066],[20610,-.034]]);
   for(const {s,slope} of banks){
-   expect(Math.atan(Math.abs(slope))*180/Math.PI).toBeGreaterThan(7.5);
-   expect(sample(s).k*slope).toBeLessThan(0);
+   if(coast.has(s))expect(slope).toBe(coast.get(s));
+   else{
+    expect(Math.atan(Math.abs(slope))*180/Math.PI).toBeGreaterThan(7.5);
+    expect(sample(s).k*slope).toBeLessThan(0);
+   }
    expect(point(s,6).y-point(s,-6).y).toBeCloseTo(12*slope);
   }
   for(let s=1;s<=finish;s++){
@@ -547,9 +561,10 @@ describe('Homeward greybox',()=>{
   for(const {s,side,width} of runoffs){
    expect(side*sample(s).k).toBeLessThan(0);
    expect(dirt(s,-side)).toBe(0);
-   expect(rim(s,side)).toBeCloseTo(half+width);
-   expect(rim(s,-side)).toBe(half);
-   expect(point(s,side*(half+width)).y-point(s,side*half).y).toBeCloseTo(width*Math.abs(sample(s).bank));
+   const paved=lanes(s).edge;
+   expect(rim(s,side)).toBeCloseTo(paved+width);
+   expect(rim(s,-side)).toBe(paved);
+   expect(point(s,side*(paved+width)).y-point(s,side*paved).y).toBeCloseTo(side*width*sample(s).bank);
   }
   const probe=(x:number)=>{
    const d=newDrive(8450);d.m.speed=300/3.6;d.m.lateral=x;
