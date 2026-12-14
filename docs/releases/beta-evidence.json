@@ -1,16 +1,16 @@
 {
-  "version": "0.12.0",
+  "version": "0.12.1",
   "channel": "open",
-  "sourceDigest": "c1571a8124ea29401997b9e12ef58dea2f43669f0fc04b1810742396a1edb93d",
+  "sourceDigest": "7cd735d0bcf6569a74ecc92f6ffe891992fe27641bf944a7d638a987143ed0a7",
   "ownerApproval": "https://github.com/michael-wang/OutRun/blob/main/docs/releases/beta-evidence.json#L9-L12",
-  "rights": "https://github.com/michael-wang/OutRun/blob/main/art/source/vehicles/riviera62/README.md",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/e6de615032692c9485f2ff09231e1ff352146c76",
+  "rights": "https://github.com/michael-wang/OutRun/blob/main/content/homeward-d12/README.md",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/462e964f2c3957f48b55a94f77741888c4940693",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "The project owner explicitly passed candidate 4680 and instructed publication of that version as the beta. No new device FPS metrics are inferred from that approval."
+    "notes": "On 2026-12-14 the project owner explicitly passed the 4500 D12 preview with Swallow 62 and the 4F-R1 road-detail driver and passenger, and approved release to the existing open Pages beta. Acceptance does not assert a fresh Pixel 8 FPS test."
   },
-  "candidate": "b5fdb1958906f4cbd46f364ec05c42a2dd952b81",
-  "publication": "Existing public GitHub Pages beta endpoint; no invitation list or separate announcement.",
-  "technicalChecks": "Local 4680: all three tracks tested with Chrome touch and standard gamepad simulation; fullscreen and resize checked on all three on the unchanged fullscreen implementation. Prior gameplay and device checks apply only to unchanged scope. P0 (47), P1 (52), asset checks and clean build.",
-  "rollbackPlan": "Restore the previous public v0.11.15 source and caches via the normal workflow with a new patch if needed; never rewrite main or move tags."
+  "candidate": "47de84dd93e3f311f33784853a8762a6459a6e8d",
+  "publication": "Existing publicly accessible GitHub Pages beta. Homeward is marked under construction and playable from the main menu. No private workshop exports or high-detail review meshes.",
+  "technicalChecks": "Production build from pinned payloads; exact runtime hashes compared with owner-approved preview. PC Chromium upgrade from 0.12.0 confirmed both worker revisions and an offline launch of D12 with the correct car and both occupants. P0 (47), P1 (52), unit tests (792), version, asset manifest and scenic checks passed. Prior device performance data is not extrapolated to this release.",
+  "rollbackPlan": "If needed, restore the 0.12.0 source through a new patch and the ordinary Pages workflow. Do not force-push or move tags."
 }
