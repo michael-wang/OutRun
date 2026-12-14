@@ -1257,7 +1257,7 @@ function controls(pad,now){
   if(delta&&!((direction==='left'||direction==='right')&&changeMenuValue(delta)))moveMenu(delta);
   if(confirm)confirmMenu();else if(back)backPause(now);
  }else if(edge(11)&&phase==='drive'){orbit.reset();}
- else if(phase==='ready'){if(back)leave();else if(confirm)$('go').click();}
+ else if(phase==='ready'){if(confirm)$('go').click();}
  else if(phase==='finish'||phase==='timeout'){
   if(delta)movePanel(delta);
   if(back)leave();else if(confirm)panelChoice.click();

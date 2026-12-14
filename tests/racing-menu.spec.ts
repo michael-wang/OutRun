@@ -39,12 +39,12 @@ test('boot, four previews and input ownership before the coast module',async({pa
   await expect(page.locator('#start-race')).toHaveText(/開始試駕/);
   await page.keyboard.press('ArrowRight');
   await expect(stage('homeward')).toBeFocused();
-  await expect(stage('homeward').locator('.stage-work')).toHaveText('施工中');
+  await expect(stage('homeward').locator('.stage-work')).toContainText('施工中');
   await expect(page.locator('.stage-hero h1')).toHaveText('回帆線');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#start-race')).toHaveAttribute('aria-disabled','true');
+  await expect(stage('homeward').locator('.stage-work')).toContainText('🚧');
+  await expect(page.locator('#start-race')).toHaveAttribute('aria-disabled','false');
   await expect(page.locator('.racing-sr')).toContainText('施工中');
-  await expect(page.locator('#start-race')).toHaveText('尚未開放');
+  await expect(page.locator('#start-race')).toHaveText('開始預覽');
   expect(requests.some(url=>url.includes('/src/homeward/')||url.includes('/homeward-greybox/'))).toBe(false);
   await stage('canyon').click();
   await page.waitForTimeout(260); // Capture the settled colour and scale.
@@ -149,4 +149,28 @@ test('stage selector discovers a standard pad beside an idle device and consumes
   await expect(page.locator('#go')).toBeVisible();
   await page.evaluate(()=>{const pad=(window as any).selectorPad;pad.buttons[0].pressed=false;pad.buttons[1].pressed=true;});
   await expect(page.locator('.mini-stage[data-stage=coast]')).toHaveAttribute('aria-pressed','true',{timeout:30000});
+});
+
+test('construction preview opens the complete Homeward production entry', async({page})=>{
+  test.setTimeout(180000);
+  const failures:string[]=[];
+  page.on('pageerror',e=>failures.push(e.message));
+  page.on('response',response=>{
+    if(response.url().includes('/homeward-data/')&&!response.ok()) failures.push(response.url()+': '+response.status());
+  });
+  await page.goto(site.href);
+  await page.locator('[data-stage=homeward]').click();
+  await expect(page.locator('[data-stage=homeward] .stage-work')).toContainText('🚧');
+  await page.locator('#start-race').click();
+  await expect(page).toHaveURL(new URL('src/homeward/',site).href);
+  await expect(page.locator('#summary')).toContainText('21.60 km',{timeout:120000});
+  await expect(page.locator('#menu')).toBeVisible({timeout:120000});
+  await expect(page.locator('html')).toHaveAttribute('data-build-commit',/^[0-9a-f]{40}$/);
+  await page.locator('#go').click();
+  await expect(page.locator('#hud')).toBeVisible();
+  await page.keyboard.press('p');
+  await expect(page.locator('#resume')).toBeVisible();
+  await page.locator('#home-return').click();
+  await expect(page.locator('[data-stage=homeward]')).toBeVisible();
+  expect(failures).toEqual([]);
 });

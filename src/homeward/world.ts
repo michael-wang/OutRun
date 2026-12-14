@@ -19,7 +19,9 @@ import {Kit,onRoad,type Label} from './kit';
 import {checkpoints,finish,laneWidth,opening,point,sample,turns} from './route';
 import {lanes,guard,rim,guideOffset,gateFoot,frontage,localEdges,driveway,bridgePath,pathWidth,pathHeight,bridgeCycle,access,canopy,cycleway,bikeway,cycleWidth,crossingOpen,urbano} from './network';
 
-const base='/test-results/evidence/homeward-greybox/data/';
+import {GAME_VERSION} from '../build-info';
+
+const base=import.meta.env.BASE_URL+(import.meta.env.DEV?'test-results/evidence/homeward-greybox/data/':'homeward-data/'+GAME_VERSION+'/');
 const box=new T.BoxGeometry(1,1,1);
 const flag=new T.BufferGeometry();
 flag.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));flag.computeVertexNormals();

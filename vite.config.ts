@@ -3,6 +3,7 @@ import {optionBLocalServer} from './scripts/option-b-local-server';
 import {defineConfig, type Plugin} from 'vite';
 import {mkdir, open, realpath, lstat, link, unlink, readdir, readFile, writeFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
+import {version} from './package.json';
 import {join,resolve,sep} from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
 import {execFileSync,spawn} from 'node:child_process';
@@ -53,6 +54,20 @@ function captureArchive():Plugin {
   });
  }};
 }
+const homewardBakeDir='test-results/evidence/homeward-greybox/data';
+const homewardCacheFiles=['atlas.json','far.bin.gz','journey.bin.gz','journey-land.bin.gz'] as const;
+const homewardRawFiles=['far.bin','journey.bin','journey-land.bin'] as const;
+const homewardPublicDir='homeward-data/'+version;
+function homewardPackaging():Plugin{
+ return {name:'homeward-packaging',apply:'build',async buildStart(){
+  for(const file of [...homewardCacheFiles,...homewardRawFiles]){
+   const source=await readFile(join(homewardBakeDir,file));
+   if(!source.length)throw Error('Missing Homeward data: '+file);
+   this.emitFile({type:'asset',fileName:homewardPublicDir+'/'+file,source});
+  }
+ }};
+}
+
 // Include the current coast and its Worker dependencies on the first offline
 // install. The Canyon runtime mesh stays on demand; it is not a Coast/page boot cost.
 function offlineCoast():Plugin {
@@ -69,6 +84,7 @@ function offlineCoast():Plugin {
   const shore=relocated?'generated/coast-shore-beach2-r1.shore':
    mode==='original'?'generated/coast-shore.shore':'generated/coast-shore-working-harbour.shore';
   for(const name of ['index.html','manifest.webmanifest','ui/city-loading-cinematic.jpg','ui/coast-loading-sailboats.jpg','ui/wild-ridge-dawn-tea.webp','ui/homeward-after-rain.webp','runtime/riviera62-rear-arch-r6.glb','runtime/riviera62-forged-wheel-r5.glb',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-nature/sediment-grain.png','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb','assets/characters/coast-heroine-r7h-race.glb','assets/characters/coast-heroine-r7a.glb','assets/characters/coast-blonde-r6d.glb','assets/characters/coast-blonde-bob.glb'])files.add(name);
+  for(const file of homewardRawFiles)files.delete(homewardPublicDir+'/'+file);
   const paths=[...files].sort(),hash=createHash('sha256');
   for(const name of paths)hash.update(name).update('\0').update(await readFile(join(dir,name)));
   const template=await readFile('public/sw.js','utf8');
@@ -86,5 +102,5 @@ const wildRidgeProductionDefaults: Record<string,string> = Object.fromEntries(
     .map(key => [key, JSON.stringify("1")]),
 );
 const homewardBaked = ['atlas.json','land.bin','far.bin'].every(name =>
-  existsSync(join('test-results/evidence/homeward-greybox/data',name)));
-export default defineConfig({cacheDir:'.vite-r11-review-cache',define:{...wildRidgeProductionDefaults,'import.meta.env.HOMEWARD_BAKED':JSON.stringify(homewardBaked),'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',plugins:[optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});
+  existsSync(join(homewardBakeDir,name)));
+export default defineConfig({cacheDir:'.vite-r11-review-cache',define:{...wildRidgeProductionDefaults,'import.meta.env.HOMEWARD_BAKED':JSON.stringify(homewardBaked),'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',build:{rollupOptions:{input:{menu:resolve('index.html'),homeward:resolve('src/homeward/index.html')}}},plugins:[homewardPackaging(),optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});

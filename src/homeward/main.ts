@@ -22,6 +22,7 @@ import {lanes,dirt,guideOffset} from './network';
 import {finishApplause} from '../arcade/finish-applause';
 import {celebration,finaleDuration} from './celebration';
 import {actors} from './traffic';
+import {GAME_VERSION} from '../build-info';
 
 const el=(id:string)=>document.getElementById(id)!;
 const menu=el('menu'),summary=el('summary'),pick=el('startAt') as HTMLSelectElement;
@@ -29,8 +30,10 @@ const time=(n:number)=>Math.floor(n/60)+':'+(n%60).toFixed(2).padStart(5,'0');
 const km=(n:number)=>(n/1000).toFixed(2);
 const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
 async function main(){
- const query=new URLSearchParams(location.search);
- const journey=query.get('look')==='journey';
+ const query=new URLSearchParams(import.meta.env.DEV?location.search:'');
+ const journey=import.meta.env.PROD||query.get('look')==='journey';
+ document.documentElement.dataset.buildCommit=import.meta.env.VITE_BUILD_SHA??'';
+ document.documentElement.dataset.gameVersion=GAME_VERSION;
  const harbour=journey||query.get('look')==='harbour';
  const canopy=harbour||query.get('look')==='canopy',groveStart=4370;
  const station=canopy||query.get('look')==='station';
@@ -251,8 +254,12 @@ async function main(){
   const next=pilot?'grey':['sunset','station','canopy','harbour'].includes(from)?from:'journey';
   alternate.href='?look='+next+'&at='+at+(pilot?'&from='+query.get('look'):'');
  }
- pick.addEventListener('change',switchLook);
- alternate.addEventListener('click',switchLook);switchLook();
+ if(import.meta.env.DEV){
+  pick.addEventListener('change',switchLook);
+  alternate.addEventListener('click',switchLook);switchLook();
+ }else{
+  alternate.hidden=true;pick.hidden=true;document.querySelector<HTMLElement>('label[for=startAt]')!.hidden=true;
+ }
  // A glimpse of the distant wet highway through the first clearing otherwise
  // compiles its full rain/reflection shader in the middle of the approach.
  const paving=canopy&&scene.children.find(o=>o instanceof T.Mesh&&o.material===weather.mat);

@@ -1,7 +1,7 @@
 {
   "name": "first-drive",
   "private": true,
-  "version": "0.12.0",
+  "version": "0.12.1",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -15,7 +15,7 @@
     "art:trees": "node scripts/bake-headland-grove.mjs",
     "coast:shore": "node scripts/bake-coast-shore.mjs",
     "predev": "npm run coast:shore",
-    "prebuild": "npm run coast:shore",
+    "prebuild": "npm run coast:shore && node scripts/homeward/bake.mjs",
     "test:p0": "vitest run tests/stream-reliability.unit.ts tests/authored-road.unit.ts tests/authored-track.unit.ts tests/coast-stage-content.unit.ts tests/coast-effects.unit.ts tests/coast-worker-road.unit.ts tests/coast-gameplay-sample.unit.ts tests/coast-feedback-data.unit.ts",
     "test:p1": "vitest run tests/race-recovery.unit.ts tests/race-traffic-world.unit.ts tests/rival-race.unit.ts tests/traffic-impact.unit.ts",
     "scenic:check": "node scripts/build-scenic-layout.mjs --check",

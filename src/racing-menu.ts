@@ -27,7 +27,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
           const label=s.underConstruction?'施工中':s.trial?'試駕':'競速';
           return `<button class="mini-stage" type="button" data-stage="${s.id}" data-playable="${Boolean(s.enter||s.localTrial)}" aria-label="${s.name}，${label}${s.localTrial?'，可試駕':''}">
             <span class="stage-caption"><strong>${s.name}</strong>
-              <span class="stage-status${s.underConstruction?' stage-work':''}">${label}</span>
+              <span class="stage-status${s.underConstruction?' stage-work':''}">${s.underConstruction?'<span aria-hidden="true">🚧 </span>':''}${label}</span>
             </span>
             <span class="model-view"><canvas aria-hidden="true"></canvas></span>
           </button>`;
@@ -69,7 +69,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
       const place=document.createElement('span');place.textContent=text;return place;
     }));
     start.setAttribute('aria-disabled',String(!stage.enter&&!stage.localTrial));
-    start.querySelector('span')!.textContent=stage.localTrial?'灰模試駕':stage.trial?'開始試駕':stage.enter?'開始競速':'尚未開放';
+    start.querySelector('span')!.textContent=stage.localTrial?'開始預覽':stage.trial?'開始試駕':stage.enter?'開始競速':'尚未開放';
     menu.querySelector('.stage-index b')!.textContent=serial;
     status.textContent=stage.name+(stage.underConstruction?'，施工中':'');
     if(focus)buttons[selected].focus({preventScroll:true});

@@ -24,7 +24,7 @@ export const stages: readonly RacingStage[] = [
   { id: 'homeward', name: '回帆線', english: 'Homeward', highlights: ['望海茶園', '回帆大橋', '白燈港'],
     underConstruction: true,
     loading: {landscape: 'ui/homeward-after-rain.webp', portrait: 'ui/homeward-after-rain.webp'},
-    // The review build has a separate document and an unshipped world bake.
-    localTrial: import.meta.env.DEV && import.meta.env.HOMEWARD_BAKED
+    // Keep the preview in its own document so its WebGL lifecycle stays isolated.
+    localTrial: (import.meta.env.PROD || import.meta.env.HOMEWARD_BAKED)
       ? import.meta.env.BASE_URL + 'src/homeward/' : undefined },
 ];
