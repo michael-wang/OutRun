@@ -1,3 +1,4 @@
+import {edge,taper} from './d12/island.js'
 import {MathUtils} from 'three';
 import {half,laneWidth,turns} from './route';
 
@@ -21,7 +22,7 @@ export function lanes(s:number){
  let extra=0;
  for(const [a,b,c,d] of passing)if(s>a&&s<d)
   extra=MathUtils.smoothstep(s,a,b)-MathUtils.smoothstep(s,c,d);
- return {edge:half+laneWidth*extra,shift:0,t:0,extra,branch:null};
+ return {edge:edge(s)+laneWidth*extra,shift:0,t:0,extra,branch:null};
 }
 // The high side of each bend has loose earth beyond the full paved shoulder.
 // Taper the exit further downstream than the entry to catch a late slide.
@@ -95,7 +96,7 @@ export function laneOffset(s:number,nominal:number){
  const {t,extra}=lanes(s);
  // Traffic is authored in the original 4.8 m lane frame, including staggered riders.
  const x=nominal*laneWidth/4.8,outer=MathUtils.smoothstep(Math.abs(nominal),4,7.2);
- return x+Math.sign(x)*laneWidth*(extra*outer-.5*t);
+ return x+Math.sign(x)*laneWidth*(extra*outer-.5*t-outer*taper(s));
 }
 // Bend boards must clear the split lane, not only the racing envelope.
 export function guideOffset(s:number,side:number){

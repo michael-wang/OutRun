@@ -1,0 +1,1 @@
+export function lowBeam(s:number,state:unknown,evening:boolean):number;

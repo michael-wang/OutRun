@@ -1,3 +1,4 @@
+import {grades as coastal} from './d12/island.js'
 import {Vector3,MathUtils} from 'three';
 
 // Metres in the horizontal plane, clockwise from north. Three.js +X east, -Z north.
@@ -48,7 +49,7 @@ export const banks=[
 ].map(([s,slope])=>{
  const [,length,degrees]=turns.find(([centre])=>centre===s)!;
  const radius=s===4390?89:Math.max(length/2,s===6820?148:142);
- return {s,radius,slope:-Math.sign(degrees)*slope};
+ return {s,radius,slope:coastal.get(s)??-Math.sign(degrees)*slope};
 });
 const cross=new Float32Array(n);
 for(const {s,radius,slope} of banks){

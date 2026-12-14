@@ -33,7 +33,7 @@ export function rainfront(s:number,enabled=true){
  if(!enabled)return {cloud:0,rain:0,wet:0};
  const fade=(a:number,b:number)=>MathUtils.smoothstep(s,a,b);
  const cover=1-fade(12922,12965)+fade(13222,13262);
- const cloud=fade(11540,13260)*(1-fade(14330,15620));
+ const cloud=MathUtils.lerp(fade(11540,13260),fade(11540,12880),fade(12100,12500))*(1-fade(14330,15620));
  const rain=(.41*fade(12100,12820)+.59*fade(13236,13600))*(1-fade(14240,15180))*cover;
  const film=fade(12200,12896)*(1-.84*fade(12928,12977)+.84*fade(13210,13250));
  const wet=film*(1-.47*fade(14840,16090)+.28*fade(17100,17620)-.81*fade(17940,18620)+.55*fade(20600,21360));

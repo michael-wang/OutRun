@@ -1,0 +1,1 @@
+export default {"car":{"file":"Swallow62-P3-road.glb","sha256":"9fd9e57299bfc1a092d3d51021a51b8df3e5fd9d974a9d28e4b44772e7e62d68","bytes":1194640},"road":{"file":"road.glb","sha256":"e467c223df41c4029a9cae044049296aa95b57d53f411532056384c61ea2f288","bytes":1827124}}

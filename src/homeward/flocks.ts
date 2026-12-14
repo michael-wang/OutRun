@@ -9,7 +9,7 @@ export const flights=[
  [7610,20,3,-1,'kite'],[8060,15,10,1,'swift'],[8750,20,4,1,'kite'],
  [9260,17,7,-1,'swift'],[9660,21,3,-1,'kite'],[10280,16,8,1,'egret'],
  [11060,15,9,-1,'swift'],[11740,21,4,1,'kite'],[12420,17,7,-1,'swift'],
- [16200,22,8,-1,'gull'],[18950,18,4,-1,'kite'],[20268,16,8,1,'gull']
+ [16200,22,8,-1,'gull'],[17100,14,2,1,'osprey'],[18950,18,4,-1,'kite'],[19506,13,5,-1,'tern'],[20268,16,8,1,'gull'],[20900,14,4,1,'tern']
 ] as const;
 
 // One dynamic batch. Shoulders and wrists hinge separately. Elevation is
@@ -37,16 +37,16 @@ export function flocks(scene:T.Scene){
   }
   prev=time;
   const t=time-begin-3.75;
-  const kite=kind==='kite',swift=kind==='swift',white=kind==='egret'||kind==='gull';
+  const large=kind==='osprey',sea=kind==='tern',kite=kind==='kite'||large,swift=kind==='swift',white=kind==='egret'||kind==='gull'||sea;
   let n=0;
   for(let j=0;j<count;j++){
    const seed=at+j*2.4,side=j%2?1:-1;
-   const a=t*.29+Math.sin(seed)*.34,bank=kite?.34*Math.cos(a):.16*Math.sin(2*a+seed);
-   const spread=(1-T.MathUtils.smoothstep(at-s,288,365))*(kite?1.62:swift?.94:1.15)*(1+.16*Math.sin(seed*3));
+   const a=large||sea?T.MathUtils.clamp((s-at+87)*.0034+.12*t,-1.4,1.4)+.14*Math.sin(seed):t*.29+Math.sin(seed)*.34,bank=kite?.34*Math.cos(a):.16*Math.sin(2*a+seed);
+   const spread=(large||sea?1-T.MathUtils.smoothstep(s-at,40,94):1)*(1-T.MathUtils.smoothstep(at-s,288,365))*(large?2.02:sea?1.29:kite?1.62:swift?.94:1.15)*(1+.16*Math.sin(seed*3));
    const d=dir*((kite?47:39)*Math.sin(a)+side*(3.3*j+1.8*Math.cos(seed)));
    const y=height+3.6*Math.sin(seed*1.7)+Math.sin(a*2+seed)*1.44+(kite?j*2.1:0);
    point(at,0,y,body).addScaledVector(across,d).addScaledVector(along,17*Math.cos(a)+j*2.48+6*Math.sin(seed));
-   const yaw=dir>0?-a:Math.PI+a;
+   const yaw=(dir>0?-a:Math.PI+a)+(large?-.77:sea?-.37:0);
    const cos=Math.cos(yaw),sin=Math.sin(yaw);
    const ink=white?milk:shadow;
    const add=(x:number,z:number,h:number,c=ink)=>{
@@ -54,17 +54,27 @@ export function flocks(scene:T.Scene){
     xyz.setXYZ(n,body.x+across.x*l+along.x*r,body.y+(h+bank*x)*spread,body.z+across.z*l+along.z*r);
     paint.setXYZ(n++,c.r,c.g,c.b);
    };
-   const flutter=kite?.09:swift?.64:.51;
+   const flutter=large?.16:sea?.38:kite?.09:swift?.64:.51;
    const pulse=(swift?25:kite?5:10.3)*(1+.05*Math.cos(seed))*t+seed;
    const flap=flutter*(.55+.45*Math.cos(t*1.9+seed));
    for(const w of [-1,1]){
-    const elbow=.14+flap*Math.sin(pulse),tip=elbow-.16+flap*Math.sin(pulse-.85);
+    const elbow=(large?.27:.14)+flap*Math.sin(pulse),tip=elbow-(large?.36:.16)+flap*Math.sin(pulse-.85);
     const outer=kind==='egret'?steel:shadow,under=kite?rust:white?steel:shadow;
     add(0,.49,.02);add(w*.13,-.22,0,under);add(0,-.33,-.075);
     add(0,-.18,0);add(w*.24,-.66,0,under);add(0,-.53,-.1);
     add(0,.18,0);add(w*.54,.13,elbow);add(w*.47,-.26,elbow-.06,under);
     add(0,.18,0);add(w*.47,-.26,elbow-.06,under);add(0,-.17,0,under);
     add(w*.54,.13,elbow);add(w*1.13,-.3,tip,outer);add(w*.47,-.26,elbow-.06,under);
+    if(large){
+     // Broad mantle and three splayed primaries per wing. Extend the
+     // silhouette against the sun, staying inside the existing buffer.
+     add(w*.54,.13,elbow);add(w*1.07,-.05,tip+.075);add(w*1.13,-.3,tip);
+     for(let k=0;k<3;k++){
+      add(w*.81,-.08-.084*k,tip+.14);
+      add(w*(1.28-.05*k),-.05-.185*k,tip+.046*k,shadow);
+      add(w*.68,-.29,elbow-.126,under);
+     }
+    }
     if(kite){
      add(w*.52,-.09,elbow);add(w*1.02,-.44,tip,outer);add(w*.48,-.28,elbow-.05);
     }

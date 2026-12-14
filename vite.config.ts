@@ -3,6 +3,8 @@ import {optionBLocalServer} from './scripts/option-b-local-server';
 import {defineConfig, type Plugin} from 'vite';
 import {mkdir, open, realpath, lstat, link, unlink, readdir, readFile, writeFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import homewardDigests from './content/homeward-d12/sha256.json';
 import {version} from './package.json';
 import {join,resolve,sep} from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
@@ -54,16 +56,23 @@ function captureArchive():Plugin {
   });
  }};
 }
-const homewardBakeDir='test-results/evidence/homeward-greybox/data';
+const homewardBakeDir='content/homeward-d12';
 const homewardCacheFiles=['atlas.json','far.bin.gz','journey.bin.gz','journey-land.bin.gz'] as const;
 const homewardRawFiles=['far.bin','journey.bin','journey-land.bin'] as const;
 const homewardPublicDir='homeward-data/'+version;
 function homewardPackaging():Plugin{
  return {name:'homeward-packaging',apply:'build',async buildStart(){
-  for(const file of [...homewardCacheFiles,...homewardRawFiles]){
-   const source=await readFile(join(homewardBakeDir,file));
-   if(!source.length)throw Error('Missing Homeward data: '+file);
+  async function checked(file:keyof typeof homewardDigests){
+   const data=await readFile(join(homewardBakeDir,file));
+   if(createHash('sha256').update(data).digest('hex')!==homewardDigests[file])throw Error('Unexpected D12 payload: '+file);
+   return data;
+  }
+  for(const file of ['Swallow62-P3-road.glb','road.glb','THREE-LICENSE.txt','MESHOPT-LICENSE.md'] as const)
+   this.emitFile({type:'asset',fileName:'runtime/homeward-d12/'+file,source:await checked(file)});
+  for(const file of homewardCacheFiles){
+   const source=await checked(file);
    this.emitFile({type:'asset',fileName:homewardPublicDir+'/'+file,source});
+   if(file.endsWith('.gz'))this.emitFile({type:'asset',fileName:homewardPublicDir+'/'+file.slice(0,-3),source:gunzipSync(source)});
   }
  }};
 }

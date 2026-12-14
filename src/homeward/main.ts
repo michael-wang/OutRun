@@ -1,6 +1,9 @@
 import * as T from 'three';
 import {createArcadePlayerCar} from '../car';
-import {preparePlayerCarPresentation} from '../player-car-presentation';
+import {preparePlayerCarPresentation,badge} from './d12/entry.js';
+import {rainfront as liveSky} from './day';
+import {GAME_VERSION} from '../build-info';
+const heroSession=new AbortController();window.addEventListener('pagehide',e=>{if(!e.persisted)heroSession.abort()});
 import {InputController} from '../input';
 import {GamepadInput} from '../gamepad';
 import {mountSpeedHud} from '../arcade/speed-hud';
@@ -9,6 +12,7 @@ import {brakeSkid,rivieraBodyRoll} from '../arcade/motion';
 import {TireEffects,driftTrailIntensity} from '../tire-effects';
 import {bendGuides} from '../arcade/bend-guides';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
+import {HomewardOrbit} from './orbit';
 import {flocks} from './flocks';
 import {arcadeGates} from './checkpoints';
 import {headlamps} from './headlamps';
@@ -22,7 +26,6 @@ import {lanes,dirt,guideOffset} from './network';
 import {finishApplause} from '../arcade/finish-applause';
 import {celebration,finaleDuration} from './celebration';
 import {actors} from './traffic';
-import {GAME_VERSION} from '../build-info';
 
 const el=(id:string)=>document.getElementById(id)!;
 const menu=el('menu'),summary=el('summary'),pick=el('startAt') as HTMLSelectElement;
@@ -30,8 +33,8 @@ const time=(n:number)=>Math.floor(n/60)+':'+(n%60).toFixed(2).padStart(5,'0');
 const km=(n:number)=>(n/1000).toFixed(2);
 const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
 async function main(){
- const query=new URLSearchParams(import.meta.env.DEV?location.search:'');
- const journey=import.meta.env.PROD||query.get('look')==='journey';
+ const query=new URLSearchParams();
+ const journey=true;
  document.documentElement.dataset.buildCommit=import.meta.env.VITE_BUILD_SHA??'';
  document.documentElement.dataset.gameVersion=GAME_VERSION;
  const harbour=journey||query.get('look')==='harbour';
@@ -43,7 +46,7 @@ async function main(){
  const renderer=new T.WebGLRenderer({canvas:el('drive'),antialias:true,powerPreference:'high-performance'});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.12,10500);
  const forward=new T.Vector3(),lean=new T.Quaternion();
- const aim=new T.Vector3(),chase=new ArcadeChaseFeel();
+ const aim=new T.Vector3(),chase=new ArcadeChaseFeel(),orbit=new HomewardOrbit();
  function fit(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,(compact?1280:1920)/innerWidth));
@@ -65,7 +68,7 @@ async function main(){
  const skyLife=pilot?flocks(scene):undefined;
  const flags=pilot?arcadeGates(scene):undefined;
  lamps.receive(weather.mat,'pavement');
- const [map]=await Promise.all([world(scene,weather.mat,lamps,atlas,look),preparePlayerCarPresentation(car,new AbortController().signal)]);
+ const [map]=await Promise.all([world(scene,weather.mat,lamps,atlas,look),preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look)]);
  look?.enamel(car);map.shadeCar(car);
  const traffic=actors(scene,look),tires=new TireEffects(scene),dust=new TireEffects(scene,'dust');
  const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,guideOffset(s,side)));
@@ -88,7 +91,7 @@ async function main(){
   if(!playing()&&(a==='down'||a==='up'||a==='right'||a==='left')){
    pick.selectedIndex=T.MathUtils.clamp(pick.selectedIndex+(['right','down'].includes(a)?1:-1),0,pick.length-1);
   }
- });
+ },undefined,()=>orbit.reset());
  pad.analogDrive=true;
  const choices=['全程　潮汐街口','漁港與電車','梯田三折','水塔大迴轉','茶山回望','山村與明隧道','山海車站','回帆大橋','離島風口','浪切髮夾','燈塔衝線'];
  gates.forEach((v,i)=>{
@@ -116,6 +119,7 @@ async function main(){
   if(phase==='ready'||phase==='finished'){void start(+pick.value);return}
   if(phase==='paused'){run();return}
   if(!playing())return;
+  orbit.suspend();
   phase='paused';sheet('暫停',km(drive.s)+' km　 /　'+time(drive.elapsed)+'　 /　碰撞 '+drive.impacts+' 次');
  }
  function result(){
@@ -131,7 +135,7 @@ async function main(){
   phase='loading';menu.hidden=true;sheet('回帆線','正在準備起跑區…');
   try{
    await map.ready(s);
-   drive=newDrive(s);lastStart=s;
+   drive=newDrive(s);lastStart=s;orbit.reset();
    weather.reset();tires.clear();dust.clear();traffic.reset(rain.checked);chase.reset();car.userData.motion.reset();camera.fov=53;camera.updateProjectionMatrix();
    menu.hidden=false;run();
   }catch(e){phase='ready';menu.hidden=false;bootError(e)}
@@ -164,7 +168,7 @@ async function main(){
   car.rotation.set(-Math.atan(grade),Math.PI-p.h-m.heading-m.rotation,rivieraBodyRoll(-m.steering),'YXZ');
   car.quaternion.premultiply(lean);
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
-  const beam=lamps.update(car,s,rain.checked,journey);
+  const beam=lamps.update(car,s,rain.checked,journey);car.userData.beam=beam;
   car.userData.brakeLights?.set(brake>.22);
   if(journey&&brake<=.22)car.userData.optionBLights.rear.emissiveIntensity=.035+.39*beam;
   point(s,m.lateral,.038,shadow.position);shadow.rotation.set(-Math.PI/2-Math.atan(grade),-p.h-m.heading-m.rotation,0,'YXZ');
@@ -174,7 +178,9 @@ async function main(){
   car.userData.applyChassisMotion(body.bodyY,body.bodyPitch);
   const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation);
   camera.fov=followArcadeFov(camera.fov,rig.fov,dt);camera.updateProjectionMatrix();
-  poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);if(finale>=0){
+  poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);
+  if(playing())orbit.frame(camera.position,aim,car.position,camera.fov,camera.aspect);
+  if(finale>=0){
    const lift=T.MathUtils.smoothstep(t,0,2.3);
    // Pull back along the quay until the wheel and beacon frame the liner.
    const framing=T.MathUtils.smoothstep(camera.aspect,.75,1.68);
@@ -187,8 +193,11 @@ async function main(){
    camera.updateProjectionMatrix();
   }
   camera.lookAt(aim);
-  if(playing())chase.apply(camera,aim,null,new T.Vector3(Math.cos(p.h),0,Math.sin(p.h)));
-  if(playing())camera.rotateZ(.20*Math.atan(p.bank));
+  if(playing()){
+   const h=p.h-orbit.angle;
+   chase.apply(camera,aim,null,new T.Vector3(Math.cos(h),0,Math.sin(h)));
+   camera.rotateZ(.20*Math.atan(p.bank)*Math.cos(orbit.angle));
+  }
   const trail=driftTrailIntensity(m.rotation);
   const contacts=car.userData.wheelPivots.map((wheel:T.Object3D)=>{
    const v=wheel.getWorldPosition(new T.Vector3());
@@ -216,20 +225,21 @@ async function main(){
    watch.textContent=time(elapsed);
    fill.style.width=(s/finish*100)+'%';
   }
-  renderer.render(scene,camera);
+  if(car.userData.seaBreeze){car.userData.seaBreeze(dt,playing()||finale>=0,drive,p.k,sample(Math.min(21600,s+m.speed*.48)).k,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59));car.userData.swallowLights?.();car.userData.coastLight(sun,liveSky(s,rain.checked),camera,p,grade,brake);}renderer.render(scene,camera);
  }
- function frame(now:number){
+ function frame(now:number){if(heroSession.signal.aborted)return;
   const dt=Math.min(.12,Math.max(0,(now-lastFrame)/1000));lastFrame=now;
   pad.poll(playing());
   const from=drive.s;
   if(playing()){
+   orbit.update(pad.orbitAxis,pad.cameraResetHeld,dt);
    input.update(dt);
    const gas=input.pedal('gas',pad.throttle),brake=input.pedal('brake',pad.braking);
    for(let remain=dt;remain>.000001;remain-=1/120){
     const step=Math.min(1/120,remain);
     tick(drive,step,input.arcadeAxis,gas,brake);traffic.update(drive,step);
     if(drive.s===finish){
-     phase='celebrating';finale=0;el('hud').hidden=true;
+     phase='celebrating';finale=0;orbit.reset();el('hud').hidden=true;
      if(cheers.checked&&audio)finishApplause(audio,audio.destination);
      break;
     }
@@ -245,7 +255,7 @@ async function main(){
  const selected=Number(query.get('at')??(journey?0:harbour?2660:canopy?groveStart:station?entrance:pilot?15295:0));
  const startAt=Array.from(pick.options).some(o=>+o.value===selected)?selected:0;
  pick.value=String(startAt);
- el('build').textContent=journey?'全線美術　07':harbour?'美術樣板　04':canopy?'美術樣板　03':station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
+ el('build').textContent=journey?badge():harbour?'美術樣板　04':canopy?'美術樣板　03':station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
  const alternate=el('alternate') as HTMLAnchorElement;
  alternate.textContent=pilot?'比較灰模':'美術試駕';
  function switchLook(){
@@ -254,12 +264,7 @@ async function main(){
   const next=pilot?'grey':['sunset','station','canopy','harbour'].includes(from)?from:'journey';
   alternate.href='?look='+next+'&at='+at+(pilot?'&from='+query.get('look'):'');
  }
- if(import.meta.env.DEV){
-  pick.addEventListener('change',switchLook);
-  alternate.addEventListener('click',switchLook);switchLook();
- }else{
-  alternate.hidden=true;pick.hidden=true;document.querySelector<HTMLElement>('label[for=startAt]')!.hidden=true;
- }
+ alternate.hidden=true;pick.hidden=true;document.querySelector<HTMLElement>('label[for=startAt]')!.hidden=true;
  // A glimpse of the distant wet highway through the first clearing otherwise
  // compiles its full rain/reflection shader in the middle of the approach.
  const paving=canopy&&scene.children.find(o=>o instanceof T.Mesh&&o.material===weather.mat);
@@ -273,15 +278,13 @@ async function main(){
  render(.016,0);
  if(journey)await weather.warm(camera,startAt,coach);
  menu.hidden=false;
- if(import.meta.env.PROD&&isSecureContext&&'serviceWorker' in navigator){
-  void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'})
-   .catch(error=>console.warn('Offline mode unavailable',error));
- }
+ if(import.meta.env.PROD&&isSecureContext&&'serviceWorker' in navigator){void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(console.warn);}
  if(import.meta.env.DEV){
   Object.assign(window,{homewardReview:{
+   cameraOrbit:()=>({angle:orbit.angle,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),car:car.position.toArray()}),
    state:()=>({phase,...drive,start:lastStart,stream:map.inspect(),weather:weather.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
    async view(s:number){
-    phase='loading';finale=-1;await map.ready(s);drive=newDrive(s);
+    phase='loading';finale=-1;orbit.reset();await map.ready(s);drive=newDrive(s);
     weather.reset();traffic.reset(rain.checked);traffic.update(drive,0);chase.reset();tires.clear();dust.clear();
     phase='paused';el('hud').hidden=false;el('sheet').hidden=true;
     render(.017,0);
@@ -290,4 +293,4 @@ async function main(){
  }
  requestAnimationFrame(frame);
 }
-void main().catch(bootError);
+void main().catch(e=>{heroSession.abort();bootError(e)});

@@ -1,3 +1,4 @@
+import {lowBeam} from './d12/moments.js'
 import * as T from 'three';
 import {rainfront} from './day';
 
@@ -37,7 +38,7 @@ export function headlamps(){
  let idle:number|undefined;
  return {
   update(car:T.Object3D,s:number,enabled:boolean,evening=false){
-   power.value=Math.max(T.MathUtils.smoothstep(rainfront(s,enabled).cloud,.2,.69),evening?T.MathUtils.smoothstep(s,19300,20830):0);
+   power.value=lowBeam(s,rainfront(s,enabled),evening);
    const bulb=car.userData.optionBLights.front as T.MeshStandardMaterial;
    idle??=bulb.emissiveIntensity;
    bulb.emissiveIntensity=idle+power.value*3;

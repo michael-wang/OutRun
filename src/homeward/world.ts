@@ -1,3 +1,6 @@
+import {visible as showBlock} from './d12/spacing.js'
+import {present,castBlock} from './d12/blocks'
+import {shoulder as margin,taper} from './d12/island.js'
 import * as T from 'three';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {harbourScene} from './harbour';
@@ -19,9 +22,7 @@ import {Kit,onRoad,type Label} from './kit';
 import {checkpoints,finish,laneWidth,opening,point,sample,turns} from './route';
 import {lanes,guard,rim,guideOffset,gateFoot,frontage,localEdges,driveway,bridgePath,pathWidth,pathHeight,bridgeCycle,access,canopy,cycleway,bikeway,cycleWidth,crossingOpen,urbano} from './network';
 
-import {GAME_VERSION} from '../build-info';
-
-const base=import.meta.env.BASE_URL+(import.meta.env.DEV?'test-results/evidence/homeward-greybox/data/':'homeward-data/'+GAME_VERSION+'/');
+const base=import.meta.env.BASE_URL+'homeward-data/0.12.1/';
 const box=new T.BoxGeometry(1,1,1);
 const flag=new T.BufferGeometry();
 flag.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));flag.computeVertexNormals();
@@ -218,7 +219,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
    }else{
     // Keep the mesh seams on the painted lines through a twisting cross section.
     const bands=sample(s).bank||sample(e).bank?4:1;
-    const a=r-laneWidth,b=q-laneWidth;
+    const a=r-margin(s),b=q-margin(e);
     for(let j=0;j<bands;j++){
      const x=j*2/bands-1,y=(j+1)*2/bands-1;
      strip(x*a,y*a,x*b,y*b,0,0x535960);
@@ -226,8 +227,8 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
    }
    for(const d of [-laneWidth,0,laneWidth]){
     const outside=from.branch&&d*from.branch.side>0;
-    if(node||outside&&from.t>.99)continue;
-    if(s%12===0||outside&&from.t>.24)line(d+from.shift,d+to.shift,.087,0xfff8db);
+    if(node||outside&&from.t>.99||d!==0&&taper(s)>.76)continue;
+    if(s%12===0||outside&&from.t>.24)line(d+from.shift,d+to.shift,.087,taper(s)>.76?0xe6daba:0xfff8db);
    }
    for(const side of [-1,1]){
     const v=(a:number,b:number,c:number,d:number,y:number,col:number,z=y)=>strip(side*a,side*b,side*c,side*d,y,col,shade,z);
@@ -237,7 +238,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
     const service=side>0&&s>=14616&&s<14744;
     const local=frontage(s,side),lot=driveway(s,side);
     const school=side>0&&s>=bikeway.start&&s<bikeway.end;
-    const shoulder=r-laneWidth,target=q-laneWidth;
+    const shoulder=r-margin(s),target=q-margin(e);
     const limit=rim(s,side),endLimit=rim(e,side);
     if(from.extra>.1&&s%12===0)line(2*laneWidth*side,2*laneWidth*side,.087,0xfff8db);
     if(limit>r||endLimit>q){
@@ -341,8 +342,11 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
     }else if(lot){
      // Sweep the mouth out round the two corners of the private entrance.
      const reach=(u:number)=>.1+3.6*T.MathUtils.smoothstep(lot.width-Math.abs(u-lot.s),0,lot.width*.5);
-     v(r,r+reach(s),q,q+reach(e),.014,0x666970);
-     v(r+reach(s),r+reach(s),q+reach(e),q+reach(e),-1.52,0xb29d84,.014);
+     const reach0=reach(s)+5.5*taper(s),reach1=reach(e)+5.5*taper(e);
+     v(r,r+reach0,q,q+reach1,.014,taper(s)>.02?0xab9c82:0x666970);
+     v(r+reach0,r+reach0,q+reach1,q+reach1,-1.52,0xb29d84,.014);
+    }else if(present(s,side)){
+     if(showBlock(s))castBlock(surface,s,side)
     }else if(guard(s,side)){
      const rail=limit+.1,rail2=endLimit+.1,h=deck?.31:.53;
      v(rail,rail,rail2,rail2,.03,deck?0x898987:0xa3a8a4,h);

@@ -20,6 +20,8 @@ function buttonDown(button:GamepadButton){return button.pressed||button.value>.5
 export class GamepadInput {
  analogDrive=false; throttle=0; braking=0;
  orbitAxis=0;
+ // Read the selected driving pad's last sample without consuming the R3 press edge.
+ get cameraResetHeld(){return !this.needsNeutral&&!!this.previous[11];}
  private preferredIndex:number|undefined;
  private stickDirection=0;
  private menuNavigation=new PadMenuNavigation();

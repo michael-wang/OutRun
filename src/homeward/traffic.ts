@@ -151,7 +151,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
    a.s+=a.v*dt;
    for(let j=i+1;j<pool.length;j++){
     const lead=pool[j];
-    if(lead.active&&lead.s>=previous&&Math.abs(lead.d-a.d)<1.85){
+    if(lead.active&&lead.s>=previous&&(Math.abs(lead.d-a.d)<1.85||(a.s>=18460&&a.s<20996&&Math.abs(laneOffset(18712,lead.d)-laneOffset(18712,a.d))<1.85))){
      a.s=Math.max(previous,Math.min(a.s,lead.s-16-a.v*.72));break;
     }
    }

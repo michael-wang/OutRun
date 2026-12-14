@@ -1,0 +1,1 @@
+export const edge:(s:number)=>number,taper:(s:number)=>number,shoulder:(s:number)=>number,grades:Map<number,number>;
