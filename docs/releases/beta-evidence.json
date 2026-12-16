@@ -1,16 +1,17 @@
 {
-  "version": "0.12.1",
+  "version": "0.12.2",
   "channel": "open",
-  "sourceDigest": "7cd735d0bcf6569a74ecc92f6ffe891992fe27641bf944a7d638a987143ed0a7",
-  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/main/docs/releases/beta-evidence.json#L9-L12",
-  "rights": "https://github.com/michael-wang/OutRun/blob/main/content/homeward-d12/README.md",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/462e964f2c3957f48b55a94f77741888c4940693",
+  "sourceDigest": "4c0f5e4e8c6b2715a42f4e4faff298069a821f89483a1b13fdf77c2b0caa7846",
+  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/main/docs/releases/beta-evidence.json#L8-L11",
+  "rights": "https://github.com/michael-wang/OutRun/blob/f6e037c3cf6ac7f704ad98258a3cad00da76ebac/content/homeward-d12/README.md",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/87354ade7fcdcfc180cefb0548cd9fab846c46ee",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "On 2026-12-14 the project owner explicitly passed the 4500 D12 preview with Swallow 62 and the 4F-R1 road-detail driver and passenger, and approved release to the existing open Pages beta. Acceptance does not assert a fresh Pixel 8 FPS test."
+    "notes": "On 2026-12-17 the owner accepted the current four-route game (preview cbeedb1a7afd42ca9a8d45e5d993ea6d95663f64), requested cleanup and authorized publication to the existing public beta after testing. The cleanup removes unused files, updates tests and documentation, and leaves gameplay unchanged. This does not claim a new owner playthrough of the cleanup commit."
   },
-  "candidate": "47de84dd93e3f311f33784853a8762a6459a6e8d",
-  "publication": "Existing publicly accessible GitHub Pages beta. Homeward is marked under construction and playable from the main menu. No private workshop exports or high-detail review meshes.",
-  "technicalChecks": "Production build from pinned payloads; exact runtime hashes compared with owner-approved preview. PC Chromium upgrade from 0.12.0 confirmed both worker revisions and an offline launch of D12 with the correct car and both occupants. P0 (47), P1 (52), unit tests (792), version, asset manifest and scenic checks passed. Prior device performance data is not extrapolated to this release.",
-  "rollbackPlan": "If needed, restore the 0.12.0 source through a new patch and the ordinary Pages workflow. Do not force-push or move tags."
+  "candidate": "f6e037c3cf6ac7f704ad98258a3cad00da76ebac",
+  "publication": "Existing public Pages beta. Four routes share Swallow 62 P3 and road-detail R7 driver, revised jacket and R6g passenger. Homeward remains a playable construction preview. No private or close-up sources.",
+  "technicalChecks": "Production build, P0 (47), P1 (52), unit tests (801), version, asset, scenic and hygiene checks passed. 21 targeted browser checks passed, including failed startup, restart confirmation and offline relaunch. Local Chrome upgraded from 0.12.1 and entered Homeward offline. Pixel 8 started all four routes on the accepted preview. No full-route or second-device performance claim.",
+  "rollbackPlan": "Restore the v0.12.1 source in a new patch through the ordinary Pages workflow if needed. Existing release tags must remain unchanged."
 }
+
