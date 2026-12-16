@@ -82,9 +82,10 @@ function homewardPackaging():Plugin{
 function offlineCoast():Plugin {
  return {name:'outrun-offline-coast',apply:'build',async writeBundle({dir},bundle){
   if(!dir)throw Error('Missing site output directory');
-  const files=new Set(Object.keys(bundle));
+  const files=new Set(Object.keys(bundle)),onDemand:string[]=[];
   for(const path of await readdir(dir,{recursive:true})){
    const name=path.split(sep).join('/');
+   if(name.startsWith('runtime/wild-ridge')&&(await lstat(join(dir,name))).isFile())onDemand.push(name);
    if(/^(icons|ui)\/.*\.png$|^assets\/coast-(boats|nature|props)\/.*\.(glb|png)$|^assets\/coast-farm-probes\/[^/]+\.cube$/.test(name))files.add(name);
   }
   const mode=process.env.VITE_KENTING_INSTALLATION;
@@ -95,10 +96,10 @@ function offlineCoast():Plugin {
   for(const name of ['index.html','manifest.webmanifest','ui/city-loading-cinematic.jpg','ui/coast-loading-sailboats.jpg','ui/wild-ridge-dawn-tea.webp','ui/homeward-after-rain.webp','runtime/riviera62-rear-arch-r6.glb','runtime/riviera62-forged-wheel-r5.glb',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-nature/sediment-grain.png','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb','assets/characters/coast-heroine-r7h-race.glb','assets/characters/coast-heroine-r7a.glb','assets/characters/coast-blonde-r6d.glb','assets/characters/coast-blonde-bob.glb'])files.add(name);
   for(const file of homewardRawFiles)files.delete(homewardPublicDir+'/'+file);
   const paths=[...files].sort(),hash=createHash('sha256');
-  for(const name of paths)hash.update(name).update('\0').update(await readFile(join(dir,name)));
+  for(const name of [...paths,...onDemand.sort()])hash.update(name).update('\0').update(await readFile(join(dir,name)));
   const template=await readFile('public/sw.js','utf8');
   const revision=hash.update(template).digest('hex').slice(0,20);
-  await writeFile(join(dir,'sw.js'),template.replace('BUILD_REVISION',revision).replace('/* BUILD_FILES */ []',JSON.stringify(paths)));
+  await writeFile(join(dir,'sw.js'),template.replace('BUILD_REVISION',revision).replace('/* BUILD_FILES */ []',JSON.stringify(paths)).replace('/* STAGED_FILES */ []',JSON.stringify(onDemand)));
  }};
 }
 function buildCommit(){

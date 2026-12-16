@@ -5,6 +5,7 @@ const scope = self.registration.scope;
 const prefix = 'outrun:' + scope + ':';
 const cacheName = prefix + release;
 const urls = new Set(files.map(path => new URL(path, scope).href));
+const staged = new Set((/* STAGED_FILES */ []).map(path => new URL(path, scope).href));
 const entry = new URL('index.html', scope).href;
 const scopeOrigin = new URL(scope).origin;
 
@@ -64,6 +65,21 @@ self.addEventListener('fetch', event => {
     event.respondWith(caches.open(cacheName).then(async cache =>
       (await cache.match(key)) || (async()=>{const response=await fetch(event.request);if(response.ok)await cache.put(key,response.clone());return response;})()
     ));
+    return;
+  }
+
+  // Wild Ridge streams large road sections. Keep only requested files from
+  // this build, without waiting for the disk write or preloading the route.
+  if (staged.has(key)) {
+    const task = caches.open(cacheName).then(async cache => {
+      const hit = await cache.match(key);
+      if (hit) return {response:hit};
+      const response = await fetch(event.request);
+      if (response.status !== 200 || response.headers.get('content-type')?.includes('text/html')) return {response};
+      return {response, saved:cache.put(key,response.clone()).catch(() => {})};
+    });
+    event.respondWith(task.then(result => result.response));
+    event.waitUntil(task.then(result => result.saved, () => {}));
     return;
   }
 

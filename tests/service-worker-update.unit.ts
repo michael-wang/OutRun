@@ -5,6 +5,7 @@ import {expect,it,vi} from 'vitest';
 const scope='https://example.org/OutRun/';
 const prefix='outrun:'+scope+':';
 const source=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8')
+ .replace('/* STAGED_FILES */ []',"['runtime/wild-ridge-integrated/test.glb']")
  .replace("'BUILD_REVISION'","'new-build'")
  .replace('/* BUILD_FILES */ []',"/* BUILD_FILES */ ['index.html','assets/new-bundle.js']");
 
@@ -50,6 +51,7 @@ function harness(){
  const request=async(url:string,mode:'navigate'|'cors'='cors')=>{
   let result:Promise<Response>|undefined;
   handlers.get('fetch')!({
+   waitUntil:(promise:Promise<void>)=>{void promise;},
    request:{url,method:'GET',mode},
    respondWith:(promise:Promise<Response>)=>{result=promise;},
   });
@@ -81,6 +83,26 @@ it('refreshes navigation from the network but still starts offline from the comp
  worker.fetch.mockRejectedValueOnce(new Error('offline'));
  const offline=await worker.request(scope+'?at=5200','navigate');
  expect(await offline.text()).toBe('cached:'+scope+'index.html');
+});
+
+it('returns to the menu offline from a standalone stage with a fragment',async()=>{
+ const worker=harness();
+ await worker.lifecycle('install');
+ worker.fetch.mockRejectedValueOnce(new Error('offline'));
+ expect(await (await worker.request(scope+'#homeward','navigate')).text()).toBe('cached:'+scope+'index.html');
+});
+
+it('only caches requested mountain files after a successful download',async()=>{
+ const worker=harness(),url=scope+'runtime/wild-ridge-integrated/test.glb';
+ await worker.lifecycle('install');
+ expect(await worker.caches.match(url)).toBeUndefined();
+ worker.fetch.mockResolvedValueOnce(new Response('error',{status:503}));
+ expect((await worker.request(url,'cors')).status).toBe(503);
+ expect(await worker.caches.match(url)).toBeUndefined();
+ worker.fetch.mockResolvedValueOnce(new Response('section'));
+ await worker.request(url,'cors');
+ worker.fetch.mockRejectedValueOnce(new Error('offline'));
+ expect(await (await worker.request(url,'cors')).text()).toBe('section');
 });
 
 it('keeps one older release for lazy-loaded assets in still-open game tabs',async()=>{
