@@ -1,7 +1,8 @@
+import {gameDigest} from '../../asset-digest.mjs';
 import payload from './payload.js'
-const root=import.meta.env.BASE_URL+'runtime/homeward-d12/'
-const sha=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('')
-// Request both approved payloads together. Verify the decoded bytes before touching the chassis.
+const root=import.meta.env.BASE_URL+(import.meta.env.DEV?'content/homeward-d12/':'runtime/homeward-d12/')
+const sha=async data=>Array.from(new Uint8Array(await gameDigest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('')
+// Request approved payloads together. Verify the decoded bytes before touching the chassis.
 export async function fetchModel(name,signal){
  const {file,bytes,sha256}=payload[name]
  const start=performance.now()

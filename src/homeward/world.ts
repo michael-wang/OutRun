@@ -22,7 +22,7 @@ import {Kit,onRoad,type Label} from './kit';
 import {checkpoints,finish,laneWidth,opening,point,sample,turns} from './route';
 import {lanes,guard,rim,guideOffset,gateFoot,frontage,localEdges,driveway,bridgePath,pathWidth,pathHeight,bridgeCycle,access,canopy,cycleway,bikeway,cycleWidth,crossingOpen,urbano} from './network';
 
-const base=import.meta.env.BASE_URL+'homeward-data/0.12.1/';
+const base=import.meta.env.BASE_URL+(import.meta.env.DEV?'content/homeward-d12/':'homeward-data/'+import.meta.env.VITE_GAME_VERSION+'/');
 const box=new T.BoxGeometry(1,1,1);
 const flag=new T.BufferGeometry();
 flag.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));flag.computeVertexNormals();

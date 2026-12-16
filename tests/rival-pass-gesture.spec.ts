@@ -32,7 +32,7 @@ test('the main-menu Coast race ignores a civilian pass and gestures once on a co
    g.reset({distance:350,speed:72,lateral:0});
    for(let i=0;i<175;i++){
     const s=g.driveState(),curvature=g.sample(s.distance+s.speed*.14).curvature;
-    const grip=16.9+37*g.flowLab().slideBlend+7.4*(1-Math.min(1,Math.abs(curvature)/.005));
+    const grip=16.9+37*g.handling().slideBlend+7.4*(1-Math.min(1,Math.abs(curvature)/.005));
     const goal=curvature*s.speed*s.speed-s.lateral*2-s.velocityHeading*s.speed*1.1;
     const steer=Math.sign(goal)*Math.min(1,.055+.945*Math.pow(Math.abs(goal)/grip,1/1.28));
     g.advance(.075,{gas:true,brake:false,steer},false);
@@ -46,4 +46,17 @@ test('the main-menu Coast race ignores a civilian pass and gestures once on a co
  expect(result.count).toBe(1);
  expect(result.cheer).toBe('wave');
  expect(result.cheerTime).toBeGreaterThanOrEqual(0);
+ if(await page.evaluate(()=>!!(window as any).breezeReview)){
+  const pose=await page.evaluate(()=>{
+   const w=window as any;
+   // Another completed overtake can start a fresh gesture in the same group.
+   const input={gas:true,brake:false,steer:0};
+   for(let i=0;i<35&&w.__drive.occupants().cheerTime<.65;i++)w.__drive.advance(.05,input,false);
+   w.__drive.advance(0,input);
+   const actor=w.breezeReview().actor;
+   return {frame:actor.pose,bridge:actor.sceneTime,port:actor.portTime};
+  });
+  expect(pose).toEqual({frame:955,bridge:-1,port:-1});
+  await page.screenshot({path:test.info().outputPath('rival-wave.png')});
+ }
 });

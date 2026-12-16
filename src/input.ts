@@ -65,6 +65,8 @@ export class InputLatch {
 }
 
 export class InputController extends InputLatch {
+  /** Freeze the visible race before clearing any held input on focus loss. */
+  onFocusLoss?:()=>void;
   private buttons: HTMLElement[];
   private strip:HTMLElement|null;
   private pedalFaces:Partial<Record<'gas'|'brake',HTMLElement>>={};
@@ -142,10 +144,12 @@ export class InputController extends InputLatch {
       strip.addEventListener('pointerup',release);strip.addEventListener('pointercancel',release);strip.addEventListener('lostpointercapture',release);
       for(const name of ['contextmenu','selectstart','dragstart','touchstart'])strip.addEventListener(name,event=>event.preventDefault(),{passive:false});
     }
-    window.addEventListener('blur', () => this.clear(),{signal});
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.clear(); },{signal});
+    const suspend=()=>{this.onFocusLoss?.();this.clear();};
+    window.addEventListener('blur',suspend,{signal});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();},{signal});
   }
   private paintSteering(){
+    if(this.strip?.dataset.frozen!==undefined)return;
     paintTouchSteer(this.strip,this.steeringTarget);
     this.strip?.style.setProperty('--steer',String(this.steeringTarget));this.strip?.style.setProperty('--effective-steer',String(this.effectiveSteer));
     this.strip?.setAttribute('aria-valuenow',String(Math.round(this.steeringTarget*100)));

@@ -22,9 +22,9 @@
  #touch [data-touch-pedals] button[data-control="brake"]{
   --pedal-flow:to top;--pedal-on:var(--drive-input-high);--pedal-edge:#fff3cf;--pedal-ink:#222023;
  }
- :is(#app, #mountain-stage) #touch:not([inert]) [data-touch-pedals] button[data-control][data-pedal-level]:not([data-pedal-level="0"]),
- #touch:not([inert]) #phonePedals[data-touch-pedals] button[data-control][data-pedal-level]:not([data-pedal-level="0"]),
- #touch:not([inert]) [data-touch-pedals] button[data-control][data-pedal-level]:not([data-pedal-level="0"]){
+ :is(#app, #mountain-stage) #touch:is(:not([inert]),[data-frozen]) [data-touch-pedals] button[data-control][data-pedal-level]:not([data-pedal-level="0"]),
+ #touch:is(:not([inert]),[data-frozen]) #phonePedals[data-touch-pedals] button[data-control][data-pedal-level]:not([data-pedal-level="0"]),
+ #touch:is(:not([inert]),[data-frozen]) [data-touch-pedals] button[data-control][data-pedal-level]:not([data-pedal-level="0"]){
   background:linear-gradient(var(--pedal-flow),
     var(--pedal-on) 0 max(0px,calc(var(--pedal-fill,100%) - 2px)),
     var(--pedal-edge) max(0px,calc(var(--pedal-fill,100%) - 2px)) var(--pedal-fill,100%),
@@ -32,7 +32,7 @@
   border-color:var(--pedal-edge);color:var(--pedal-ink);
   box-shadow:inset 0 0 0 2px var(--pedal-edge),inset 0 -5px 0 #0004,0 2px 0 #101626;
  }
- #touch:not([inert]) [data-touch-pedals] button[data-control][data-pedal-level]:not([data-pedal-level="0"]) .pedal-symbol{
+ #touch:is(:not([inert]),[data-frozen]) [data-touch-pedals] button[data-control][data-pedal-level]:not([data-pedal-level="0"]) .pedal-symbol{
   fill:var(--pedal-ink);stroke:var(--pedal-edge);
  }
  #touch [data-touch-pedals] button[data-control][data-pedal-level]:not([data-pedal-level="0"]) .pedal-tail{fill:var(--pedal-ink)}
@@ -44,7 +44,7 @@
  #touch #phonePedals[data-touch-pedals] button[data-control],
  #touch [data-touch-pedals] button[data-control] {
    --pedal-width: clamp(84px, 24dvh, 108px);
-   --pedal-height: clamp(68px, 24.5dvh, 112px);
+   --pedal-height: var(--gas-height);
    box-sizing: border-box;
    width: var(--pedal-width);
    min-width: var(--pedal-width);
@@ -55,42 +55,17 @@
  :is(#app, #mountain-stage) #touch [data-touch-pedals] button[data-control="brake"],
  #touch #phonePedals[data-touch-pedals] button[data-control="brake"],
  #touch [data-touch-pedals] button[data-control="brake"] {
-   --pedal-height: clamp(62px, 20.75dvh, 98px);
+   --pedal-height: var(--brake-height);
  }
 }
 
-/* The visible strip and the touch capture zone should agree. Existing
-   pointer handlers scale full steering travel from this live width. */
-@media (pointer: coarse) and (orientation: landscape) {
- #app #touch #steering-strip,
- #touch #phoneSteer,
- #touch #phoneSteer #steering-strip {
-   box-sizing: border-box; width: clamp(114px, calc(15vw + 10px), 134px);
- }
- #app #touch #steering-strip,
- #touch #phoneSteer #steering-strip {
-   height: 68px;
- }
- #touch #phoneSteer {
-   height: 82px;
- }
- #mountain-stage #touch #steering-strip {
-   box-sizing: border-box; width: clamp(122px, calc(18vw + 10px), 162px);
-   height: calc(clamp(44px, 12vh, 68px) + 20px);
- }
- /* Nudge the bar and its live hit area together. Leave the mirrored layout
-    at its existing safe-area edge and do not move the pedal bank. */
- :is(#app, #mountain-stage) #touch:not(.swapped) #steering-strip,
- #touch:not(.swapped) #phoneSteer {
-   margin-left: calc(clamp(8px, 1.4vw, 14px) + 5px);
- }
-}
+/* Shared steering dimensions and anchors are in arcade/driver-dial.css. */
 
 /* Keep steering feedback bright for touch, keyboard and gamepad. */
- #touch:not([inert]) #steering-strip[data-touch-steer]{
+ #touch:is(:not([inert]),[data-frozen]) #steering-strip[data-touch-steer]{
   opacity:1;isolation:isolate;border-color:#fff3ce;
  }
- #touch:not([inert]) #steering-strip[data-touch-steer]::before{
+ #touch:is(:not([inert]),[data-frozen]) #steering-strip[data-touch-steer]::before{
   content:"";position:absolute;inset-block:0;width:var(--touch-steer-fill);
   background:var(--touch-steer-color);box-shadow:inset 0 0 0 1px #fff6d6;
   pointer-events:none;
@@ -106,7 +81,7 @@
 /* The coast band is a real part of the rocker, not a gap in pointer capture. */
 @media(pointer:coarse){
  #touch [data-touch-pedals] .touch-pedal-neutral{
-  display:grid;place-items:center;height:24px;min-height:24px;width:100%;cursor:pointer;
+  display:grid;place-items:center;height:var(--coast-height,24px);min-height:var(--coast-height,24px);width:100%;cursor:pointer;
   background:#293c4bbf;color:#c2d0db;border-inline:1px solid #ffe9bf9e;font:700 13px/1 system-ui;
  }
  #touch [data-touch-pedals][data-coasting] .touch-pedal-neutral{background:#8faeb9;color:#142b35}

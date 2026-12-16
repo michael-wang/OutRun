@@ -1,7 +1,8 @@
+import {gameDigest} from '../asset-digest.mjs';
 const forest = /^Forest_mass_\d+_[012]$/;
 
 async function digest(array) {
-  const bytes = await crypto.subtle.digest('SHA-256', array);
+  const bytes = await gameDigest('SHA-256', array);
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
 }
 

@@ -20,7 +20,7 @@ export function touchPedalDemand(
 
 /** Paint the actual throttle/brake demand. Gamepad values stay continuous. */
 export function paintPedalDemand(control:HTMLElement|null|undefined,value:number){
- if(!control)return;
+ if(!control||control.dataset.frozen!==undefined)return;
  const level=value<=.025?'0':value<.46?'1':value<.82?'2':'3';
  if(control.dataset.pedalLevel!==level)control.dataset.pedalLevel=level;
 }

@@ -5,7 +5,7 @@ import {rivieraExhaustHz,rivieraVoice} from './arcade/riviera-voice';
 import {finishApplause} from './arcade/finish-applause';
 import {raceScore} from './arcade/race-score.mjs';
 import scoreUrl from './assets/music/sarsaparilla-outrun.ogg?url';
-import {resumeStageAudio, takeStageAudio} from './stage-audio';
+import {peekStageAudio, resumeStageAudio, takeStageAudio} from './stage-audio';
 import {clampSfxLevel,createStageSfxBus} from './stage-sfx-setting';
 import {WorksiteAudio} from './worksite-audio';
 import {FordSplashAudio} from './mountain/ford-splash-audio';
@@ -89,6 +89,7 @@ export class EngineSound {
   private active = false;
   readonly skidFeedback=new SkidFeedback();
   constructor(private readonly onContextStateChange: () => void = () => {}) {}
+  get cueContext() { return this.context ?? peekStageAudio(); }
   get contextState() { return this.context?.state ?? 'locked'; }
 
   async unlock(waitForPassenger=false, activated?: boolean) {

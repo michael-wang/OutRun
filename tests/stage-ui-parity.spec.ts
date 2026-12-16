@@ -20,7 +20,7 @@ test('both race stages share the pause dock, stored music volume and visible sec
   await expect(readout.locator('#drive-fps')).toHaveText(/^\d+ FPS$/,{timeout:15000});
   await expect(readout.locator('#game-version')).toHaveText(/^v\d+\.\d+\.\d+$/);
   const badge=await readout.boundingBox();
-  expect(badge!.y).toBeLessThan(25);
+  expect(page.viewportSize()!.height-badge!.y-badge!.height).toBeLessThan(25);
   expect(page.viewportSize()!.width-badge!.x-badge!.width).toBeLessThan(25);
   const segment=root.locator(city?'#beat':'#race-segment');
   await expect(segment).toBeVisible();await expect(segment).not.toHaveText('');
@@ -35,8 +35,16 @@ test('both race stages share the pause dock, stored music volume and visible sec
   await expect(timer).toBeVisible();await expect(segment).toBeVisible();await expect(readout).toBeVisible();
   await dock.locator('#tp-more').click();
   const volume=dock.locator('#tp-music');await expect(volume).toBeVisible();
-  if(city){await volume.fill('35');await expect.poll(()=>page.evaluate(()=>localStorage.getItem('outrun.musicLevel'))).toBe('0.35');}
-  else await expect(volume).toHaveValue('35');
+  await expect(volume).toHaveAttribute('step','25');
+  if(city){
+   await volume.press('Home');
+   for(const percent of [0,25,50,75,100]){
+    if(percent)await volume.press('ArrowRight');
+    await expect(volume).toHaveValue(String(percent));
+    expect(await page.evaluate(()=>localStorage.getItem('outrun.musicLevel'))).toBe(String(percent/100));
+   }
+   await volume.press('ArrowLeft');
+  }else await expect(volume).toHaveValue('75');
   await dock.locator('#tp-settings').click();
   await expect(root.locator('#preferences')).toBeVisible();
   await root.locator('#close-settings').click();

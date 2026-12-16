@@ -1,11 +1,32 @@
 import './trip-pause-dock.css';
+import {mountVolume,volumeRow} from './arcade/volume';
 import {COAST_SHADOW_TECHNIQUES,coastShadowTechniqueSnapshot,type CoastShadowTechnique} from './coast-shadow-techniques';
 
-/** The pause dock has a primary menu and a settings submenu. */
+export type DrivingDevice='keyboard'|'gamepad'|'touch';
+type Page='primary'|'actions'|'guide'|'confirm';
+
+function instructions(device:DrivingDevice,holdReset:boolean){
+ if(device==='touch')return [
+  ['轉向','按住方向條左右滑動'],['加速','按住上方踏板'],['煞車','按住下方踏板'],['滑行','移到兩個踏板之間'],['暫停','點右上角暫停鍵'],
+ ];
+ if(device==='gamepad'){
+  const pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected&&p.mapping==='standard');
+  const xbox=/xbox|xinput|045e/i.test((pads.find(p=>p?.buttons.some(b=>b.pressed))??pads[0])?.id??'');
+  return [
+   ['轉向','左搖桿 ／ 方向鍵'],['加速',xbox?'RT':'R2'],['煞車',xbox?'LT':'L2'],['環視','右搖桿左右轉動'],
+   ['回到追車視角',(holdReset?'長按':'按下')+(xbox?'右搖桿':' R3')+(holdReset?'半秒':'')],['暫停',xbox?'MENU':'OPTIONS'],['確認 ／ 返回',xbox?'A ／ B':'✕ ／ ○'],
+  ];
+ }
+ return [
+  ['轉向','A D　／　← →'],['加速','W　↑　空白鍵'],['煞車','S　↓　Enter'],['暫停','P　／　Esc'],['重新開始','R　再確認'],['確認 ／ 返回','Enter　／　Esc'],
+ ];
+}
 export interface TripPauseActions {
  startFpsTest?:()=>void;
  resume():void;restart():void;exitToMenu():void;settings():void;
- sound():void;
+ sound?():void;
+ input:()=>DrivingDevice;
+ trial?:{holdReset:boolean;options:HTMLElement;retry:HTMLElement;checkpoint:()=>boolean;restartLabel:()=>string;retryFromCheckpoint:()=>void};
  music?:{level:number;change(value:number):void};
  sfx?:{level:number;change(value:number):void};
 }
@@ -16,11 +37,12 @@ export class TripPauseDock {
  readonly moreButton:HTMLButtonElement;
 
  readonly controlsButton:HTMLButtonElement;
- private readonly primary:HTMLElement;
- private readonly options:HTMLElement;
  private readonly title:HTMLElement;
- private expanded=false;
- constructor(root:HTMLElement|ShadowRoot,actions:TripPauseActions,shadowAudit?:TripShadowAudit){
+ private page:Page='primary';
+ private device?:DrivingDevice;
+ private pending?:()=>void;
+ private origin?:HTMLElement;
+ constructor(root:HTMLElement|ShadowRoot,private actions:TripPauseActions,shadowAudit?:TripShadowAudit){
   const element=document.createElement('aside');this.element=element;
   element.id='trip-pause-dock';element.hidden=true;element.setAttribute('aria-label','暫停操作');
   const shadowMarkup=shadowAudit?
@@ -32,54 +54,78 @@ export class TripPauseDock {
     </div>
     <button id="tp-shadow-reset" type="button">全部開啟</button>
    </details>`:'';
-  element.innerHTML=`<h2 class="tp-title">暫停</h2>
+  element.innerHTML=`<div class="tp-heading"><h2 class="tp-title">暫停</h2><span class="tp-status">PAUSE</span></div>
    <div class="tp-list" id="tp-primary">
      <button id="tp-resume" type="button">繼續</button>
      <button id="tp-restart" type="button">重新開始</button>
      <button id="tp-exit" type="button">回到主選單</button>
-     <button id="tp-exit-fullscreen" type="button" hidden>離開全螢幕</button>
      <button id="tp-more" type="button" aria-controls="tp-actions">設定</button>
+     <button id="tp-help" type="button" aria-controls="tp-guide">操作說明</button>
+   </div>
+   <div class="tp-list" id="tp-confirm" hidden>
+     <p id="tp-loss"></p>
+     <button id="tp-cancel" type="button">取消</button>
+     <button id="tp-accept" type="button" aria-describedby="tp-loss">確認重新開始</button>
+   </div>
+   <div class="tp-list" id="tp-guide" hidden>
+    <dl></dl>
+    <button id="tp-help-back" type="button">返回</button>
    </div>
    <div class="tp-list" id="tp-actions" hidden>
      <button id="tp-settings" type="button">操作設定</button>
+     <button id="tp-exit-fullscreen" type="button" hidden>離開全螢幕</button>
      <button id="tp-sound" type="button" aria-pressed="true">音效　開</button>
-     ${actions.music?'<label class="tp-music">音樂音量 <input id="tp-music" type="range" min="0" max="100" step="5" aria-label="音樂音量"></label>':''}
-     ${actions.sfx?'<label class="tp-music">音效音量 <input id="tp-sfx" type="range" min="0" max="100" step="5" aria-label="音效音量"></label>':''}
+     ${actions.music?volumeRow('tp-music','音樂音量'):''}
+     ${actions.sfx?volumeRow('tp-sfx','音效音量'):''}
      ${shadowMarkup}${actions.startFpsTest?'<button id="tp-fps-test" type="button">開始標準 FPS 測試 · 10＋20 秒</button>':''}
      <button id="tp-back" type="button">返回</button>
    </div>`;
   root.append(element);
   const button=(id:string)=>element.querySelector<HTMLButtonElement>('#'+id)!;
   this.title=element.querySelector('.tp-title')!;
-  this.primary=element.querySelector('#tp-primary')!;
-  this.options=element.querySelector('#tp-actions')!;
   this.resumeButton=button('tp-resume');
   this.moreButton=button('tp-more');
   this.controlsButton=button('tp-settings');
-  for(const [id,key,pad] of [
-   ['tp-resume','P','OPTIONS'],['tp-restart','R','✕'],['tp-exit','↵','✕'],['tp-more','↵','✕'],
-   ['tp-settings','C','✕'],['tp-sound','M','✕'],['tp-back','Esc','○'],
-  ]){
-   const node=button(id);node.dataset.keyHint=key;node.dataset.padHint=pad;
-  }
   this.resumeButton.onclick=actions.resume;
-  button('tp-restart').onclick=actions.restart;
+  button('tp-help').onclick=()=>{this.show('guide');button('tp-help-back').focus();};
+  button('tp-help-back').onclick=()=>this.back();
+  button('tp-cancel').onclick=()=>this.back();
+  button('tp-accept').onclick=()=>{
+   const run=this.pending;
+   this.collapse();
+   run?.();
+  };
+  if(actions.trial){
+   const trial=actions.trial;
+   button('tp-settings').replaceWith(trial.options);
+   button('tp-back').before(trial.retry);
+   trial.retry.onclick=()=>this.requestRestart(trial.retryFromCheckpoint,trial.retry,'將回到上一個通過點，之後的進度會清除。');
+  }
+  button('tp-sound').hidden=!actions.sound;
+  element.addEventListener('keydown',e=>{
+   if(e.isComposing)return;
+   if(e.repeat&&['Enter','Space','KeyR'].includes(e.code)){e.preventDefault();e.stopPropagation();return;}
+   if((e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='Tab')&&!(e.target instanceof HTMLSelectElement&&e.key!=='Tab')){
+    e.preventDefault();e.stopPropagation();this.move(e.key==='ArrowUp'||e.shiftKey?-1:1);
+   }
+  });
+  button('tp-restart').onclick=()=>this.requestRestart();
   button('tp-exit').onclick=actions.exitToMenu;
   button('tp-exit-fullscreen').onclick=()=>{
    if(document.fullscreenElement)void document.exitFullscreen().then(()=>{
-    this.refreshFullscreen();this.focusResume();
+    this.refreshFullscreen();this.focusable()[0]?.focus();
    }).catch(()=>{});
   };
-  this.moreButton.onclick=()=>{this.openSettings();this.controlsButton.focus();};
+  this.moreButton.onclick=()=>{this.openSettings();this.focusable()[0]?.focus();};
   this.controlsButton.onclick=actions.settings;
   button('tp-back').onclick=()=>{this.collapse();this.moreButton.focus();};
-  button('tp-sound').onclick=actions.sound;
+  button('tp-sound').onclick=actions.sound??null;
   for(const [id,setting] of [['tp-music',actions.music],['tp-sfx',actions.sfx]] as const){
    if(!setting)continue;
    const slider=element.querySelector<HTMLInputElement>('#'+id)!;
-   slider.value=String(Math.round(setting.level*100));slider.oninput=()=>setting.change(Number(slider.value)/100);
+   mountVolume(slider,setting);
   }
-  if(actions.startFpsTest)button('tp-fps-test').onclick=actions.startFpsTest;
+  if(actions.startFpsTest)button('tp-fps-test').onclick=()=>this.requestRestart(actions.startFpsTest,button('tp-fps-test'));
   if(shadowAudit){
    const inputs=element.querySelectorAll<HTMLInputElement>('input[data-shadow-technique]');
    inputs.forEach(input=>input.addEventListener('change',()=>{
@@ -90,29 +136,59 @@ export class TripPauseDock {
    };
   }
  }
- private setExpanded(value:boolean){
-  this.expanded=value;
-  this.primary.hidden=value;
-  this.options.hidden=!value;
-  this.title.textContent=value?'設定':'暫停';
+ private node(id:string){return this.element.querySelector<HTMLElement>('#tp-'+id)!;}
+ private show(page:Page){
+  this.page=page;
+  this.element.dataset.page=page;
+  for(const id of ['primary','actions','guide','confirm'])this.node(id).hidden=id!==page;
+  this.title.textContent={primary:'暫停',actions:'設定',guide:'操作說明',confirm:'重新開始？'}[page];
+  this.element.querySelector('.tp-status')!.textContent={primary:'PAUSE',actions:'SETTINGS',guide:'HELP',confirm:'RESTART'}[page];
+  this.element.scrollTop=0;
+  if(page==='guide'){this.device=undefined;this.setInput(this.actions.input());}
+  if(page==='actions'&&this.actions.trial)this.actions.trial.retry.hidden=!this.actions.trial.checkpoint();
  }
- openSettings(){this.setExpanded(true);}
- collapse(){this.setExpanded(false);}
+ setInput(device:DrivingDevice){
+  if(this.page!=='guide'||device===this.device)return;
+  this.device=device;
+  this.element.querySelector('.tp-status')!.textContent={keyboard:'鍵盤',touch:'觸控',gamepad:'控制器'}[device];
+  this.element.querySelector('dl')!.innerHTML=instructions(device,!!this.actions.trial?.holdReset).map(([label,key])=>'<dt>'+label+'</dt><dd>'+key+'</dd>').join('');
+ }
+ requestRestart(run=this.actions.restart,origin=this.node('restart'),message=this.actions.trial?.restartLabel()??'本次進度將會清除，並回到起跑線。'){
+  if(this.element.hidden||this.page==='confirm')return;
+  this.pending=run;this.origin=origin;
+  this.node('loss').textContent=message;
+  this.show('confirm');this.node('cancel').focus();
+ }
+ move(delta:number){
+  const items=this.focusable(),i=items.findIndex(el=>el.matches(':focus'));
+  items[i<0?0:(i+delta+items.length)%items.length]?.focus();
+ }
+ back(){
+  if(this.page==='primary')return false;
+  const from=this.page==='confirm'?this.origin:this.page==='guide'?this.node('help'):this.moreButton;
+  this.collapse();
+  if(from?.closest('#tp-actions'))this.show('actions');
+  from?.focus();
+  return true;
+ }
+ openSettings(){this.show('actions');}
+ collapse(){this.pending=undefined;this.origin=undefined;this.show('primary');}
  setShadowAuditVisible(visible:boolean){
   const node=this.element.querySelector<HTMLDetailsElement>('#tp-shadow-audit');
   if(node){node.hidden=!visible;if(!visible)node.open=false;}
  }
- focusable(){return Array.from((this.expanded?this.options:this.primary).querySelectorAll<HTMLElement>('button,input,summary')).filter(node=>!node.hasAttribute('disabled')&&node.getClientRects().length);}
- get isExpanded(){return this.expanded;}
+ focusable(){return Array.from(this.element.querySelectorAll<HTMLElement>('button,input,select,summary')).filter(node=>!node.hasAttribute('disabled')&&node.getClientRects().length);}
+ get isExpanded(){return this.page!=='primary';}
  focusResume(){this.resumeButton.focus();}
  refreshFullscreen(){
   this.element.querySelector<HTMLButtonElement>('#tp-exit-fullscreen')!.hidden=!document.fullscreenElement;
  }
  update(paused:boolean,muted:boolean){
   this.refreshFullscreen();
+  if(paused&&this.element.hidden&&this.page==='primary')this.collapse();
   this.element.hidden=!paused;
   const sound=this.element.querySelector<HTMLButtonElement>('#tp-sound')!;
-  sound.textContent=muted?'音效　關':'音效　開';
+  sound.textContent=muted?'聲音　OFF':'聲音　ON';
   sound.setAttribute('aria-pressed',String(!muted));
  }
 }

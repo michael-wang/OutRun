@@ -53,7 +53,7 @@ test('trip pause stays visually minimal, with full controls and review only on d
  await expect(review).toBeHidden();
  await dock.locator('#tp-more').click();
  await dock.locator('#tp-sound').click();
- await expect(dock.locator('#tp-sound')).toContainText('音效關');
+ await expect(dock.locator('#tp-sound')).toHaveAttribute('aria-pressed','false');
  await dock.locator('#tp-settings').click();
  const prefs=page.locator('#preferences');
  await expect(prefs).toBeVisible();await expect(prefs).toHaveClass(/trip-settings-drawer/);

@@ -1,3 +1,4 @@
+import {gameDigest} from '../asset-digest.mjs';
 import {wildRidgeLocalQuery} from './wr-local-query';
 import * as T from 'three';
 import tree from '../generated/roadside-trees.json';
@@ -720,7 +721,7 @@ async function crestCacheSources(sources:Source[],site:T.Object3D) {
     const bytes=new Uint8Array(metadata.length+p.array.byteLength+i.array.byteLength);
     bytes.set(metadata);bytes.set(new Uint8Array(p.array.buffer,p.array.byteOffset,p.array.byteLength),metadata.length);
     bytes.set(new Uint8Array(i.array.buffer,i.array.byteOffset,i.array.byteLength),metadata.length+p.array.byteLength);
-    const h=await crypto.subtle.digest('SHA-256',bytes);
+    const h=await gameDigest('SHA-256',bytes);
     return {label:source.label,count:i.count,sha256:Array.from(new Uint8Array(h),v=>v.toString(16).padStart(2,'0')).join(''),cuts:[...source.cuts].sort((a,b)=>a-b)};
   }));
 }

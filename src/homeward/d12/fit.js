@@ -5,7 +5,7 @@ import {twinSunset} from './light.js'
 import * as T from 'three'
 import {preparePlayerCarPresentation as swallow} from './shell.js'
 import {travellers} from './actor.js'
-export async function preparePlayerCarPresentation(car,signal,road,look){
+export async function preparePlayerCarPresentation(car,signal,road,look,race){
  const qs=new URLSearchParams(),level='road'
  if(!['empty','legacy','road','near'].includes(level))throw Error('Bad cast')
  const trial=qs.get('study')==='still'?'still':'live'
@@ -20,7 +20,6 @@ export async function preparePlayerCarPresentation(car,signal,road,look){
  const timeout=setTimeout(abort,20000)
  try{
    const pair=await Promise.all([fetchModel('car',lifecycle.signal),cast?fetchModel(level,lifecycle.signal):null])
-   clearTimeout(timeout)
    transfer=pair.filter(Boolean).map(p=>p.meta)
    if(cast)crew=await travellers(level,lifecycle.signal,pair[1].data)
    lifecycle.signal.throwIfAborted()
@@ -62,6 +61,12 @@ export async function preparePlayerCarPresentation(car,signal,road,look){
      if(crew)shell.add(crew.scene)
    }
    // Same visual response as the original column. A new drive owns a fresh filter even on same-checkpoint retries.
+   if(race){
+     review=race({car,cabin,shell,hub,crew,loaded,transfer,signal:lifecycle.signal})
+     window.breezeReview=review
+     document.documentElement.dataset.playerCar='Swallow62-R7'
+     return
+   }
    const cue=crossing(),journey=travel()
    let peak=0,frames=0,actual=0,prevV=0,prevHeading=0
    const step=(dt,playing,drive,k,ahead,v)=>{
@@ -88,9 +93,9 @@ export async function preparePlayerCarPresentation(car,signal,road,look){
      crew?.updateLight(sun,look?.uniforms,weather,lamps.incident)
      twin?.update(camera,p,grade,brake,weather.wet)
    }
-   review=()=>({model:'4F-R1',transfer,loaded,level,trial,takes:cue.count(),reflection:twin?.inspect(),peak,frames,cabin:cabin.visible,leather:leather.visible,actor:crew?.state||null,
+   review=()=>({model:'R7',transfer,loaded,level,trial,takes:cue.count(),reflection:twin?.inspect(),peak,frames,cabin:cabin.visible,leather:leather.visible,actor:crew?.state||null,
     angle:level==='legacy'?grip.rotation.z:actual*.98,collision:car.userData.collisionHalf})
-   document.documentElement.dataset.playerCar='Swallow62-4F-R1'
+   document.documentElement.dataset.playerCar='Swallow62-R7'
    window.breezeReview=review
  }catch(error){
    abort();signal.removeEventListener('abort',abort);throw error

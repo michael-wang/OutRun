@@ -20,10 +20,10 @@ import {checkpointMarkers} from '../arcade/checkpoint-markers';
 import {createArrival,stepArrival,previousTimesFor} from '../arcade/arrival';
 import {bindRaceResult,raceResultMarkup} from '../arcade/race-result';
 import '../arcade/race-result.css';
-import {raceControlCue,raceStartFace,raceStartLabel} from '../arcade/race-ready';
+import {mountThrottleStart} from '../arcade/race-ready';
 import {raceHudFullscreenIcon,raceHudPauseIcon} from '../arcade/race-hud-actions';
 import '../arcade/race-ready.css';
-import {racePhasePresentation} from '../arcade/race-phase';
+import {freezeControls,racePhasePresentation} from '../arcade/race-phase';
 import '../arcade/race-hud-actions.css';
 import {EASY_HANDLING_PROFILE,easySlideContact} from '../arcade/flow-driving';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
@@ -67,6 +67,7 @@ import {loadBlenderCanyon} from './blender-canyon-world';
 import {WildRidgeCreek} from './wild-ridge-creek';
 import '../arcade/checkpoint-hud.css';
 import '../arcade/driver-dial.css';
+import '../stage-segment-hud.css';
 import '../driving-control-ink.css';
 import '../touch-pedals.css';
 import './stage.css';
@@ -88,16 +89,16 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  if(practice)host.dataset.developmentRace='true';
  host.innerHTML=`
  <div class="mountain-canvas"></div>
- <aside class="mountain-segment" hidden><small>OUTRUN / STAGE 03 · 野脊線</small><strong id="mountain-zone"></strong><span id="mountain-surface"></span></aside>
+ <aside class="mountain-segment stage-segment-hud" hidden><small>OUTRUN　/　STAGE 03</small><strong id="mountain-zone"></strong><span id="mountain-surface"></span></aside>
  <nav id="mountain-actions" class="race-hud-actions" hidden><button id="mountain-full-run" class="race-hud-action" aria-label="全螢幕" type="button">${raceHudFullscreenIcon}</button><button id="mountain-pause" class="race-hud-action" aria-label="暫停" type="button">${raceHudPauseIcon}</button></nav>
  <aside id="mountain-timer" hidden></aside>
  <output id="mountain-notice" hidden></output>
  <aside hidden id="mountain-speed" class="driver-dial" aria-label="時速"><canvas aria-hidden="true"></canvas><div class="speed-reading"><strong>000</strong><small>km/h</small></div><b class="dial-gear" aria-label="自動檔位">G<span>1</span>/6</b></aside>
  <div id="touch" hidden inert>
-  <div id="steering-strip" class="steering" role="slider" tabindex="0" aria-label="方向" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">${steeringFace}<i class="steer-cursor"></i>${raceControlCue('方向')}</div>
+  <div id="steering-strip" class="steering" role="slider" tabindex="0" aria-label="方向" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">${steeringFace}<i class="steer-cursor"></i></div>
   <div class="pedals" data-touch-pedals>
-   <button type="button" data-control="gas" aria-label="油門">${raceControlCue('加速')}${pedalIcon}</button>
-   <button type="button" data-control="brake" aria-label="煞車">${raceControlCue('減速')}${pedalIcon}</button>
+   <button id="mountain-go" type="button" data-control="gas" aria-label="油門">${pedalIcon}</button>
+   <button type="button" data-control="brake" aria-label="煞車">${pedalIcon}</button>
   </div>
  </div>
  <button id="mountain-survey" type="button">看地形與工程</button>
@@ -108,7 +109,6 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   <span id="mountain-view-name"></span>
   <button id="mountain-return-road" type="button">回到道路</button>
  </div>
- <section id="mountain-ready" class="race-ready" aria-label="準備起跑" hidden><div class="race-ready-center"><button id="mountain-go" class="race-start" type="button" aria-label="${raceStartLabel}">${raceStartFace}</button></div></section>
  <div id="mountain-ready-rotate" class="race-ready-rotate" hidden><hgroup><h1>極速漫遊</h1><p>野脊線</p></hgroup></div>
  ${raceResultMarkup}
  <section id="preferences" class="trip-settings-drawer" hidden>
@@ -198,10 +198,15 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   .map(name=>({name,surface:[0,0,0],gap:0,onRoad:true}));
  scene.add(car);
  let renderer:T.WebGLRenderer|undefined;
- const clearPadHints=()=>{if(host.dataset.inputMode)delete host.dataset.inputMode;};
- const pad=new GamepadInput(input,onPad,()=>{host.dataset.inputMode='gamepad';},clearPadHints);pad.analogDrive=true;
- window.addEventListener('keydown',clearPadHints,{signal,capture:true});
- host.addEventListener('pointerdown',clearPadHints,{signal,capture:true});
+ const defaultDevice=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
+ let device:import('../trip-pause-dock').DrivingDevice=defaultDevice;
+ function selectDevice(next:typeof device){
+  if(device===next)return;
+  device=next;host.dataset.inputMode=next;dock.setInput(next);
+ }
+ const pad=new GamepadInput(input,onPad,()=>selectDevice('gamepad'),()=>{if(device==='gamepad')selectDevice(defaultDevice);});pad.analogDrive=true;
+ window.addEventListener('keydown',()=>selectDevice('keyboard'),{signal,capture:true});
+ host.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')selectDevice('touch');},{signal,capture:true});
  const fordHintStart=stationAtZ(map.detour[0])-195,fordHintEnd=stationAtZ(map.detour[0])+19;
  let rawSteering=0;
  const dispose=()=>{
@@ -221,7 +226,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  }
  function exit(){if(!practice)clearRaceCheckpoint();dispose();onExit();}
  const options=get('#preferences'),go=get<HTMLButtonElement>('#mountain-go'),notice=get<HTMLOutputElement>('#mountain-notice');
- const ready=get('#mountain-ready'),rotateReady=get('#mountain-ready-rotate'),actions=get('#mountain-actions');
+ const rotateReady=get('#mountain-ready-rotate'),actions=get('#mountain-actions');
  const portraitReady=matchMedia('(pointer:coarse) and (orientation:portrait)');
  rotateReady.append(landscapeControl());
  let readyToDrive=false;host.dataset.racePhase='loading';
@@ -255,6 +260,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  paint.value=readCarColor();
  paint.onchange=()=>{if(isCarColor(paint.value)){saveCarColor(paint.value);car.userData.paintController?.set(paint.value);}};
  const dock=new TripPauseDock(host,{
+  input:()=>device,
   resume,restart,exitToMenu:exit,
   settings:()=>{dock.update(false,muted);options.hidden=false;closeSettings.focus();},
   sound:()=>{muted=!muted;sound.setMuted(muted);dock.update(true,muted);if(!muted)void sound.unlock(false).catch(()=>{});},
@@ -265,7 +271,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   options.hidden?dock.focusable():[swap,paint,closeSettings]:[];
  function backPause(){
   if(!options.hidden){options.hidden=true;dock.update(true,muted);dock.controlsButton.focus();return;}
-  if(dock.isExpanded){dock.collapse();dock.moreButton.focus();return;}
+  if(dock.back())return;
   resume();
  }
  function moveMenu(delta:number){
@@ -282,23 +288,24 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  closeSettings.onclick=backPause;
  const fullRun=get<HTMLButtonElement>('#mountain-full-run');
  const reflectFullscreen=()=>{fullRun.setAttribute('aria-pressed',String(immersive.active));fullRun.setAttribute('aria-label',immersive.active?'離開全螢幕':'全螢幕');};
- fullRun.onclick=()=>void immersive.toggle();reflectFullscreen();
+ fullRun.onclick=()=>{fullRun.blur();void immersive.toggle();};reflectFullscreen();
  document.addEventListener('fullscreenchange',()=>{dock.refreshFullscreen();reflectFullscreen();},{signal});
+ const showGrid=mountThrottleStart(go,{signal,launch:start,audio:()=>sound.cueContext,muted:()=>muted,enabled:()=>!overview&&!portraitReady.matches});
  function setPhase(p:Phase){
   phase=p;host.dataset.phase=host.dataset.racePhase=p;document.documentElement.dataset.driveMode=p;
   const view=racePhasePresentation(p,pauseFrom==='arrival'?'arrival':'playing');
-  ready.hidden=rotateReady.hidden=!view.ready;survey.hidden=!surveyAvailable||!view.ready;
-  controls.hidden=!view.controls;controls.inert=!view.controlsInteractive;
+  showGrid(view.ready);rotateReady.hidden=!view.ready;survey.hidden=!surveyAvailable||!view.ready;
+  freezeControls(controls,view.frozen);
+  controls.hidden=!view.controls;controls.inert=!(view.ready||view.controlsInteractive);
   timerRoot.hidden=!view.checkpoint;speedRoot.hidden=segment.hidden=!view.instruments;
   if(!view.instruments)notice.hidden=true;
-  controls.classList.toggle('race-tutorial',p==='ready');
   options.hidden=true;dock.collapse();dock.update(p==='paused',muted);
   timerRoot.toggleAttribute('data-frozen',p==='paused');
   if(p==='finish'||p==='timeout'){
    raceResult.show({stage:(practice?'Wild Ridge Practice':'野脊線'),finishTime:p==='finish'?drive.elapsed:null,
     previous:p==='finish'&&!practice?previousTimesFor(integration?'mountain-wild-ridge-r0':'mountain',drive.elapsed):[],remaining:(gates[clock.next]?.at??FINISH)-drive.s});
   }else raceResult.hide();
-  actions.hidden=!view.actions;
+  actions.hidden=!view.actions;actions.inert=view.frozen;
   input.clear();pad.neutralize();
   if(p==='paused')dock.focusResume();
   else if(!raceResult.element.hidden)raceResult.replay.focus({preventScroll:true});
@@ -331,7 +338,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   if(action==='pause')return pause();
   if(action==='back'){if(phase==='paused')backPause();else if(phase==='ready'||phase==='finish'||phase==='timeout')exit();return;}
   if(action==='fullscreen'){void immersive.toggle();return;}
-  if(action==='confirm'){if(phase==='ready')start();else confirmMenu();return;}
+  if(action==='confirm'){if(phase!=='ready')confirmMenu();return;}
   if((phase==='paused'||phase==='finish'||phase==='timeout')&&(action==='up'||action==='down'||action==='left'||action==='right')){
    const delta=action==='up'||action==='left'?-1:1;
    if((action==='left'||action==='right')&&changeMenuValue(delta))return;
@@ -339,7 +346,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   }
  }
  raceResult.replay.onclick=restart;raceResult.menu.onclick=exit;
- go.onclick=start;get('#mountain-pause').onclick=pause;
+ get('#mountain-pause').onclick=pause;
  controls.classList.toggle('swapped',swap.checked=readSwapped());swap.onchange=()=>{saveSwapped(swap.checked);controls.classList.toggle('swapped',swap.checked);};
  window.addEventListener('keydown',e=>{
   if(e.isComposing||e.repeat||!readyToDrive)return;
@@ -357,11 +364,18 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    if(['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(e.key)){e.preventDefault();moveMenu(e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1);return;}
    if(e.key==='Enter'||e.key===' '){e.preventDefault();confirmMenu();return;}
   }
-  if(e.code==='KeyR'&&phase!=='ready'){restart();}
-  if(phase==='ready'&&(e.code==='Enter'||e.code==='NumpadEnter'||e.code==='Space')&&e.target!==go){e.preventDefault();start();}
+  if(e.code==='KeyR'&&options.hidden){
+   if(phase==='playing'||phase==='arrival')pause();
+   if(phase==='paused')dock.requestRestart();
+   else if(phase==='finish'||phase==='timeout')restart();
+  }
  },{signal});
+ input.onFocusLoss=()=>{
+  if(immersive.changingDisplay&&!document.hidden)return;
+  if(phase==='playing'||phase==='arrival')pause();else persistRace();
+ };
  window.addEventListener('outrun:back-attempt',()=>{if(phase==='playing'||phase==='arrival')pause();else if(phase==='paused')backPause();else exit();},{signal});
- document.addEventListener('visibilitychange',()=>{previous=0;if(document.hidden){if(phase==='playing'||phase==='arrival')pause();else persistRace();}},{signal});
+ document.addEventListener('visibilitychange',()=>{previous=0;},{signal});
  window.addEventListener('pagehide',persistRace,{signal});
  try{
   if(import.meta.env.VITE_WR_MOBILE_TIMING==='1')performance.mark('wr-scene-18');
@@ -369,13 +383,13 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   renderer=new T.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches,alpha:false,powerPreference:'high-performance'});
   renderer.outputColorSpace=T.SRGBColorSpace;renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?(import.meta.env.VITE_WR_MOBILE_SCALE_TEST==='1' ? .9 : 1.15):1.4));
   get('.mountain-canvas').append(renderer.domElement);
-  function resize(){renderer!.setSize(innerWidth,innerHeight);camera.aspect=overviewCamera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();overviewCamera.updateProjectionMatrix();}
+  function resize(){renderer!.setSize(innerWidth,innerHeight);camera.aspect=overviewCamera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();overviewCamera.updateProjectionMatrix();if(phase==='paused')renderer!.render(overview??scene,overview?overviewCamera:camera);}
   resize();window.addEventListener('resize',resize,{signal});
   const parallel=import.meta.env.DEV&&integration&&wildRidgeLocalQuery().get('wrLoadParallel')==='1';
   const trace=(name:string)=>{if(import.meta.env.VITE_WR_MOBILE_TIMING==='1'||(import.meta.env.DEV&&wildRidgeLocalQuery().get('startupdiag')==='1'))performance.mark('wr-'+name);};
   // The menu's Play gesture already granted audio. Do the expensive graph,
   // sample decoding and synthesized bicycle cue while the loading card is up,
-  // not on the first driving frame. START still owns music playback.
+  // not on the first driving frame. Music begins on throttle.
   if(integration){
    void sound.unlock(false).then(()=>{
     if(!closed){sound.warmBicycleImpactCue();sound.preloadRaceMusic();if(grassClippings)sound.prepareGrassSurface();}
@@ -383,7 +397,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   }
   trace('world-request');
   const worldJob=loadBlenderCanyon(signal,scene,!practice&&!surveyAvailable,{renderer,camera}).then(world=>{trace('world-ready');return world;});
-  const prepCar=()=>{trace('car-request');return preparePlayerCarPresentation(car,signal).then(()=>{trace('car-ready');});};
+  const prepCar=()=>{trace('car-request');return preparePlayerCarPresentation(car,signal,'canyon').then(()=>{trace('car-ready');});};
   blenderWorld=parallel?(await Promise.all([worldJob,prepCar()]))[0]:await worldJob;
   if(import.meta.env.VITE_WR_LEAF_CAPTURE==='1'){
    (await import('./wr-cedar-leaf-atlas')).captureCedarLeafAtlas(blenderWorld);
@@ -556,7 +570,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
     }
    }
   }
-  await loadingStep(63,'正在準備車輛','載入兩條既有賽道共用的 Riviera 62。');
+  await loadingStep(63,'正在準備車輛','載入跑車與兩位主角。');
   if(!parallel)await prepCar();
   boreCarLight=cedarBoreCarLight(car);
   exhaust=new ExhaustEffects(car.userData.exhaustOutlets??[]);
@@ -618,7 +632,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    if(target.active)chaseAnchor.fromArray(point(target.distance,target.lateral,.77));
    chase.apply(camera,focus,target.active?chaseAnchor:null,chaseRight.set(-Math.cos(atEye.heading),0,-Math.sin(atEye.heading)));
   }
-  speedHud.update(m.speed*3.6,drive.gear.gear);
+  speedHud.update(m.speed*3.6,drive.gear);
   if(zone.textContent!==road.name)zone.textContent=road.name;
   if(integration)updateIntegratedWorld(blenderWorld,drive.elapsed,road.z);
   ranchRockfall?.draw(drive.ranchRockfall,reducedChaseMotion.matches);
@@ -678,6 +692,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   if(closed)return;
   const dt=previous?Math.min(.05,(now-previous)/1000):0;previous=now;
   pad.poll(phase==='finish'||phase==='timeout'?'result-menu':phase==='playing');if(closed)return;
+  if(phase==='paused'){count=0;fpsTime=0;raf=requestAnimationFrame(frame);return;}
   cameraOrbit.advance(pad.orbitAxis,dt,phase==='playing'&&!overview&&document.hasFocus()&&!document.hidden);
   let ds=0;passImpactId=undefined;
   if(phase==='playing'&&roadStream){
@@ -851,7 +866,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    exhaust?.update(drive.elapsed+arrival.age,false);
    if(travel.stopped)setPhase('finish');
   }
-  if(phase!=='paused')crowdTime+=dt;
+  crowdTime+=dt;
   finishCrowd?.(drive.s,crowdTime,phase==='finish'?crowdTime-crowdCheerAt:-1);
   if(integration){const z=sample(drive.s).z;sound.alpineAmbience(drive.elapsed,z-integration.ranch.z,z<integration.regions[1].entryZ-35&&(phase==='playing'||phase==='arrival'));}
   if(overview)renderer!.render(overview,overviewCamera);

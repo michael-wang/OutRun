@@ -1,42 +1,86 @@
-/* Shared fixed chase instrument, independent of car yaw and camera easing. */
-:is(#speed,#info,#mountain-speed).driver-dial{--dial-size:160px;position:fixed;right:auto;left:max(min(12vw,calc(33vw - var(--dial-size)*1.65)),env(safe-area-inset-left));bottom:calc(max(24px,env(safe-area-inset-bottom)) + 116px);width:var(--dial-size);height:var(--dial-size);pointer-events:none;text-align:center}
+/* The dial and steering share an anchor on both sides of the car. */
+:is(#speed,#info,#mountain-speed,#dial).driver-dial,
+:is(#app,#mountain-stage,#phoneControls) #touch{
+ --edge-x:max(20px,calc(50vw - clamp(23vw,46vh,32vw) - var(--dial-size)/2));
+ --pedal-width:clamp(68px,10vh,94px);
+ --foot:max(32px,env(safe-area-inset-bottom));
+ --dial-size:clamp(138px,21.5vh,248px);
+ --bar-height:clamp(55px,8.1vh,74px);
+ --bar-width:var(--dial-size);
+}
+:is(#speed,#info,#mountain-speed,#dial).driver-dial{
+ position:fixed;z-index:3;top:auto;right:auto;left:max(var(--edge-x),env(safe-area-inset-left));bottom:calc(var(--foot) + var(--bar-height) + var(--dial-size)*.105 + 6px);
+ padding:0;margin:0;background:none;border:0;width:var(--dial-size);height:var(--dial-size);pointer-events:none;
+ font-family:Arial,sans-serif;text-align:center;filter:drop-shadow(0 2px 2px #071b27a8)
+}
+:is(#speed,#info,#mountain-speed,#dial).driver-dial:has(~ #touch.swapped,~ #phoneControls #touch.swapped){left:auto;right:max(var(--edge-x),env(safe-area-inset-right))}
 .driver-dial canvas{position:absolute;inset:0;width:100%;height:100%}
-:is(#speed,#info,#mountain-speed).driver-dial .speed-reading{position:absolute;left:42%;top:58%;width:auto;display:flex;align-items:baseline;flex-direction:row;gap:3px;white-space:nowrap}
-:is(#speed,#info,#mountain-speed).driver-dial .speed-reading strong{font:italic 900 calc(var(--dial-size)*.48)/1 Arial,Helvetica,sans-serif;letter-spacing:-.045em;font-variant-numeric:tabular-nums;color:#ffcc66;text-shadow:0 2px 3px #061522,0 0 7px #061522}
-#info.driver-dial #speedUnit, :is(#speed,#mountain-speed).driver-dial .speed-reading small{position:static;color:#e2f8ff;font:700 clamp(10px,calc(var(--dial-size)*.085),14px)/1 Arial,sans-serif;letter-spacing:normal;text-shadow:0 1px 3px #061522,0 0 4px #061522}
-#info.driver-dial #gearLabel, #speed.driver-dial #gear, #mountain-speed.driver-dial .dial-gear{position:absolute;top:calc(100% + 2px);right:auto;left:50%;transform:translateX(-50%);margin:0;padding:1px 5px;border:1px solid #6bc9e8ad;border-radius:4px;color:#a4f2ff;background:transparent;font:800 clamp(12px,calc(var(--dial-size)*.1),16px)/1 Arial,sans-serif;white-space:nowrap;text-shadow:0 1px 3px #061722}
-@media(pointer:coarse),(max-width:1000px){
- :is(#speed,#info,#mountain-speed).driver-dial{--dial-size:clamp(104px,29dvh,124px);left:calc(max(24px,env(safe-area-inset-left)) + 72px + clamp(24px,6vw,56px) - var(--dial-size)/2);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 108px)}
+:is(#speed,#info,#mountain-speed,#dial).driver-dial .speed-reading{
+ position:absolute;left:0;right:0;top:56%;width:100%;display:flex;align-items:center;flex-direction:column;gap:2px;white-space:nowrap
 }
-@media(max-width:740px){:is(#speed,#info,#mountain-speed).driver-dial{left:max(24px,env(safe-area-inset-left))}}
-
-/* Desktop instruments sit just outside the centered chase car. Use the same
-   anchors for all three courses, including City's shadow DOM. */
+:is(#speed,#info,#mountain-speed,#dial).driver-dial .speed-reading strong{
+ font:italic 1000 calc(var(--dial-size)*.445)/.91 'Arial Black',Arial,sans-serif;letter-spacing:-.055em;font-variant-numeric:tabular-nums;color:#ffdb67;
+ -webkit-text-stroke:calc(var(--dial-size)*.028) #102034;paint-order:stroke fill;text-shadow:0 4px #081223;transform:skewX(-7deg)
+}
+:is(#speed,#info,#mountain-speed,#dial).driver-dial .speed-reading small{
+ position:static;color:#fffaf0;font:italic 900 clamp(10px,calc(var(--dial-size)*.084),16px)/1 Arial,sans-serif;
+ letter-spacing:.07em;text-shadow:0 1px 3px #061522,0 0 3px #061522;transform:translate(58%,2px)
+}
+:is(#speed,#info,#mountain-speed,#dial).driver-dial .dial-gear{
+ position:absolute;top:calc(96.5% + 2px);right:51%;left:auto;transform:skew(-9deg);margin:0;padding:1px 5px;
+ border:0;border-radius:2px;color:#0a2737;background:#87f7e2;font:900 clamp(10px,calc(var(--dial-size)*.083),16px)/1 Arial,sans-serif;
+ white-space:nowrap;text-shadow:none
+}
+:is(#app,#mountain-stage,#phoneControls) #touch:not([hidden]):is(.active,#mountain-stage #touch,#phoneControls #touch){
+ position:fixed;inset:auto max(var(--edge-x),env(safe-area-inset-right)) var(--foot) max(var(--edge-x),env(safe-area-inset-left));
+ display:flex;align-items:flex-end;justify-content:space-between;opacity:1;padding:0;margin:0;pointer-events:none;z-index:4
+}
+:is(#app,#mountain-stage,#phoneControls) #touch #phoneSteer #steering-strip{width:100%;height:100%}
+#touch.swapped{flex-direction:row-reverse}
+#touch .pedals{display:flex;flex-direction:column}
+#touch .steering,#touch .pedals button{pointer-events:auto;touch-action:none;position:relative}
+#touch[inert] :is(.steering,.pedals button){pointer-events:none}
+#touch [data-control="gas"]{--touch-cue:#78efd5}
+#touch [data-control="brake"]{--touch-cue:#ff967f}
+:is(#app,#mountain-stage,#phoneControls) #touch :is(#steering-strip,#phoneSteer){
+ box-sizing:border-box;width:var(--bar-width);height:var(--bar-height);min-width:0;margin:0;padding:0
+}
+:is(#app,#mountain-stage,#phoneControls) #touch #steering-strip{
+ border:1px solid #fff1ceae;background:#12253462;box-shadow:inset 0 0 0 1px #07203150;border-radius:10px;opacity:1
+}
+:is(#app,#mountain-stage,#phoneControls) #touch .pedals button::after{display:none!important}
 @media(pointer:fine){
- #touch #steering-strip .steer-cursor,
- #touch #steering-strip[data-touch-steer] .steer-cursor{display:none}
+ #touch #steering-strip .steer-cursor,#touch #steering-strip[data-touch-steer] .steer-cursor{display:none}
+ :is(#app,#mountain-stage,#phoneControls) #touch .pedals{gap:7px}
+ :is(#app,#mountain-stage,#phoneControls) #touch [data-touch-pedals] button[data-control]{
+  width:var(--pedal-width);height:var(--bar-height);padding:0;box-sizing:border-box;border-radius:9px;min-height:0
+ }
+ :is(#app,#mountain-stage,#phoneControls) #touch [data-touch-pedals] button[data-control]:not(.pressed):is([data-pedal-level="0"],:not([data-pedal-level])){
+  border:1px solid #fff1ceae;background:#12253462;box-shadow:inset 0 0 0 1px #07203150
+ }
 }
-@media(pointer:fine) and (min-width:1180px) and (min-height:620px){
- :is(#speed,#info,#mountain-speed).driver-dial,#touch{
-  --chase-clear:clamp(148px,26vh,300px);
-  --chase-foot:clamp(24px,3.4vh,40px);
-  --chase-dial-left:calc(50vw - var(--chase-clear) - 242px);
-  --chase-pedal-right:calc(50vw - var(--chase-clear) - 100px);
+@media(pointer:fine) and (min-height:541px) and (min-width:801px){
+ #touch .pedals{margin-inline:calc((var(--bar-width) - var(--pedal-width))/2)}
+}
+@media(pointer:coarse),(max-height:540px),(max-width:800px){
+ :is(#speed,#info,#mountain-speed,#dial).driver-dial,:is(#app,#mountain-stage,#phoneControls) #touch{
+  --edge-x:clamp(16px,3.8vw,42px);--foot:max(25px,env(safe-area-inset-bottom));--dial-size:clamp(90px,29vh,126px);
+  --bar-width:clamp(114px,17vw,145px);--bar-height:clamp(46px,17vh,68px)
  }
- :is(#speed,#info,#mountain-speed).driver-dial{
-  left:var(--chase-dial-left);right:auto;bottom:calc(var(--chase-foot) + 96px);
+ :is(#speed,#info,#mountain-speed,#dial).driver-dial{margin-inline:calc((var(--bar-width) - var(--dial-size))/2)}
+}
+@media(pointer:coarse){
+ :is(#app,#mountain-stage,#phoneControls) #touch [data-touch-pedals] button[data-control]{
+  padding:0;min-width:80px;background-color:#12253477
  }
- :is(#speed,#info,#mountain-speed).driver-dial:has(~ #touch.swapped,~ #phoneControls #touch.swapped){
-  left:auto;right:var(--chase-dial-left);
- }
- :is(#app,#mountain-stage,#phoneControls) #touch:not([hidden]){
-  position:fixed;top:auto;bottom:var(--chase-foot);padding:0;
-  left:var(--chase-dial-left);right:var(--chase-pedal-right);
- }
- :is(#app,#mountain-stage,#phoneControls) #touch.swapped:not([hidden]){
-  left:var(--chase-pedal-right);right:var(--chase-dial-left);
- }
- :is(#app,#mountain-stage,#phoneControls) #touch :is(#steering-strip,#phoneSteer){
-  box-sizing:border-box;width:160px;height:64px;margin:0;
+}
+@media(max-width:540px){
+ :is(#speed,#info,#mountain-speed,#dial).driver-dial,:is(#app,#mountain-stage,#phoneControls) #touch{--edge-x:14px;--dial-size:94px;--bar-width:104px}
+}
+@media(pointer:coarse) and (orientation:landscape){
+ :is(#speed,#info,#mountain-speed,#dial).driver-dial,:is(#app,#mountain-stage,#phoneControls) #touch{
+  --gas-height:clamp(68px,24.5dvh,112px);--brake-height:clamp(62px,20.75dvh,98px);
+  --coast-height:24px;
+  --bar-width:calc(var(--gas-height) + var(--coast-height) + var(--brake-height));
  }
 }

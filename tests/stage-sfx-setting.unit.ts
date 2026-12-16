@@ -13,7 +13,8 @@ it('persists one effects level and leaves music preferences independent',()=>{
  saveStageSfxLevel(0);
  expect(readStageSfxLevel()).toBe(0);
  saveStageSfxLevel(.35);
- expect(readStageSfxLevel()).toBe(.35);
+ expect(readStageSfxLevel()).toBe(.25);
+ expect(values.get('outrun.sfxLevel')).toBe('0.35');
  expect(values.get('outrun.musicLevel')).toBe('0.45');
  saveStageSfxLevel(-.5);
  expect(readStageSfxLevel()).toBe(0);

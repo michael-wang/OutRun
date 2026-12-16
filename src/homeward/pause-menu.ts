@@ -1,0 +1,68 @@
+import {pedalIcon,steeringFace} from '../driving-control-faces';
+import {raceHudFullscreenIcon,raceHudPauseIcon} from '../arcade/race-hud-actions';
+import type {PadAction} from '../gamepad';
+import {freezeControls} from '../arcade/race-phase';
+import {TripPauseDock,type DrivingDevice} from '../trip-pause-dock';
+import {readSwapped,saveSwapped} from '../input';
+import './pause-menu.css';
+import {readStageSfxLevel,saveStageSfxLevel} from '../stage-sfx-setting';
+
+export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,start:(s:number)=>void,checkpoint:()=>number|null){
+ const el=(id:string)=>document.getElementById(id)!;
+ const options=el('trial-options'),slot=options.parentElement!,retry=el('retry');
+ const swap=el('swap') as HTMLInputElement;
+ const touch=el('touch'),bar=el('steering-strip');
+ bar.innerHTML=steeringFace+'<i class="steer-cursor"></i>';
+ touch.querySelectorAll('button').forEach(button=>{button.innerHTML=pedalIcon;});
+ touch.classList.toggle('swapped',swap.checked=readSwapped());
+ swap.onchange=()=>{saveSwapped(swap.checked);touch.classList.toggle('swapped',swap.checked);};
+ el('pause').innerHTML=raceHudPauseIcon;
+ el('home-full').innerHTML=raceHudFullscreenIcon;
+ const fallback=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
+ let device:DrivingDevice=fallback;
+ const dock=new TripPauseDock(document.body,{
+  resume,restart:()=>start(+pick.value),exitToMenu:()=>el('home-return').click(),input:()=>device,
+  settings:()=>{},
+  sfx:{level:readStageSfxLevel(),change:saveStageSfxLevel},
+  trial:{holdReset:false,options,retry,checkpoint:()=>checkpoint()!==null,
+   restartLabel:()=>'本次進度將會清除，從「'+pick.selectedOptions[0].text.trim()+'」重新出發。',
+   retryFromCheckpoint:()=>{const s=checkpoint();if(s!==null)start(s);}},
+ });
+ function use(next:DrivingDevice){
+  device=next;document.documentElement.dataset.inputMode=device;dock.setInput(device);
+ }
+ use(device);
+ window.addEventListener('keydown',e=>{if(!e.isComposing)use('keyboard');},{capture:true});
+ window.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')use('touch');},{capture:true});
+ document.addEventListener('fullscreenchange',()=>dock.refreshFullscreen());
+ function show(paused:boolean){
+  dock.collapse();
+  if(paused)dock.element.querySelector('#tp-actions')!.prepend(options);
+  else slot.prepend(options);
+  dock.update(paused,false);
+  freezeControls(touch,paused);
+  touch.inert=paused;
+  el('home-full').parentElement!.inert=paused;
+  if(paused)dock.focusResume();
+ }
+ function handle(action:PadAction){
+  if(action==='back'){if(!dock.back())resume();return;}
+  if(action==='camera-next'){dock.requestRestart();return;}
+  if(action==='camera-prev'){resume();return;}
+  if(action==='up'||action==='down'){dock.move(action==='up'?-1:1);return;}
+  const current=dock.focusable().find(item=>item===document.activeElement);
+  if((action==='left'||action==='right')&&current instanceof HTMLInputElement&&current.type==='range'){
+   if(action==='left')current.stepDown();else current.stepUp();
+   current.dispatchEvent(new Event('input'));return;
+  }
+  if((action==='left'||action==='right')&&current===pick){
+   pick.selectedIndex=Math.min(pick.length-1,Math.max(0,pick.selectedIndex+(action==='right'?1:-1)));
+   pick.dispatchEvent(new Event('change'));
+  }else if(action==='left'||action==='right')dock.move(action==='left'?-1:1);
+  else if(action==='confirm'){
+   if(current===pick)dock.move(1);
+   else current?.click();
+  }
+ }
+ return {show,handle,restart:()=>dock.requestRestart(),pad:()=>use('gamepad'),disconnect:()=>{if(device==='gamepad')use(fallback);}};
+}

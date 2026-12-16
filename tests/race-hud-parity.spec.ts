@@ -16,16 +16,16 @@ test('both courses use the same uncluttered race HUD and working touch buttons',
   await page.locator('#game-loading').waitFor({state:'hidden',timeout:90_000});
   const start=root.locator(city?'#go':'#race-start');
   await start.waitFor({state:'visible',timeout:90_000});
-  const ready=root.locator('.race-ready'),steer=root.locator('#steering-strip');
+  const ready=root.locator('[data-gas-ready]'),steer=root.locator('#steering-strip');
   const gas=root.locator('#touch [data-control="gas"]'),brake=root.locator('#touch [data-control="brake"]');
-  await expect(ready.locator('button:visible')).toHaveCount(1);
-  await expect(start).toHaveAccessibleName('START，立即起跑');
+  await expect(ready).toHaveCount(1);
+  await expect(start).toHaveAccessibleName('油門');
   await expect(root.locator('#phoneFullReady,.city-pad-hint')).toHaveCount(0);
   await expect(root.locator('.race-hud-action:visible')).toHaveCount(0);
-  for(const [control,label] of [[steer,'方向'],[gas,'加速'],[brake,'減速']] as const){
-   await expect(control).toBeVisible();await expect(control.locator('.control-cue')).toHaveText(label);
-   await expect(control.locator('.control-cue')).toBeVisible();
-   expect(await control.evaluate(el=>!!el.closest('[inert]'))).toBe(true);
+  for(const control of [steer,gas,brake]){
+   await expect(control).toBeVisible();await expect(control.locator('svg')).toBeVisible();
+   await expect(control.locator('.control-cue')).toHaveCount(0);
+   if(control===gas)expect(await control.evaluate(el=>!!el.closest('[inert]'))).toBe(false);
   }
   const startStyle=await start.evaluate(button=>{
    const r=button.getBoundingClientRect(),s=getComputedStyle(button);
@@ -57,16 +57,22 @@ test('both courses use the same uncluttered race HUD and working touch buttons',
   if(previous)expect(geometry).toEqual(previous);
   previous=geometry;
   const r=await pause.boundingBox(),status=await page.locator('#runtime-readout').boundingBox();
-  expect(r!.x+r!.width).toBeLessThan(status!.x);
+  expect(page.viewportSize()!.width-r!.x-r!.width).toBeLessThan(25);
+  expect(status!.y).toBeGreaterThan(page.viewportSize()!.height-40);
   await page.screenshot({path:test.info().outputPath(stage+'-hud.png')});
   await pause.evaluate((button:HTMLButtonElement)=>button.click());
   await expect(root.locator('#trip-pause-dock')).toBeVisible();
   await expect(root.locator('#tp-exit')).toBeVisible();
   const fullscreen=await page.evaluate(()=>!!document.fullscreenElement);
+  await root.locator('#tp-more').tap();
   const exitFull=root.locator('#tp-exit-fullscreen');
   if(fullscreen){await expect(exitFull).toBeVisible();await exitFull.tap();await expect(exitFull).toBeHidden();}
   else await expect(exitFull).toBeHidden();
   await expect(root.locator(city?'#raceTimer':'#coast-timer')).toBeVisible();
+  // End this run explicitly so the next page does not restore the paused race.
+  await root.locator('#tp-back').tap();
+  await root.locator('#tp-exit').tap();
+  await expect(page.locator('#start-race')).toBeVisible();
   await page.close();
  }
 });

@@ -8,7 +8,7 @@
 | 海濱公路 | [主程式](../src/main.ts)與[場景資料](../content/README.md)。[共用道路取樣](../src/content/coast-worker-road.ts)提供主執行緒及 [Worker](../src/road-worker.ts)一致的走線。[串流](../src/streamed-scene.ts)負責場景就緒與切換。 |
 | 城際快線 | [駕駛入口](../src/city/drive.mjs)、[路線](../src/city/route.mjs)、[街區](../src/city/districts.mjs) |
 | 野脊線 | 選單 ID 為 `canyon`。[駕駛入口](../src/mountain/drive.ts)與[預設載入方式](WILD_RIDGE_STREAMING_DEFAULTS.md) |
-| 回帆線 | [烘焙](../scripts/homeward/bake.mjs)、[路線](../src/homeward/route.ts)、[世界](../src/homeward/world.ts)、[駕駛入口](../src/homeward/drive.ts)。[Vite](../vite.config.ts)檢查本機烘焙狀態。`DEV` 和 `HOMEWARD_BAKED` 同時成立才有獨立試駕入口。 |
+| 回帆線 | [入口](../src/racing-stages.ts)保留獨立頁面，切換時會退出全螢幕。[D12 地圖](../content/homeward-d12/README.md)和四線共用人車由 [Vite](../vite.config.ts)校驗。地圖依發行版號載入，成品包含回帆線入口和離線快取。 |
 
 ## 邊界
 

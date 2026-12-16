@@ -1,7 +1,8 @@
+import {arcadeVolume} from './arcade/volume';
 const key='outrun.sfxLevel';
 export function clampSfxLevel(value:number){return Number.isFinite(value)?Math.max(0,Math.min(1,value)):1;}
 export function readStageSfxLevel(){
- try{const value=localStorage.getItem(key);if(value!==null&&value.trim()!=='')return clampSfxLevel(Number(value));}catch{}
+ try{const value=localStorage.getItem(key);if(value!==null&&value.trim()!=='')return arcadeVolume(clampSfxLevel(Number(value)));}catch{}
  return 1;
 }
 export function saveStageSfxLevel(value:number){try{localStorage.setItem(key,String(clampSfxLevel(value)));}catch{}}

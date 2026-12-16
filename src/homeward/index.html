@@ -1,35 +1,45 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>回帆線 ｜ 極速漫遊 · 灰模試駕</title><link rel="icon" href="data:,">
-<link rel="stylesheet" href="./trial.css"></head>
+<title>回帆線 ｜ 極速漫遊 · 施工中</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="./trial.css">
+<link rel="stylesheet" href="/src/arcade/race-readout.css"></head>
 <body id="app">
 <canvas id="drive" aria-label="回帆線追車視角"></canvas>
 <section id="hud" hidden>
- <div id="route"><b id="place"></b><span id="distance"></span><div class="line"><div id="fill"></div></div></div>
- <div id="watch"></div><div id="notice"></div>
- <div id="dial"><canvas></canvas><strong id="speed"></strong><small>km/h</small><b>G<span id="gear"></span></b></div>
- <div id="steering-strip" role="slider" aria-label="方向" aria-valuemin="-100" aria-valuemax="100"><span>‹ ‹ ‹</span><i></i><span>› › ›</span></div>
- <div id="pedals" data-touch-pedals><button data-control="gas">加速</button><button data-control="brake">煞車</button></div>
- <button id="pause" aria-label="暫停">Ⅱ</button>
+ <aside class="stage-segment-hud"><small>OUTRUN　/　STAGE 04</small><strong id="place"></strong><span id="watch"></span></aside>
+ <aside id="homeward-timer"></aside><div id="notice"></div>
+ <aside id="dial" class="driver-dial" aria-label="時速"><canvas aria-hidden="true"></canvas><div class="speed-reading"><strong id="speed">000</strong><small>km/h</small></div><b class="dial-gear">G<span id="gear">1</span>/6</b></aside>
+ <div id="touch" class="active">
+  <div id="steering-strip" class="steering" role="slider" aria-label="方向" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"></div>
+  <div id="pedals" class="pedals" data-touch-pedals><button data-control="gas" aria-label="油門"></button><button data-control="brake" aria-label="煞車"></button></div>
+ </div>
+ <nav class="race-hud-actions"><button id="home-full" class="race-hud-action" aria-label="全螢幕"></button><button id="pause" class="race-hud-action" aria-label="暫停"></button></nav>
 </section>
+<aside id="runtime-readout" aria-label="遊戲版本與畫面更新率"><strong id="drive-fps">— FPS</strong><small id="game-version">v%VITE_GAME_VERSION%</small></aside>
 <a id="home-return" href="%BASE_URL%#homeward">返回主選單</a>
 <button id="full" aria-label="切換全螢幕" title="全螢幕 F">⛶</button>
+<section class="race-ready" id="home-grid" hidden>
+ <div id="grid-start"></div>
+ <button id="trial-toggle" aria-controls="sheet">試駕設定</button>
+</section>
 <main id="sheet">
  <div id="content">
  <header>極速漫遊　/　<span id="build">準備中</span> <a id="alternate"></a></header>
  <h1 id="title">回帆線</h1>
  <div id="summary">正在準備海灣、地形與車輛…</div>
  <div id="menu" hidden>
- <label for="startAt">起跑位置</label>
+ <div id="trial-options"><label for="startAt">起跑位置</label>
  <select id="startAt"></select>
  <div class="options">
   <label class="sound"><input id="rain" type="checkbox" checked> 午後陣雨</label>
   <label class="sound"><input id="cheers" type="checkbox"> 終點歡呼聲</label>
  </div>
- <div class="actions"><button id="resume" hidden>繼續</button><button id="go">開始試駕</button></div>
+ <label class="sound" id="switch-side"><input type="checkbox" id="swap"> 方向與踏板對調</label>
+ </div>
+ <div class="actions" id="trial-actions"><button id="go">套用設定</button></div>
  <button id="retry" hidden>從上一個通過點重試</button>
- <p>方向鍵或 WASD 駕駛　·　P 暫停　·　F 全螢幕<br>手把左搖桿轉向　RT 加速　LT 煞車　START 暫停<br>右搖桿左右環視 360°　·　按一下 R3 回到追車視角</p>
+
  </div></div>
 </main>
 <script type="module" src="./main.ts"></script></body></html>

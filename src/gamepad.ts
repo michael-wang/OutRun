@@ -1,7 +1,7 @@
 import {type MenuHandoff,menuFaceButtons,PadMenuNavigation,PAD_FULLSCREEN_BUTTON} from './pad-menu-navigation';
 import type {InputLatch} from './input';
 export type PadAction='confirm'|'back'|'pause'|'fullscreen'|'up'|'down'|'left'|'right'|'camera-prev'|'camera-next'|'camera-reset'|'photo'|'qa';
-function connectedPad(preferred?:number,stageMenu=false){
+export function connectedPad(preferred?:number,stageMenu=false){
  try{
   const pads=Array.from(navigator.getGamepads?.()??[]).filter((p):p is Gamepad=>!!p?.connected);
   const standard=pads.filter(p=>p.mapping==='standard'||(stageMenu&&menuFaceButtons(p)));

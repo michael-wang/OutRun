@@ -1,1 +1,1 @@
-export function arcadeSpeedDial(canvas: HTMLCanvasElement, maximum?: number): (kmh: number) => void;
+export function arcadeSpeedDial(canvas: HTMLCanvasElement): (percent: number) => void;

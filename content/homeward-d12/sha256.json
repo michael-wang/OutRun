@@ -1,10 +1,12 @@
 {
   "Swallow62-P3-road.glb": "9fd9e57299bfc1a092d3d51021a51b8df3e5fd9d974a9d28e4b44772e7e62d68",
-  "road.glb": "e467c223df41c4029a9cae044049296aa95b57d53f411532056384c61ea2f288",
   "THREE-LICENSE.txt": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
   "MESHOPT-LICENSE.md": "d1bc307ff896c7fc65e3ff4823cc478194f7a5bc6436f99534ebede4d9e2017a",
   "atlas.json": "81cdc95b00bf7cf04afde2753856356b25b39fc46b3492d7401db74e8447a05c",
   "far.bin.gz": "2fc4ec9216b200b7cb6edc597fb4a4a6058fb8bea28f518c39c8be53bb3f1528",
   "journey.bin.gz": "e38464c91346b029236015d9ea4125597bd293e4322fe3101e56e20eb6584ee8",
-  "journey-land.bin.gz": "5ad7a7bba1f27f576d5090b4a82bdac08ded1e12c4ea228844c7f876b439e3e7"
+  "journey-land.bin.gz": "5ad7a7bba1f27f576d5090b4a82bdac08ded1e12c4ea228844c7f876b439e3e7",
+  "r7-jacket.glb": "fdfc6e286e6f4ee311ff117db9f6ddec567e33d4932948c13962400af3e9b5e7",
+  "r7.driver": "83d8f7c9fe43957a4e731c80cced1d40987cc105932c125cf78376e9b7893f5c",
+  "r6g.sea": "855aac36f76af83ba7d072968ecdd1d5c55ccd4f3a08f31e6cad8ca42759d8a0"
 }

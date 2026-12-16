@@ -6,7 +6,7 @@ export function steeringPressOrigin(pointerType:string,x:number,box:Pick<DOMRect
 const paintedSteering=new WeakMap<HTMLElement,number>();
 /** Opaque feedback shows steering input, not the car's steering animation. */
 export function paintTouchSteer(strip:HTMLElement|undefined|null,value:number){
- if(!strip)return;
+ if(!strip||strip.dataset.frozen!==undefined)return;
  const amount=Math.min(1,Math.abs(value));
  const sample=Number.isFinite(amount)&&amount>=.025?Math.sign(value)*amount:0;
  if((paintedSteering.get(strip)??0)===sample)return;

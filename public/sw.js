@@ -36,6 +36,9 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  // A return from the standalone Homeward page carries #homeward.
+  // Match its network document even when the browser includes the fragment.
+  url.hash = '';
   url.search = '';
   if (url.origin !== scopeOrigin || !url.href.startsWith(scope)) return;
   const key = url.href === scope && event.request.mode === 'navigate' ? entry : url.href;

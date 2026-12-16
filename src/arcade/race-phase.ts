@@ -9,6 +9,13 @@ export function racePhasePresentation(phase:RacePhase,pausedFrom:PausableRacePha
   ready,controls:activeView==='ready'||activeView==='playing',controlsInteractive:playing,
   checkpoint:activeView==='ready'||activeView==='playing',
   instruments:activeView==='ready'||activeView==='playing'||activeView==='arrival',
-  actions:playing||arrival,frozen:phase==='paused',
+  actions:playing||arrival||phase==='paused',frozen:phase==='paused',
  };
+}
+
+// Input must be released immediately, but the last displayed demand belongs to the paused frame.
+export function freezeControls(controls:HTMLElement,frozen:boolean){
+ if(controls.hasAttribute('data-frozen')===frozen)return;
+ controls.toggleAttribute('data-frozen',frozen);
+ controls.querySelectorAll('#steering-strip,button[data-control]').forEach(face=>face.toggleAttribute('data-frozen',frozen));
 }

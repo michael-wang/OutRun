@@ -75,7 +75,7 @@ for(const mode of ['option-b','fallback','malformed'])test(`${mode}: actual coas
   await expect(page.locator('html')).toHaveAttribute('data-drive-mode','paused');
   await page.screenshot({path:join(evidence!,'option-b-paused.png')});
  }
- await page.keyboard.press('r');
+ await page.keyboard.press('r');await page.locator('#tp-accept').click();
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready',{timeout:20000});
  diagnostics.restart=await page.evaluate(()=>(window as any).__drive.snapshot());
  expect(diagnostics.restart.speed).toBe(0);

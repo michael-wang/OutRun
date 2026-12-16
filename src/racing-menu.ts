@@ -21,11 +21,12 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
       <div class="stage-places"></div>
     </section>
     <div class="stage-picker">
-      <div class="stage-heading"><h2>選擇賽道</h2><span class="stage-index" aria-hidden="true"><b>01</b> / ${String(stages.length).padStart(2,'0')}</span></div>
+      <div class="stage-heading"><h2><span lang="en" aria-hidden="true">COURSE SELECT</span>選擇賽道</h2><span class="stage-index" aria-hidden="true"><b>01</b> / ${String(stages.length).padStart(2,'0')}</span></div>
       <div class="stage-grid" role="group" aria-label="賽道">
-        ${stages.map(s=>{
+        ${stages.map((s,i)=>{
           const label=s.underConstruction?'施工中':s.trial?'試駕':'競速';
           return `<button class="mini-stage" type="button" data-stage="${s.id}" data-playable="${Boolean(s.enter||s.localTrial)}" aria-label="${s.name}，${label}${s.localTrial?'，可試駕':''}">
+            <span class="stage-number" aria-hidden="true">${String(i+1).padStart(2,'0')}</span>
             <span class="stage-caption"><strong>${s.name}</strong>
               <span class="stage-status${s.underConstruction?' stage-work':''}">${s.underConstruction?'<span aria-hidden="true">🚧 </span>':''}${label}</span>
             </span>

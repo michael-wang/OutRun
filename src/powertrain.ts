@@ -1,7 +1,7 @@
 /** Six-speed arcade gearbox. Speeds are indicated km/h; travel pace remains separate. */
 export const IDLE_RPM=1000,REDLINE_RPM=7200,SHIFT_SECONDS=.52;
 export const UPSHIFT_KMH=[50,95,145,195,245] as const;
-const GEAR_CEILINGS=[50,95,145,195,245,310] as const;
+export const GEAR_CEILINGS=[...UPSHIFT_KMH,310] as const;
 /** Effective ratios share the same road-speed calibration as the RPM model. */
 export const GEAR_RATIOS=GEAR_CEILINGS.map(ceiling=>160/ceiling);
 export interface PowertrainState {gear:number;rpm:number;shiftRemaining:number;shiftDirection:number;gearInitialized:boolean;tractionFactor:number;gearRatio:number;engineTorque:number;driveForce:number;roadDrag:number;shiftDrag:number;netAcceleration:number}

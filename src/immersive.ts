@@ -17,6 +17,8 @@ export class Immersive {
         this.requestId++;
         this.pending=false;
         this.lockState='idle';
+        this.message='';
+        this.root.removeAttribute('data-manual-landscape');
       }
       this.changed();
     });

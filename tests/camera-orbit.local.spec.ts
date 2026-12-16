@@ -47,6 +47,6 @@ test('actual game right-stick orbit, held angle, R3 reset and private red/white 
  await page.keyboard.press('p');await expect(page.locator('html')).toHaveAttribute('data-drive-mode','paused');
  const paused=await read();await page.evaluate(()=>(window as any).__qaPad.axes[2]=1);await page.waitForTimeout(200);expect((await read()).angle).toBe(paused.angle);
  await page.evaluate(()=>(window as any).__qaPad.axes[2]=0);
- await page.keyboard.press('r');await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing');expect((await read()).angle).toBe(0);
+ await page.keyboard.press('r');await page.locator('#tp-accept').click();await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing');expect((await read()).angle).toBe(0);
  writeFileSync(join(evidence!,'g3-orbit-diagnostics.json'),JSON.stringify({initial,held,paused,final:await read(),input:'browser-mocked standard gamepad; no physical-pad claim'},null,2));
 });

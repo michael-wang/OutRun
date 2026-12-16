@@ -14,13 +14,14 @@
   }, true);
 </script>
 <link rel="stylesheet" href="/src/racing-menu.css">
+<link rel="stylesheet" href="/src/arcade/race-readout.css">
 
 </head>
 <body>
 <div id="app"></div>
 <!-- Outside the replaceable stage root: visible during boot, menus, loading and driving. -->
 <aside id="runtime-readout" aria-label="遊戲版本與畫面更新率">
-  <strong id="drive-fps">— FPS</strong><small id="game-version">v—</small>
+  <strong id="drive-fps">— FPS</strong><small id="game-version">v%VITE_GAME_VERSION%</small>
 </aside>
 <section id="boot" aria-label="遊戲啟動">
   <div class="cabinet-logo"><strong lang="en">OUTRUN</strong><span>極速漫遊</span></div>

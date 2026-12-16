@@ -22,13 +22,6 @@
 
 @media (max-height:500px){.speedline strong{font-size:36px}#info{right:12px;bottom:86px;padding:3px 8px}}
 
-/* City timing cabinet: the dial hugs the rear quarter at normal chase height. */
-#info{--dial:clamp(117px,20vh,179px);left:min(calc(50% + 27vh),calc(100% - var(--dial) - 7px));right:auto;bottom:3.8vh;width:var(--dial);height:var(--dial);padding:0;background:transparent;border:0;text-align:center;z-index:2;color:#fff7dd}
-#speedDial{position:absolute;inset:0;width:100%;height:100%}
-#info .speedline{position:absolute;top:48%;left:0;width:100%;display:flex;flex-direction:column;gap:0;align-items:center;line-height:1}
-#info .speedline strong{font:italic 700 calc(var(--dial)*.31)/.94 Arial,sans-serif;color:#fff9dc;letter-spacing:-.03em;text-shadow:2px 2px 0 #16262d,-1px -1px 0 #16262d}
-#info #speedUnit{position:absolute;left:52%;top:calc(var(--dial)*.285);font:bold italic calc(var(--dial)*.079)/1 system-ui;color:#f8dba3;letter-spacing:.03em}
-#info #gearLabel{position:absolute;top:calc(var(--dial)*.278);right:51%;margin:0;padding:0 3px;text-shadow:none;color:#172a31;background:#ffc669;font:italic 900 calc(var(--dial)*.11)/1.16 system-ui;transform:skewX(-9deg)}
 #info #cityGear{font-size:1em}
 #timing{right:16px;top:60px}
 @media (max-height:500px){#info{--dial:clamp(85px,23.8vh,112px);bottom:5.6vh}#timing{top:48px}}
@@ -46,14 +39,12 @@
 #steering-strip{--steer:0;position:relative;border-color:rgba(255,234,197,.67);width:min(144px,32vw);height:100%;border-radius:12px;pointer-events:none}
 #phonePedals{display:flex;flex-direction:column;gap:8px}
 #phonePedals button{border-radius:7px;width:76px;height:65px;padding:0}
-#phoneGas{--touch-cue:#78efd5}
+#go{--touch-cue:#78efd5}
 #phoneBrake{--touch-cue:#ff967f}
 #phonePedals button.pressed,#steering-strip.pressed{background:rgba(16,55,64,.24);border-color:rgba(255,232,194,.92)}
-#phonePedals button::after,.steer-keys{position:absolute;right:5px;bottom:3px;color:#fff6e8;text-shadow:0 1px 3px #071c27;font:650 9px/11px system-ui}
+#phonePedals button::after{position:absolute;right:5px;bottom:3px;color:#fff6e8;text-shadow:0 1px 3px #071c27;font:650 9px/11px system-ui}
 #touch[data-mode="keyboard"] button::after{content:attr(data-key-hint)}
 #touch[data-mode="gamepad"] button::after{content:attr(data-pad-hint)}
-.steer-keys{display:none;left:8px;right:8px;top:5px;bottom:auto;white-space:pre;font-size:11px}
-#touch[data-mode="keyboard"] .steer-keys{display:flex;justify-content:space-between}
 @media(pointer:coarse),(max-width:1000px){
  #touch{left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom))}
  #phoneSteer{height:48px}
@@ -66,7 +57,7 @@
 }
 
 
-#panel.race-ready{inset:0;width:auto;max-width:none;padding:0;border:0;background:none;box-shadow:none}
+#panel.race-ready{display:none}
 #panel.race-ready :is(#title,#copy){display:none}
 
 /* Race-phase visibility is owned by syncRacePresentation; no legacy data-race overrides. */

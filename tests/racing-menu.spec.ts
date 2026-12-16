@@ -104,10 +104,10 @@ test('a failed stage module can be retried with a clean stage document',async({p
 });
 
 test('boot retry recovers when the entry script is unavailable',async({page})=>{
-  await page.route('**/assets/index-*.js',route=>route.abort());
+  await page.route('**/assets/menu-*.js',route=>route.abort());
   await page.goto(site.href);
   await expect(page.locator('#boot-error')).toBeVisible();
-  await page.unroute('**/assets/index-*.js');
+  await page.unroute('**/assets/menu-*.js');
   await page.locator('#boot-error button').click();
   await expect(page.locator('[data-stage=coast]')).toHaveAttribute('aria-pressed','true');
 });
@@ -115,11 +115,13 @@ test('boot retry recovers when the entry script is unavailable',async({page})=>{
 test('city enters through stage two, releases input and can re-enter',async({page})=>{
   await page.goto(site.href);
   for(let visit=0;visit<2;visit++){
-    await page.locator('[data-stage=city]').click();
+    await page.getByRole('button',{name:'城際快線，競速'}).click();
     await page.locator('#start-race').click();
     const city=page.locator('#city-stage');
-    await expect(city.locator('#title')).toContainText('城際快線');
+    await expect(city).toHaveAccessibleName('城際快線');
+    await expect(city).toHaveAttribute('data-race-phase','ready',{timeout:90000});
     await city.locator('#go').click();
+    await expect(city).toHaveAttribute('data-race-phase','playing');
     await expect(city.locator('#info')).toContainText('km/h');
     await page.keyboard.press('Escape');
     await city.locator('#tp-exit').click();

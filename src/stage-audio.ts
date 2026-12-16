@@ -21,6 +21,8 @@ export function armStageAudio() {
     void resumeStageAudio(launchAudio).catch(() => {});
   } catch { /* Audio may be unavailable. The driving controls can retry. */ }
 }
+// The grid can use the unlocked context before the driving audio takes ownership.
+export function peekStageAudio() { return launchAudio; }
 export function takeStageAudio() {
   const audio = launchAudio;
   launchAudio = undefined;

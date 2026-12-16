@@ -7,12 +7,25 @@ const heroSession=new AbortController();window.addEventListener('pagehide',e=>{i
 import {InputController} from '../input';
 import {GamepadInput} from '../gamepad';
 import {mountSpeedHud} from '../arcade/speed-hud';
+import {mountRuntimeReadout} from '../runtime-readout';
+import {mountCheckpointHud} from '../arcade/checkpoint-hud';
+import {checkpoints} from './route';
+import '../arcade/driver-dial.css';
+import '../arcade/race-ready.css';
+import {readStageSfxLevel} from '../stage-sfx-setting';
+import {mountThrottleStart} from '../arcade/race-ready';
+import '../arcade/checkpoint-hud.css';
+import '../arcade/race-hud-actions.css';
+import '../stage-segment-hud.css';
+import '../touch-pedals.css';
+import '../driving-control-ink.css';
 import {arcadeChase,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
 import {brakeSkid,rivieraBodyRoll} from '../arcade/motion';
 import {TireEffects,driftTrailIntensity} from '../tire-effects';
 import {bendGuides} from '../arcade/bend-guides';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
 import {HomewardOrbit} from './orbit';
+import {mountPauseMenu} from './pause-menu';
 import {flocks} from './flocks';
 import {arcadeGates} from './checkpoints';
 import {headlamps} from './headlamps';
@@ -33,6 +46,7 @@ const time=(n:number)=>Math.floor(n/60)+':'+(n%60).toFixed(2).padStart(5,'0');
 const km=(n:number)=>(n/1000).toFixed(2);
 const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
 async function main(){
+ mountRuntimeReadout();
  const query=new URLSearchParams();
  const journey=true;
  document.documentElement.dataset.buildCommit=import.meta.env.VITE_BUILD_SHA??'';
@@ -53,7 +67,7 @@ async function main(){
   renderer.setSize(innerWidth,innerHeight,false);
  }
  let phase:'ready'|'playing'|'paused'|'finished'|'celebrating'|'loading'='ready';
- fit();window.addEventListener('resize',()=>{fit();if(phase==='finished')render(0,0)});
+ fit();window.addEventListener('resize',()=>{fit();if(phase==='finished'||phase==='paused')renderer.render(scene,camera)});
  const car=createArcadePlayerCar();scene.add(car);
  if(pilot){
   document.title=journey?'回帆線 ｜ 朝潮・暮燈　全線美術 07':harbour?'回帆線 ｜ 白帆初市 · 美術樣板 04':canopy?'回帆線 ｜ 樟影流金 · 美術樣板 03':station?'回帆線 ｜ 雨停之前 · 美術樣板 02':'回帆線 ｜ 雨後渡海 · 美術樣板 01';
@@ -77,21 +91,29 @@ async function main(){
  shadow.scale.set(1.25,2.63,1);scene.add(shadow);
  const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});
  const places=[...sections].reverse();
- const hudRoot=el('hud'),place=el('place'),distance=el('distance'),watch=el('watch'),fill=el('fill'),notice=el('notice');
+ const hudRoot=el('hud'),place=el('place'),watch=el('watch'),notice=el('notice');
+ const timer=mountCheckpointHud(el('homeward-timer'),{untimed:true});
+ const targets=[...checkpoints,finish].map(at=>({at}));
  let drive=newDrive(),lastFrame=performance.now(),lastStart=0;
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,undefined,true);
+ const pauseMenu=mountPauseMenu(pick,run,start,()=>drive.checkpoint===drive.start?null:drive.checkpoint);
  const pad=new GamepadInput(input,a=>{
-  if(a==='back'&&(phase==='ready'||phase==='finished'))el('home-return').click();
-  if(a==='fullscreen')void fullscreen();
-  if(a==='pause'||a==='back'&&phase==='paused')pause();
-  if(a==='confirm'&&!playing()&&phase!=='loading'){
-   if(phase==='paused')pause();else void start(+pick.value);
+  if(a==='fullscreen'){void fullscreen();return}
+  if(a==='pause'){pause();return}
+  if(phase==='paused'){pauseMenu.handle(a);return;}
+  if(phase!=='ready'&&phase!=='finished')return;
+  if(a==='back'){
+   if(phase==='ready'&&grid.hidden&&!menu.hidden)showGrid(true);
+   else el('home-return').click();
+   return;
   }
-  if(!playing()&&(a==='down'||a==='up'||a==='right'||a==='left')){
+  if(a==='confirm'&&grid.hidden&&!menu.hidden)void start(+pick.value);
+  if(a==='down'||a==='up'||a==='right'||a==='left'){
+   if(!grid.hidden)showGrid(false);
    pick.selectedIndex=T.MathUtils.clamp(pick.selectedIndex+(['right','down'].includes(a)?1:-1),0,pick.length-1);
   }
- },undefined,()=>orbit.reset());
+ },pauseMenu.pad,()=>{orbit.reset();pauseMenu.disconnect();});
  pad.analogDrive=true;
  const choices=['全程　潮汐街口','漁港與電車','梯田三折','水塔大迴轉','茶山回望','山村與明隧道','山海車站','回帆大橋','離島風口','浪切髮夾','燈塔衝線'];
  gates.forEach((v,i)=>{
@@ -104,23 +126,48 @@ async function main(){
    pick.add(new Option('茶街往車站　14.10 km',String(entrance)));
   pick.add(new Option(choices[i]+'　'+km(v)+' km',String(v)));
  });
+ // Trial overlays can insert additional start points at the same route gate.
+ pick.replaceChildren(...Array.from(pick.options).sort((a,b)=>Number(a.value)-Number(b.value)));
+ const grid=el('home-grid'),go=el('go'),touch=el('touch');
+ function trialAudio(){
+  try{
+   audio??=new AudioContext();
+   if(audio.state==='suspended')void audio.resume().catch(()=>{});
+   return audio;
+  }catch{return undefined;}
+ }
+ const showLaunch=mountThrottleStart(touch.querySelector<HTMLElement>('[data-control=gas]')!,{launch:run,audio:trialAudio});
+ function showGrid(visible:boolean){
+  grid.hidden=!visible;
+  el('sheet').hidden=visible;hudRoot.hidden=!visible;
+  el('pause').parentElement!.hidden=visible;
+  if(visible&&readStageSfxLevel())trialAudio();
+  showLaunch(visible);
+  if(visible)pick.value=String(lastStart);
+  const fallback=document.getElementById('hero-fallback');
+  if(fallback)el(visible?'grid-start':'content').append(fallback);
+ }
+ el('trial-toggle').onclick=()=>{showGrid(false);pick.focus();};
  function sheet(title:string,info:string){
+  showGrid(false);
   el('sheet').classList.toggle('result',phase==='finished');
-  input.clear();pad.neutralize();el('sheet').hidden=false;el('hud').hidden=true;
+  input.clear();pad.neutralize();
   el('title').textContent=title;summary.textContent=info;
-  el('resume').hidden=phase!=='paused';el('retry').hidden=phase!=='paused'||drive.checkpoint===drive.start;
-  el('go').textContent=phase==='paused'?'重新出發':phase==='finished'?'再跑一次':'開始試駕';
+  go.textContent=phase==='finished'?'再跑一次':'套用設定';
+  pauseMenu.show(false);
  }
  function run(){
-  phase='playing';input.clear();pad.neutralize();lastFrame=performance.now();
+  showLaunch(false);grid.hidden=true;el('pause').parentElement!.hidden=false;
+  if(cheers.checked)trialAudio();
+  pauseMenu.show(false);phase='playing';input.clear();pad.neutralize();lastFrame=performance.now();
   el('sheet').hidden=true;el('hud').hidden=false;(document.activeElement as HTMLElement)?.blur();
  }
  function pause(){
-  if(phase==='ready'||phase==='finished'){void start(+pick.value);return}
+  if(phase==='finished'){void start(+pick.value);return}
   if(phase==='paused'){run();return}
   if(!playing())return;
   orbit.suspend();
-  phase='paused';sheet('暫停',km(drive.s)+' km　 /　'+time(drive.elapsed)+'　 /　碰撞 '+drive.impacts+' 次');
+  phase='paused';pauseMenu.show(true);input.clear();pad.neutralize();
  }
  function result(){
   phase='finished';
@@ -129,32 +176,32 @@ async function main(){
  async function start(s:number){
   if(phase==='loading'||phase==='celebrating')return;
   finale=-1;
-  if(cheers.checked&&window.AudioContext){
-   audio??=new AudioContext();void audio.resume().catch(()=>{cheers.checked=false});
-  }
   phase='loading';menu.hidden=true;sheet('回帆線','正在準備起跑區…');
   try{
    await map.ready(s);
    drive=newDrive(s);lastStart=s;orbit.reset();
    weather.reset();tires.clear();dust.clear();traffic.reset(rain.checked);chase.reset();car.userData.motion.reset();camera.fov=53;camera.updateProjectionMatrix();
-   menu.hidden=false;run();
+   phase='ready';menu.hidden=false;showGrid(true);
   }catch(e){phase='ready';menu.hidden=false;bootError(e)}
  }
  async function fullscreen(){
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{el('full').title='瀏覽器未允許全螢幕'}
-  el('full').blur();
+  el('full').blur();el('home-full').blur();
  }
  el('go').onclick=()=>void start(+pick.value);el('pause').onclick=pause;
- el('resume').onclick=pause;el('full').onclick=fullscreen;
- el('retry').onclick=()=>void start(drive.checkpoint);
+ el('home-full').onclick=el('full').onclick=fullscreen;
  window.addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(e.code==='KeyF')void fullscreen();
+  if(e.code==='Escape'&&phase==='ready'&&grid.hidden&&!menu.hidden){showGrid(true);return;}
+  if(e.code==='KeyR'&&(playing()||phase==='paused')){
+   e.preventDefault();if(playing())pause();pauseMenu.restart();return;
+  }
+  if(e.code==='Escape'&&phase==='paused'){e.preventDefault();pauseMenu.handle('back');return;}
   if(e.code==='KeyP'||e.code==='Escape'&&!document.fullscreenElement&&playing()){e.preventDefault();pause()}
   if(e.code==='Enter'&&!playing()&&e.target===document.body){e.preventDefault();pause()}
  });
- window.addEventListener('blur',()=>{input.clear();if(playing())pause()});
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing())pause()});
+ input.onFocusLoss=()=>{if(playing())pause();};
  function render(dt:number,ds:number){
   const {m,elapsed,split}=drive;
   const t=Math.max(0,finale),s=drive.s+59*(1-Math.exp(-t*m.speed/59));
@@ -216,14 +263,15 @@ async function main(){
   flags?.update(camera,s,elapsed,drive.checkpoint,split,time(split));
   celebrate(camera,dt,finale,look?.uniforms.dusk.value);
   if(!hudRoot.hidden){
-   hud.update(m.speed*3.6,drive.gear.gear);
-   const name=places.find(a=>s>=a[0])![1],reading=km(drive.s)+' / 21.60';
+   hud.update(m.speed*3.6,drive.gear);
+   const name=places.find(a=>s>=a[0])![1];
    const message=drive.cooldown>.45?'碰撞':drive.gravel>.04?'砂土減速':!flags&&split&&elapsed-split<2.4?'通過點　'+time(split):'';
    if(place.textContent!==name)place.textContent=name;
-   if(distance.textContent!==reading)distance.textContent=reading;
+   const next=targets.findIndex(gate=>gate.at>s);
+   timer.updateTarget(targets,next<0?targets.length-1:next,s,drive.start);
    if(notice.textContent!==message)notice.textContent=message;
-   watch.textContent=time(elapsed);
-   fill.style.width=(s/finish*100)+'%';
+   const progress=km(drive.s)+' / 21.60 km';
+   if(watch.textContent!==progress)watch.textContent=progress;
   }
   if(car.userData.seaBreeze){car.userData.seaBreeze(dt,playing()||finale>=0,drive,p.k,sample(Math.min(21600,s+m.speed*.48)).k,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59));car.userData.swallowLights?.();car.userData.coastLight(sun,liveSky(s,rain.checked),camera,p,grade,brake);}renderer.render(scene,camera);
  }
@@ -240,7 +288,10 @@ async function main(){
     tick(drive,step,input.arcadeAxis,gas,brake);traffic.update(drive,step);
     if(drive.s===finish){
      phase='celebrating';finale=0;orbit.reset();el('hud').hidden=true;
-     if(cheers.checked&&audio)finishApplause(audio,audio.destination);
+     if(cheers.checked&&audio&&readStageSfxLevel()){
+      const level=audio.createGain();level.gain.value=readStageSfxLevel();
+      level.connect(audio.destination);finishApplause(audio,level);
+     }
      break;
     }
    }
@@ -256,15 +307,9 @@ async function main(){
  const startAt=Array.from(pick.options).some(o=>+o.value===selected)?selected:0;
  pick.value=String(startAt);
  el('build').textContent=journey?badge():harbour?'美術樣板　04':canopy?'美術樣板　03':station?'美術樣板　02':pilot?'美術樣板　01':'灰模試駕　07';
- const alternate=el('alternate') as HTMLAnchorElement;
- alternate.textContent=pilot?'比較灰模':'美術試駕';
- function switchLook(){
-  const at=+pick.value;
-  const from=query.get('from')??'';
-  const next=pilot?'grey':['sunset','station','canopy','harbour'].includes(from)?from:'journey';
-  alternate.href='?look='+next+'&at='+at+(pilot?'&from='+query.get('look'):'');
- }
- alternate.hidden=true;pick.hidden=true;document.querySelector<HTMLElement>('label[for=startAt]')!.hidden=true;
+ el('alternate').hidden=true;
+ pick.hidden=import.meta.env.PROD;
+ document.querySelector<HTMLElement>('label[for=startAt]')!.hidden=pick.hidden;
  // A glimpse of the distant wet highway through the first clearing otherwise
  // compiles its full rain/reflection shader in the middle of the approach.
  const paving=canopy&&scene.children.find(o=>o instanceof T.Mesh&&o.material===weather.mat);
@@ -277,7 +322,7 @@ async function main(){
  sheet('回帆線',journey?'朝潮・暮燈　 /　全程 21.60 km　 /　44 彎':harbour?'白帆初市　 /　港灣、魚市、溪口電車、樟樹林':canopy?'樟影流金　 /　入林、雙彎、溪谷高架':station?'雨停之前　 /　茶街、山海車站、回帆大橋':pilot?'雨後渡海　 /　引橋至風口庄　 /　約 37 秒':'21.60 km　 /　44 彎　 /　單程約 4 分半');
  render(.016,0);
  if(journey)await weather.warm(camera,startAt,coach);
- menu.hidden=false;
+ menu.hidden=false;showGrid(true);
  if(import.meta.env.PROD&&isSecureContext&&'serviceWorker' in navigator){void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(console.warn);}
  if(import.meta.env.DEV){
   Object.assign(window,{homewardReview:{
@@ -286,7 +331,7 @@ async function main(){
    async view(s:number){
     phase='loading';finale=-1;orbit.reset();await map.ready(s);drive=newDrive(s);
     weather.reset();traffic.reset(rain.checked);traffic.update(drive,0);chase.reset();tires.clear();dust.clear();
-    phase='paused';el('hud').hidden=false;el('sheet').hidden=true;
+    showGrid(false);phase='paused';el('hud').hidden=false;el('sheet').hidden=true;
     render(.017,0);
    },
   }});

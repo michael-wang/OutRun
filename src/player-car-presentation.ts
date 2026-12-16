@@ -5,10 +5,23 @@ import type { createRoadWheel } from './wheels';
 import { markCoastShadowCaster } from './coast-shadow-layers';
 
 /** Attach the approved exterior artwork without changing the player chassis. */
-export async function preparePlayerCarPresentation(car:THREE.Group, signal:AbortSignal){
+export async function preparePlayerCarPresentation(car:THREE.Group, signal:AbortSignal,stage?:'coast'|'city'|'canyon'){
  const root=document.documentElement;
+ // Homeward has its own presentation and calls this without a stage for recovery.
+ let recovered=false;
+ if(stage&&import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW!==true){
+  try{
+   const {install}=await import('./homeward/d12/race.js');
+   await install(car,signal,stage);
+   return;
+  }catch(error){
+   if(signal.aborted)return;
+   recovered=true;
+   console.warn('Swallow unavailable, loading Riviera',error);
+  }
+ }
  // Preserve the explicitly enabled local-only custody preview; the public build
- // always selects the original Blender rebuild below, never the private bytes.
+ // retains the previous approved exterior as a recovery path.
  if(import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW===true&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   const {loadOptionB}=await import('./option-b-car');
   root.dataset.playerCar=(await loadOptionB(car,signal)).state==='ready'?'option-b':'classic-fallback';
@@ -72,11 +85,11 @@ export async function preparePlayerCarPresentation(car:THREE.Group, signal:Abort
  }catch(error){if(!signal.aborted)console.warn('Refined Riviera preview failed, using Classic',error);}
  if(signal.aborted)return;
  root.dataset.playerCar=status;
- const warning=status==='classic-fallback'?document.createElement('output'):null;
+ const warning=recovered||status==='classic-fallback'?document.createElement('output'):null;
  if(warning){
   warning.className='player-car-fallback';
   warning.setAttribute('role','status');
-  warning.textContent='新版車體無法載入，本場使用舊版車體。';
+  warning.textContent=recovered&&status!=='classic-fallback'?'海燕 62 載入失敗，本場使用 Riviera 62。':'新版車體無法載入，本場使用舊版車體。';
   document.body.append(warning);
  }
  signal.addEventListener('abort',()=>{warning?.remove();delete root.dataset.playerCar;},{once:true});

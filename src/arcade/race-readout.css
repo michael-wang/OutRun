@@ -1,0 +1,14 @@
+/* Outside the stage root and above both the boot and loading surfaces.
+   Fixed cells keep the version in place when FPS changes or an alert appears. */
+#runtime-readout{
+ position:fixed;z-index:12000;pointer-events:none;
+ inset:auto max(12px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) auto;
+ display:flex;align-items:center;gap:8px;height:20px;padding:0 6px;
+ white-space:nowrap;font-variant-numeric:tabular-nums;
+ color:#fff7e0;background:#061524a8;text-shadow:0 1px 2px #051725
+}
+#runtime-readout #drive-fps{width:56px;text-align:right;font:800 12px/1 Arial,sans-serif}
+#runtime-readout #game-version{font:700 11px/1 Arial,sans-serif;color:#e5f3fa}
+#runtime-readout #drive-fps[data-level="low"]{color:#ffe06e}
+#runtime-readout #drive-fps[data-level="warning"]{color:#ffac65}
+#runtime-readout #drive-fps[data-level="critical"]{color:#ff7974}

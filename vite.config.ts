@@ -67,7 +67,7 @@ function homewardPackaging():Plugin{
    if(createHash('sha256').update(data).digest('hex')!==homewardDigests[file])throw Error('Unexpected D12 payload: '+file);
    return data;
   }
-  for(const file of ['Swallow62-P3-road.glb','road.glb','THREE-LICENSE.txt','MESHOPT-LICENSE.md'] as const)
+  for(const file of ['Swallow62-P3-road.glb','r7-jacket.glb','r7.driver','r6g.sea','THREE-LICENSE.txt','MESHOPT-LICENSE.md'] as const)
    this.emitFile({type:'asset',fileName:'runtime/homeward-d12/'+file,source:await checked(file)});
   for(const file of homewardCacheFiles){
    const source=await checked(file);
@@ -110,6 +110,6 @@ const wildRidgeProductionDefaults: Record<string,string> = Object.fromEntries(
   ["import.meta.env.VITE_WR_LOCAL_DEFAULT","import.meta.env.VITE_WR_MOBILE_TIMING","import.meta.env.VITE_WR_MOBILE_FAST","import.meta.env.VITE_WR_H3_GROUND_BAKE","import.meta.env.VITE_WR_CEDAR_BANK_BAKE","import.meta.env.VITE_WR_FORD_RELIEF_BAKE","import.meta.env.VITE_WR_UPPER_FORD_GROUND_BAKE","import.meta.env.VITE_WR_CREST_CANOPY_BAKED","import.meta.env.VITE_WR_WORKING_PASTURE_BAKE","import.meta.env.VITE_WR_RANCH_REFINE_BAKE","import.meta.env.VITE_WR_RANCH_SKIP_INTERMEDIATE_DERIVED","import.meta.env.VITE_WR_STAGED_LOAD","import.meta.env.VITE_WR_STAGED_TEA","import.meta.env.VITE_WR_STAGED_SHADOWS","import.meta.env.VITE_WR_LOWER_FORD_BAKED","import.meta.env.VITE_WR_PASTURE_LOCAL_GRID","import.meta.env.VITE_WR_UPPER_FORD_MESH_PACKET","import.meta.env.VITE_WR_RANCH_STONE_START_BAKE"]
     .map(key => [key, JSON.stringify("1")]),
 );
-const homewardBaked = ['atlas.json','land.bin','far.bin'].every(name =>
+const homewardBaked = homewardCacheFiles.every(name =>
   existsSync(join(homewardBakeDir,name)));
-export default defineConfig({cacheDir:'.vite-r11-review-cache',define:{...wildRidgeProductionDefaults,'import.meta.env.HOMEWARD_BAKED':JSON.stringify(homewardBaked),'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',build:{rollupOptions:{input:{menu:resolve('index.html'),homeward:resolve('src/homeward/index.html')}}},plugins:[homewardPackaging(),optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});
+export default defineConfig({cacheDir:'.vite-r11-review-cache',define:{...wildRidgeProductionDefaults,'import.meta.env.VITE_GAME_VERSION':JSON.stringify(version),'import.meta.env.HOMEWARD_BAKED':JSON.stringify(homewardBaked),'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',build:{rollupOptions:{input:{menu:resolve('index.html'),homeward:resolve('src/homeward/index.html')}}},plugins:[homewardPackaging(),optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});

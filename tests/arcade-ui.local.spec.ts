@@ -1,0 +1,166 @@
+import {test,expect} from '@playwright/test';
+import {existsSync} from 'node:fs';
+
+const stages={coast:'#race-start',city:'#go',canyon:'#mountain-go',homeward:'#touch [data-control=gas]'};
+for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
+ test.use({viewport:mobile?{width:880,height:400}:{width:1366,height:768},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'});
+ for(const [stage,start] of Object.entries(stages))test(stage,async({page})=>{
+  test.skip(stage==='homeward'&&!existsSync('content/homeward-d12/atlas.json'),'Homeward bake required');
+  test.setTimeout(150000);
+  const errors:string[]=[];
+  page.on('pageerror',error=>{errors.push(error.message);console.error(error.message);});
+  await page.addInitScript(silent=>{
+   if(silent)localStorage.setItem('outrun.sfxLevel','0');
+   (window as any).chimes=0;
+   const ramp=AudioParam.prototype.exponentialRampToValueAtTime;
+   AudioParam.prototype.exponentialRampToValueAtTime=function(value,time){
+    if(value===880)(window as any).chimes++;
+    return ramp.call(this,value,time);
+   };
+   const buttons=Array.from({length:18},()=>({value:0,pressed:false}));
+   (window as any).pad={id:'Xbox',connected:true,index:0,mapping:'standard',buttons,axes:[0,0,0,0]};
+   Object.defineProperty(navigator,'getGamepads',{value:()=>[(window as any).pad]});
+  },mobile);
+  const shot=async(name:string)=>{if(process.env.UI_EVIDENCE)await page.screenshot({path:process.env.UI_EVIDENCE+'/'+stage+(mobile?'-touch-':'-')+name+'.png'});};
+  await page.goto('/');
+  await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
+  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
+  await page.locator('button[data-stage='+stage+']').click();
+  await page.locator('#start-race').click();
+  if(stage==='homeward')await page.waitForURL('**/src/homeward/');
+  await page.locator(start).waitFor({timeout:95000});
+  await page.locator('#game-loading').waitFor({state:'hidden',timeout:85000});
+  const root=stage==='city'?page.locator('#city-stage'):page;
+  await expect(root.locator('#touch .control-cue,#touch .steer-keys')).toHaveCount(0);
+  for(const selector of ['[role=slider]','[data-control=gas]','[data-control=brake]']){
+   const button=root.locator('#touch '+selector);
+   await expect(button.locator('svg')).toBeVisible();
+   await expect(button).toHaveAttribute('aria-label',/.+/);
+  }
+  const pedal=root.locator('#touch [data-control=gas]');
+  await expect(pedal).toHaveAttribute('data-gas-ready','');
+  await expect(root.locator('.race-start')).toHaveCount(0);
+  const bar=await root.locator('#steering-strip').boundingBox();
+  const pedals=await root.locator('[data-touch-pedals]').boundingBox();
+  if(mobile)expect(Math.abs(bar!.width-pedals!.height)).toBeLessThan(1);
+  else{
+   expect(bar!.x+bar!.width/2).toBeGreaterThan(1366*.2);
+   expect(pedals!.x+pedals!.width/2).toBeLessThan(1366*.8);
+  }
+  await shot('ready');
+  await expect(pedal).toHaveAttribute('data-gas-hint','',{timeout:10000});
+  expect(await pedal.evaluate(el=>getComputedStyle(el).animationName)).toBe('gas-invite');
+  await shot('prompt');
+  expect(await page.evaluate(()=>(window as any).chimes)).toBe(mobile?0:1);
+  const timer=root.locator('[data-cp-time]'),distance=root.locator('[data-cp-distance]'),dial=root.locator('.driver-dial');
+  const pause=root.locator('.race-hud-actions button').last();
+  const dock=root.locator('#trip-pause-dock');
+  if(!mobile)await page.keyboard.down('ArrowUp');
+  else{
+   const cdp=await page.context().newCDPSession(page);
+   const gas=root.locator('#touch [data-control="gas"]'),bar=root.locator('#steering-strip');
+   const g=(await gas.boundingBox())!,s=(await bar.boundingBox())!;
+   const touchPoints=[{x:g.x+g.width/2,y:g.y+g.height/2,id:1},{x:s.x+s.width*.78,y:s.y+s.height/2,id:2}];
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:touchPoints.slice(0,1)});
+   await expect(gas).toHaveAttribute('data-pedal-level',/[123]/);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints});
+   await expect(gas).toHaveAttribute('data-pedal-level',/[123]/);
+   await expect(bar).toHaveAttribute('data-touch-steer','right');
+   await shot('input');
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await expect(gas).toHaveAttribute('data-pedal-level','0');
+   await cdp.detach();
+  }
+  await expect(pedal).not.toHaveAttribute('data-gas-hint','');
+  await expect(pedal).not.toHaveAttribute('data-gas-ready','');
+  await page.waitForTimeout(2000);
+  await shot('drive');
+  if(mobile)await pause.tap({timeout:5000});else await page.keyboard.press('p');
+  await expect(dock).toBeVisible();
+  await shot('pause');
+  if(!mobile)await page.keyboard.up('ArrowUp');
+  for(const item of [timer,distance,dial,pause,root.locator('#touch'),root.locator('.stage-segment-hud'),page.locator('#runtime-readout')])await expect(item).toBeVisible();
+  await expect(timer).toHaveText(stage==='homeward'?'--':/\d+\.\d/);
+  const values=()=>Promise.all([timer,distance,dial].map(el=>el.textContent()));
+  const paused=await values();
+  if(!mobile)await expect(root.locator('#touch [data-control="gas"]')).toHaveAttribute('data-pedal-level','3');
+  await dock.locator('#tp-more').click();
+  await expect(dock.locator(stage==='homeward'?'#startAt':'#tp-settings')).toBeVisible();
+  const effects=dock.locator('#tp-sfx');
+  await expect(effects).toHaveAttribute('step','25');
+  await expect(effects).toHaveValue(mobile?'0':'100');
+  await shot('settings');
+  if(mobile){
+   const r=(await effects.boundingBox())!;
+   for(const value of [0,25,50,75,100,0]){
+    await page.touchscreen.tap(r.x+r.width*(.1+value*.008),r.y+r.height/2);
+    await expect(effects).toHaveValue(String(value));
+   }
+  }
+  else{
+   await effects.focus();
+   for(const key of [14,15]){
+    await page.evaluate(async index=>{
+     const button=(window as any).pad.buttons[index];
+     for(const pressed of [true,false]){
+      Object.assign(button,{pressed,value:Number(pressed)});
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     }
+    },key);
+    await expect(effects).toHaveValue(key===14?'75':'100');
+   }
+   await page.keyboard.press('ArrowLeft');
+   await expect(effects).toHaveValue('75');
+   await page.keyboard.press('ArrowRight');
+   await expect(effects).toHaveValue('100');
+  }
+  await dock.locator('#tp-back').click();
+  if(mobile)await dock.locator('#tp-help').tap();else await dock.locator('#tp-help').click();
+  const guide=dock.locator('#tp-guide');
+  await expect(guide).toContainText(mobile?'方向條':'空白鍵');
+  await shot('help');
+  await page.evaluate(()=>Object.assign((window as any).pad.buttons[13],{pressed:true,value:1}));
+  await expect(guide).toContainText('RT');
+  await shot('pad');
+  await page.evaluate(()=>Object.assign((window as any).pad.buttons[13],{pressed:false,value:0}));
+  await page.keyboard.press('ArrowUp');
+  await expect(guide).toContainText('空白鍵');
+  await page.keyboard.press('Escape');
+  await expect(dock.locator('#tp-restart')).toBeVisible();
+  await dock.locator('#tp-restart').click();
+  await expect(dock.locator('#tp-cancel')).toBeFocused();
+  await page.keyboard.press('r');
+  await shot('confirm');
+  await dock.locator('#tp-cancel').click({timeout:4000});
+  expect(await values()).toEqual(paused);
+  await dock.locator('#tp-resume').click();
+  await expect(dock).toBeHidden();
+  if(!mobile){
+   if(stage==='homeward'){
+    const full=page.locator('#home-full');
+    await full.click();
+    await expect(full).not.toBeFocused();
+   }
+   const gas=root.locator('#touch [data-control="gas"]');
+   await page.keyboard.down('w');
+   await expect(gas).toHaveAttribute('data-pedal-level','3');
+   await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+   await page.keyboard.up('w');
+   await expect(dock).toBeVisible();
+   await expect(gas).toHaveAttribute('data-pedal-level','3');
+   await dock.locator('#tp-resume').click();
+   await expect(gas).toHaveAttribute('data-pedal-level','0');
+  }
+  await page.keyboard.press('r');
+  await expect(dock.locator('#tp-cancel')).toBeFocused();
+  await dock.locator('#tp-accept').click();
+  await expect(dock).toBeHidden();
+  await expect(pedal).toHaveAttribute('data-gas-ready','',{timeout:30000});
+  await page.evaluate(()=>Object.assign((window as any).pad.buttons[7],{pressed:true,value:1}));
+  await expect(pedal).toHaveAttribute('data-pedal-level','3');
+  await expect(pedal).not.toHaveAttribute('data-gas-ready','');
+  await page.evaluate(()=>Object.assign((window as any).pad.buttons[7],{pressed:false,value:0}));
+  await expect(pedal).toHaveAttribute('data-pedal-level','0');
+  expect(errors).toEqual([]);
+ });
+});

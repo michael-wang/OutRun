@@ -16,12 +16,15 @@ it('keeps Touchpad-first/L3 photo and independent R3 reset, clearing orbit on fo
  pad.buttons[10].pressed=true;controller.poll(true);expect(actions).toEqual([]);
  pad.buttons[17].pressed=true;controller.poll(true);expect(actions).toEqual(['photo']);
  pad.buttons[11].pressed=true;controller.poll(true);controller.poll(true);expect(actions).toEqual(['photo','camera-reset']);
+ expect(controller.cameraResetHeld).toBe(true);
  pad.buttons=pad.buttons.slice(0,17);pad.buttons[10].pressed=false;controller.poll(true);
  pad.buttons[10].pressed=true;controller.poll(true);expect(actions.at(-1)).toBe('photo');
  controller.poll(true);pad.buttons[10].pressed=false;pad.buttons[11].pressed=false;controller.poll(true);
+ expect(controller.cameraResetHeld).toBe(false);
  pad.buttons[10].pressed=true;controller.poll(true);pad.buttons[11].pressed=true;controller.poll(true);controller.poll(true);
  expect(actions).toEqual(['photo','camera-reset','photo','photo','camera-reset']);
  focused=false;controller.poll(true);expect(controller.orbitAxis).toBe(0);
+ expect(controller.cameraResetHeld).toBe(false);
  focused=true;controller.poll(true);expect(controller.orbitAxis).toBe(.8);
  connected=false;controller.poll(true);expect(controller.orbitAxis).toBe(0);controller.dispose();
 });

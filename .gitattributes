@@ -1,3 +1,9 @@
 # This text is hashed by asset-pipeline/pilot.json. Preserve exact LF bytes
 # across checkouts; do not normalize text or binary bytes inside the validator.
 /docs/art-review/r6d/README.md text eol=lf
+
+# Verify D12 runtime hashes on Windows and Linux.
+/content/homeward-d12/*-LICENSE.* text eol=lf
+/content/homeward-d12/atlas.json text eol=lf
+/content/homeward-d12/*.driver binary
+/content/homeward-d12/*.sea binary

@@ -115,6 +115,7 @@ test('pause restart returns the field to the grid and waits for START',async({pa
  await page.locator('#pause').click();
  const restart=page.locator('#tp-restart');
  await expect(restart).toHaveText('重新開始');await restart.click();
+ await expect(page.locator('#tp-cancel')).toBeFocused();await page.locator('#tp-accept').click();
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready');
  const grid=await page.evaluate(()=>{
   const g=(window as any).__drive;
