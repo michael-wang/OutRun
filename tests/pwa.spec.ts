@@ -74,6 +74,9 @@ test('installed coast launches online and offline within its publishing scope',a
  finally{await page.keyboard.up('Space');}
  await page.locator('#pause').click();
  await page.keyboard.press('KeyR');
+ await expect(page.locator('html')).toHaveAttribute('data-drive-mode','paused');
+ await expect(page.locator('#tp-cancel')).toBeFocused();
+ await page.locator('#tp-accept').click();
  await waitForCoast(page);
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready');
  await expect(page.locator('#race-start')).toBeVisible();

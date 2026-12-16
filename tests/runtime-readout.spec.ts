@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 const {version}=JSON.parse(readFileSync('package.json','utf8'));
 
 const base=new URL(process.env.OUTRUN_SITE_BASE??'/','http://127.0.0.1:4173');
+test.use({serviceWorkers:"block"});
 for(const viewport of [{width:1366,height:768},{width:732,height:329}]){
  test('version precedes game JS and survives loading at '+viewport.width,async({page})=>{
   await page.setViewportSize(viewport);
@@ -40,3 +41,29 @@ for(const viewport of [{width:1366,height:768},{width:732,height:329}]){
   })).toBe(true);
  });
 }
+
+for(const [width,height] of [[1440,900],[390,844],[691,262],[732,329]])for(const entry of ['','src/homeward/']){
+ test('readout without scripts '+width+' '+(entry||'menu'),async({page})=>{
+  await page.setViewportSize({width,height});
+  await page.route('**/*.js',route=>route.abort());
+  await page.goto(new URL(entry,base).href);
+  const readout=page.locator('#runtime-readout');
+  await expect(readout).toBeVisible();
+  await expect(readout.locator('#game-version')).toHaveText('v'+version);
+  await expect(readout.locator('#drive-fps')).toHaveText('— FPS');
+  const b=await readout.boundingBox();
+  expect(b!.x+b!.width).toBeCloseTo(width-12,0);
+  expect(b!.y+b!.height).toBeCloseTo(height-5,0);
+  expect(await readout.evaluate(el=>{const r=el.getBoundingClientRect();(el as HTMLElement).style.pointerEvents='auto';return el.contains(document.elementFromPoint(r.x+2,r.y+2))})).toBe(true);
+ })
+}
+test('road worker failure stays off road and offers retry',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(window,'Worker',{value:class {constructor(){throw new Error('test no worker')}}})});
+ await page.goto(base.href);
+ await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
+ if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
+ await page.locator('#start-race').click();
+ await expect(page.locator('#stage-retry')).toBeVisible({timeout:50000});
+ await expect(page.locator('[data-gas-ready]')).not.toBeVisible();
+ await expect(page.locator('#game-version')).toHaveText('v'+version);
+});
