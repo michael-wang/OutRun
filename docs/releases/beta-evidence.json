@@ -1,17 +1,16 @@
 {
-  "version": "0.12.2",
+  "version": "0.12.3",
   "channel": "open",
-  "sourceDigest": "4c0f5e4e8c6b2715a42f4e4faff298069a821f89483a1b13fdf77c2b0caa7846",
+  "sourceDigest": "a28f0e503abb7961e5b234bb0ceef327bf1018b79c8d6608a7ad54ac1b14a119",
   "ownerApproval": "https://github.com/michael-wang/OutRun/blob/main/docs/releases/beta-evidence.json#L8-L11",
-  "rights": "https://github.com/michael-wang/OutRun/blob/f6e037c3cf6ac7f704ad98258a3cad00da76ebac/content/homeward-d12/README.md",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/87354ade7fcdcfc180cefb0548cd9fab846c46ee",
+  "rights": "https://github.com/michael-wang/OutRun/blob/168c20ba617db7361ecfd67d2d33aa2a29f6663f/content/homeward-d12/README.md",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/12db7ad86ff83d9c7945b15b570d45822ea7bcf7",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "On 2026-12-17 the owner accepted the current four-route game (preview cbeedb1a7afd42ca9a8d45e5d993ea6d95663f64), requested cleanup and authorized publication to the existing public beta after testing. The cleanup removes unused files, updates tests and documentation, and leaves gameplay unchanged. This does not claim a new owner playthrough of the cleanup commit."
+    "notes": "On 2026-12-17 the owner accepted the local review build 93dcfb19250ab3f5548d presented on PC and Pixel 8 and asked to update the existing beta. That preview still displayed v0.12.2. The release carries the same verified gameplay and packaging changes with a patch version bump. No additional owner playthrough of the renumbered build is claimed."
   },
-  "candidate": "f6e037c3cf6ac7f704ad98258a3cad00da76ebac",
-  "publication": "Existing public Pages beta. Four routes share Swallow 62 P3 and road-detail R7 driver, revised jacket and R6g passenger. Homeward remains a playable construction preview. No private or close-up sources.",
-  "technicalChecks": "Production build, P0 (47), P1 (52), unit tests (801), version, asset, scenic and hygiene checks passed. 21 targeted browser checks passed, including failed startup, restart confirmation and offline relaunch. Local Chrome upgraded from 0.12.1 and entered Homeward offline. Pixel 8 started all four routes on the accepted preview. No full-route or second-device performance claim.",
-  "rollbackPlan": "Restore the v0.12.1 source in a new patch through the ordinary Pages workflow if needed. Existing release tags must remain unchanged."
+  "candidate": "168c20ba617db7361ecfd67d2d33aa2a29f6663f",
+  "publication": "Existing publicly accessible Pages beta. Four routes with the accepted Swallow 62 road models and Riviera fallback. Homeward remains an untimed preview. No new art or private sources.",
+  "technicalChecks": "Node 22 clean install, production build, 806 unit tests, P0 (47), P1 (52), asset manifest and test suite, version and scenic checks passed. 24 targeted Chrome tests passed, including controller input, repeated Wild Ridge entry, offline launch and corrupted passenger data. A separate local Chrome upgrade from v0.12.2 opened Homeward offline. No iOS, second phone or sustained device performance claim.",
+  "rollbackPlan": "Restore the v0.12.2 source through the normal release workflow with a new patch version if necessary. Keep existing tags unchanged."
 }
-
