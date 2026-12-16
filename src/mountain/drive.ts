@@ -407,7 +407,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   trace('world-attach-done');
   ranchRockfall=ranchRockfallPresentation(blenderWorld);
   trace('world-rockfall-bound');
- if((import.meta.env.DEV||import.meta.env.PROD)&&integration&&wildRidgeLocalQuery().get('wrDawn')==='1'){(await import('./wr-dawn')).setWildRidgeDawn(scene);}
+ if((import.meta.env.DEV||import.meta.env.PROD)&&integration&&wildRidgeLocalQuery().get('wrDawn')==='1'){(await import('./wr-dawn')).setWildRidgeDawn(scene,signal);}
   if(hazardRims){hazardFill.light=scene.children.find((o):o is T.HemisphereLight=>o instanceof T.HemisphereLight);hazardFill.base=hazardFill.light?.intensity??0;}
   const world=blenderWorld;
   const dressFollowing=async()=>{

@@ -1,10 +1,14 @@
 # Passenger gestures on overtaking
 
-## Current rule (2026-11-28)
+## Swallow 62 in v0.12.2
+
+On Coastal Highway, City and Wild Ridge, a completed rival pass triggers a wave from the passenger. Passing ordinary traffic has no such effect. The victory gesture takes priority. See [the shared race animation](../src/homeward/d12/race.js). Homeward uses its own travel cues and has no competitive rivals.
+
+## Earlier passenger behaviour (2026-11-28)
 
 In both Coastal Highway and City, the passenger does not react to passing ordinary civilians. Once the player genuinely clears a Rival, she randomly waves or applauds, with one gesture per pass event. Driving, hair/seat animation, traffic audio, and the finish presentation are separate.
 
-## Historical proposal (replaced by current rule above)
+## Historical proposal
 
 
 Date: 2026-11-14

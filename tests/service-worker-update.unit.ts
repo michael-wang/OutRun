@@ -1,10 +1,15 @@
+import {createHash,webcrypto} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {expect,it,vi} from 'vitest';
 
 const scope='https://example.org/OutRun/';
 const prefix='outrun:'+scope+':';
+const path='runtime/homeward-d12/r6g.sea',model=scope+path;
+const sha256=createHash('sha256').update('gold').digest('hex');
+const normal=model+'?rev='+sha256,retry=normal+'&plain=1';
 const source=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8')
+ .replace('/* MODEL_FILES */ {}',JSON.stringify({[path]:{sha256,bytes:4}}))
  .replace('/* STAGED_FILES */ []',"['runtime/wild-ridge-integrated/test.glb']")
  .replace("'BUILD_REVISION'","'new-build'")
  .replace('/* BUILD_FILES */ []',"/* BUILD_FILES */ ['index.html','assets/new-bundle.js']");
@@ -41,18 +46,18 @@ function harness(){
   registration:{scope},skipWaiting,clients:{claim},
   addEventListener:(kind:string,handler:Handler)=>{handlers.set(kind,handler);},
  };
- runInNewContext(source,{self,caches,fetch,URL,Request,Response});
+ runInNewContext(source,{self,caches,fetch,URL,URLSearchParams,Request,Response,crypto:webcrypto});
  const lifecycle=async(kind:'install'|'activate')=>{
   let work:Promise<unknown>|undefined;
   handlers.get(kind)!({waitUntil:(promise:Promise<unknown>)=>{work=promise;}});
   if(!work)throw new Error(kind+' did not register a lifecycle promise');
   await work;
  };
- const request=async(url:string,mode:'navigate'|'cors'='cors')=>{
+ const request=async(url:string,mode:'navigate'|'cors'='cors',cache:RequestCache='default')=>{
   let result:Promise<Response>|undefined;
   handlers.get('fetch')!({
    waitUntil:(promise:Promise<void>)=>{void promise;},
-   request:{url,method:'GET',mode},
+   request:{url,method:'GET',mode,cache},
    respondWith:(promise:Promise<Response>)=>{result=promise;},
   });
   if(!result)throw new Error('Unexpected unmanaged fetch: '+url);
@@ -118,4 +123,32 @@ it('keeps one older release for lazy-loaded assets in still-open game tabs',asyn
  const previous=await worker.request(scope+'assets/previous.js');
  expect(await previous.text()).toBe('previous-code');
  expect(worker.fetch).not.toHaveBeenCalled();
+});
+
+it('repairs a corrupt cached model once and reuses the verified bytes offline',async()=>{
+ const worker=harness(),cache=await worker.caches.open(prefix+'new-build');
+ await cache.put(model,new Response('fold'));
+ expect(await (await worker.request(normal)).text()).toBe('fold');
+ await worker.request(retry);
+ await worker.request(model+'?rev=wrong&plain=1','cors','reload');
+ await worker.request(normal,'cors','reload');
+ expect(worker.fetch).not.toHaveBeenCalled();
+ worker.fetch.mockResolvedValueOnce(new Response('gold'));
+ expect(await (await worker.request(retry,'cors','reload')).text()).toBe('gold');
+ expect(worker.fetch).toHaveBeenCalledTimes(1);
+ worker.fetch.mockRejectedValue(new Error('offline'));
+ expect(await (await worker.request(normal)).text()).toBe('gold');
+ expect(worker.fetch).toHaveBeenCalledTimes(1);
+});
+
+it.each(['gold!','fold'])('rejects a wrong model (%s) on both repair and cache miss',async bytes=>{
+ const worker=harness(),cache=await worker.caches.open(prefix+'new-build');
+ worker.fetch.mockImplementation(async()=>new Response(bytes));
+ expect((await worker.request(normal)).ok).toBe(false);
+ expect(await cache.match(model)).toBeUndefined();
+ await cache.put(model,new Response('keep'));
+ expect((await worker.request(retry,'cors','reload')).ok).toBe(false);
+ worker.fetch.mockRejectedValueOnce(new Error('offline'));
+ await expect(worker.request(retry,'cors','reload')).rejects.toThrow('offline');
+ expect(await (await cache.match(model))?.text()).toBe('keep');
 });

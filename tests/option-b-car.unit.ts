@@ -47,6 +47,18 @@ it('swaps only body after validation and preserves controls, grip, wheel pivots 
  lamps.set(true);expect(lamps.inspect().emissiveIntensity).toBeGreaterThan(idle);
  lamps.reset();expect(lamps.inspect().emissiveIntensity).toBe(idle);
 });
+it('keeps the pre-skin vehicle contact dimensions and axle locations used by the tracks',()=>{
+ const car=createArcadePlayerCar(),{collisionHalf,wheelPivots,motion}=car.userData;
+ const half=new THREE.Box3().setFromObject(car).getSize(new THREE.Vector3()).multiplyScalar(.5);
+ expect(collisionHalf.x).toBeCloseTo(1.100,3);
+ expect(collisionHalf.z).toBeCloseTo(2.325,3);
+ expect(half.x).toBeCloseTo(1.239,3);
+ expect(half.z).toBeCloseTo(2.408,3);
+ expect(wheelPivots.map((wheel:THREE.Group)=>wheel.position.toArray())).toEqual(
+  [-1,1].flatMap(side=>[-1.45,1.38].map(z=>[side*1.055,.46,z])));
+ motion.dispose();
+});
+
 it('leaves the arcade player collision envelope, cabin motion and tyre pivots identical across models',()=>{
  const car=createArcadePlayerCar(),{collisionHalf,wheelPivots,motion,applyChassisMotion}=car.userData;
  const positions=wheelPivots.map((wheel:THREE.Group)=>wheel.position.toArray());

@@ -2,6 +2,41 @@ import {test,expect} from '@playwright/test';
 import {existsSync} from 'node:fs';
 
 const stages={coast:'#race-start',city:'#go',canyon:'#mountain-go',homeward:'#touch [data-control=gas]'};
+test('Homeward checkpoint retry preserves the explicitly selected development gate',async({page})=>{
+ test.skip(!existsSync('content/homeward-d12/atlas.json'),'Homeward bake required');
+ test.setTimeout(150000);
+ const errors:string[]=[];
+ page.on('pageerror',err=>errors.push(err.message));
+ await page.goto('/');
+ await page.locator('button[data-stage=homeward]').click();
+ await page.locator('#start-race').click();
+ await page.waitForURL('**/src/homeward/');
+ await page.locator('#trial-toggle').click();
+ const pick=page.locator('#startAt');
+ await expect(pick).toBeVisible();
+ await pick.selectOption('4370');
+ await page.locator('#go').click();
+ await expect(page.locator('#watch')).toHaveText('4.37 / 21.60 km',{timeout:30000});
+ await page.keyboard.down('ArrowUp');
+ await page.waitForFunction(()=>(window as any).homewardReview.state().s>4665,null,{timeout:60000});
+ await page.keyboard.up('ArrowUp');
+ await page.keyboard.press('p');
+ await page.locator('#tp-more').click();
+ await page.locator('#retry').click();
+ await expect(page.locator('#tp-cancel')).toBeFocused();
+ await page.locator('#tp-accept').click();
+ await expect(page.locator('#watch')).toHaveText('4.65 / 21.60 km',{timeout:30000});
+ await expect(pick).toHaveValue('4370');
+ await page.keyboard.down('ArrowUp');
+ await expect(page.locator('#trial-toggle')).toBeHidden();
+ await page.keyboard.up('ArrowUp');
+ await page.keyboard.press('r');
+ await expect(page.locator('#tp-loss')).toContainText('4.37 km');
+ await page.locator('#tp-accept').click();
+ await expect(page.locator('#watch')).toHaveText('4.37 / 21.60 km',{timeout:30000});
+ expect(errors).toEqual([]);
+});
+
 for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
  test.use({viewport:mobile?{width:880,height:400}:{width:1366,height:768},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'});
  for(const [stage,start] of Object.entries(stages))test(stage,async({page})=>{
@@ -85,7 +120,7 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   const paused=await values();
   if(!mobile)await expect(root.locator('#touch [data-control="gas"]')).toHaveAttribute('data-pedal-level','3');
   await dock.locator('#tp-more').click();
-  await expect(dock.locator(stage==='homeward'?'#startAt':'#tp-settings')).toBeVisible();
+  await expect(dock.locator(stage==='homeward'?'#rain':'#tp-settings')).toBeVisible();
   const effects=dock.locator('#tp-sfx');
   await expect(effects).toHaveAttribute('step','25');
   await expect(effects).toHaveValue(mobile?'0':'100');

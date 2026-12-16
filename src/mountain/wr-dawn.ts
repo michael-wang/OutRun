@@ -4,8 +4,13 @@ import * as T from 'three';
 // updates it with local terrain pockets; other tracks never install it.
 export const localDawnHumidity={value:0};
 export const solar=new T.Vector3(.67,.145,.73).normalize();
+// Meshes can reuse a material across scenes. Installing another compile hook
+// would declare the same fog varying twice on the next trip.
+const dawnMaterials=new WeakSet<T.Material>();
 /** A Wild Ridge-only time of day, independent of road/scenery production. */
-export function setWildRidgeDawn(scene:T.Scene){
+export function setWildRidgeDawn(scene:T.Scene,signal:AbortSignal){
+ if(signal.aborted)return;
+ localDawnHumidity.value=0;
  scene.background=new T.Color('#bbcad4');
  scene.fog=new T.Fog('#c8d2d4',355,2830);
  for(const o of scene.children){
@@ -37,12 +42,19 @@ void main(){
 }`;
   sky.material.needsUpdate=true;
  }
- const seen=new Set<T.Material>();
+ const restore:Array<()=>void>=[];
+ signal.addEventListener('abort',()=>{for(const reset of restore)reset();},{once:true});
  scene.traverse(o=>{
   if(!(o instanceof T.Mesh))return;
   for(const m of Array.isArray(o.material)?o.material:[o.material]){
-   if(seen.has(m))continue;seen.add(m);
+   if(dawnMaterials.has(m))continue;
    if(m instanceof T.ShaderMaterial && m.fragmentShader.includes('mix(base,fog,f*.93)')){
+    const original=m.fragmentShader;
+    dawnMaterials.add(m);
+    restore.push(()=>{
+     m.fragmentShader=original;delete m.uniforms.wrLocalHumidity;
+     m.needsUpdate=true;dawnMaterials.delete(m);
+    });
     m.uniforms.wrLocalHumidity=localDawnHumidity;
     m.fragmentShader='uniform float wrLocalHumidity;\n'+m.fragmentShader;
     m.fragmentShader=m.fragmentShader.replace('mix(base,fog,f*.93)',`mix(
@@ -52,7 +64,12 @@ void main(){
     m.needsUpdate=true;continue;
    }
    if(!(m instanceof T.MeshStandardMaterial||m instanceof T.MeshLambertMaterial||m instanceof T.MeshBasicMaterial)||!m.fog||m.transparent)continue;
-   const original=m.onBeforeCompile,key=m.customProgramCacheKey();
+   const original=m.onBeforeCompile,cacheKey=m.customProgramCacheKey,key=m.customProgramCacheKey();
+   dawnMaterials.add(m);
+   restore.push(()=>{
+    m.onBeforeCompile=original;m.customProgramCacheKey=cacheKey;
+    m.needsUpdate=true;dawnMaterials.delete(m);
+   });
    m.onBeforeCompile=function(shader,renderer){
     original.call(this,shader,renderer);
     if(!shader.vertexShader.includes('#include <fog_vertex>')||!shader.fragmentShader.includes('#include <fog_fragment>'))return;

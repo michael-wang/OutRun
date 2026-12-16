@@ -7,7 +7,7 @@ import {readSwapped,saveSwapped} from '../input';
 import './pause-menu.css';
 import {readStageSfxLevel,saveStageSfxLevel} from '../stage-sfx-setting';
 
-export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,start:(s:number)=>void,checkpoint:()=>number|null){
+export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()=>void,retryAt:(s:number)=>void,checkpoint:()=>number|null){
  const el=(id:string)=>document.getElementById(id)!;
  const options=el('trial-options'),slot=options.parentElement!,retry=el('retry');
  const swap=el('swap') as HTMLInputElement;
@@ -21,12 +21,12 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,start:(s:n
  const fallback=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
  let device:DrivingDevice=fallback;
  const dock=new TripPauseDock(document.body,{
-  resume,restart:()=>start(+pick.value),exitToMenu:()=>el('home-return').click(),input:()=>device,
+  resume,restart,exitToMenu:()=>el('home-return').click(),input:()=>device,
   settings:()=>{},
   sfx:{level:readStageSfxLevel(),change:saveStageSfxLevel},
   trial:{holdReset:false,options,retry,checkpoint:()=>checkpoint()!==null,
-   restartLabel:()=>'本次進度將會清除，從「'+pick.selectedOptions[0].text.trim()+'」重新出發。',
-   retryFromCheckpoint:()=>{const s=checkpoint();if(s!==null)start(s);}},
+   restartLabel:()=>'本次進度將會清除，從「'+(pick.selectedOptions[0]?.text.trim()??'潮汐街口')+'」重新出發。',
+   retryFromCheckpoint:()=>{const s=checkpoint();if(s!==null)retryAt(s);}},
  });
  function use(next:DrivingDevice){
   device=next;document.documentElement.dataset.inputMode=device;dock.setInput(device);

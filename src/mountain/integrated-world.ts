@@ -181,6 +181,27 @@ export async function loadIntegratedWorld(signal:AbortSignal, stage?:T.Scene, al
  const mountNative=(scene:T.Group,i:number)=>{const offset=offsets[i];if(offset)scene.position.set(offset.x,offset.y,offset.z);scene.name='Wild Ridge '+ids[i];group.add(scene);};
  const pauseWork=async()=>{if(twoPhase){await new Promise<number>(ok=>requestAnimationFrame(ok));signal.throwIfAborted();}};
  let ranchBanks:((s:number,t:number,reduced:boolean)=>void)|undefined;
+ async function mountRanchRoad(){
+  const offlineRanch=(await loader.parseAsync(await (await payload(import.meta.env.VITE_WR_MOBILE_FAST==='1'?'A5-ranch-road-only.glb':'A5-ranch-deck-source-trim.glb',signal)).arrayBuffer(),'')).scene;
+  for(const n of ['Pavement','Shoulders','Markings']){
+   const rendered=ranch.getObjectByName(n),cut=offlineRanch.getObjectByName(n);
+   if(!(rendered instanceof T.Mesh)||!(cut instanceof T.Mesh))throw Error('A5 native road gen missing '+n);
+   offlineRanch.updateMatrixWorld(true);rendered.updateWorldMatrix(true,false);
+   const toRanch=new T.Matrix4().makeTranslation(integration!.ranch.x,integration!.ranch.y,integration!.ranch.z);
+   const g=cut.geometry.applyMatrix4(rendered.matrixWorld.clone().invert().multiply(toRanch).multiply(cut.matrixWorld));
+   if(!g.hasAttribute('uv')||n==='Pavement'){const uv=new Float32Array(g.getAttribute('position').count*2);if(n==='Pavement')for(let i=0;i<uv.length/2;i++)uv[i*2]=i%2;g.setAttribute('uv',new T.BufferAttribute(uv,2));}
+   if(n==='Pavement'&&h3Repair){const p=g.getAttribute('position'),weights=new Float32Array(p.count),q=new T.Vector3();for(let i=0;i<p.count;i++){q.fromBufferAttribute(p,i).applyMatrix4(rendered.matrixWorld);const s=stationAtZ(q.z),row=sample(s);weights[i]=T.MathUtils.smoothstep(s,225,300)*(1-T.MathUtils.smoothstep(s,535,605))*T.MathUtils.clamp((q.x-row.x)*Math.cos(row.heading)/row.leftHalf,0,1.12);}g.setAttribute('h3Outer',new T.BufferAttribute(weights,1));}
+   rendered.geometry.dispose();rendered.geometry=g;
+  }
+  console.info('A5_OFFLINE_DECK_BOUND');
+  const cue=(await loader.parseAsync(await (await payload('A5-tunnel-guide.glb',signal)).arrayBuffer(),'')).scene;
+  cue.name='A5 baked non-colliding tunnel wayfinding';group.add(cue);
+  console.info('A5_GUIDANCE_READY '+cue.children.length);
+  const emergency=(await loader.parseAsync(await (await payload('A5-tunnel-emergency-stations.glb',signal)).arrayBuffer(),'')).scene;
+  emergency.name='A5 | Blender emergency call stations';group.add(emergency);
+  if(import.meta.env.DEV&&(params.get('a5Inspect')==='1'||import.meta.env.VITE_WR_A5_FORD_LEAD==='1'))Object.assign(window,{nativeA5Scene:group});
+ }
+
  if(twoPhase){
   mountNative(scenes[0],0);mountNative(scenes[5],5);
  if(a5Source){a5Source.name='A5 Blender offline tunnel and banked deck';group.add(a5Source);console.info('A5_NATIVE_MOUNT '+a5Source.children.map(o=>o.name).join(','));}
@@ -205,26 +226,7 @@ export async function loadIntegratedWorld(signal:AbortSignal, stage?:T.Scene, al
   paint.material.needsUpdate=true;
  }
 
- if(a5){
-  const offlineRanch=(await loader.parseAsync(await (await payload(import.meta.env.VITE_WR_MOBILE_FAST==='1'?'A5-ranch-road-only.glb':'A5-ranch-deck-source-trim.glb',signal)).arrayBuffer(),'')).scene;
-  for(const n of ['Pavement','Shoulders','Markings']){
-   const rendered=ranch.getObjectByName(n),cut=offlineRanch.getObjectByName(n);
-   if(!(rendered instanceof T.Mesh)||!(cut instanceof T.Mesh))throw Error('A5 native road gen missing '+n);
-   offlineRanch.updateMatrixWorld(true);rendered.updateWorldMatrix(true,false);
-   const toRanch=new T.Matrix4().makeTranslation(integration!.ranch.x,integration!.ranch.y,integration!.ranch.z);
-   const g=cut.geometry.applyMatrix4(rendered.matrixWorld.clone().invert().multiply(toRanch).multiply(cut.matrixWorld));
-   if(!g.hasAttribute('uv')||n==='Pavement'){const uv=new Float32Array(g.getAttribute('position').count*2);if(n==='Pavement')for(let i=0;i<uv.length/2;i++)uv[i*2]=i%2;g.setAttribute('uv',new T.BufferAttribute(uv,2));}
-   if(n==='Pavement'&&h3Repair){const p=g.getAttribute('position'),weights=new Float32Array(p.count),q=new T.Vector3();for(let i=0;i<p.count;i++){q.fromBufferAttribute(p,i).applyMatrix4(rendered.matrixWorld);const s=stationAtZ(q.z),row=sample(s);weights[i]=T.MathUtils.smoothstep(s,225,300)*(1-T.MathUtils.smoothstep(s,535,605))*T.MathUtils.clamp((q.x-row.x)*Math.cos(row.heading)/row.leftHalf,0,1.12);}g.setAttribute('h3Outer',new T.BufferAttribute(weights,1));}
-   rendered.geometry.dispose();rendered.geometry=g;
-  }
-  console.info('A5_OFFLINE_DECK_BOUND');
-  const cue=(await loader.parseAsync(await (await payload('A5-tunnel-guide.glb',signal)).arrayBuffer(),'')).scene;
-  cue.name='A5 baked non-colliding tunnel wayfinding';group.add(cue);
-  console.info('A5_GUIDANCE_READY '+cue.children.length);
-  const emergency=(await loader.parseAsync(await (await payload('A5-tunnel-emergency-stations.glb',signal)).arrayBuffer(),'')).scene;
-  emergency.name='A5 | Blender emergency call stations';group.add(emergency);
-  if(import.meta.env.DEV&&(params.get('a5Inspect')==='1'||import.meta.env.VITE_WR_A5_FORD_LEAD==='1'))Object.assign(window,{nativeA5Scene:group});
- }
+ if(a5)await mountRanchRoad();
 
   if(h3Repair)ranchBanks=(await import('./wr-h3-banks')).mountH3RanchOnly(group);
   const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
@@ -742,28 +744,7 @@ export async function loadIntegratedWorld(signal:AbortSignal, stage?:T.Scene, al
  if(a5&&(import.meta.env.PROD||import.meta.env.VITE_WR_A5_FORD_LEAD==='1')){
   const {mountA5FordLead}=await import('./wr-a5-ford-lead');mountA5FordLead(group);
  }
- if(!twoPhase){
- if(a5){
-  const offlineRanch=(await loader.parseAsync(await (await payload(import.meta.env.VITE_WR_MOBILE_FAST==='1'?'A5-ranch-road-only.glb':'A5-ranch-deck-source-trim.glb',signal)).arrayBuffer(),'')).scene;
-  for(const n of ['Pavement','Shoulders','Markings']){
-   const rendered=ranch.getObjectByName(n),cut=offlineRanch.getObjectByName(n);
-   if(!(rendered instanceof T.Mesh)||!(cut instanceof T.Mesh))throw Error('A5 native road gen missing '+n);
-   offlineRanch.updateMatrixWorld(true);rendered.updateWorldMatrix(true,false);
-   const toRanch=new T.Matrix4().makeTranslation(integration!.ranch.x,integration!.ranch.y,integration!.ranch.z);
-   const g=cut.geometry.applyMatrix4(rendered.matrixWorld.clone().invert().multiply(toRanch).multiply(cut.matrixWorld));
-   if(!g.hasAttribute('uv')||n==='Pavement'){const uv=new Float32Array(g.getAttribute('position').count*2);if(n==='Pavement')for(let i=0;i<uv.length/2;i++)uv[i*2]=i%2;g.setAttribute('uv',new T.BufferAttribute(uv,2));}
-   if(n==='Pavement'&&h3Repair){const p=g.getAttribute('position'),weights=new Float32Array(p.count),q=new T.Vector3();for(let i=0;i<p.count;i++){q.fromBufferAttribute(p,i).applyMatrix4(rendered.matrixWorld);const s=stationAtZ(q.z),row=sample(s);weights[i]=T.MathUtils.smoothstep(s,225,300)*(1-T.MathUtils.smoothstep(s,535,605))*T.MathUtils.clamp((q.x-row.x)*Math.cos(row.heading)/row.leftHalf,0,1.12);}g.setAttribute('h3Outer',new T.BufferAttribute(weights,1));}
-   rendered.geometry.dispose();rendered.geometry=g;
-  }
-  console.info('A5_OFFLINE_DECK_BOUND');
-  const cue=(await loader.parseAsync(await (await payload('A5-tunnel-guide.glb',signal)).arrayBuffer(),'')).scene;
-  cue.name='A5 baked non-colliding tunnel wayfinding';group.add(cue);
-  console.info('A5_GUIDANCE_READY '+cue.children.length);
-  const emergency=(await loader.parseAsync(await (await payload('A5-tunnel-emergency-stations.glb',signal)).arrayBuffer(),'')).scene;
-  emergency.name='A5 | Blender emergency call stations';group.add(emergency);
-  if(import.meta.env.DEV&&(params.get('a5Inspect')==='1'||import.meta.env.VITE_WR_A5_FORD_LEAD==='1'))Object.assign(window,{nativeA5Scene:group});
- }
- }
+ if(!twoPhase&&a5)await mountRanchRoad();
  trace('part-a4-tunnel-start');
  if(import.meta.env.DEV && import.meta.env.VITE_WR_A4_ROUTE==='1') await (await import('./wr-a4-private-scene')).mountA4Prototype(group,ranch,scenes[5],signal);
  trace('part-a4-tunnel-done');

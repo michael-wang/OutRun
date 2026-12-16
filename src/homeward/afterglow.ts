@@ -80,29 +80,29 @@ export const summerSky=`
   vec3 c=mix(air,cloud,(1.-smoothstep(.79,1.,v))*(1.-smoothstep(1.6,2.72,abs(az))));
   return mix(vec3(.91,.965,.88),c,smoothstep(-.053,.067,ray.y));
  }`;
-export async function afterglow(station=false,canopy=false,harbour=false,journey=false){
+export async function afterglow(){
  const loader=new T.TextureLoader();
  const [sky,summer,night]=await Promise.all([
   loader.loadAsync(new URL('./western-squall.webp',import.meta.url).href),
-  harbour?loader.loadAsync(new URL('./harbour-cumulus.webp',import.meta.url).href):null,
-  journey?loader.loadAsync(new URL('./lantern-sky.webp',import.meta.url).href):null,
+  loader.loadAsync(new URL('./harbour-cumulus.webp',import.meta.url).href),
+  loader.loadAsync(new URL('./lantern-sky.webp',import.meta.url).href),
  ]);
- for(const map of [sky,summer,night])if(map)map.colorSpace=T.SRGBColorSpace;
- const radiance=(harbour?summerSky:'')+westernSky+(journey?passageSky+`
+ for(const map of [sky,summer,night])map.colorSpace=T.SRGBColorSpace;
+ const radiance=summerSky+westernSky+passageSky+`
   vec3 horizonLight(vec3 d,vec3 sun){
    return journey.z>0.?mix(west(d,sun),chapterSky(d,sun),journey.z):west(d,sun);
-  }`:'\n#define horizonLight west\n');
+  }`;
  const frame=sample(stationWalk);
  const axis=new T.Vector2(Math.cos(frame.h),Math.sin(frame.h));
- const uniforms={harbourLight:{value:0},cumulus:{value:summer??sky},lanternSky:{value:night??sky},journey:{value:new T.Vector4()},afternoon:{value:0},spanCenter:{value:point(stationWalk)},spanAxis:{value:axis},westernClouds:{value:sky},grit:{value:aggregate()},dusk:{value:0},storm:{value:0},westSun:{value:new T.Vector3()}};
+ const uniforms={harbourLight:{value:0},cumulus:{value:summer},lanternSky:{value:night},journey:{value:new T.Vector4()},afternoon:{value:0},spanCenter:{value:point(stationWalk)},spanAxis:{value:axis},westernClouds:{value:sky},grit:{value:aggregate()},dusk:{value:0},storm:{value:0},westSun:{value:new T.Vector3()}};
  const smooth=T.MathUtils.smoothstep;
  function light(s:number,sun:T.Vector3,showers:boolean){
   const hour=uniforms.journey.value;
-  if(journey)passage(s,hour);
+  passage(s,hour);
   uniforms.afternoon.value=smooth(s,6110,7200)*(1-smooth(s,8390,9740));
   const t=smooth(s,14840,15710)*(1-smooth(s,17950,18850));
-  const rain=station&&showers?smooth(s,13560,14060)*(1-smooth(s,14990,15295)):0;
-  uniforms.harbourLight.value=harbour?smooth(s,2200,2590)*(1-smooth(s,4190,4550)):0;
+  const rain=showers?smooth(s,13560,14060)*(1-smooth(s,14990,15295)):0;
+  uniforms.harbourLight.value=smooth(s,2200,2590)*(1-smooth(s,4190,4550));
   uniforms.storm.value=rain;
   uniforms.dusk.value=Math.max(hour.z,t+rain*(1-t));
   uniforms.westSun.value.copy(sun);
@@ -120,21 +120,21 @@ export async function afterglow(station=false,canopy=false,harbour=false,journey
     m.onBeforeCompile=(shader,r)=>{
      init(shader,r);Object.assign(shader.uniforms,uniforms);
      shader.fragmentShader=radiance+'\nuniform vec3 westSun,spanCenter; uniform vec2 spanAxis;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      ${harbour?`if(harbourLight>0.){
+      if(harbourLight>0.){
        vec3 eye=normalize(vViewPosition);
        vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
        float facing=1.-clamp(dot(eye,normal),0.,1.);
        vec3 blue=summer(ray);
        float reflected=(.055+.32*facing*facing)*smoothstep(-.09,.19,ray.y);
        outgoingLight=mix(outgoingLight,outgoingLight*vec3(1.18,.79,.54)+blue*vec3(1.,.88,.54)*reflected,harbourLight);
-      }`:''}
-      ${journey?`if(journey.x+journey.y>0.){
+      }
+      if(journey.x+journey.y>0.){
        vec3 V=normalize(vViewPosition);
        vec3 R=inverseTransformDirection(reflect(-V,normal),viewMatrix);
        vec3 shine=chapterSky(R,westSun);
        float rim=1.-clamp(dot(V,normal),0.,1.);
        outgoingLight=mix(outgoingLight,outgoingLight*vec3(1.12,.78,.68)+shine*vec3(1.,.86,.75)*(.043+.36*rim*rim)*smoothstep(-.03,.14,R.y),journey.x+journey.y);
-      }`:''}
+      }
       if(dusk>.0){
        vec3 V=normalize(vViewPosition);
        vec3 ray=inverseTransformDirection(reflect(-V,normal),viewMatrix);
@@ -160,7 +160,7 @@ export async function afterglow(station=false,canopy=false,harbour=false,journey
    }
   });
  }
- return {journey,radiance,harbour,canopy,station,uniforms,light,enamel};
+ return {journey:true,radiance,harbour:true,canopy:true,station:true,uniforms,light,enamel};
 }
 export type Afterglow=Awaited<ReturnType<typeof afterglow>>;
 

@@ -6,6 +6,7 @@ const prefix = 'outrun:' + scope + ':';
 const cacheName = prefix + release;
 const urls = new Set(files.map(path => new URL(path, scope).href));
 const staged = new Set((/* STAGED_FILES */ []).map(path => new URL(path, scope).href));
+const models = new Map(Object.entries(/* MODEL_FILES */ {}).map(([path, meta]) => [new URL(path, scope).href, meta]));
 const entry = new URL('index.html', scope).href;
 const scopeOrigin = new URL(scope).origin;
 
@@ -40,6 +41,7 @@ self.addEventListener('fetch', event => {
   // A return from the standalone Homeward page carries #homeward.
   // Match its network document even when the browser includes the fragment.
   url.hash = '';
+  const query = url.search;
   url.search = '';
   if (url.origin !== scopeOrigin || !url.href.startsWith(scope)) return;
   const key = url.href === scope && event.request.mode === 'navigate' ? entry : url.href;
@@ -57,6 +59,32 @@ self.addEventListener('fetch', event => {
         if (live.ok) return live;
       } catch { /* Offline: serve the precached shell. */ }
       return (await (await caches.open(cacheName)).match(page)) || Response.error();
+    })());
+    return;
+  }
+
+  // Only the loader's integrity retry may bypass a hit. The release manifest,
+  // never the query string, determines which bytes may replace that entry.
+  const model = models.get(key);
+  if (model) {
+    const params = new URLSearchParams(query);
+    const repair = event.request.cache === 'reload' &&
+      params.get('plain') === '1' && params.get('rev') === model.sha256;
+    event.respondWith((async () => {
+      const cache = await caches.open(cacheName);
+      if (!repair) {
+        const hit = await cache.match(key);
+        if (hit) return hit;
+      }
+      const response = await fetch(event.request);
+      if (response.status !== 200) return Response.error();
+      const bytes = await response.clone().arrayBuffer();
+      if (bytes.byteLength !== model.bytes) return Response.error();
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      if (Array.from(digest, b => b.toString(16).padStart(2, '0')).join('') !== model.sha256) return Response.error();
+      // A full disk must not prevent driving with the verified network copy.
+      await cache.put(key, response.clone()).catch(() => {});
+      return response;
     })());
     return;
   }
