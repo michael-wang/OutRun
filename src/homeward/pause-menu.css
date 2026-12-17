@@ -1,8 +1,11 @@
 #grid-start{position:fixed;left:50%;top:34%;transform:translateX(-50%);pointer-events:none}
 #grid-start #hero-fallback{margin-top:12px;padding:5px 12px;background:#0e202ee8;border-radius:4px}
-#home-grid #trial-toggle{position:fixed;pointer-events:auto;top:max(8px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));font-size:14px;min-height:44px}
+#home-grid #trial-toggle{position:fixed;pointer-events:auto;top:calc(max(8px,env(safe-area-inset-top)) + 52px);right:max(12px,env(safe-area-inset-right));font-size:14px;min-height:44px}
 @media(pointer:coarse) and (orientation:portrait){
  #home-grid.race-ready:not([hidden]){display:block!important}
+ #home-grid #trial-toggle{left:var(--edge);right:auto;top:max(130px,22dvh)}
+ #hud .stage-segment-hud{max-width:55vw}
+ #app #hud :is(#touch,#dial){--foot:max(48px,env(safe-area-inset-bottom))}
 }
 #trial-options .sound{display:flex;align-items:center;gap:4px;cursor:pointer}
 #trial-options select{padding:8px;min-width:0;font-size:14px}

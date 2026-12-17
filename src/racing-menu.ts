@@ -5,7 +5,7 @@ import { InputLatch } from './input';
 import { renderMiniatures } from './racing-miniatures';
 import { stages, type RacingStage } from './racing-stages';
 
-export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry: () => Promise<void>) {
+export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry: () => Promise<void>, selectedStage?:string) {
   const menu=document.createElement('main');
   menu.id='racing-menu';
   menu.innerHTML=`
@@ -25,7 +25,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
       <div class="stage-grid" role="group" aria-label="賽道">
         ${stages.map((s,i)=>{
           const label=s.underConstruction?'施工中':s.trial?'試駕':'競速';
-          return `<button class="mini-stage" type="button" data-stage="${s.id}" data-playable="${Boolean(s.enter||s.localTrial)}" aria-label="${s.name}，${label}${s.localTrial?'，可試駕':''}">
+          return `<button class="mini-stage" type="button" data-stage="${s.id}" data-playable="${Boolean(s.enter)}" aria-label="${s.name}，${label}${s.underConstruction&&s.enter?'，可試駕':''}">
             <span class="stage-number" aria-hidden="true">${String(i+1).padStart(2,'0')}</span>
             <span class="stage-caption"><strong>${s.name}</strong>
               <span class="stage-status${s.underConstruction?' stage-work':''}">${s.underConstruction?'<span aria-hidden="true">🚧 </span>':''}${label}</span>
@@ -69,8 +69,8 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     menu.querySelector('.stage-places')!.replaceChildren(...stage.highlights.map(text=>{
       const place=document.createElement('span');place.textContent=text;return place;
     }));
-    start.setAttribute('aria-disabled',String(!stage.enter&&!stage.localTrial));
-    start.querySelector('span')!.textContent=stage.localTrial?'開始預覽':stage.trial?'開始試駕':stage.enter?'開始競速':'尚未開放';
+    start.setAttribute('aria-disabled',String(!stage.enter));
+    start.querySelector('span')!.textContent=stage.underConstruction&&stage.enter?'開始預覽':stage.trial?'開始試駕':stage.enter?'開始競速':'尚未開放';
     menu.querySelector('.stage-index b')!.textContent=serial;
     status.textContent=stage.name+(stage.underConstruction?'，施工中':'');
     if(focus)buttons[selected].focus({preventScroll:true});
@@ -78,10 +78,6 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
   function confirm() {
     if(closed)return;
     const stage=stages[selected];
-    if(stage.localTrial){
-      location.assign(stage.localTrial);
-      return;
-    }
     if(!stage.enter){
       status.textContent=stage.name+'施工中，尚未開放';
       return;
@@ -122,8 +118,10 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
   },{signal:events.signal});
   buttons.forEach((button,i)=>button.onclick=()=>select(i));
   start.onclick=confirm;
-  const initial=stages.findIndex(s=>location.hash==='#'+s.id);
+  const initial=stages.findIndex(s=>selectedStage?s.id===selectedStage:location.hash==='#'+s.id);
   select(initial<0?0:initial);
   document.body.append(menu);
+  // Removing a focused browsing context can leave keyboard and gamepad input unfocused.
+  if(selectedStage)buttons[selected].focus({preventScroll:true});
   syncGamepads();
 }

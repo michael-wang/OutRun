@@ -6,7 +6,6 @@ export interface RacingStage {
   highlights: readonly [string, string, string];
   trial?: boolean;
   underConstruction?: boolean;
-  localTrial?: string;
   loading: { landscape: string; portrait: string };
   enter?: (onExit: () => void, recovery: AnyRaceCheckpoint|undefined) => Promise<void>;
 }
@@ -24,7 +23,7 @@ export const stages: readonly RacingStage[] = [
   { id: 'homeward', name: '回帆線', english: 'Homeward', highlights: ['望海茶園', '回帆大橋', '白燈港'],
     underConstruction: true,
     loading: {landscape: 'ui/homeward-after-rain.webp', portrait: 'ui/homeward-after-rain.webp'},
-    // Keep the preview in its own document so its WebGL lifecycle stays isolated.
-    localTrial: (import.meta.env.PROD || import.meta.env.HOMEWARD_BAKED)
-      ? import.meta.env.BASE_URL + 'src/homeward/' : undefined },
+    // Keep Homeward's isolated WebGL lifetime inside the fullscreen game document.
+    enter: (import.meta.env.PROD || import.meta.env.HOMEWARD_BAKED)
+      ? async onExit => (await import('./homeward/host')).enterHomeward(onExit) : undefined },
 ];

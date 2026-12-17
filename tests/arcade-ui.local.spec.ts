@@ -10,30 +10,32 @@ test('Homeward checkpoint retry preserves the explicitly selected development ga
  await page.goto('/');
  await page.locator('button[data-stage=homeward]').click();
  await page.locator('#start-race').click();
- await page.waitForURL('**/src/homeward/');
- await page.locator('#trial-toggle').click();
- const pick=page.locator('#startAt');
+ await page.locator('#homeward-stage').waitFor();
+ await page.locator('#game-loading').waitFor({state:'hidden'});
+ const home=page.frame({url:/\/src\/homeward\/$/})!;
+ await home.locator('#trial-toggle').click();
+ const pick=home.locator('#startAt');
  await expect(pick).toBeVisible();
  await pick.selectOption('4370');
- await page.locator('#go').click();
- await expect(page.locator('#watch')).toHaveText('4.37 / 21.60 km',{timeout:30000});
+ await home.locator('#go').click();
+ await expect(home.locator('#watch')).toHaveText('4.37 / 21.60 km',{timeout:30000});
  await page.keyboard.down('ArrowUp');
- await page.waitForFunction(()=>(window as any).homewardReview.state().s>4665,null,{timeout:60000});
+ await home.waitForFunction(()=>(window as any).homewardReview.state().s>4665,null,{timeout:60000});
  await page.keyboard.up('ArrowUp');
  await page.keyboard.press('p');
- await page.locator('#tp-more').click();
- await page.locator('#retry').click();
- await expect(page.locator('#tp-cancel')).toBeFocused();
- await page.locator('#tp-accept').click();
- await expect(page.locator('#watch')).toHaveText('4.65 / 21.60 km',{timeout:30000});
+ await home.locator('#tp-more').click();
+ await home.locator('#retry').click();
+ await expect(home.locator('#tp-cancel')).toBeFocused();
+ await home.locator('#tp-accept').click();
+ await expect(home.locator('#watch')).toHaveText('4.65 / 21.60 km',{timeout:30000});
  await expect(pick).toHaveValue('4370');
  await page.keyboard.down('ArrowUp');
- await expect(page.locator('#trial-toggle')).toBeHidden();
+ await expect(home.locator('#trial-toggle')).toBeHidden();
  await page.keyboard.up('ArrowUp');
  await page.keyboard.press('r');
- await expect(page.locator('#tp-loss')).toContainText('4.37 km');
- await page.locator('#tp-accept').click();
- await expect(page.locator('#watch')).toHaveText('4.37 / 21.60 km',{timeout:30000});
+ await expect(home.locator('#tp-loss')).toContainText('4.37 km');
+ await home.locator('#tp-accept').click();
+ await expect(home.locator('#watch')).toHaveText('4.37 / 21.60 km',{timeout:30000});
  expect(errors).toEqual([]);
 });
 
@@ -62,10 +64,11 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
   await page.locator('button[data-stage='+stage+']').click();
   await page.locator('#start-race').click();
-  if(stage==='homeward')await page.waitForURL('**/src/homeward/');
-  await page.locator(start).waitFor({timeout:95000});
+  if(stage==='homeward')await page.frameLocator('#homeward-stage').locator(start).waitFor({timeout:95000});
+  const scene=stage==='homeward'?page.frame({url:/\/src\/homeward\/$/})!:page;
+  await scene.locator(start).waitFor({timeout:95000});
   await page.locator('#game-loading').waitFor({state:'hidden',timeout:85000});
-  const root=stage==='city'?page.locator('#city-stage'):page;
+  const root=stage==='city'?page.locator('#city-stage'):scene;
   await expect(root.locator('#touch .control-cue,#touch .steer-keys')).toHaveCount(0);
   for(const selector of ['[role=slider]','[data-control=gas]','[data-control=brake]']){
    const button=root.locator('#touch '+selector);
@@ -86,7 +89,7 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await expect(pedal).toHaveAttribute('data-gas-hint','',{timeout:10000});
   expect(await pedal.evaluate(el=>getComputedStyle(el).animationName)).toBe('gas-invite');
   await shot('prompt');
-  expect(await page.evaluate(()=>(window as any).chimes)).toBe(mobile?0:1);
+  expect(await scene.evaluate(()=>(window as any).chimes)).toBe(mobile?0:1);
   const timer=root.locator('[data-cp-time]'),distance=root.locator('[data-cp-distance]'),dial=root.locator('.driver-dial');
   const pause=root.locator('.race-hud-actions button').last();
   const dock=root.locator('#trip-pause-dock');
@@ -135,7 +138,7 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   else{
    await effects.focus();
    for(const key of [14,15]){
-    await page.evaluate(async index=>{
+    await scene.evaluate(async index=>{
      const button=(window as any).pad.buttons[index];
      for(const pressed of [true,false]){
       Object.assign(button,{pressed,value:Number(pressed)});
@@ -154,10 +157,10 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   const guide=dock.locator('#tp-guide');
   await expect(guide).toContainText(mobile?'方向條':'空白鍵');
   await shot('help');
-  await page.evaluate(()=>Object.assign((window as any).pad.buttons[13],{pressed:true,value:1}));
+  await scene.evaluate(()=>Object.assign((window as any).pad.buttons[13],{pressed:true,value:1}));
   await expect(guide).toContainText('RT');
   await shot('pad');
-  await page.evaluate(()=>Object.assign((window as any).pad.buttons[13],{pressed:false,value:0}));
+  await scene.evaluate(()=>Object.assign((window as any).pad.buttons[13],{pressed:false,value:0}));
   await page.keyboard.press('ArrowUp');
   await expect(guide).toContainText('空白鍵');
   await page.keyboard.press('Escape');
@@ -172,14 +175,16 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await expect(dock).toBeHidden();
   if(!mobile){
    if(stage==='homeward'){
-    const full=page.locator('#home-full');
+    const full=scene.locator('#home-full');
     await full.click();
     await expect(full).not.toBeFocused();
+    // Immersive ignores transient focus changes for 200 ms while toggling.
+    await page.waitForTimeout(250);
    }
    const gas=root.locator('#touch [data-control="gas"]');
    await page.keyboard.down('w');
    await expect(gas).toHaveAttribute('data-pedal-level','3');
-   await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+   await scene.evaluate(()=>window.dispatchEvent(new Event('blur')));
    await page.keyboard.up('w');
    await expect(dock).toBeVisible();
    await expect(gas).toHaveAttribute('data-pedal-level','3');
@@ -191,10 +196,10 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await dock.locator('#tp-accept').click();
   await expect(dock).toBeHidden();
   await expect(pedal).toHaveAttribute('data-gas-ready','',{timeout:30000});
-  await page.evaluate(()=>Object.assign((window as any).pad.buttons[7],{pressed:true,value:1}));
+  await scene.evaluate(()=>Object.assign((window as any).pad.buttons[7],{pressed:true,value:1}));
   await expect(pedal).toHaveAttribute('data-pedal-level','3');
   await expect(pedal).not.toHaveAttribute('data-gas-ready','');
-  await page.evaluate(()=>Object.assign((window as any).pad.buttons[7],{pressed:false,value:0}));
+  await scene.evaluate(()=>Object.assign((window as any).pad.buttons[7],{pressed:false,value:0}));
   await expect(pedal).toHaveAttribute('data-pedal-level','0');
   expect(errors).toEqual([]);
  });

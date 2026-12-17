@@ -146,6 +146,8 @@ for(const input of ['gamepad','keyboard','mouse','touch'] as const){
   }else if(input==='keyboard')await exit.press('Enter');
   else if(input==='touch')await exit.tap();
   else await exit.click();
+  await expect(page.locator('#exit-cancel')).toBeFocused();
+  await page.locator('#exit-accept').click();
   await expect(page.locator('.mini-stage:visible')).toHaveCount(4);
   await expect(page.locator('#game-loading')).toBeHidden();
   expect(await page.evaluate(()=>[history.state?.retryStage,!!(window as any).__drive,document.querySelector('#view canvas')!==null])).toEqual([undefined,false,false]);

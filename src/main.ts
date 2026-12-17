@@ -1,3 +1,4 @@
+import {confirmExit,exitAction} from './arcade/exit-confirm';
 import './arcade/race-ready.css';
 import {freezeControls,racePhasePresentation,type RacePhase} from './arcade/race-phase';
 import {mountThrottleStart} from './arcade/race-ready';
@@ -897,7 +898,8 @@ $('player-retry').onclick=()=>$('stage-retry').click();
 $('player-play').onclick=()=>document.getElementById('l2-play')?.click();
 $('player-restart').onclick=()=>document.getElementById('l2-replay')?.click();
 // Fullscreen and the orientation lock belong to the document, so retire only the stage.
-function returnToMainMenu(){
+function returnToMainMenu(){confirmExit(leaveRace);}
+function leaveRace(){
  if(signal.aborted)return;
  forgetRace();
  lifetime.abort();
@@ -1343,6 +1345,7 @@ const photos=new PhotoCapture(renderer.domElement,()=>render(0),()=>{const p=wor
 function capturePhoto(){if(settingsOpen||l2UI?.feedbackOpen||mode==='countdown')return;const meta=photos.capture();if(meta){telemetry?.mark('photo',elapsed,state.distance-BRICK_START,meta);}}
 $('photo-button').onclick=capturePhoto;
 const pad=new GamepadInput(input,action=>{
+ if(exitAction(action))return;
  if(brickCompleted&&!standingsPanel.hidden){
   const actions=[$('result-replay'),$('result-menu')];
   const selected=actions.indexOf(document.activeElement as HTMLElement);

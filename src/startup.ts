@@ -62,7 +62,7 @@ async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint) {
       // The loading overlay is z-index 10000 and would hide the actual
       // stage selector (z-index 200) even though showMenu() re-mounted it.
       revealStageSelect(surface,document.documentElement);
-      showMenu(false);
+      showMenu(false,stage.id==='homeward'?stage.id:undefined);
     },recovery); }
     catch (error) {
       activeRace=false;
@@ -79,7 +79,7 @@ async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint) {
   }
 }
 
-async function bootMenu(firstEntry: boolean) {
+async function bootMenu(firstEntry: boolean,selectedStage?:string) {
   if(firstEntry&&import.meta.env.DEV&&new URLSearchParams(location.search).has('cityView')){
     const city=stages.find(stage=>stage.id==='city');
     if(city){await enter(city);return;}
@@ -128,15 +128,15 @@ async function bootMenu(firstEntry: boolean) {
   }
   await mountMenu(stage => {
     if(stage.id==='city')prepareMenuHandoff();
-    armStageAudio();
+    if(stage.id!=='homeward')armStageAudio();
     void enter(stage);
-  }, waitForEntry);
+  }, waitForEntry,selectedStage);
   boot.hidden = true;
   delete document.documentElement.dataset.loading;
 }
 
-function showMenu(firstEntry: boolean) {
-  void bootMenu(firstEntry).catch(error => {
+function showMenu(firstEntry: boolean,selectedStage?:string) {
+  void bootMenu(firstEntry,selectedStage).catch(error => {
     boot.hidden = false;
     document.getElementById('boot-error')!.hidden = false;
     console.error('Stage menu failed', error);

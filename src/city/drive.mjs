@@ -1,3 +1,4 @@
+import {confirmExit,exitAction,exitPending} from '../arcade/exit-confirm';
 import {bendGuides} from '../arcade/bend-guides';
 import {arcadeChase,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
@@ -96,7 +97,7 @@ export async function enterCity(onExit,recovery) {
  let raf=0,closed=false,resolveFirstRender;const teardown=[];
  const firstRender=new Promise(resolve=>{resolveFirstRender=resolve;});
  function close(){if(closed)return;closed=true;resolveFirstRender();cancelAnimationFrame(raf);events.abort();host.remove();for(const dispose of teardown.reverse())dispose();}
- function leave(){clearRaceCheckpoint();close();onExit();}
+ function leave(){confirmExit(()=>{clearRaceCheckpoint();close();onExit();});}
  try{
  const primedAudio=takeStageAudio();if(primedAudio)teardown.push(()=>void primedAudio.close().catch(()=>{}));
 // Use the accepted default from the local City Expressway trial. Stage selection
@@ -1252,6 +1253,13 @@ function controls(pad,now){
  if(phase==='drive'||phase==='arrival')capture();
  if(direction||buttons.some((pressed,i)=>pressed&&!previousButtons[i])){
   cueSource='gamepad';host.dataset.inputMode=cueSource;dock.setInput(cueSource);
+ }
+ if(exitPending()){
+  previousButtons=buttons;
+  if(back)exitAction('back');
+  else if(direction)exitAction(direction);
+  else if(confirm)exitAction('confirm');
+  return;
  }
  if(edge(PAD_FULLSCREEN_BUTTON)&&phase!=='finish'&&phase!=='timeout'){
   previousButtons=buttons;void toggleFull();return;

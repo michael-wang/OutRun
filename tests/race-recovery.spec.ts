@@ -50,6 +50,7 @@ test('a deliberate return to stage select clears the checkpoint',async({page})=>
  await page.keyboard.up('Space');
  await page.locator('#pause').tap();
  await page.locator('#tp-exit').tap();
+  await page.locator('#exit-accept').click();
  await expect(page.locator('#racing-menu')).toBeVisible();
  expect(await page.evaluate(key=>localStorage.getItem(key),RACE_CHECKPOINT_KEY)).toBeNull();
 });

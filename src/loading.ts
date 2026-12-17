@@ -50,7 +50,7 @@ export function loadingFailed(message='遊戲無法啟動，請檢查連線後�
  node('loading-hint').textContent='你的旅程還沒開始';
  getStartupDiagnostics().fail(message);
 }
-export function loadingFinished(){
+export function loadingFinished(onHidden?:()=>void){
  if(complete||failed)return;
  loadingProgress(100,'風景已就緒','');
  complete=true;clearTimeout(slow);clearTimeout(retry);clearTimeout(finish);
@@ -59,5 +59,6 @@ export function loadingFinished(){
  finish=setTimeout(()=>{
   node('game-loading').hidden=true;
   delete document.documentElement.dataset.loading;
+  onHidden?.();
  },300);
 }

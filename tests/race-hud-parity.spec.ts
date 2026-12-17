@@ -72,6 +72,7 @@ test('both courses use the same uncluttered race HUD and working touch buttons',
   // End this run explicitly so the next page does not restore the paused race.
   await root.locator('#tp-back').tap();
   await root.locator('#tp-exit').tap();
+  await page.locator('#exit-accept').click();
   await expect(page.locator('#start-race')).toBeVisible();
   await page.close();
  }

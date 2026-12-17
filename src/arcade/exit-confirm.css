@@ -1,0 +1,16 @@
+#exit-confirm{
+ box-sizing:border-box;width:min(380px,90vw);max-height:92dvh;padding:clamp(16px,4vh,26px);
+ background:linear-gradient(120deg,#122841,#081422);color:#fff6e2;
+ border:0;border-top:4px solid #ffce62;box-shadow:0 8px 32px #0008;
+ font:600 15px/1.55 system-ui,sans-serif;text-align:left;touch-action:pan-y
+}
+#exit-confirm::backdrop{background:#0311206b}
+#exit-confirm h2{margin:0;color:#ffdd70;font:italic 950 26px/1.25 system-ui,sans-serif}
+#exit-confirm p{margin:12px 0 20px;font:inherit;color:inherit}
+#exit-confirm div{display:flex;gap:12px}
+#exit-confirm button{
+ flex:1;min-height:46px;padding:6px 2px;border-radius:2px;border:1px solid #91b5c4;
+ color:inherit;background:#183448;font:800 16px system-ui,sans-serif;cursor:pointer;touch-action:manipulation
+}
+#exit-confirm #exit-accept{color:#ffab95;border-color:#ff8866}
+#exit-confirm button:focus{outline:3px solid #80ffe8;outline-offset:2px;background:#21495c}

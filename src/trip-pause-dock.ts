@@ -23,6 +23,7 @@ function instructions(device:DrivingDevice,holdReset:boolean){
 }
 export interface TripPauseActions {
  startFpsTest?:()=>void;
+ display?:{readonly active:boolean;toggle():Promise<void>};
  resume():void;restart():void;exitToMenu():void;settings():void;
  sound?():void;
  input:()=>DrivingDevice;
@@ -112,7 +113,8 @@ export class TripPauseDock {
   button('tp-restart').onclick=()=>this.requestRestart();
   button('tp-exit').onclick=actions.exitToMenu;
   button('tp-exit-fullscreen').onclick=()=>{
-   if(document.fullscreenElement)void document.exitFullscreen().then(()=>{
+   const display=actions.display;
+   if(display?display.active:document.fullscreenElement)void (display?display.toggle():document.exitFullscreen()).then(()=>{
     this.refreshFullscreen();this.focusable()[0]?.focus();
    }).catch(()=>{});
   };
@@ -181,7 +183,7 @@ export class TripPauseDock {
  get isExpanded(){return this.page!=='primary';}
  focusResume(){this.resumeButton.focus();}
  refreshFullscreen(){
-  this.element.querySelector<HTMLButtonElement>('#tp-exit-fullscreen')!.hidden=!document.fullscreenElement;
+  this.element.querySelector<HTMLButtonElement>('#tp-exit-fullscreen')!.hidden=!(this.actions.display?.active??document.fullscreenElement);
  }
  update(paused:boolean,muted:boolean){
   this.refreshFullscreen();

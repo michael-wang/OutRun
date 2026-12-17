@@ -185,6 +185,7 @@ test('system fullscreen exit can be recovered in the selector and a paused drive
     await page.locator('#pause').tap();
     const lockedRoot=await page.evaluateHandle(()=>document.fullscreenElement);
     await dock.locator('#tp-exit').tap();
+    await page.locator('#exit-accept').tap();
     await expect(page.locator('#racing-menu')).toBeVisible();
     await expect(page.locator('#view canvas')).toHaveCount(0);
     expect(page.workers()).toHaveLength(0);

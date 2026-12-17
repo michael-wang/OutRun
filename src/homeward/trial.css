@@ -1,3 +1,13 @@
+html[data-loading] #sheet{background:linear-gradient(90deg,#081f3099,transparent),url('/ui/homeward-after-rain.webp') center/cover}
+#home-progress{display:block;width:100%;margin:16px 0 0;height:6px;accent-color:#ffdb77}
+#home-rotate{display:none}
+@media(pointer:coarse) and (orientation:portrait){
+ #home-rotate{display:block;position:fixed;z-index:20;top:max(130px,22dvh);right:var(--edge);text-align:right}
+ #home-rotate button{min-height:44px;border-color:#ffd48d}
+ #home-rotate small{display:block;padding:4px;background:#061824cf}
+ html:not([data-manual-landscape]) #home-rotate .landscape-fallback,
+ body:has(#trip-pause-dock:not([hidden])) #home-rotate{display:none}
+}
 *{box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent}
 :root{font:16px/1.5 "Microsoft JhengHei",system-ui,sans-serif;color:#fff7de;background:#142d35;user-select:none;--dark:#0a2433dc;--sun:#ffbe60;--edge:clamp(12px,2.4vw,40px)}
 [hidden]{display:none!important}body,#drive,#hud,#sheet{position:fixed;inset:0;margin:0;width:100%;height:100%;overflow:hidden}

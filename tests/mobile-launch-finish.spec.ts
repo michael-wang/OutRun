@@ -56,6 +56,11 @@ test('touch selection, portrait guide, results, replay and repeated menu returns
     const root=await page.evaluateHandle(()=>document.documentElement);
     const driveContext=await page.locator('#view canvas').evaluateHandle((canvas:HTMLCanvasElement)=>canvas.getContext('webgl2')!);
     await results.locator('#result-menu').tap();
+    await expect(page.locator('#exit-cancel')).toBeFocused();
+    await page.locator('#exit-cancel').tap();
+    await expect(results).toBeVisible();
+    await results.locator('#result-menu').tap();
+    await page.locator('#exit-accept').tap();
     await expect(menu).toBeVisible();
     await expect(page.locator('#view canvas')).toHaveCount(0);
     await expect(page.locator('#gamepad-status')).toHaveCount(1);

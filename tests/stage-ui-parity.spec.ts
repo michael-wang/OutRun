@@ -51,7 +51,11 @@ test('both race stages share the pause dock, stored music volume and visible sec
   await expect(volume).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dock.locator('#tp-exit')).toBeVisible();
-  if(city){await dock.locator('#tp-exit').click();await expect(page.locator('#start-race')).toBeVisible();}
+  if(city){
+   await dock.locator('#tp-exit').click();
+   await page.locator('#exit-accept').click();
+   await expect(page.locator('#start-race')).toBeVisible();
+  }
   else{await dock.locator('#tp-resume').click();await expect(dock).toBeHidden();}
   await page.close();
  }

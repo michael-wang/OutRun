@@ -17,7 +17,8 @@
  <nav class="race-hud-actions"><button id="home-full" class="race-hud-action" aria-label="全螢幕"></button><button id="pause" class="race-hud-action" aria-label="暫停"></button></nav>
 </section>
 <aside id="runtime-readout" aria-label="遊戲版本與畫面更新率"><strong id="drive-fps">— FPS</strong><small id="game-version">v%VITE_GAME_VERSION%</small></aside>
-<a id="home-return" href="%BASE_URL%#homeward">返回主選單</a>
+<button id="home-return" type="button">返回主選單</button>
+<div id="home-rotate"></div>
 <button id="full" aria-label="切換全螢幕" title="全螢幕 F">⛶</button>
 <section class="race-ready" id="home-grid" hidden>
  <div id="grid-start"></div>
@@ -28,6 +29,7 @@
  <header>極速漫遊　/　<span id="build">準備中</span> <a id="alternate"></a></header>
  <h1 id="title">回帆線</h1>
  <div id="summary">正在準備海灣、地形與車輛…</div>
+ <progress id="home-progress" max="100" value="0" aria-label="關卡準備進度"></progress>
  <div id="menu" hidden>
  <div id="trial-options"><label for="startAt">起跑位置</label>
  <select id="startAt"></select>
@@ -42,4 +44,4 @@
 
  </div></div>
 </main>
-<script type="module" src="./main.ts"></script></body></html>
+<script type="module" src="./boot.ts"></script></body></html>

@@ -1,3 +1,4 @@
+import {display,requestLeave} from './boot';
 import {pedalIcon,steeringFace} from '../driving-control-faces';
 import {raceHudFullscreenIcon,raceHudPauseIcon} from '../arcade/race-hud-actions';
 import type {PadAction} from '../gamepad';
@@ -21,7 +22,7 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
  const fallback=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
  let device:DrivingDevice=fallback;
  const dock=new TripPauseDock(document.body,{
-  resume,restart,exitToMenu:()=>el('home-return').click(),input:()=>device,
+  resume,restart,exitToMenu:requestLeave,display,input:()=>device,
   settings:()=>{},
   sfx:{level:readStageSfxLevel(),change:saveStageSfxLevel},
   trial:{holdReset:false,options,retry,checkpoint:()=>checkpoint()!==null,
@@ -34,7 +35,6 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
  use(device);
  window.addEventListener('keydown',e=>{if(!e.isComposing)use('keyboard');},{capture:true});
  window.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')use('touch');},{capture:true});
- document.addEventListener('fullscreenchange',()=>dock.refreshFullscreen());
  function show(paused:boolean){
   dock.collapse();
   if(paused)dock.element.querySelector('#tp-actions')!.prepend(options);
@@ -64,5 +64,5 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
    else current?.click();
   }
  }
- return {show,handle,restart:()=>dock.requestRestart(),pad:()=>use('gamepad'),disconnect:()=>{if(device==='gamepad')use(fallback);}};
+ return {show,handle,refresh:()=>dock.refreshFullscreen(),restart:()=>dock.requestRestart(),pad:()=>use('gamepad'),disconnect:()=>{if(device==='gamepad')use(fallback);}};
 }

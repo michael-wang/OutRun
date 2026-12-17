@@ -57,6 +57,7 @@ test('grid holds all cars and accepts throttle; pause, replay and return reset t
  expect((await race(page)).time).toBe(0);
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing',{timeout:10000});
  await page.locator('#pause').tap();await page.locator('#tp-exit').tap();
+  await page.locator('#exit-accept').click();
  await expect(page.locator('#racing-menu')).toBeVisible();expect(page.workers()).toHaveLength(0);
  await page.locator('#start-race').tap();
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready',{timeout:90000});
@@ -124,6 +125,7 @@ test('a player finishing first can spectate a live rival and leave immediately',
  await expect.poll(async()=>(await race(page)).rivals[0].distance).toBeGreaterThan(before.rivals[0].distance);
  await page.getByRole('button',{name:'返回結算'}).tap();
  await page.locator('#results-menu').tap();
+  await page.locator('#exit-accept').click();
  await expect(page.locator('#racing-menu')).toBeVisible();
 });
 

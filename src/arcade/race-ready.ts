@@ -1,3 +1,4 @@
+import {exitPending} from './exit-confirm';
 import {readStageSfxLevel} from '../stage-sfx-setting';
 import {connectedPad} from '../gamepad';
 import {raceKeyControl} from '../input';
@@ -30,7 +31,7 @@ interface GridOptions{
  * Starting is synchronous so the original press reaches the normal input latch. */
 export function mountThrottleStart(gas:HTMLElement,{launch,audio,enabled,muted,signal}:GridOptions){
  let ready=false,prompted=false,frame=0,since:number|undefined,stopSound:(()=>void)|undefined;
- const allowed=()=>!document.hidden&&document.hasFocus()&&
+ const allowed=()=>!exitPending()&&!document.hidden&&document.hasFocus()&&
   !document.documentElement.dataset.loading&&document.getElementById('game-loading')?.hidden!==false&&
   (enabled?.()??true);
  function reset(){

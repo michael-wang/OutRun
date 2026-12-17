@@ -7,7 +7,8 @@ const heroSession=new AbortController();window.addEventListener('pagehide',e=>{i
 import {InputController} from '../input';
 import {GamepadInput} from '../gamepad';
 import {mountSpeedHud} from '../arcade/speed-hud';
-import {mountRuntimeReadout} from '../runtime-readout';
+import {bindShell,display,progress,ready} from './boot';
+import {exitAction} from '../arcade/exit-confirm';
 import {mountCheckpointHud} from '../arcade/checkpoint-hud';
 import {checkpoints} from './route';
 import '../arcade/driver-dial.css';
@@ -45,8 +46,8 @@ const menu=el('menu'),summary=el('summary'),pick=el('startAt') as HTMLSelectElem
 const time=(n:number)=>Math.floor(n/60)+':'+(n%60).toFixed(2).padStart(5,'0');
 const km=(n:number)=>(n/1000).toFixed(2);
 const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
-async function main(){
- mountRuntimeReadout();
+export async function main(){
+ await progress(14,'正在準備海灣與光線');
  document.documentElement.dataset.buildCommit=import.meta.env.VITE_BUILD_SHA??'';
  document.documentElement.dataset.gameVersion=GAME_VERSION;
  const compact=matchMedia('(pointer: coarse)').matches;
@@ -64,16 +65,33 @@ async function main(){
  const car=createArcadePlayerCar();scene.add(car);
  document.title='回帆線 ｜ 朝潮・暮燈';
  el('hud').classList.add('sunset');
+ await progress(23,'正在讀取路線與天空');
  const [look,atlas]=await Promise.all([afterglow(),loadAtlas()]);
  const ocean=environment(scene,renderer,look),celebrate=celebration(scene,true);
  const cheers=el('cheers') as HTMLInputElement;
  let audio:AudioContext|undefined,finale=-1;
+ heroSession.signal.addEventListener('abort',()=>{
+  void audio?.close().catch(()=>{});
+  renderer.dispose();renderer.forceContextLoss();
+ },{once:true});
  const weather=shower(scene,renderer,look),rain=el('rain') as HTMLInputElement;
  const lamps=headlamps();
  const skyLife=flocks(scene);
  const flags=arcadeGates(scene);
  lamps.receive(weather.mat,'pavement');
- const [map]=await Promise.all([world(scene,weather.mat,lamps,atlas,look),preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look)]);
+ await progress(36,'正在載入地形與車輛');
+ // Weighted preparation milestones, independent of which concurrent task finishes first.
+ let loaded=36;
+ function advance(weight:number,title:string){
+  loaded+=weight;
+  return progress(loaded,title);
+ }
+ const [map]=await Promise.all([
+  world(scene,weather.mat,lamps,atlas,look).then(async map=>{
+   await advance(24,'正在準備沿途風景');return map;
+  }),
+  preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look).then(()=>advance(12,'正在準備海岸公路')),
+ ]);
  look.enamel(car);map.shadeCar(car);
  const traffic=actors(scene,look),tires=new TireEffects(scene),dust=new TireEffects(scene,'dust');
  const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,guideOffset(s,side)));
@@ -88,8 +106,10 @@ async function main(){
  let drive=newDrive(),lastFrame=performance.now(),selectedStart=0;
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,undefined,true);
- const pauseMenu=mountPauseMenu(pick,run,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint);
+ let pausedAtGrid=false;
+ const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint);
  const pad=new GamepadInput(input,a=>{
+  if(exitAction(a))return;
   if(a==='fullscreen'){void fullscreen();return}
   if(a==='pause'){pause();return}
   if(phase==='paused'){pauseMenu.handle(a);return;}
@@ -143,7 +163,6 @@ async function main(){
  function showGrid(visible:boolean){
   grid.hidden=!visible;
   el('sheet').hidden=visible;hudRoot.hidden=!visible;
-  el('pause').parentElement!.hidden=visible;
   if(visible&&readStageSfxLevel())trialAudio();
   showLaunch(visible);
   if(visible)pick.value=String(selectedStart);
@@ -160,15 +179,21 @@ async function main(){
   pauseMenu.show(false);
  }
  function run(){
-  showLaunch(false);grid.hidden=true;el('pause').parentElement!.hidden=false;
+  showLaunch(false);grid.hidden=true;
   if(cheers.checked)trialAudio();
   pauseMenu.show(false);phase='playing';input.clear();pad.neutralize();lastFrame=performance.now();
   el('sheet').hidden=true;el('hud').hidden=false;(document.activeElement as HTMLElement)?.blur();
  }
+ function resume(){
+  if(!pausedAtGrid){run();return;}
+  phase='ready';pauseMenu.show(false);showGrid(true);pad.neutralize();
+ }
  function pause(){
   if(phase==='finished'){restart();return}
-  if(phase==='paused'){run();return}
-  if(!playing())return;
+  if(phase==='paused'){resume();return}
+  pausedAtGrid=phase==='ready'&&!grid.hidden;
+  if(!playing()&&!pausedAtGrid)return;
+  if(pausedAtGrid){grid.hidden=true;showLaunch(false);}
   orbit.suspend();
   phase='paused';pauseMenu.show(true);input.clear();pad.neutralize();
  }
@@ -191,9 +216,16 @@ async function main(){
   }catch(e){phase='ready';menu.hidden=false;bootError(e)}
  }
  async function fullscreen(){
-  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{el('full').title='瀏覽器未允許全螢幕'}
+  await display.toggle();
   el('full').blur();el('home-full').blur();
  }
+ bindShell(()=>{
+  if(exitAction('back'))return;
+  if(phase==='paused')pauseMenu.handle('back');
+  else if(phase==='finished')el('home-return').click();
+  else if(phase==='ready'&&grid.hidden)showGrid(true);
+  else pause();
+ },pauseMenu.refresh);
  go.onclick=restart;el('pause').onclick=pause;
  el('home-full').onclick=el('full').onclick=fullscreen;
  window.addEventListener('keydown',e=>{
@@ -204,10 +236,10 @@ async function main(){
    e.preventDefault();if(playing())pause();pauseMenu.restart();return;
   }
   if(e.code==='Escape'&&phase==='paused'){e.preventDefault();pauseMenu.handle('back');return;}
-  if(e.code==='KeyP'||e.code==='Escape'&&!document.fullscreenElement&&playing()){e.preventDefault();pause()}
+  if(e.code==='KeyP'||e.code==='Escape'&&!display.active&&playing()){e.preventDefault();pause()}
   if(e.code==='Enter'&&!playing()&&e.target===document.body){e.preventDefault();pause()}
  });
- input.onFocusLoss=()=>{if(playing())pause();};
+ input.onFocusLoss=()=>{if(playing()&&(!display.changingDisplay||document.hidden))pause();};
  function render(dt:number,ds:number){
   const {m,elapsed,split}=drive;
   const t=Math.max(0,finale),s=drive.s+59*(1-Math.exp(-t*m.speed/59));
@@ -315,13 +347,16 @@ async function main(){
  // compiles its full rain/reflection shader in the middle of the approach.
  const paving=scene.children.find(o=>o instanceof T.Mesh&&o.material===weather.mat);
  const coach=traffic.coachworkSample;
+ await progress(80,'正在準備起跑區');
  await Promise.all([map.ready(selectedStart),paving&&renderer.compileAsync(paving,camera,scene),
   renderer.compileAsync(flags.group,camera,scene),
   coach&&renderer.compileAsync(coach,camera,scene)]);
  traffic.update(drive,0);
  sheet('回帆線','朝潮・暮燈　 /　全程 21.60 km　 /　44 彎');
  render(.016,0);
+ await progress(94,'正在準備雨景與路面反光');
  await weather.warm(camera,selectedStart,coach);
+ await ready();
  menu.hidden=false;showGrid(true);
  if(import.meta.env.PROD&&isSecureContext&&'serviceWorker' in navigator){void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(console.warn);}
  if(import.meta.env.DEV){
@@ -338,4 +373,3 @@ async function main(){
  }
  requestAnimationFrame(frame);
 }
-void main().catch(e=>{heroSession.abort();bootError(e)});

@@ -93,18 +93,18 @@ export const immersive = new Immersive(document.documentElement, () => {});
 
 /** Lives in the menu, loading surface or portrait drive overlay; CSS only shows
  * the control on a portrait touch screen. Each retry owns a fresh user gesture. */
-export function landscapeControl() {
+export function landscapeControl(display=immersive) {
   const control=document.createElement('div');
   control.className='landscape-control';
   const hint=document.createElement('small');
   hint.setAttribute('role','status');
-  hint.textContent=immersive.isIPhone?'請關閉直向鎖定並橫放手機。':'請手動橫放手機。';
-  if(immersive.canAutoLandscape){
+  hint.textContent=display.isIPhone?'請關閉直向鎖定並橫放手機。':'請手動橫放手機。';
+  if(display.canAutoLandscape){
     const button=document.createElement('button');
     button.type='button';
     button.textContent='切換橫向';
     hint.className='landscape-fallback';
-    button.onclick=()=>{void immersive.enter();};
+    button.onclick=()=>{void display.enter();};
     control.append(button);
   }
   control.append(hint);

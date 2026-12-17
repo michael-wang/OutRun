@@ -43,9 +43,9 @@ for(const stage of ['coast','city']){
      for(let i=0;i<(finished?30:150);i++)g.advance(.12,finished?{gas:true,steer:0,brake:false}:undefined,false);
     },finished);
    }
-   const replay=page.locator(city?'#panel[data-result] #go':'#result-replay');
-   const back=page.locator(city?'#city-exit':'#result-menu');
-   if(city)await expect(page.locator('#panel')).toHaveAttribute('data-result',outcome);
+   const replay=page.locator('#result-replay');
+   const back=page.locator('#result-menu');
+   if(city)await expect(page.locator('#race-standings')).toHaveAttribute('data-result',outcome);
    else await expect.poll(()=>page.evaluate(()=>(window as any).__drive.arcadeCheckpoints().outcome)).toBe(outcome);
    await expect(replay).toBeFocused();
    await pad();await pad([15]);await expect(back).toBeFocused();
@@ -53,11 +53,14 @@ for(const stage of ['coast','city']){
    await pad();
    if(finished){
     await pad([0]);
-    if(city)await expect(page.locator('#panel')).not.toHaveAttribute('data-result','finish');
+    if(city)await expect(page.locator('#race-standings')).toBeHidden();
     await expect(ready).toBeVisible({timeout:40_000});
     await expect.poll(()=>page.evaluate(city=>city?(window as any).cityDrive().phase:(window as any).__drive.driveState().mode,city)).toBe('ready');
    }else{
     await pad([15]);await expect(back).toBeFocused();await pad();await pad([0]);
+    await expect(page.locator('#exit-cancel')).toBeFocused();
+    await pad();await pad([15]);await expect(page.locator('#exit-accept')).toBeFocused();
+    await pad();await pad([0]);
     await expect(page.locator('#racing-menu')).toBeVisible();
    }
    expect(errors).toEqual([]);
