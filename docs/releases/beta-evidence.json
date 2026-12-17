@@ -1,16 +1,16 @@
 {
-  "version": "0.12.3",
+  "version": "0.12.4",
   "channel": "open",
-  "sourceDigest": "a28f0e503abb7961e5b234bb0ceef327bf1018b79c8d6608a7ad54ac1b14a119",
+  "sourceDigest": "c9746d3e53373f0f613ddc7a9d53c303c311860aeed83b4155c3b779d8df7ecd",
   "ownerApproval": "https://github.com/michael-wang/OutRun/blob/main/docs/releases/beta-evidence.json#L8-L11",
   "rights": "https://github.com/michael-wang/OutRun/blob/168c20ba617db7361ecfd67d2d33aa2a29f6663f/content/homeward-d12/README.md",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/12db7ad86ff83d9c7945b15b570d45822ea7bcf7",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/519f3dd6e95178733297295780b0991945d07a86",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "On 2026-12-17 the owner accepted the local review build 93dcfb19250ab3f5548d presented on PC and Pixel 8 and asked to update the existing beta. That preview still displayed v0.12.2. The release carries the same verified gameplay and packaging changes with a patch version bump. No additional owner playthrough of the renumbered build is claimed."
+    "notes": "On 2026-12-18 the owner accepted the local PC and Wi-Fi playtest build 9f033bd74f4853bad108 and requested an update to the existing beta. That preview displayed v0.12.3. The same game changes are carried forward with a patch version bump. No separate owner playthrough of the renumbered build is claimed."
   },
-  "candidate": "168c20ba617db7361ecfd67d2d33aa2a29f6663f",
-  "publication": "Existing publicly accessible Pages beta. Four routes with the accepted Swallow 62 road models and Riviera fallback. Homeward remains an untimed preview. No new art or private sources.",
-  "technicalChecks": "Node 22 clean install, production build, 806 unit tests, P0 (47), P1 (52), asset manifest and test suite, version and scenic checks passed. 24 targeted Chrome tests passed, including controller input, repeated Wild Ridge entry, offline launch and corrupted passenger data. A separate local Chrome upgrade from v0.12.2 opened Homeward offline. No iOS, second phone or sustained device performance claim.",
-  "rollbackPlan": "Restore the v0.12.2 source through the normal release workflow with a new patch version if necessary. Keep existing tags unchanged."
+  "candidate": "2b57308ef488ea36ea64d34fd1baa45c32115e13",
+  "publication": "Existing publicly accessible Pages beta. Homeward now loads inside the fullscreen game shell with visible progress, pause and fullscreen controls. All four courses ask for confirmation before returning to course selection. Homeward remains an untimed preview. The approved driving assets are unchanged.",
+  "technicalChecks": "Node 22 clean install, version check, production build, 806 unit tests, P0 (47), P1 (52), asset manifest and tests, hygiene and scenic checks passed. Pixel 8 playtest checks included a portrait start with auto-rotate disabled, landscape fullscreen, Homeward artwork and repeated entry. No iOS or sustained device performance claim.",
+  "rollbackPlan": "Restore the v0.12.3 source through the normal release workflow with a new patch version if necessary. Keep existing tags unchanged."
 }
