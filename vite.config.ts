@@ -111,7 +111,7 @@ function offlineCoast():Plugin {
    if(/^(icons|ui)\/.*\.png$|^assets\/coast-(boats|nature|props)\/.*\.(glb|png)$|^assets\/coast-farm-probes\/[^/]+\.cube$/.test(name))files.add(name);
   }
   if(relocated)files.add('generated/coast-farm-ground-r1.bin');
-  for(const name of ['index.html','manifest.webmanifest','ui/city-loading-cinematic.jpg','ui/coast-loading-sailboats.jpg','ui/wild-ridge-dawn-tea.webp','ui/homeward-after-rain.webp','runtime/riviera62-rear-arch-r6.glb','runtime/riviera62-forged-wheel-r5.glb',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-nature/sediment-grain.png','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb'])files.add(name);
+  for(const name of ['index.html','manifest.webmanifest','ui/city-loading-cinematic.jpg','ui/coast-loading-sailboats.jpg','ui/wild-ridge-dawn-tea.webp','ui/wild-ridge-dawn-tea-portrait.webp','ui/homeward-after-rain.webp','runtime/riviera62-rear-arch-r6.glb','runtime/riviera62-forged-wheel-r5.glb',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-nature/sediment-grain.png','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb'])files.add(name);
   for(const file of homewardRawFiles)files.delete(homewardPublicDir+'/'+file);
   const paths=[...files].sort(),hash=createHash('sha256');
   for(const name of [...paths,...onDemand.sort()])hash.update(name).update('\0').update(await readFile(join(dir,name)));

@@ -90,6 +90,8 @@ test('installed coast launches online and offline within its publishing scope',a
  },site.href);
  expect(cacheUrls.every(url=>url.startsWith(site.href))).toBe(true);
  expect(cacheUrls.some(url=>url.includes('road-worker-'))).toBe(true);
+ for(const file of ['coast-loading-sailboats.jpg','city-loading-cinematic.jpg','wild-ridge-dawn-tea.webp','wild-ridge-dawn-tea-portrait.webp','homeward-after-rain.webp'])
+  expect(cacheUrls).toContain(new URL('ui/'+file,site).href);
  for(const file of ['headland-grove.json','oak_color.png','pine_color.png'])
   expect(cacheUrls).toContain(new URL('assets/coast-nature/'+file,site).href);
  const audioUrl=cacheUrls.find(url=>url.endsWith('.mp3'))!;
