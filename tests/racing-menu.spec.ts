@@ -16,6 +16,7 @@ test('both cars are available in the beta without writing an unlock',async({page
   await expect(page.locator('.stage-status')).toHaveText(['觀光','觀光','觀光','觀光']);
   await expect(page.locator('#start-race')).toHaveText('開始觀光');
   await page.keyboard.press('c');
+  await expect(page.locator('[data-stage=coast]')).toBeFocused();
   await expect(car('swallow')).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('#start-race')).toHaveText('開始競速');
   const key='outrun.homeward.mandarin.v1';

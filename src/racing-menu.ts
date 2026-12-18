@@ -86,7 +86,10 @@ export async function mountMenu(enter: (stage:RacingStage,station?:number) => vo
     selectTouring(button.dataset.vehicle==='mandarin');
     select(selected);
   };
-  const switchVehicle=()=>vehicles[touring?0:1].click();
+  function switchVehicle(){
+    vehicles[touring?0:1].click();
+    buttons[selected].focus({preventScroll:true});
+  }
   const events=new AbortController();
   let selected=0, closed=false, frame=0, discovery=0;
   const practice=import.meta.env.DEV
