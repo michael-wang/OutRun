@@ -13,7 +13,7 @@ test('the road crew and steering wheel follow the same chassis displacement as t
  });
  await page.goto('/?car=mandarin');
  await page.locator('button[data-stage=coast]').click();
- await page.locator('#start-race').click();
+ await page.locator('#start-tour').click();
  await page.locator('[data-gas-ready]').waitFor({timeout:90000});
  await page.locator('#game-loading').waitFor({state:'hidden'});
  const measured=await page.evaluate(()=>{

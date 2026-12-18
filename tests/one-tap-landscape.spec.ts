@@ -108,7 +108,7 @@ for(const pending of ['fullscreen','orientation'] as const){
       await page.locator('[data-stage=canyon]').tap();
       await expect(page.locator('#start-race')).toHaveText(/開始試駕/);
       await page.locator('[data-stage=homeward]').tap();
-      await expect(page.locator('[data-stage=homeward] .stage-status')).toHaveText('競速');
+      await expect(page.locator('#start-tour')).toHaveAccessibleName(/小橘.*開始觀光/);
       await expect(page.locator('#start-race')).toHaveText(/開始競速/);
       await page.locator('[data-stage=coast]').tap();
       if(pending==='orientation'){

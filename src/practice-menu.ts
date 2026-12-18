@@ -62,7 +62,7 @@ export function mountPractice(menu:HTMLElement,onChange:()=>void){
  label.innerHTML='<span>起跑位置</span><select aria-label="起跑位置"></select>';
  const pick=label.querySelector('select')!;
  pick.title='切換起跑位置　[ / ]　或手把 Y / △';
- menu.querySelector('.stage-heading')!.append(label);
+ menu.querySelector('.menu-tools')!.prepend(label);
  let route:Route;
  function change(){
   choices.set(route,pick.selectedIndex);

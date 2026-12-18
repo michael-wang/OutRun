@@ -9,10 +9,9 @@ for(const touring of [false,true]){
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');
   await page.locator('#boot-enter').tap();
-  if(touring)await page.locator('[data-vehicle=mandarin]').tap();
   await page.locator('button[data-stage=homeward]').tap();
-  await page.locator('.practice-picker').selectOption('4370');
-  await page.locator('#start-race').tap();
+  await page.locator('.practice-picker select').selectOption('4370');
+  await page.locator(touring?'#start-tour':'#start-race').tap();
   const frame=page.frameLocator('#homeward-stage'),timer=frame.locator('[data-cp-time]');
   await page.locator('#game-loading').waitFor({state:'hidden',timeout:90000});
   await expect(timer).toHaveText(touring?'--':'11.0');
