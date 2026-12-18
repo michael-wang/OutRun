@@ -76,7 +76,7 @@ export async function mountMenu(enter: (stage:RacingStage,station?:number) => vo
   menu.querySelector('.menu-tools')!.prepend(landscapeControl());
   const start=menu.querySelector<HTMLButtonElement>('#start-race')!;
   const status=menu.querySelector<HTMLElement>('.racing-sr')!;
-  const vehicles=menu.querySelectorAll<HTMLButtonElement>('[data-vehicle]');
+  const vehicles=Array.from(menu.querySelectorAll<HTMLButtonElement>('[data-vehicle]'));
   if(!canTour()){
     selectTouring(false);
     vehicles[1].disabled=true;
