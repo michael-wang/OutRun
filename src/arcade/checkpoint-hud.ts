@@ -1,3 +1,4 @@
+import {touring} from '../touring';
 import {advanceCheckpoints,type Clock,type Crossing} from './race-rules.mjs';
 
 /** Advance timing exactly once and deliver the shared HUD and audio feedback for a gate. */
@@ -7,9 +8,9 @@ export function stepPresentedCheckpoint(
  clock:Clock,from:number,to:number,begin:number,end:number,rivals:Parameters<typeof advanceCheckpoints>[5]
 ){
  const previousDeadline=clock.deadline;
- const event=advanceCheckpoints(clock,from,to,begin,end,rivals);
+ const event=advanceCheckpoints(clock,from,to,begin,end,rivals,touring);
  if(event?.kind==='gate'){
-  hud.show(event,previousDeadline,clock.deadline);
+  if(!touring)hud.show(event,previousDeadline,clock.deadline);
   cue(event.bonus>0);
  }
  return event;
@@ -23,7 +24,7 @@ const secondsLabel=(seconds:number)=>(seconds>0?'+':seconds<0?'−':'')+Math.abs
 const feedbackDuration=2.6;
 
 /** All racing stages present the same rules clock. No independent countdown or award logic. */
-export function mountCheckpointHud(root:HTMLElement,{practice=false,untimed=false}:{practice?:boolean;untimed?:boolean}={}){
+export function mountCheckpointHud(root:HTMLElement,{practice=false,untimed=touring}:{practice?:boolean;untimed?:boolean}={}){
  root.classList.add('checkpoint-hud');
  root.setAttribute('aria-label',untimed?'自由試駕進度':practice?'試駕計時':'檢查點倒數');
  root.innerHTML=`
@@ -40,7 +41,8 @@ export function mountCheckpointHud(root:HTMLElement,{practice=false,untimed=fals
  const meter=root.querySelector<HTMLElement>('.cp-meter i')!,pass=find('pass'),rival=find('rival');
  const cleared=find('cleared'),adjust=find('adjust'),bonus=find('bonus'),delta=find('delta');
  if(untimed){whole.nodeValue='--';fraction.textContent='';}
- let showUntil=-Infinity,lastTime=-1,lastProgress=-1;
+ let showUntil=-Infinity,overtakeUntil=-Infinity,lastTime=-1,lastProgress=-1;
+ let gateChange=0;
  function put(el:HTMLElement,value:string){if(el.textContent!==value)el.textContent=value;}
  function updateTarget(gates:readonly {at:number}[],next:number,traveled:number,start:number){
   const end=gates[next]?.at??gates.at(-1)?.at??start,from=Math.max(start,gates[next-1]?.at??start);
@@ -49,23 +51,40 @@ export function mountCheckpointHud(root:HTMLElement,{practice=false,untimed=fals
   const progress=Math.round(80*Math.min(1,Math.max(0,(traveled-from)/Math.max(1,end-from))));
   if(progress!==lastProgress){lastProgress=progress;meter.style.transform='scaleX('+(progress/80)+')';}
  }
- function dismiss(){pass.hidden=true;rival.hidden=true;delta.hidden=true;delete root.dataset.award;showUntil=-Infinity;}
+ function showGateDelta(){
+  const change=gateChange;
+  put(delta,(change>0?'+':change<0?'\u2212':'')+Math.abs(change).toFixed(1)+'s');
+  delta.hidden=change===0;
+  if(change===0)delete root.dataset.award; else root.dataset.award=change>0?'gain':'loss';
+ }
+ function dismiss(){
+  pass.hidden=rival.hidden=delta.hidden=true;delete root.dataset.award;
+  showUntil=overtakeUntil=-Infinity;
+ }
  return {
   updateTarget,
   reset(){dismiss();delete root.dataset.urgency;lastTime=-1;lastProgress=-1;},
+  showOvertake(seconds:number,elapsed:number){
+   if(untimed||practice)return;
+   put(rival.querySelector('small')!,'超車獎勵');
+   put(bonus,secondsLabel(seconds));rival.hidden=false;
+   put(delta,'RIVAL +'+seconds+'s');delta.hidden=false;root.dataset.award='gain';
+   overtakeUntil=elapsed+feedbackDuration;
+  },
   show(crossing:Crossing,previousDeadline:number,deadline:number){
    if(crossing.kind!=='gate'||practice)return;
    const award=checkpointAward(crossing,previousDeadline,deadline);
    put(cleared,'CP '+String(award.gate).padStart(2,'0'));
-   put(adjust,secondsLabel(award.seconds));put(bonus,secondsLabel(award.bonus));
-   pass.hidden=false;rival.hidden=award.bonus===0;
-   const change=Math.round((deadline-previousDeadline)*10)/10;
-   put(delta,(change>0?'+':change<0?'\u2212':'')+Math.abs(change).toFixed(1)+'s');
-   delta.hidden=change===0;
-   if(change===0)delete root.dataset.award; else root.dataset.award=change>0?'gain':'loss';
+   put(adjust,secondsLabel(award.seconds));pass.hidden=false;
+   gateChange=Math.round((deadline-previousDeadline)*10)/10;
+   if(crossing.time>=overtakeUntil){
+    put(bonus,secondsLabel(award.bonus));rival.hidden=award.bonus===0;
+    showGateDelta();
+   }
    showUntil=crossing.time+feedbackDuration;
   },
   update(clock:Clock,elapsed:number,distanceTraveled:number,start:number){
+   if(untimed){updateTarget(clock.gates,clock.next,distanceTraveled,start);return;}
    const remaining=Math.max(0,clock.deadline-elapsed),value=practice?elapsed:remaining;
    const urgency=practice||clock.outcome!=='racing'||remaining>8?'normal':remaining>4?'warning':'critical';
    if(root.dataset.urgency!==urgency)root.dataset.urgency=urgency;
@@ -74,7 +93,12 @@ export function mountCheckpointHud(root:HTMLElement,{practice=false,untimed=fals
     lastTime=tenths;whole.nodeValue=String(Math.floor(tenths/10)).padStart(2,'0');fraction.textContent='.'+(tenths%10);
    }
    updateTarget(clock.gates,clock.next,distanceTraveled,start);
-   if(elapsed>=showUntil&&!pass.hidden)dismiss();
+   if(elapsed>=showUntil&&elapsed>=overtakeUntil){
+    if(!pass.hidden||!rival.hidden)dismiss();
+   }else if(elapsed>=showUntil){if(!pass.hidden)pass.hidden=true;}
+   else if(overtakeUntil!==-Infinity&&elapsed>=overtakeUntil){
+    overtakeUntil=-Infinity;rival.hidden=true;showGateDelta();
+   }
   }
  };
 }

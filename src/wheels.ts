@@ -22,8 +22,16 @@ export function createRoadWheel(side:number,front:boolean){
  const blurMaterial=new THREE.MeshBasicMaterial({color:'#14252c',transparent:true,opacity:0,depthWrite:false});
  const ghosts=Array.from({length:3},()=>{const m=new THREE.Mesh(spokesGeometry,blurMaterial);m.name='wheel-roll-blur';pivot.add(m);return m;});
  rotor.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.receiveShadow=true;}});
+ let radius=TIRE_RADIUS;
  let angle=0,steer=0,previousRendered=0,travel=0,pendingTime=0,blurAngle=0,blurAmount=0;
- return {pivot,setVisuals:(visuals:RoadWheelVisuals)=>{
+ return {pivot,fitSteelWheel:(wheel:THREE.Group,r:number)=>{
+  // Retain the original rolling axis and steering controller, including brake slip.
+  const stock=[...rotor.children];
+  rotor.remove(...stock);pivot.remove(...ghosts);
+  wheel.position.setScalar(0);wheel.rotation.y=Math.PI;
+  rotor.add(wheel);radius=r;
+  return ()=>{rotor.remove(wheel);rotor.add(...stock);pivot.add(...ghosts);radius=TIRE_RADIUS;};
+ },setVisuals:(visuals:RoadWheelVisuals)=>{
   tire.geometry.dispose();rim.geometry.dispose();spokes.geometry.dispose();
   tire.geometry=visuals.tire;rim.geometry=visuals.rim;spokes.geometry=visuals.spokes;
   tire.rotation.set(0,0,0);rim.rotation.set(0,0,0);
@@ -33,7 +41,7 @@ export function createRoadWheel(side:number,front:boolean){
   marker.scale.set(.4,.25,.4);marker.material.color.set('#b3a28b');
  },advance:(ds:number,applied:number,dt:number,launchSlip=0,brakeSlip=0)=>{
   const rollingDistance=ds*(1-.85*brakeSlip)+(front?0:22*launchSlip*dt);
-  pendingTime+=dt;travel+=ds;angle=wheelRoll(angle,rollingDistance);steer+=((front?-THREE.MathUtils.clamp(applied,-1,1)*.3:0)-steer)*(1-Math.exp(-dt/ .07));
+  pendingTime+=dt;travel+=ds;angle+=rollingDistance/radius;steer+=((front?-THREE.MathUtils.clamp(applied,-1,1)*.3:0)-steer)*(1-Math.exp(-dt/ .07));
  },render:()=>{
   rotor.rotation.x=angle%(2*Math.PI);pivot.rotation.y=steer;
   const swept=angle-previousRendered,rate=Math.abs(swept)/Math.max(pendingTime,1e-6),blur=THREE.MathUtils.clamp((rate-35)/70,0,1);
@@ -43,5 +51,5 @@ export function createRoadWheel(side:number,front:boolean){
   spokes.visible=marker.visible=blur<.99;
   spokes.material.opacity=1-blur;marker.material.opacity=1-blur;blurMaterial.opacity=blur*.6;
   ghosts.forEach((m,i)=>{m.visible=blur>.05;m.rotation.x=(blurAngle-i*.19)%(2*Math.PI);});previousRendered=angle;pendingTime=0;
- },reset:()=>{angle=steer=previousRendered=travel=pendingTime=blurAngle=blurAmount=0;rotor.rotation.x=pivot.rotation.y=0;ghosts.forEach(m=>m.visible=false);},inspect:()=>({front,side,angle,renderedAngle:rotor.rotation.x,steer,travel,blurAngle,blurAmount,radius:TIRE_RADIUS,center:pivot.position.toArray()})};
+ },reset:()=>{angle=steer=previousRendered=travel=pendingTime=blurAngle=blurAmount=0;rotor.rotation.x=pivot.rotation.y=0;ghosts.forEach(m=>m.visible=false);},inspect:()=>({front,side,angle,renderedAngle:rotor.rotation.x,steer,travel,blurAngle,blurAmount,radius,center:pivot.position.toArray()})};
 }

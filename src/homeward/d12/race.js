@@ -1,4 +1,6 @@
+import {touring} from '../../touring.ts'
 import {Group,MathUtils,Vector3} from 'three'
+import payload from './payload.js'
 import {CHEER_END} from '../../passenger-cheer.ts'
 import {preparePlayerCarPresentation as fit} from './fit.js'
 import {markCoastShadowCaster} from '../../coast-shadow-layers.ts'
@@ -46,28 +48,21 @@ function connect(stage,{car,cabin,shell,hub,crew,loaded,transfer,signal}){
  const tail=shell.children.find(o=>o.material===data.optionBLights.rear)
  if(!panel||!tail||!crew?.state.tailored||!crew.state.driver||!crew.state.sea)throw Error('Incomplete Swallow 62')
  const {motion,paintController,exhaustOutlets}=data
- const seat=new Group(),frame=new Group()
- const outlets=[-1,1].map(side=>{
+ const outlets=(touring?[1]:[-1,1]).map(side=>{
   const outlet=new Group()
-  outlet.position.set(side*.568,.323,-2.41)
+  const [x,y,z]=(touring?payload.mandarin:payload.car).outlet
+  outlet.position.set(side*x,y,z)
   return outlet
  })
  signal.addEventListener('abort',()=>{
-  seat.removeFromParent()
   car.remove(...outlets)
   data.exhaustOutlets=exhaustOutlets
   data.paintController=paintController
  },{once:true})
 
- // Use the chassis' existing heave/pitch compensation for both hands and
- // the steering wheel. The old passengers stay hidden in the original cabin.
- seat.name='swallow-cabin'
- seat.matrixAutoUpdate=false
- seat.matrix=cabin.matrix
- frame.quaternion.copy(shell.quaternion)
- seat.add(frame)
- frame.add(crew.scene,hub)
- car.add(seat,...outlets)
+ // fit.js already mounts both travellers and the steering wheel on the shell.
+ // Keep them with the seats through heave and pitch, just as on Homeward.
+ car.add(...outlets)
  data.exhaustOutlets=outlets
  if(stage==='coast')car.traverseVisible(o=>{
   if(o.isMesh&&o.castShadow)markCoastShadowCaster(o,'dynamic','player')
@@ -80,7 +75,7 @@ function connect(stage,{car,cabin,shell,hub,crew,loaded,transfer,signal}){
   inspect:paintController.inspect,
   set(color){
    const swatch=CAR_PAINT_PRESETS[color]
-   if(!swatch)return
+   if(touring||!swatch)return
    paintController.set(color)
    const target=panel.material
    if(color===DEFAULT_CAR_COLOR){

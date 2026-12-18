@@ -4,6 +4,8 @@ import {mountRuntimeReadout} from '../runtime-readout';
 import {confirmExit} from '../arcade/exit-confirm';
 
 const host=(window.frameElement as HomewardFrame|null)?.homewardHost;
+export const initialStation=import.meta.env.DEV?host?.station??0:0;
+export const touringEntry=host?.touring===true;
 export const display=host?.display??immersive;
 const meter=document.querySelector<HTMLProgressElement>('#home-progress')!;
 const summary=document.getElementById('summary')!;

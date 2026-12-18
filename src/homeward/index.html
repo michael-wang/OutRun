@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>回帆線 ｜ 極速漫遊 · 施工中</title><link rel="icon" href="data:,">
+<title>回帆線 ｜ 極速漫遊</title><link rel="icon" href="data:,">
 <link rel="stylesheet" href="./trial.css">
 <link rel="stylesheet" href="/src/arcade/race-readout.css"></head>
 <body id="app">
@@ -31,6 +31,14 @@
  <div id="summary">正在準備海灣、地形與車輛…</div>
  <progress id="home-progress" max="100" value="0" aria-label="關卡準備進度"></progress>
  <div id="menu" hidden>
+ <label id="rival-setting">RIVAL　隼 GT
+  <select id="rival-color">
+   <option value="auto">銀灰與烈紅交替</option>
+   <option value="silver">鈦銀灰</option>
+   <option value="red">烈紅</option>
+   <option value="off">關閉對手</option>
+  </select>
+ </label>
  <div id="trial-options"><label for="startAt">起跑位置</label>
  <select id="startAt"></select>
  <div class="options">

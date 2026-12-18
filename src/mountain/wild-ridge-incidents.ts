@@ -1,3 +1,4 @@
+import {playerHalf} from '../player-footprint';
 import {incidentContactImpulse} from '../arcade-contact';
 import {fleetModels} from '../arcade/civilian-fleet';
 import {sweptVehicleContact} from '../traffic-impact';
@@ -32,7 +33,7 @@ export function hitWildRidgeIncident(
   if(elapsed-w.lastHit<.95||toS<w.station-9||fromS>w.station+9)continue;
   const a=point(fromS,fromX),b=point(toS,toX),target=point(w.station,w.lateral);
   const hit=sweptVehicleContact(a[0]-target[0],a[2]-target[2],b[0]-target[0],b[2]-target[2],
-   .96,2.19,heading,w.width*.5,w.length*.5,worldYaw(sample(w.station).heading+w.yaw));
+   playerHalf.x,playerHalf.z,heading,w.width*.5,w.length*.5,worldYaw(sample(w.station).heading+w.yaw));
   if(hit&&hit.time<earliest){earliest=hit.time;best=w;}
  }
  if(!best)return;

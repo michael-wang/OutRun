@@ -1,9 +1,12 @@
+import {touring} from '../touring';
 import {immersive} from '../immersive';
 import {loadingStarted,loadingStep,loadingFailed,loadingFinished} from '../loading';
 
 // Only the same-origin preview can see the capabilities on its own frameElement.
 // Keep the fullscreen owner, orientation lock, history and loading UI in the shell.
 export interface HomewardHost {
+ touring:boolean;
+ station?:number;
  display:typeof immersive;
  progress:(value:number,title:string)=>Promise<void>;
  ready:()=>Promise<void>;
@@ -14,7 +17,7 @@ export interface HomewardHost {
 }
 export type HomewardFrame=HTMLIFrameElement & {homewardHost?:HomewardHost};
 
-export async function enterHomeward(onExit:()=>void){
+export async function enterHomeward(onExit:()=>void,station?:number){
  const frame:HomewardFrame=document.createElement('iframe');
  frame.id='homeward-stage';
  frame.title='回帆線';
@@ -31,7 +34,7 @@ export async function enterHomeward(onExit:()=>void){
   frame.remove();
  }
  const host:HomewardHost={
-  display:immersive,
+  touring,station,display:immersive,
   async progress(value,title){
    started=true;
    if(!events.signal.aborted&&!failed)await loadingStep(value,title,'');
@@ -61,7 +64,7 @@ export async function enterHomeward(onExit:()=>void){
  retry.onclick=()=>{
   dispose();
   loadingStarted('正在重新載入回帆線','');
-  void enterHomeward(onExit);
+  void enterHomeward(onExit,station);
  };
  document.body.append(frame);
 }

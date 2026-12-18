@@ -60,6 +60,12 @@ it('accepts the very first fresh confirm and does not repeat a held button after
   buttons[0].pressed=false;menu.poll(false);
   buttons[0].pressed=true;menu.poll(false);
   expect(actions).toHaveLength(3);
+  buttons[0].pressed=false;
+  for(const button of [4,5,3]){
+   buttons[button].pressed=true;menu.poll('stage-menu');menu.poll('stage-menu');
+   buttons[button].pressed=false;menu.poll('stage-menu');
+  }
+  expect(actions.slice(3)).toEqual(['vehicle','vehicle','station']);
  }finally{menu?.dispose();}
 });
 

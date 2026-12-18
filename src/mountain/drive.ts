@@ -1,3 +1,4 @@
+import {playerEdgeReach,playerProjectedHalfWidth} from '../player-footprint';
 import {confirmExit,exitAction} from '../arcade/exit-confirm';
 import {setRuntimeFps} from '../runtime-fps';
 import {cedarBoreCarLight} from './wild-ridge-gallery';
@@ -18,6 +19,7 @@ import * as T from 'three';
 import {startCheckpointRace} from '../arcade/race-rules.mjs';
 import {mountCheckpointHud,stepPresentedCheckpoint} from '../arcade/checkpoint-hud';
 import {checkpointMarkers} from '../arcade/checkpoint-markers';
+import {touring} from '../touring';
 import {createArrival,stepArrival,previousTimesFor} from '../arcade/arrival';
 import {bindRaceResult,raceResultMarkup} from '../arcade/race-result';
 import '../arcade/race-result.css';
@@ -41,7 +43,7 @@ import {EngineSound} from '../sound';
 import {GamepadInput,type PadAction} from '../gamepad';
 import {InputController,readSwapped,saveSwapped} from '../input';
 import {pedalIcon,steeringFace} from '../driving-control-faces';
-import {loadingFinished,loadingStep} from '../loading';
+import {loadingStarted,loadingFinished,loadingStep,loadingFailed,loadingProgress} from '../loading';
 import {immersive,landscapeControl} from '../immersive';
 import {TripPauseDock} from '../trip-pause-dock';
 import {readStageMusicLevel,saveStageMusicLevel} from '../stage-music-setting';
@@ -74,16 +76,17 @@ import '../touch-pedals.css';
 import './stage.css';
 
 type Phase='ready'|'playing'|'arrival'|'paused'|'finish'|'timeout';
-export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoint|null){
+export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoint|null,station?:number){
  const controller=new AbortController(),{signal}=controller;
  const query=wildRidgeLocalQuery();
  const surveyAvailable=import.meta.env.DEV&&query.get('mountainSurvey')==='1';
  // Same distance unit as Coast: metres on the driving route, not world Z.
  // Allow zero here so the first Region has a direct practice link as well.
  const rawAt=(import.meta.env.VITE_WR_LEAF_TEST_AT==='leaf'?String(carpetStart+38):import.meta.env.VITE_WR_LEAF_TEST_AT)||(import.meta.env.DEV&&query.get('stage')==='canyon'?query.get('at')?.trim():undefined);
- const requestedAt=rawAt&&/^\d+(?:\.\d+)?$/.test(rawAt)?Number(rawAt):NaN;
- const practice=Number.isFinite(requestedAt)&&requestedAt>=0&&requestedAt<FINISH-20;
- const startStation=practice?requestedAt:0;
+ let menuPractice=import.meta.env.DEV&&station!==undefined;
+ const requestedAt=menuPractice?station??NaN:rawAt&&/^\d+(?:\.\d+)?$/.test(rawAt)?Number(rawAt):NaN;
+ let practice=Number.isFinite(requestedAt)&&requestedAt>=0&&requestedAt<FINISH-20;
+ let startStation=practice?requestedAt:0;
  const newDrive=()=>Object.assign(createMountainDrive(),{s:startStation});
  const newClock=()=>startCheckpointRace(gates,startStation);
  const host=document.createElement('section');host.id='mountain-stage';host.setAttribute('aria-label','野脊線：試駕');
@@ -142,14 +145,15 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  lightBasin(scene);
  let blenderWorld:T.Group|undefined,creek:WildRidgeCreek|undefined;
  let roadStream:{boundaries:number[];prepareNext:(i:number)=>Promise<T.Group>}|undefined;
- let stageReady=0,stageLoading=false,followingFailed=false,streamHeld=false;
+ let stageReady=0,followingFailed=false,streamHeld=false;
+ let stageLoading:Promise<void>|undefined;
  let requestStage:((i:number)=>Promise<void>|undefined)|undefined;
  let openingLitter:T.Group|undefined;
  let ranchRockfall:ReturnType<typeof ranchRockfallPresentation>;
  let finishCrowd:ReturnType<typeof mountainFinishCrowd>,crowdTime=0,crowdCheerAt=Infinity;
  const windCloth:{station:number;weights:number[]}[]=[];
  const roadRotation=new T.Quaternion(),roadEuler=new T.Euler(0,0,0,'YXZ'),shadowBase=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2);
- const shadow=new T.Mesh(new T.CircleGeometry(1,18),new T.MeshBasicMaterial({color:'#161818',transparent:true,opacity:.28,depthWrite:false}));shadow.scale.set(1.23,2.1,1);shadow.rotation.x=-Math.PI/2;scene.add(shadow);
+ const shadow=new T.Mesh(new T.CircleGeometry(1,18),new T.MeshBasicMaterial({color:'#161818',transparent:true,opacity:.28,depthWrite:false}));shadow.scale.set(touring?1.01:1.23,touring?1.8:2.1,1);shadow.rotation.x=-Math.PI/2;scene.add(shadow);
  let phase:Phase='ready',drive=newDrive(),clock=newClock(),closed=false,raf=0,muted=false,pauseFrom:'playing'|'arrival'='playing',previous=0;
  let arrival:ReturnType<typeof createArrival>|null=null;
  const car=createArcadePlayerCar();
@@ -259,8 +263,46 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  const paint=get<HTMLSelectElement>('#mountain-paint'),closeSettings=get<HTMLButtonElement>('#close-settings');
  for(const value of CAR_COLORS){const option=document.createElement('option');option.value=value;option.textContent=CAR_PAINT_PRESETS[value].label;paint.append(option);}
  paint.value=readCarColor();
+ if(touring)paint.closest('label')!.hidden=true;
  paint.onchange=()=>{if(isCarColor(paint.value)){saveCarColor(paint.value);car.userData.paintController?.set(paint.value);}};
+ // Join a section already loading during the drive. Backward jumps reuse mounted roads.
+ async function prepareThrough(at:number,speed:number,progress?:(ratio:number)=>void){
+  if(!roadStream||!requestStage)return;
+  const gate=at+Math.max(45,speed*.8);
+  const through=roadStream.boundaries.filter(boundary=>gate>=boundary).length;
+  const first=stageReady;
+  for(let i=first+1;i<=through;i++){
+   await (stageLoading??requestStage(i));
+   signal.throwIfAborted();
+   if(stageReady!==i)throw Error('Wild Ridge stage preparation failed at section '+i);
+   progress?.((i-first)/(through-first));
+  }
+ }
+ async function jump(at:number,full:boolean){
+  if(!readyToDrive||phase!=='paused')return;
+  readyToDrive=false;
+  dock.element.inert=true;
+  const title='正在切換起跑點',detail='準備野脊線道路與風景';
+  loadingStarted(title,detail);
+  try{
+   await prepareThrough(at,0,ratio=>loadingProgress(95*ratio,title,detail));
+   signal.throwIfAborted();
+   startStation=at;
+   menuPractice=practice=!full;
+   if(practice)host.dataset.developmentRace='true';else delete host.dataset.developmentRace;
+   streamHeld=false;
+   restart();
+   draw(0,0);
+   loadingFinished();
+  }catch(error){
+   if(!signal.aborted){
+    console.error(error);
+    loadingFailed('起跑區道路無法載入，請重新載入賽道。');
+   }
+  }finally{readyToDrive=true;dock.element.inert=false;}
+ }
  const dock=new TripPauseDock(host,{
+  practice:import.meta.env.DEV?{route:'canyon',current:()=>startStation,jump}:undefined,
   input:()=>device,
   resume,restart,exitToMenu:exit,
   settings:()=>{dock.update(false,muted);options.hidden=false;closeSettings.focus();},
@@ -269,8 +311,9 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   sfx:{level:sfxLevel,change:value=>{saveStageSfxLevel(value);sound.configureSfx(value);}},
  });
  const menuItems=():HTMLElement[]=>!raceResult.element.hidden?[raceResult.replay,raceResult.menu]:phase==='paused'?
-  options.hidden?dock.focusable():[swap,paint,closeSettings]:[];
+  options.hidden?dock.focusable():[swap,...(touring?[]:[paint]),closeSettings]:[];
  function backPause(){
+  if(!readyToDrive)return;
   if(!options.hidden){options.hidden=true;dock.update(true,muted);dock.controlsButton.focus();return;}
   if(dock.back())return;
   resume();
@@ -303,8 +346,8 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   options.hidden=true;dock.collapse();dock.update(p==='paused',muted);
   timerRoot.toggleAttribute('data-frozen',p==='paused');
   if(p==='finish'||p==='timeout'){
-   raceResult.show({stage:(practice?'Wild Ridge Practice':'野脊線'),finishTime:p==='finish'?drive.elapsed:null,
-    previous:p==='finish'&&!practice?previousTimesFor(integration?'mountain-wild-ridge-r0':'mountain',drive.elapsed):[],remaining:(gates[clock.next]?.at??FINISH)-drive.s});
+   raceResult.show({stage:(menuPractice?'野脊線分段':practice?'Wild Ridge Practice':'野脊線'),finishTime:p==='finish'?drive.elapsed:null,
+    previous:p==='finish'&&!practice&&!touring?previousTimesFor(integration?'mountain-wild-ridge-r0':'mountain',drive.elapsed):[],remaining:(gates[clock.next]?.at??FINISH)-drive.s});
   }else raceResult.hide();
   actions.hidden=!view.actions;actions.inert=view.frozen;
   input.clear();pad.neutralize();
@@ -320,9 +363,9 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   if(!practice)clearRaceCheckpoint();
   lastPersist=-Infinity;
   sound.resetBicycleImpactCues();sound.resetPassBy();
-  arrival=null;crowdTime=0;crowdCheerAt=Infinity;drive=newDrive();clock=newClock();timer.reset();timer.update(clock,0,startStation,0);
+  arrival=null;crowdTime=0;crowdCheerAt=Infinity;drive=newDrive();clock=newClock();timer.reset();timer.update(clock,0,startStation,startStation);
   car.userData.motion.reset();tireFx.clear();dust.clear();fordSpray.clear();vehicleSparks.clear();nextScrapeSpark=nextRailSpark=0;grassClippings?.reset();wildlife.reset();traffic.reset();rival.reset(startStation);rollTraffic();exhaust?.reset();chase.reset();cameraOrbit.reset();rawSteering=0;deerWarning=false;setPhase('ready');
-  if(practice)start();
+  if(practice&&!menuPractice)start();
  }
  function start(){
   if(import.meta.env.VITE_WR_MOBILE_TIMING==='1')performance.mark('wr-start-request');
@@ -334,6 +377,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  function pause(){if(phase==='playing'||phase==='arrival'){pauseFrom=phase;setPhase('paused');persistRace();}else if(phase==='paused')backPause();}
  function resume(){if(phase!=='paused')return;if(pauseFrom==='arrival'){sound.startMusic(false);setPhase('arrival');}else start();}
  function onPad(action:PadAction){
+  if(!readyToDrive)return;
   if(exitAction(action))return;
   if(overview){if(action==='back'||action==='pause')closeSurvey();if(action==='left'||action==='right')aimSurvey(view+(action==='left'?-1:1));return;}
   if(action==='camera-reset'){cameraOrbit.reset();return;}
@@ -398,7 +442,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    }).catch(()=>{});
   }
   trace('world-request');
-  const worldJob=loadBlenderCanyon(signal,scene,!practice&&!surveyAvailable,{renderer,camera}).then(world=>{trace('world-ready');return world;});
+  const worldJob=loadBlenderCanyon(signal,scene,(!practice||menuPractice)&&!surveyAvailable,{renderer,camera}).then(world=>{trace('world-ready');return world;});
   const prepCar=()=>{trace('car-request');return preparePlayerCarPresentation(car,signal,'canyon').then(()=>{trace('car-ready');});};
   blenderWorld=parallel?(await Promise.all([worldJob,prepCar()]))[0]:await worldJob;
   if(import.meta.env.VITE_WR_LEAF_CAPTURE==='1'){
@@ -467,8 +511,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    await wildlife.installTerrain(world,()=>undefined);
    requestStage=i=>{
     if(stageLoading||followingFailed||i!==stageReady+1)return;
-    stageLoading=true;
-    return (async()=>{
+    return stageLoading=(async()=>{
      await yieldFrame();signal.throwIfAborted();
      const block=await roadStream!.prepareNext(i);
      if(openingLitter&&(i===3||i===4))void(async()=>{if(i===4){while(drive.s<8055){signal.throwIfAborted();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));}trace('finish-detail-leaf-request');}signal.throwIfAborted();const owner=openingLitter;if(owner)await mountBakedFollowingLitter(owner,signal,i===3?[0,1]:[2]);signal.throwIfAborted();trace('leaf-fields-'+i+'-mounted');})().catch(error=>{if(!signal.aborted){trace('leaf-fields-'+i+'-failed');console.warn('Prepared leaf field',error);}});
@@ -558,26 +601,16 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
      signal.throwIfAborted();
      await renderer!.compileAsync(block,camera,scene);signal.throwIfAborted();
      stageReady=i;trace('segment-'+i+'-drivable');
-    })().catch(error=>{if(!signal.aborted){followingFailed=true;trace('segment-following-error');console.error('WR next road unavailable',error);}}).finally(()=>{stageLoading=false;});
+    })().catch(error=>{if(!signal.aborted){followingFailed=true;trace('segment-following-error');console.error('WR next road unavailable',error);}}).finally(()=>{stageLoading=undefined;});
    };
-   if(resumeSaved){
-    // Preserve the ordinary staged pipeline. Catch up behind the loading card
-    // through the saved section; optionally warm the next boundary's guard band.
-    const gate=drive.s+Math.max(45,drive.motion.speed*.8);
-    const through=roadStream.boundaries.reduce((n,at)=>n+Number(gate>=at),0);
-    for(let i=1;i<=through;i++){
-     await requestStage(i);
-     signal.throwIfAborted();
-     if(stageReady!==i)throw Error('Saved Wild Ridge stage preparation failed at section '+i);
-    }
-   }
+   if(resumeSaved||menuPractice)await prepareThrough(drive.s,drive.motion.speed);
   }
   await loadingStep(63,'正在準備車輛','載入跑車與兩位主角。');
   if(!parallel)await prepCar();
   boreCarLight=cedarBoreCarLight(car);
   exhaust=new ExhaustEffects(car.userData.exhaustOutlets??[]);
   await loadingStep(88,'正在檢查出發位','方向、油門、煞車準備完成。');
-  trace('first-draw-start');timer.update(clock,drive.elapsed,drive.s,0);draw(0,0);trace('first-draw-end');
+  trace('first-draw-start');timer.update(clock,drive.elapsed,drive.s,startStation);draw(0,0);trace('first-draw-end');
   trace('gpu-request');await renderer.compileAsync(scene,camera);trace('gpu-compiled');
   // compileAsync links programs, but Three still reflects their uniforms lazily
   // on the first draw. Finish that work behind the loading card so the first
@@ -586,7 +619,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   warmImpactSparks(renderer,scene,camera,vehicleSparks);
   trace('ready-frame');readyToDrive=true;setPhase(resumeSaved?'paused':'ready');
   loadingFinished();
-  if(practice)start();
+  if(practice&&!menuPractice)start();
   raf=requestAnimationFrame(frame);
  }catch(error){dispose();throw error;}
  function paintStream(){renderer!.render(scene,camera);}
@@ -626,7 +659,8 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   const fov=phase==='ready'?rig.fov:followArcadeFov(camera.fov,rig.fov,dt);
   if(Math.abs(fov-camera.fov)>.012){camera.fov=fov;camera.updateProjectionMatrix();}
   rival.present(s,dt,camera.projectionMatrix.elements[5],innerHeight);
-  poseArcadeChase(rig,s,cameraRoad,camera.position,focus,car.position,camera.fov,camera.aspect);
+  // Allow space for the low plate and exhaust during the slow uphill launch.
+  poseArcadeChase(rig,s,cameraRoad,camera.position,focus,car.position,camera.fov,camera.aspect,touring ? .59 : undefined);
   cameraOrbit.apply(orbitTargets,car.position);
   camera.lookAt(focus);
   if(chaseActive&&Math.abs(cameraOrbit.angle)<.025){
@@ -729,7 +763,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
     const railSide=drive.railSide,rail=sample(drive.s);
     if(railSide&&!(rail.z>=map.detour[0]&&rail.z<=map.detour[1])){
      const edge=halfForSide(rail,railSide)+rail.shoulder+(integration?cedarGrassExtra(rail.z,railSide):0);
-     const extent=.96+1.36*Math.sin(Math.min(.78,Math.abs(drive.motion.heading+drive.motion.rotation)));
+     const extent=playerEdgeReach(drive.motion.heading+drive.motion.rotation);
      const newRail=drive.railUntil!==previousRailUntil;
      if(newRail||(drive.motion.speed>8&&railSide*drive.motion.lateral>=edge-extent-.09&&drive.elapsed>=nextRailSpark)){
       sparkOrigin.fromArray(point(drive.s,railSide*(edge-.06),.49));
@@ -801,7 +835,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
      arrival=createArrival(drive.motion.speed,END-FINISH);setPhase('arrival');
     }else if(e?.kind==='timeout'){drive.elapsed=e.time;drive.s=e.at;drive.motion.speed=0;setPhase('timeout');}
    }
-   timer.update(clock,drive.elapsed,drive.s,0);
+   timer.update(clock,drive.elapsed,drive.s,startStation);
    if(drive.elapsed-lastPersist>=1)persistRace();
    if(phase==='playing'){
     const m=drive.motion;
@@ -856,7 +890,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    const travel=stepArrival(arrival,dt),m=drive.motion,wasAt=drive.s;
    drive.s=FINISH+travel.offset;ds=drive.s-wasAt;m.speed=travel.speed;
    const settle=Math.exp(-7*dt);m.heading*=settle;m.rotation*=settle;m.steering*=settle;rawSteering=0;
-   advancePowertrain(drive.gear,m.speed,false,dt);
+   advancePowertrain(drive.gear,m.speed,false,dt,touring);
    car.userData.brakeLights?.set(!travel.stopped);
    const lock=brakeSkid(m.speed,1),road=sample(drive.s);
    contacts.forEach((contact,i)=>{
@@ -887,7 +921,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    for(const a of rival.actors())if(a.finishTime===null&&a.station>s-20&&a.station<s+90)
     passActors.push({id:a.id,type:0,distance:a.station,lateral:a.x,visible:true,rival:true,width:2.16});
    const yaw=m.heading+m.rotation;
-   sound.spatialPass(elapsed,s,m.lateral,.96*Math.abs(Math.cos(yaw))+2.19*Math.abs(Math.sin(yaw)),passActors,passImpactId);
+   sound.spatialPass(elapsed,s,m.lateral,playerProjectedHalfWidth(yaw),passActors,passImpactId);
   }else if(phase==='arrival')sound.suspendPassBy();
   if(import.meta.env.VITE_WR_LEAF_TEST_AT&&blenderWorld){
    const leaf=blenderWorld.getObjectByName('Cedar exit leaf carpet');

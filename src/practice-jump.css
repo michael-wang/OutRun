@@ -1,0 +1,17 @@
+#trip-pause-dock[data-page=stations]{
+ display:flex;flex-direction:column;top:50%;max-height:88dvh;overflow:hidden;
+}
+#trip-pause-dock #tp-stations{
+ display:flex;flex-direction:column;gap:8px;min-height:0;
+}
+#tp-stations .tp-list{
+ overflow-y:auto;overscroll-behavior:contain;scroll-padding:8px;
+ padding:3px 4px 8px;scrollbar-width:thin;scrollbar-color:#83dfce #10253b;
+}
+#trip-pause-dock #tp-stations button{letter-spacing:.035em;font-variant-numeric:tabular-nums}
+#trip-pause-dock #tp-stations>button{color:var(--foam);flex:none}
+#trip-pause-dock #tp-jump:after{
+ content:"";position:absolute;top:40%;right:7%;width:7px;height:7px;
+ border:solid currentColor;border-width:3px 3px 0 0;transform:rotate(45deg);
+}
+#trip-pause-dock #tp-loss{text-wrap:balance}

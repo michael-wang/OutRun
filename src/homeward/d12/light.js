@@ -1,3 +1,4 @@
+import {touring} from '../../touring.ts'
 import {Vector3,Vector4,MathUtils} from 'three'
 
 // Homeward's direct light, environment and tree shadows are left in the standard shader.
@@ -104,7 +105,7 @@ export function twinSunset(mat,shell){
  }
  mat.needsUpdate=true
  function project(out,x,height){
-   pos.set(x,.651,2.359).applyMatrix4(shell.matrixWorld).sub(shell.parent.position)
+   pos.set(x,touring?.555:.651,touring?1.86:2.359).applyMatrix4(shell.matrixWorld).sub(shell.parent.position)
    const h=pos.dot(up)+.05
    projected.copy(pos).addScaledVector(up,-h)
    pos.copy(projected).add(shell.parent.position)
@@ -124,7 +125,8 @@ export function twinSunset(mat,shell){
    const facing=MathUtils.smoothstep(eye.dot(rear)/Math.max(.01,eye.length()),.02,.76)
    if(!facing)return
    axis.set(rear.x,rear.z,facing*(brake>.22?2.36:1),0)
-   project(left,-.792,height);project(right,.792,height)
+   const offset=touring?.77:.792
+   project(left,-offset,height);project(right,offset,height)
  }
  return {update,inspect:()=>({left:left.toArray(),right:right.toArray(),axis:axis.toArray()}),
   dispose(){mat.onBeforeCompile=before;mat.customProgramCacheKey=key;mat.needsUpdate=true}}

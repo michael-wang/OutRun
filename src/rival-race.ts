@@ -1,3 +1,4 @@
+import {playerHalf} from './player-footprint';
 import coastRoad from '../content/stages/coast/road.json';
 import {advancePowertrain,createPowertrain} from './powertrain';
 import {MAX_SPEED} from './handling';
@@ -165,7 +166,7 @@ export class RivalRace {
     }
     r.obstacles=this.traffic(r.distance,this.time,horizon+60);
     const cars:Obstacle[]=[...r.obstacles];
-    if(this.playerFinish===null)cars.push({...player,id:'PLAYER',width:2.3,length:4.9,speed:worldSpeed(player.speed)});
+    if(this.playerFinish===null)cars.push({...player,id:'PLAYER',width:2*playerHalf.x,length:2*playerHalf.z,speed:worldSpeed(player.speed)});
     for(const other of this.rivals)if(other!==r&&other.finishTime===null){
       cars.push({id:other.entry.id,distance:other.distance,lateral:other.lateral,speed:worldSpeed(other.speed),width:other.width,length:other.length});
     }
@@ -315,8 +316,8 @@ export class RivalRace {
         if(other?other.finishTime!==null:this.playerFinish!==null)continue;
         const b=other??player,old=other?{distance:other.previousDistance,lateral:other.previousLateral}:oldPlayer;
         const dx=r.previousLateral-old.lateral,dz=r.previousDistance-old.distance;
-        const w=(r.width+(other?.width??2.28))*.5;
-        const l=(r.length+(other?.length??4.9))*.5;
+        const w=(r.width+(other?.width??2*playerHalf.x))*.5;
+        const l=(r.length+(other?.length??2*playerHalf.z))*.5;
         const contact=sweptContact(dx,dz,r.lateral-b.lateral,r.distance-b.distance,w,l);
         if(!contact)continue;
         const side=Math.sign(dx)||1;

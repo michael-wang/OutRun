@@ -60,7 +60,7 @@ const homewardBakeDir='content/homeward-d12';
 const homewardCacheFiles=['atlas.json','far.bin.gz','journey.bin.gz','journey-land.bin.gz'] as const;
 const homewardRawFiles=['far.bin','journey.bin','journey-land.bin'] as const;
 const homewardPublicDir='homeward-data/'+version;
-const drivingModels=['Swallow62-P3-road.glb','r7-jacket.glb','r7.driver','r6g.sea'] as const;
+const drivingModels=['Mandarin-SUN-062-road.glb','Swallow62-Riviera-road.glb','r7-jacket.glb','r7.driver','r6g.sea'] as const;
 function homewardPackaging():Plugin{
  return {name:'homeward-packaging',apply:'build',async buildStart(){
   async function checked(file:keyof typeof homewardDigests){

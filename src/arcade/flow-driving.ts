@@ -1,3 +1,4 @@
+import {mandarin,touring} from '../touring';
 import {MathUtils} from 'three';
 import {advancePowertrain,type PowertrainState} from '../powertrain';
 
@@ -24,9 +25,9 @@ export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:
  const speed=s.speed;
  // A maintained loose road isn't the deep off-track material: reduce
  // lateral authority, not engine torque. Paved and City defaults are exact.
- const grip=1-.40*clamp(looseRoad,0,1);
+ const grip=(1-.40*clamp(looseRoad,0,1))*(touring?mandarin.grip:1);
  const input=Math.sign(raw)*Math.pow(clamp((Math.abs(raw)-.055)/.945,0,1),1.28);
- s.steering=ease(s.steering,input,dt,.072);
+ s.steering=ease(s.steering,input,dt,touring?mandarin.response:.072);
  const lift=Math.max(0,s.previousGas-gas);
  s.release=clamp(s.release*Math.exp(-dt/.45)+lift,0,1);
  s.previousGas=gas;
@@ -47,10 +48,10 @@ export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:
  // Easy spends lateral grip on steering, never engine power just for turning.
  s.powerCut=0;
  s.recovery=Math.max(0,s.recovery-dt);
- advancePowertrain(gear,speed,gas>.025,dt);
+ advancePowertrain(gear,speed,gas>.025,dt,touring);
  const pull=(.89+.11*gear.engineTorque/6.95)*(.46+.54*gear.tractionFactor);
  const availableTorque=(17.6-.115*speed+2.5*sm(speed,48,71))*gas*pull*(1-s.powerCut)*(1-.67*sm(s.recovery,0,1));
- const top=FLAT_TOP_SPEED,flatDrag=1.18+.00091*speed*speed;
+ const top=touring?mandarin.ceilings[5]/3.6:FLAT_TOP_SPEED,flatDrag=1.18+.00091*speed*speed;
  // The engine tapers to road drag at 300 km/h. Above 300, it cannot
  // produce more power to cancel the extra drag, but gravity still can.
  // This is a force balance, not a per-grade speed cap: speed carries over
@@ -58,11 +59,12 @@ export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:
  const engineSpeed=Math.min(speed,top);
  const powerCeiling=1.18+.00091*engineSpeed*engineSpeed
   +ENGINE_HEADROOM*(1-sm(speed,top-.18,top))+.15*Math.max(0,top-speed);
- const torque=availableTorque-Math.max(0,availableTorque-powerCeiling)*sm(speed,75,82);
+ // A gentler launch with progressive power falloff at cruising speed.
+ const torque=touring?Math.min(availableTorque*mandarin.pull,powerCeiling):availableTorque-Math.max(0,availableTorque-powerCeiling)*sm(speed,75,82);
  const gradeForce=easyGradeAcceleration(slope);
  const overspeedDrag=.21*Math.max(0,speed-top);
  const drag=flatDrag+overspeedDrag+gravel*(2.2+.57*Math.max(0,speed-21));
- s.speed=clamp(speed+dt*(torque-brake*24.4-drag+gradeForce),0,OVERSPEED_SAFETY_LIMIT);
+ s.speed=clamp(speed+dt*(torque-brake*(touring?16:24.4)-drag+gradeForce),0,OVERSPEED_SAFETY_LIMIT);
  const advance=s.speed*Math.cos(s.heading)/Math.sqrt(1+slope*slope)/Math.max(.85,1-curvature*s.lateral);
  const straight=1-sm(Math.abs(curvature),.0010,.005);
  const slideSteer=s.slideBlend*(43-6*gas)*grip*grip;

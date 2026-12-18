@@ -47,11 +47,11 @@ it('swaps only body after validation and preserves controls, grip, wheel pivots 
  lamps.set(true);expect(lamps.inspect().emissiveIntensity).toBeGreaterThan(idle);
  lamps.reset();expect(lamps.inspect().emissiveIntensity).toBe(idle);
 });
-it('keeps the pre-skin vehicle contact dimensions and axle locations used by the tracks',()=>{
+it('uses the shared player footprint even before the art loads, with unchanged fallback geometry and axles',()=>{
  const car=createArcadePlayerCar(),{collisionHalf,wheelPivots,motion}=car.userData;
  const half=new THREE.Box3().setFromObject(car).getSize(new THREE.Vector3()).multiplyScalar(.5);
- expect(collisionHalf.x).toBeCloseTo(1.100,3);
- expect(collisionHalf.z).toBeCloseTo(2.325,3);
+ expect(collisionHalf.x).toBeCloseTo(1.124,3);
+ expect(collisionHalf.z).toBeCloseTo(2.332,3);
  expect(half.x).toBeCloseTo(1.239,3);
  expect(half.z).toBeCloseTo(2.408,3);
  expect(wheelPivots.map((wheel:THREE.Group)=>wheel.position.toArray())).toEqual(

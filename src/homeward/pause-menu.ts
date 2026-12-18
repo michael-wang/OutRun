@@ -21,10 +21,14 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
  el('home-full').innerHTML=raceHudFullscreenIcon;
  const fallback=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
  let device:DrivingDevice=fallback;
+ let volume=readStageSfxLevel();
  const dock=new TripPauseDock(document.body,{
+  practice:import.meta.env.DEV?{route:'homeward',current:()=>Number(pick.value),jump:at=>{
+   pick.value=String(at);restart();
+  }}:undefined,
   resume,restart,exitToMenu:requestLeave,display,input:()=>device,
   settings:()=>{},
-  sfx:{level:readStageSfxLevel(),change:saveStageSfxLevel},
+  sfx:{level:volume,change:value=>{volume=value;saveStageSfxLevel(value);}},
   trial:{holdReset:false,options,retry,checkpoint:()=>checkpoint()!==null,
    restartLabel:()=>'本次進度將會清除，從「'+(pick.selectedOptions[0]?.text.trim()??'潮汐街口')+'」重新出發。',
    retryFromCheckpoint:()=>{const s=checkpoint();if(s!==null)retryAt(s);}},
@@ -64,5 +68,5 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
    else current?.click();
   }
  }
- return {show,handle,refresh:()=>dock.refreshFullscreen(),restart:()=>dock.requestRestart(),pad:()=>use('gamepad'),disconnect:()=>{if(device==='gamepad')use(fallback);}};
+ return {show,handle,volume:()=>volume,refresh:()=>dock.refreshFullscreen(),restart:()=>dock.requestRestart(),pad:()=>use('gamepad'),disconnect:()=>{if(device==='gamepad')use(fallback);}};
 }

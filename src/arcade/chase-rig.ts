@@ -33,7 +33,7 @@ export function keepChaseSubjectInFrame(eye:Vector3,aim:Vector3,subject:Vector3,
 
 /** Shared chase framing; the course provides only road geometry. */
 export type ChaseRoadPoint=(s:number,x:number,out:Vector3)=>Vector3;
-export function poseArcadeChase(rig:ReturnType<typeof arcadeChase>,s:number,road:ChaseRoadPoint,eye:Vector3,aim:Vector3,subject:Vector3,fov:number,aspect:number){
+export function poseArcadeChase(rig:ReturnType<typeof arcadeChase>,s:number,road:ChaseRoadPoint,eye:Vector3,aim:Vector3,subject:Vector3,fov:number,aspect:number,verticalLimit=.78){
  road(s-rig.behind,rig.eyeSide,eye);
  eye.y=Math.max(eye.y+rig.eyeHeight,subject.y+1.78);
  road(s+rig.ahead,rig.aimSide,aim);aim.y+=1.18;
@@ -44,7 +44,7 @@ export function poseArcadeChase(rig:ReturnType<typeof arcadeChase>,s:number,road
  const forward=Math.hypot(aim.x-eye.x,aim.z-eye.z)||1;
  const along=((subject.x-eye.x)*(aim.x-eye.x)+(subject.z-eye.z)*(aim.z-eye.z))/forward;
  const pitch=Math.atan2(aim.y-eye.y,forward), subjectPitch=Math.atan2(subject.y-eye.y,Math.max(.01,along));
- const margin=Math.atan(Math.tan(fov*Math.PI/360)*.78);
+ const margin=Math.atan(Math.tan(fov*Math.PI/360)*verticalLimit);
  aim.y=eye.y+Math.tan(MathUtils.clamp(pitch,subjectPitch-margin,subjectPitch+margin))*forward;
 }
 

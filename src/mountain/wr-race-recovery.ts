@@ -1,3 +1,4 @@
+import {touring} from '../touring';
 import type {Clock} from '../arcade/race-rules.mjs';
 import {createMountainDrive} from './canyon-driver';
 import {FINISH,gates} from './canyon-road';
@@ -22,9 +23,9 @@ export function restoreWildRidgeSession(value:unknown,elapsed:number){
  const s=value as StageSave;
  const d=s.drive,c=s.clock;
  const base=createMountainDrive();
- if(s.v!==1||!d||!c||!between(elapsed,.01,3600)||Math.abs(d.elapsed-elapsed)>.001||!finite(d.elapsed)||
+ if(s.v!==1||!d||!c||!between(elapsed,.01,touring?Number.MAX_SAFE_INTEGER:3600)||Math.abs(d.elapsed-elapsed)>.001||!finite(d.elapsed)||
   !between(d.s,0,FINISH-1e-6)||!between(d.hit,0,10_000)||!Number.isInteger(d.hit)||
-  !between(d.railSide,-1,1)||!between(d.railUntil,0,4000)||!between(d.impactUntil,0,4000)||
+  !between(d.railSide,-1,1)||!between(d.railUntil,0,touring?elapsed+10:4000)||!between(d.impactUntil,0,touring?elapsed+10:4000)||
   typeof d.lastHit!=='string'||d.lastHit.length>80||
   !scalarShape(base.motion,d.motion)||!between(d.motion.speed,0,110)||!between(d.motion.lateral,-55,55)||
   !scalarShape(base.gear,d.gear)||!between(d.gear.gear,1,6)||
@@ -37,7 +38,7 @@ export function restoreWildRidgeSession(value:unknown,elapsed:number){
   !between(s.trafficSeed,0,0xffffffff)||!Number.isInteger(s.trafficSeed)||
   !Number.isInteger(c.next)||c.next<0||c.next>=gates.length||d.s>=gates[c.next].at||
   (c.next>0&&d.s<gates[c.next-1].at-1e-6)||
-  !between(c.deadline,elapsed,4000)||!Number.isInteger(c.awards)||!between(c.awards,0,4)||c.rank!==0||
+  !between(c.deadline,touring?0:elapsed,4000)||!Number.isInteger(c.awards)||!between(c.awards,0,4)||c.rank!==0||
   !Array.isArray(c.won)||c.won.length!==c.awards/2||new Set(c.won).size!==c.won.length||!c.won.every(id=>typeof id==='string')||
   !Array.isArray(c.events)||c.events.length!==c.next||
   !c.events.every((e,i)=>e&&e.kind==='gate'&&e.gate===i+1&&e.at===gates[i].at&&

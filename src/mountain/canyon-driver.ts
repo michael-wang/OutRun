@@ -1,3 +1,4 @@
+import {playerHalf,playerEdgeReach} from '../player-footprint';
 import {cedarGrassExtra,cedarGrassContact} from './cedar-grass-shoulder';
 import {createFlowMotion,stepEasyArcade,easySlideContact} from '../arcade/flow-driving';
 import {createPowertrain} from '../powertrain';
@@ -65,7 +66,7 @@ export function advanceMountain(d:MountainDrive,dt:number,steer:number,gas:numbe
  const next=sample(d.s);
  // Clamp the car's envelope, not its center. Rotation exposes front/rear
  // corners in tight turns, so the bumper can touch before the tires do.
- const edge=halfForSide(next,m.lateral)+next.shoulder+(integration?cedarGrassExtra(next.z,m.lateral):0)-(.96+1.36*Math.sin(Math.min(.78,Math.abs(m.heading+m.rotation))));
+ const edge=halfForSide(next,m.lateral)+next.shoulder+(integration?cedarGrassExtra(next.z,m.lateral):0)-playerEdgeReach(m.heading+m.rotation);
  function hit(label:string,retention:number,cooldown:number){
   if(d.elapsed<d.impactUntil)return;
   m.speed*=retention;easySlideContact(m,.62);d.hit++;d.lastHit=label;d.impactUntil=d.elapsed+cooldown;
@@ -86,13 +87,13 @@ export function advanceMountain(d:MountainDrive,dt:number,steer:number,gas:numbe
     o===h3LaneRock?cedarBefore:undefined,o===h3LaneRock?cedarAfter:undefined);
    return footprintTime!==undefined;
   }
-  return from-2.15<=o.at+o.span*.5&&d.s+2.15>=o.at-o.span*.5&&Math.abs(m.lateral-o.u)<o.width*.5+.92;
+  return from-playerHalf.z<=o.at+o.span*.5&&d.s+playerHalf.z>=o.at-o.span*.5&&Math.abs(m.lateral-o.u)<o.width*.5+playerHalf.x;
  });
  // The five large clusters are solid; unlike scattered surface stones,
  // the player cannot use the impact cooldown to drive through a boulder.
  const solid=obstacle&&(obstacle===h3Pile||obstacle===h3LaneRock||isFordBoulder(obstacle));
- if(solid&&(footprintTime!==undefined||from<=obstacle.at-obstacle.span*.5-2.14)){
-  if(footprintTime===undefined)d.s=Math.min(d.s,obstacle.at-obstacle.span*.5-2.15);
+ if(solid&&(footprintTime!==undefined||from<=obstacle.at-obstacle.span*.5-playerHalf.z+.01)){
+  if(footprintTime===undefined)d.s=Math.min(d.s,obstacle.at-obstacle.span*.5-playerHalf.z);
   else {
    const safe=Math.max(0,footprintTime-.015);
    d.s=from+(d.s-from)*safe;
@@ -116,7 +117,7 @@ export function advanceMountain(d:MountainDrive,dt:number,steer:number,gas:numbe
  if(obstacle){
   const names={breakdown:'故障車',slide:'坍方碎石',works:'施工封路',boulder:'河床巨石'};
   if(obstacle===h3LaneRock){
-   const overlap=1-Math.min(1,Math.abs(lateralBefore-obstacle.u)/(.92+obstacle.width*.5));
+   const overlap=1-Math.min(1,Math.abs(lateralBefore-obstacle.u)/(playerHalf.x+obstacle.width*.5));
    if(bumpCedarRock(d.cedarRock,speedBefore,overlap)){
     d.rockfallHit={z:h3Pile!.z,at:d.s,speed:speedBefore};
     m.lateral+=.28+.25*overlap;

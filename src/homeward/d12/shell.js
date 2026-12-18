@@ -1,4 +1,5 @@
-// Loaded only by preview.mjs in its own local Vite instance.
+import {touring,mandarin} from '../../touring.ts'
+import payload from './payload.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {roadLights} from './glints.js'
@@ -27,6 +28,12 @@ export async function preparePlayerCarPresentation(car,signal,data){
   const controllers=car.userData.optionBWheelControllers
   for(const wheel of tireNodes){
     const projected=wheel.position.clone().applyAxisAngle(new T.Vector3(0,1,0),Math.PI)
+    if(touring){
+      const ctl=controllers?.find(c=>c.pivot.position.x*projected.x>0&&c.pivot.position.z*projected.z>0)
+      if(!ctl||Math.abs(projected.y-mandarin.wheelRadius)>.001)mismatch('Mandarin axle mismatch')
+      parts.push({ctl,wheel,projected,delta:0})
+      continue
+    }
     const fixed=scene.children.find(o=>o.name===wheel.name.replace('Wheel','Upright'))
     const ctl=controllers?.find(c=>c.pivot.position.distanceTo(projected)<1e-5)
     if(!ctl||!fixed||fixed.position.distanceTo(wheel.position)>1e-5)mismatch('Axle reference mismatch')
@@ -34,7 +41,7 @@ export async function preparePlayerCarPresentation(car,signal,data){
     parts.push({ctl,fixed,wheel,delta:ctl.pivot.position.distanceTo(projected),tire:geometry('04 |'),rim:geometry('03 |'),spokes:geometry('19 |')})
   }
   if(!hub||!grip||new Set(parts.map(p=>p.ctl)).size!==4)mismatch('Missing rig')
-  const test={model:'Swallow62-P3-road',wheels:parts.map(({wheel,delta})=>({id:wheel.name,delta})),triangles:0,meshes:0,collision:car.userData.collisionHalf}
+  const test={model:(touring?payload.mandarin:payload.car).file.slice(0,-4),wheels:parts.map(({wheel,delta})=>({id:wheel.name,delta})),triangles:0,meshes:0,collision:car.userData.collisionHalf}
   // The running lamp retains a visible red disc in backlight. Only the local
   // review material gets this lift. The race still owns the braking signal.
   const rear=makeup.rear
@@ -53,7 +60,7 @@ export async function preparePlayerCarPresentation(car,signal,data){
     for(const restore of wheelsBefore)restore()
     Object.assign(rear,rearSource);rear.color.copy(color);rear.emissive.copy(emission);rear.emissiveIntensity=power;rear.needsUpdate=true
     scene.removeFromParent();hub.removeFromParent();grip.material=old;anchorOnly?.dispose()
-    for(const p of parts)p.fixed.removeFromParent()
+    for(const p of parts)p.fixed?.removeFromParent()
     dispose()
     if(review&&window.swallowReview===review){delete window.swallowReview;delete document.documentElement.dataset.playerCar}
   }
@@ -85,8 +92,18 @@ export async function preparePlayerCarPresentation(car,signal,data){
       let m=o.material
       if(m.name.startsWith('14 |'))o.material=makeup.rear
       if(m.name.startsWith('11 |'))o.material=makeup.front
-      if(!prepared.has(m)&&m.name.startsWith('01 |')){m.metalness=.435;m.roughness=.20;bounce(m,true)}
+      if(!prepared.has(m)&&m.name.startsWith('01 |')){
+        // Restore a warm orange under cool sky fill and shadowed chase lighting.
+        if(touring){m.color.setRGB(.98,.187,.009);m.emissive.setRGB(.094,.035,.001)}
+        else{m.metalness=.435;m.roughness=.20}
+        bounce(m,true)
+      }
       if(!prepared.has(m)&&m.name.startsWith('02 |')){m.metalness=.61;bounce(m,false)}
+      if(!touring&&!prepared.has(m)&&m.name.startsWith('20 |')){
+        // Let the rolled exhaust lips pick up the same horizon as the windscreen trim.
+        m.emissive.setRGB(.085,.041,.014)
+        bounce(m,false)
+      }
       if(m.name.startsWith('17 |')){m.metalness=.16;m.emissive.setRGB(.24,.172,.085)}
       if(m.name.startsWith('15 |'))m.emissiveIntensity=1.45
       prepared.add(m)
@@ -98,7 +115,14 @@ export async function preparePlayerCarPresentation(car,signal,data){
     // the original controller's roll, braking slip and high-speed spoke blur.
     // The shared wheel controller owns the rotor, ghosts and marker. Keep its pre-fit
     // state so its geometry can be re-uploaded even after setVisuals releases GPU data.
-    for(const {ctl,fixed,wheel,tire,rim,spokes} of parts){
+    for(const {ctl,fixed,wheel,tire,rim,spokes,projected} of parts){
+      if(touring){
+        const original=ctl.pivot.position.clone()
+        ctl.pivot.position.copy(projected)
+        const restore=ctl.fitSteelWheel(wheel,mandarin.wheelRadius)
+        wheelsBefore.push(()=>{restore();ctl.pivot.position.copy(original)})
+        continue
+      }
       ctl.pivot.traverse(o=>{
         if(!o.isMesh)return
         const {geometry,material}=o
@@ -124,7 +148,7 @@ export async function preparePlayerCarPresentation(car,signal,data){
     test.loadMs=performance.now()-start
     car.userData.swallowLights=lights.step
     review=()=>({...test,lights:lights.inspect(),brake:car.userData.brakeLights.inspect(),front:makeup.front.emissiveIntensity,
-      motion:controllers.map(c=>c.inspect()),axleOnly:parts.every(p=>p.fixed.parent===p.ctl.pivot),
+      motion:controllers.map(c=>c.inspect()),axleOnly:parts.every(p=>p.fixed?p.fixed.parent===p.ctl.pivot:p.wheel.parent?.parent===p.ctl.pivot),
       wheelAngle:grip.rotation.z,passenger:cabin.getObjectByName('passenger').visible})
     window.swallowReview=review
     return lights

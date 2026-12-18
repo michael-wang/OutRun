@@ -1,3 +1,4 @@
+import {playerHalf} from '../player-footprint';
 import {CanvasTexture,Sprite,SpriteMaterial,type Object3D} from 'three';
 import {createCompetitionRival} from '../arcade-rival';
 import {drawRivalPlaque} from '../arcade/rival-plaque';
@@ -120,7 +121,7 @@ let target=Math.min(cap,Math.sqrt(turning/Math.max(.0001,curve)));
    if(Math.max(fromS,toS)<a.previous-20||Math.min(fromS,toS)>a.station+20)continue;
    const v0=point(a.previous,a.previousX),v1=point(a.station,a.x);
    const touch=sweptVehicleContact(p0[0]-v0[0],p0[2]-v0[2],p1[0]-v1[0],p1[2]-v1[2],
-    .96,2.19,playerYaw,1.08,2.42,worldYaw(sample((a.previous+a.station)*.5).heading));
+    playerHalf.x,playerHalf.z,playerYaw,1.08,2.42,worldYaw(sample((a.previous+a.station)*.5).heading));
    if(touch&&wrContactLeavesFace(touch))continue; // already leaving the face
    if(touch&&touch.time<first){first=touch.time;hit=a;contact=touch;}
   }
@@ -136,7 +137,7 @@ let target=Math.min(cap,Math.sqrt(turning/Math.max(.0001,curve)));
   const strike={kind:'car' as const,side,speed:target.speed,id:target.id,contactKind:contact.kind,playerIsTrailing:fromS<=target.previous,oncoming:false};
   const atS=fromS+(toS-fromS)*first,atX=fromX+(toX-fromX)*first;
   const p=point(atS,atX,.57),rightX=Math.cos(playerYaw),rightZ=-Math.sin(playerYaw);
-  const armLength=.96*Math.abs(nx*rightX+nz*rightZ)+2.19*Math.abs(-nx*rightZ+nz*rightX);
+  const armLength=playerHalf.x*Math.abs(nx*rightX+nz*rightZ)+playerHalf.z*Math.abs(-nx*rightZ+nz*rightX);
   const sparkPoint=[p[0]-nx*armLength,p[1],p[2]-nz*armLength] as const;
   return {strike,fresh,safeS,safeX,sparkPoint,applyTarget(force:number){
    const next=targetContact(strike,force);

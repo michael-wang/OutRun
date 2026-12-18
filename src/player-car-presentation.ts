@@ -1,3 +1,4 @@
+import {touring} from './touring';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gtBrakes } from './option-b-details';
@@ -9,13 +10,14 @@ export async function preparePlayerCarPresentation(car:THREE.Group, signal:Abort
  const root=document.documentElement;
  // Homeward has its own presentation and calls this without a stage for recovery.
  let recovered=false;
- if(stage&&import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW!==true){
+ if(stage&&(touring||import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW!==true)){
   try{
    const {install}=await import('./homeward/d12/race.js');
    await install(car,signal,stage);
    return;
   }catch(error){
    if(signal.aborted)return;
+   if(touring)throw error; // Never drive a mismatched backup with the smaller contact envelope.
    recovered=true;
    console.warn('Swallow unavailable, loading Riviera',error);
   }

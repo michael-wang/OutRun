@@ -1,5 +1,5 @@
 /** UI cues ride the stage's existing effects bus, not the music level. */
-export function playCheckpointCue(context:AudioContext,output:AudioNode,rivalBonus:boolean){
+export function playCheckpointCue(context:AudioContext,output:AudioNode,rivalBonus:boolean|'overtake'){
  if(context.state!=='running')return;
  const start=context.currentTime;
  const phrase=(notes:readonly number[],offset:number,kind:OscillatorType,step:number,level:number)=>{
@@ -16,6 +16,6 @@ export function playCheckpointCue(context:AudioContext,output:AudioNode,rivalBon
   });
  };
  // A short 1-up ascent for a cleared gate; a higher, syncopated answer for a bonus.
- phrase([523.25,659.25,783.99],0,'triangle',.078,.29);
- if(rivalBonus)phrase([1046.50,987.77,1318.51],.33,'square',.066,.11);
+ if(rivalBonus!=='overtake')phrase([523.25,659.25,783.99],0,'triangle',.078,.29);
+ if(rivalBonus)phrase([1046.50,987.77,1318.51],rivalBonus==='overtake'?0:.33,'square',.066,.11);
 }

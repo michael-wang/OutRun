@@ -1,10 +1,12 @@
+import {mandarin,touring} from '../touring';
 import {arcadeSpeedDial} from './speed-dial.mjs';
 import {GEAR_CEILINGS,SHIFT_SECONDS,type PowertrainState} from '../powertrain';
 
 // Follow the actual gear, including the coasting band below an upshift point.
 // Snap the end ticks within one frame of an upshift at 30 FPS.
 export function gearProgress(kph:number,gear:number){
- const start=GEAR_CEILINGS[gear-2]??0,end=GEAR_CEILINGS[gear-1];
+ const limits=touring?mandarin.ceilings:GEAR_CEILINGS;
+ const start=limits[gear-2]??0,end=limits[gear-1];
  if(gear>1&&kph<=start+1.5)return 0;
  if(kph>=end-(gear<GEAR_CEILINGS.length?1.5:0))return 100;
  return Math.max(0,Math.round(100*(kph-start)/(end-start)));

@@ -1,3 +1,4 @@
+import {previewMandarin,selectTouring,touring} from './touring';
 import { stages, type RacingStage } from './racing-stages';
 import {prepareMenuHandoff} from './pad-menu-navigation';
 import { armStageAudio } from './stage-audio';
@@ -27,7 +28,8 @@ window.addEventListener('popstate',()=>{
  armNavigationGuard();
  window.dispatchEvent(new Event('outrun:back-attempt'));
 });
-async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint) {
+async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint,station?:number) {
+ if(recovery)selectTouring(recovery.vehicle==='mandarin');
  activeRace=true;
  armNavigationGuard();
   if (!stage.enter || !stage.loading) return;
@@ -41,7 +43,7 @@ async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint) {
   art.querySelector('source')!.srcset = import.meta.env.BASE_URL + stage.loading.portrait;
   art.querySelector('img')!.src = import.meta.env.BASE_URL + stage.loading.landscape;
   document.getElementById('stage-retry')!.onclick = () => {
-    history.replaceState({...history.state, retryStage: stage.id}, '');
+    history.replaceState({...history.state, retryStage: stage.id,retryTour:touring,...(import.meta.env.DEV?{retryStation:station}:{})}, '');
     location.reload();
   };
   try {
@@ -62,8 +64,8 @@ async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint) {
       // The loading overlay is z-index 10000 and would hide the actual
       // stage selector (z-index 200) even though showMenu() re-mounted it.
       revealStageSelect(surface,document.documentElement);
-      showMenu(false,stage.id==='homeward'?stage.id:undefined);
-    },recovery); }
+      showMenu(false,station!==undefined||stage.id==='homeward'?stage.id:undefined);
+    },recovery,station); }
     catch (error) {
       activeRace=false;
       loading.loadingFailed('關卡資源無法載入，請檢查連線後再試一次。');
@@ -95,11 +97,19 @@ async function bootMenu(firstEntry: boolean,selectedStage?:string) {
   }
   const recovery=firstEntry ? readAnyRaceCheckpoint(GAME_VERSION) : null;
   const retry = stages.find(stage => stage.enter && stage.id === history.state?.retryStage);
+  const retryAt=import.meta.env.DEV?history.state?.retryStation:undefined;
   if (history.state?.retryStage) {
-    const {retryStage: _, ...rest} = history.state;
+    selectTouring(history.state.retryTour===true);
+    const {retryStage: _, retryTour: _tour, retryStation: _station, ...rest} = history.state;
     history.replaceState(rest, '');
   }
   if (firstEntry && retry) {
+    if(import.meta.env.DEV&&retryAt!==undefined){
+      const {starts}=await import('./practice-menu');
+      if(starts[retry.id].slice(1).some(p=>p.at===retryAt)){
+        await enter(retry,undefined,retryAt);return;
+      }
+    }
     await enter(retry,recovery?.stage===retry.id?recovery:undefined);
     return;
   }
@@ -108,7 +118,7 @@ async function bootMenu(firstEntry: boolean,selectedStage?:string) {
     if(stage){await enter(stage,recovery);return;}
   }
   // Ignore a confirm held before boot, but keep presses made while the menu loads.
-  if(firstEntry)prepareMenuHandoff();
+  if(firstEntry){selectTouring(previewMandarin());prepareMenuHandoff();}
   const { mountMenu } = await import('./racing-menu');
   async function waitForEntry() {
     if(!firstEntry || !matchMedia('(pointer:coarse)').matches)return;
@@ -126,10 +136,10 @@ async function bootMenu(firstEntry: boolean,selectedStage?:string) {
     });
     button.onclick=null;
   }
-  await mountMenu(stage => {
+  await mountMenu((stage,station) => {
     if(stage.id==='city')prepareMenuHandoff();
     if(stage.id!=='homeward')armStageAudio();
-    void enter(stage);
+    void enter(stage,undefined,station);
   }, waitForEntry,selectedStage);
   boot.hidden = true;
   delete document.documentElement.dataset.loading;

@@ -6,6 +6,7 @@ export const GAME_QUERY_KEYS=['car','fpsdiag','startupdiag','at','trafficSeed','
 export const DEV_QUERY_KEYS=['prefabdebug','r5qa','r6','hairWind','heroine','hero3d','bakeFarmProbes'] as const;
 export function canonicalGameQuery(raw:URLSearchParams){
  const result=new URLSearchParams();
+ if(import.meta.env.DEV&&raw.get('car')==='mandarin')result.set('car','mandarin');
  if(raw.get('car')==='classic')result.set('car','classic');
  if(raw.get('fpsdiag')==='1')result.set('fpsdiag','1');
  if(raw.get('startupdiag')==='1')result.set('startupdiag','1');
@@ -26,4 +27,4 @@ export function canonicalGameQuery(raw:URLSearchParams){
 }
 
 /** Only canonical, effective options opt into the private development race. */
-export const isDevelopmentRace=(canonical:URLSearchParams)=>import.meta.env.DEV&&canonical.size>(canonical.has('hero3d')?1:0);
+export const isDevelopmentRace=(canonical:URLSearchParams)=>import.meta.env.DEV&&canonical.size>Number(canonical.has('hero3d'))+Number(canonical.get('car')==='mandarin');

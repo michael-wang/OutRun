@@ -1,3 +1,4 @@
+import {touring} from '../../touring.ts'
 import {travel} from './moments.js'
 import {fetchModel} from './load.js'
 import {crossing} from './gesture.js'
@@ -14,7 +15,7 @@ export async function preparePlayerCarPresentation(car,signal,road,look,race){
  // A failure of either half cancels the other. No new car appears until both are verified.
  const timeout=setTimeout(abort,20000)
  try{
-   const pair=await Promise.all([fetchModel('car',lifecycle.signal),fetchModel('road',lifecycle.signal)])
+   const pair=await Promise.all([fetchModel(touring?'mandarin':'car',lifecycle.signal),fetchModel('road',lifecycle.signal)])
    transfer=pair.map(p=>p.meta)
    crew=await travellers(lifecycle.signal,pair[1].data)
    lifecycle.signal.throwIfAborted()
@@ -49,14 +50,14 @@ export async function preparePlayerCarPresentation(car,signal,road,look,race){
    car.userData.motion={...previous,advance(ds,steer,dt,acc,launch,brake){
      for(const wheel of car.userData.optionBWheelControllers)wheel.advance(ds,steer,dt,launch,brake)
    }}
-   cabin.visible=false;leather.visible=false
+   cabin.visible=false;leather.visible=touring
    shell.add(hub);hub.position.set(-.41,1.065,-.075);hub.quaternion.identity()
    shell.add(crew.scene)
    // Same visual response as the original column. A new drive owns a fresh filter even on same-checkpoint retries.
    if(race){
      review=race({car,cabin,shell,hub,crew,loaded,transfer,signal:lifecycle.signal})
      window.breezeReview=review
-     document.documentElement.dataset.playerCar='Swallow62-R7'
+     document.documentElement.dataset.playerCar=touring?'Mandarin-SUN-062-R7':'Swallow62-R7'
      return
    }
    const cue=crossing(),journey=travel()
@@ -83,7 +84,7 @@ export async function preparePlayerCarPresentation(car,signal,road,look,race){
    }
    review=()=>({model:'R7',transfer,loaded,level:'road',trial:'live',takes:cue.count(),reflection:twin?.inspect(),peak,frames,cabin:cabin.visible,leather:leather.visible,actor:crew.state,
     angle:actual*.98,collision:car.userData.collisionHalf})
-   document.documentElement.dataset.playerCar='Swallow62-R7'
+   document.documentElement.dataset.playerCar=touring?'Mandarin-SUN-062-R7':'Swallow62-R7'
    window.breezeReview=review
  }catch(error){
    abort();signal.removeEventListener('abort',abort);throw error

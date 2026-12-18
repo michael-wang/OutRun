@@ -339,10 +339,11 @@ describe('Homeward bridge art sample',()=>{
 });
 
 describe('Homeward greybox',()=>{
- it('shows the 21.6 km trial under construction without shipping the review build',()=>{
+ it('lists Homeward as a race, requiring baked data in development',()=>{
   expect(stages.map(v=>v.id)).toEqual(['coast','city','canyon','homeward']);
   expect(stages.filter(v=>v.enter).map(v=>v.id)).toEqual(['coast','city','canyon']);
-  expect(stages.filter(v=>v.underConstruction).map(v=>v.id)).toEqual(['homeward']);
+  const home=stages.find(v=>v.id==='homeward')!;
+  expect(home.underConstruction||home.trial).toBeFalsy();
   expect(stages.find(v=>v.id==='canyon')?.trial).toBe(true);
   expect(finish*.85/OVERSPEED_SAFETY_LIMIT).toBeGreaterThan(180);
   expect(turns.length).toBe(44);

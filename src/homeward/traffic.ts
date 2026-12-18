@@ -1,3 +1,4 @@
+import {playerHalf} from '../player-footprint';
 import * as T from 'three';
 import {Kit,train,vehicle} from './kit';
 import {iron,cruise,shipPosition,cable,ropeway,railway} from './places';
@@ -49,6 +50,14 @@ export function scooterLine(s:number,d:number,at:number){
  const bias=.17*Math.sin(s*.019+at)+.09*Math.sin(s*.047+at*.61);
  return laneOffset(s,d)+bias;
 }
+// Keep predicted and actual centre lines identical through splits and tapers.
+export function trafficLine(a:{type:Kind,d:number,at:number},s:number){
+ return a.type==='scooter'?scooterLine(s,a.d,a.at):laneOffset(s,a.d);
+}
+function trafficHalf(type:Kind){
+ const small=type==='scooter'||type==='bike';
+ return {halfX:small ? .40 : type==='bus'?1.26:1,halfZ:small ? .73 : type==='bus'?5.20:2.33};
+}
 export function actors(scene:T.Scene,look?:Afterglow){
  const paint=look?coachwork(look):undefined;
  const pool=traffic.map(([at,d,v,type,c])=>{
@@ -61,7 +70,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
    k.orb(coat,0,1.35,.02,.64,.56,.66);
   }):null;
   if(cape)obj.add(cape);
-  return {at,d,v,type,obj,cape,s:0,active:false,passed:false};
+  return {at,d,v,type,obj,cape,s:0,x:0,speed:v,...trafficHalf(type),active:false,passed:false};
  });
  const bikes=[496,523,608,629,645,720,747,773,812,884,912,948,996,1060,1087,1138,1201,1224,1289,1378,1399,1452,1491,1550,1623,1650,1714,1763].map((at,i)=>{
   const local=i%3===1||i%7===0;
@@ -140,7 +149,8 @@ export function actors(scene:T.Scene,look?:Afterglow){
    a.begin=-1;a.obj.visible=false;
   }
  }
- function update(d:Drive,dt:number){
+ function update(d:Drive,dt:number,rivalStation=d.s){
+  const retireBefore=Math.min(d.s,rivalStation)-70;
   for(let i=pool.length-1;i>=0;i--){
    const a=pool[i],gap=a.at-d.s;
    if(!a.active&&!a.passed&&gap<1020&&gap>80){
@@ -156,14 +166,19 @@ export function actors(scene:T.Scene,look?:Afterglow){
     }
    }
    a.obj.visible=a.s-d.s<835;
-   if(a.s<d.s-70||a.s>finish+70){a.passed=true;a.active=false;a.obj.visible=false;continue}
-   const x=a.type==='scooter'?scooterLine(a.s,a.d,a.at):laneOffset(a.s,a.d);
+   if(a.s<retireBefore||a.s>finish+70){a.passed=true;a.active=false;a.obj.visible=false;continue}
+   const x=a.x=trafficLine(a,a.s);
+   a.speed=dt>0?(a.s-previous)/dt:a.v;
    place(a.obj,a.s,x);
-   const small=a.type==='scooter'||a.type==='bike';
-   const clearance=small?1.37:a.type==='bus'?2.23:1.97;
-   if(Math.abs(a.s-d.s)<(small?3.05:a.type==='bus'?7.52:4.65)&&Math.abs(d.m.lateral-x)<clearance){
+   const clearance=playerHalf.x+a.halfX;
+   const reach=playerHalf.z+a.halfZ;
+   if(Math.abs(a.s-d.s)<reach&&Math.abs(d.m.lateral-x)<clearance){
     const side=Math.abs(a.d)>5?-Math.sign(a.d):Math.sign(d.m.lateral-x)||1;
-    hit(d,.67);d.m.heading=side*.11;
+    const kind=a.type==='bus'||a.type==='van'?'heavy':a.type==='scooter'||a.type==='bike'?'light':'car';
+    const glance=Math.min(1,Math.abs(x-d.m.lateral)/clearance);
+    hit(d,.67,{kind,side:(x-d.m.lateral)/clearance,glance,
+     force:Math.min(1,Math.abs(d.m.speed-a.speed)/44*(1-.56*glance)+Math.abs(d.m.sideSpeed)/18)});
+    d.m.heading=side*.11;
     d.m.lateral=x+side*(clearance+.15);
    }
   }
@@ -224,5 +239,5 @@ export function actors(scene:T.Scene,look?:Afterglow){
   }
  }
  // All painted cars, vans and coaches share one material in the full journey.
- return {reset,update,coachworkSample:look?.journey?pool.find(a=>a.type==='van')?.obj:undefined};
+ return {reset,update,pool,coachworkSample:look?.journey?pool.find(a=>a.type==='van')?.obj:undefined};
 }

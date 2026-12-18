@@ -1,3 +1,4 @@
+import {playerHalf} from './player-footprint';
 import {createStableCabin} from './arcade/stable-cabin';
 import {createPassengerFace,type PassengerDetail} from './passenger-face';
 import {sectionMesh,jacketSections,shirtCollar,createSundress} from './hero-tailoring';
@@ -46,11 +47,10 @@ export function createCar(dusk=false, passengerDetail:PassengerDetail='driving',
   const box=(w:number,h:number,d:number,m:THREE.Material,x:number,y:number,z:number,parent=car)=>mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z,parent);
   function oval(sx:number,sy:number,sz:number,m:THREE.Material,x:number,y:number,z:number,parent=car){const o=mesh(new THREE.SphereGeometry(1,12,8),m,x,y,z,parent);o.scale.set(sx,sy,sz);return o;}
   function bar(a:number[],b:number[],r:number,m:THREE.Material,parent=car){const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start),o=mesh(new THREE.CylinderGeometry(r,r,delta.length(),8),m,0,0,0,parent);o.position.copy(start.add(end).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());return o;}
-  // Keep the original shell as the stable collision reference and visual fallback.
+  // Keep the classic shell as a visual fallback. Loading art never changes the hit box.
   const shell=mesh(createRivieraBody(),paint);
   shell.name='hero-classic-body-shell';
-  const hull=shell.geometry.boundingBox!;
-  car.userData.collisionHalf={x:(hull.max.x-hull.min.x)*.5,z:(hull.max.z-hull.min.z)*.5};
+  car.userData.collisionHalf=playerHalf;
   // Keep Riviera's accepted rear vents and delicate spoiler as they were.
   const rivieraTrim=new THREE.Group();
   rivieraTrim.name='riviera-rear-trim';

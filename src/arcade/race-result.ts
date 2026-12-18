@@ -1,3 +1,4 @@
+import {touring} from '../touring';
 import {formatRaceTime} from '../race-hud';
 
 export const raceResultMarkup=`<aside id="race-standings" aria-label="賽事結果" hidden>
@@ -21,11 +22,11 @@ export function bindRaceResult(root:ParentNode){
  }){
   const finished=finishTime!==null;
   element.dataset.result=finished?'finish':'timeout';
-  title.textContent=finished?stage+'完賽':'時間到';
+  title.textContent=finished?stage+(touring?'漫遊完成':'完賽'):'時間到';
   time.textContent=finished?formatRaceTime(finishTime):'TIME UP';
-  heading.textContent=finished?'以往最快紀錄':'距離下一站還有 '+Math.max(0,Math.ceil(remaining))+' m';
+  heading.textContent=touring?'小橘　SUN-062　／　觀光模式':finished?'以往最快紀錄':'距離下一站還有 '+Math.max(0,Math.ceil(remaining))+' m';
   list.replaceChildren();
-  if(finished){
+  if(finished&&!touring){
    const labels=previous.length?previous.map(formatRaceTime):['尚無先前紀錄'];
    labels.forEach((label,index)=>{
     const row=document.createElement('li'),rank=document.createElement('b'),record=document.createElement('time');

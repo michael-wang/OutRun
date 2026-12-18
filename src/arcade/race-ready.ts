@@ -24,12 +24,13 @@ interface GridOptions{
  audio():AudioContext|undefined;
  enabled?():boolean;
  muted?():boolean;
+ volume?():number;
  signal?:AbortSignal;
 }
 
 /** Capture the first accelerator event before the normal driving listeners.
  * Starting is synchronous so the original press reaches the normal input latch. */
-export function mountThrottleStart(gas:HTMLElement,{launch,audio,enabled,muted,signal}:GridOptions){
+export function mountThrottleStart(gas:HTMLElement,{launch,audio,enabled,muted,volume=readStageSfxLevel,signal}:GridOptions){
  let ready=false,prompted=false,frame=0,since:number|undefined,stopSound:(()=>void)|undefined;
  const allowed=()=>!exitPending()&&!document.hidden&&document.hasFocus()&&
   !document.documentElement.dataset.loading&&document.getElementById('game-loading')?.hidden!==false&&
@@ -49,8 +50,8 @@ export function mountThrottleStart(gas:HTMLElement,{launch,audio,enabled,muted,s
   since??=now;
   if(now-since>=2000&&!gas.hasAttribute('data-gas-hint')){
    gas.setAttribute('data-gas-hint','');
-   const volume=muted?.()?0:readStageSfxLevel();
-   if(!prompted&&volume)stopSound=playPrompt(audio(),volume);
+   const level=muted?.()?0:volume();
+   if(!prompted&&level)stopSound=playPrompt(audio(),level);
    prompted=true;
   }
  }

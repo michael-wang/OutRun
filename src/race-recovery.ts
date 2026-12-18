@@ -1,3 +1,4 @@
+import {touring} from './touring';
 import {KENTING_INSTALLATION} from './kenting-installation';
 import type {DrivingState} from './handling';
 import type {RivalRace} from './rival-race';
@@ -17,6 +18,7 @@ export interface RaceCheckpoint {
  splits?:import('./coast-splits').CoastSplit[];
  arcadeMotion?:import('./arcade/motion').ArcadeMotion;
  flowMotion?:import('./arcade/flow-driving').FlowMotion;
+ vehicle?:'mandarin';
  schema:1;
  version:string;
  stage:'coast';
@@ -33,6 +35,7 @@ export interface RaceCheckpoint {
 }
 export type RaceCheckpointData=Omit<RaceCheckpoint,'schema'|'version'|'savedAt'>;
 export interface StageRaceCheckpoint {
+ vehicle?:'mandarin';
  schema:2;
  version:string;
  stage:'city'|'canyon';
@@ -47,7 +50,7 @@ export function saveRaceCheckpoint(data:RaceCheckpointData,version:string,
  storage?:CheckpointStorage,now=Date.now()):boolean{
  try{
   const target=storage??localStorage;
-  target.setItem(RACE_CHECKPOINT_KEY,JSON.stringify({...data,schema:1,version,savedAt:now}));
+  target.setItem(RACE_CHECKPOINT_KEY,JSON.stringify({...data,schema:1,vehicle:touring?'mandarin':undefined,version,savedAt:now}));
   return true;
  }catch{return false;} // Storage may be disabled or full.
 }
@@ -61,7 +64,7 @@ export function readRaceCheckpoint(version:string,storage?:CheckpointStorage,now
   const saved=JSON.parse(raw) as RaceCheckpoint;
   const valid=saved?.schema===1&&saved.version===version&&saved.stage==='coast'
    &&Number.isFinite(saved.savedAt)&&now>=saved.savedAt&&now-saved.savedAt<CHECKPOINT_MAX_AGE_MS
-   &&Number.isFinite(saved.elapsed)&&saved.elapsed>0&&saved.elapsed<3600
+   &&Number.isFinite(saved.elapsed)&&saved.elapsed>0&&(saved.vehicle==='mandarin'||saved.elapsed<3600)
    &&Number.isInteger(saved.trafficSessionVariation)&&saved.trafficSessionVariation>=0
    &&Number.isFinite(saved.player?.distance)&&Number.isFinite(saved.player?.speed)
    &&saved.player.distance>=0&&saved.player.speed>=0
@@ -77,8 +80,8 @@ export function readRaceCheckpoint(version:string,storage?:CheckpointStorage,now
 }
 
 export function saveStageRaceCheckpoint(stage:StageRaceCheckpoint['stage'],elapsed:number,session:unknown,version:string,storage?:CheckpointStorage,now=Date.now()):boolean{
- if(!Number.isFinite(elapsed)||elapsed<=0||elapsed>=3600||!session||typeof session!=='object'||Array.isArray(session))return false;
- try{(storage??localStorage).setItem(RACE_CHECKPOINT_KEY,JSON.stringify({schema:2,stage,elapsed,session,version,savedAt:now}));return true;}
+ if(!Number.isFinite(elapsed)||elapsed<=0||(!touring&&elapsed>=3600)||!session||typeof session!=='object'||Array.isArray(session))return false;
+ try{(storage??localStorage).setItem(RACE_CHECKPOINT_KEY,JSON.stringify({schema:2,vehicle:touring?'mandarin':undefined,stage,elapsed,session,version,savedAt:now}));return true;}
  catch{return false;}
 }
 
@@ -90,7 +93,7 @@ export function readAnyRaceCheckpoint(version:string,storage?:CheckpointStorage,
   if(saved?.schema===1)return readRaceCheckpoint(version,target,now);
   if(saved?.schema===2&&saved.version===version&&(saved.stage==='city'||saved.stage==='canyon')
    &&Number.isFinite(saved.savedAt)&&now>=saved.savedAt&&now-saved.savedAt<CHECKPOINT_MAX_AGE_MS
-   &&Number.isFinite(saved.elapsed)&&saved.elapsed>0&&saved.elapsed<3600
+   &&Number.isFinite(saved.elapsed)&&saved.elapsed>0&&(saved.vehicle==='mandarin'||saved.elapsed<3600)
    &&saved.session&&typeof saved.session==='object'&&!Array.isArray(saved.session))return saved;
   clearRaceCheckpoint(target);
  }catch{clearRaceCheckpoint(storage);}

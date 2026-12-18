@@ -1,8 +1,15 @@
 export default {
+  "mandarin": {
+    "file": "Mandarin-SUN-062-road.glb",
+    "sha256": "5e4338277207e21a9133d7c55cbc3a3734dcdf2532e4fcbf2a1a7d025888faa6",
+    "bytes": 1279612,
+    "outlet": [.643,.16,-1.978]
+  },
   "car": {
-    "file": "Swallow62-P3-road.glb",
-    "sha256": "9fd9e57299bfc1a092d3d51021a51b8df3e5fd9d974a9d28e4b44772e7e62d68",
-    "bytes": 1194640
+    "file": "Swallow62-Riviera-road.glb",
+    "sha256": "7a161232bcb54129f639265730b69d2072e47190629dc66a78a71bc166d2c4e2",
+    "bytes": 1221604,
+    "outlet": [.746,.254,-2.389]
   },
   "road": {
     "file": "r7-jacket.glb",

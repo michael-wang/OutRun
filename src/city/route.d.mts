@@ -1,0 +1,14 @@
+export const length:number,laneWidth:number;
+export const districts:readonly (readonly [number,string])[];
+export const turns:readonly (readonly [number,number,number,number,boolean?])[];
+export const zones:readonly number[][],closures:readonly number[][];
+export function district(d:number):readonly [number,string];
+export function smooth(x:number,a:number,b:number):number;
+export function bend(d:number):number;
+export function widthChange(d:number,side:number):number;
+export function edge(d:number,side:number):number;
+export function civicShoulderWidth(d:number,side:number,enabled?:boolean):number;
+export function drivableEdge(d:number,side:number,enabled?:boolean):number;
+export function civicApronContact(d:number,offset:number,enabled?:boolean):number;
+export function trafficX(d:number,slot:number):number;
+export function grade(d:number):number;

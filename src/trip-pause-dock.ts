@@ -1,9 +1,10 @@
 import './trip-pause-dock.css';
+import type {RacingStage} from './racing-stages';
 import {mountVolume,volumeRow} from './arcade/volume';
 import {COAST_SHADOW_TECHNIQUES,coastShadowTechniqueSnapshot,type CoastShadowTechnique} from './coast-shadow-techniques';
 
 export type DrivingDevice='keyboard'|'gamepad'|'touch';
-type Page='primary'|'actions'|'guide'|'confirm';
+type Page='primary'|'actions'|'guide'|'confirm'|'stations';
 
 function instructions(device:DrivingDevice,holdReset:boolean){
  if(device==='touch')return [
@@ -22,6 +23,7 @@ function instructions(device:DrivingDevice,holdReset:boolean){
  ];
 }
 export interface TripPauseActions {
+ practice?:{route:RacingStage['id'];current:()=>number;jump:(at:number,full:boolean)=>void};
  startFpsTest?:()=>void;
  display?:{readonly active:boolean;toggle():Promise<void>};
  resume():void;restart():void;exitToMenu():void;settings():void;
@@ -111,6 +113,10 @@ export class TripPauseDock {
    }
   });
   button('tp-restart').onclick=()=>this.requestRestart();
+  if(import.meta.env.DEV&&actions.practice){
+   const practice=actions.practice;
+   void import('./practice-menu').then(({mountJump})=>mountJump(this,practice,()=>this.show('stations')));
+  }
   button('tp-exit').onclick=actions.exitToMenu;
   button('tp-exit-fullscreen').onclick=()=>{
    const display=actions.display;
@@ -143,8 +149,9 @@ export class TripPauseDock {
   this.page=page;
   this.element.dataset.page=page;
   for(const id of ['primary','actions','guide','confirm'])this.node(id).hidden=id!==page;
-  this.title.textContent={primary:'暫停',actions:'設定',guide:'操作說明',confirm:'重新開始？'}[page];
-  this.element.querySelector('.tp-status')!.textContent={primary:'PAUSE',actions:'SETTINGS',guide:'HELP',confirm:'RESTART'}[page];
+  if(import.meta.env.DEV&&this.node('stations'))this.node('stations').hidden=page!=='stations';
+  this.title.textContent={primary:'暫停',actions:'設定',guide:'操作說明',confirm:'重新開始？',stations:import.meta.env.DEV?'選擇起跑點':''}[page];
+  this.element.querySelector('.tp-status')!.textContent={primary:'PAUSE',actions:'SETTINGS',guide:'HELP',confirm:'RESTART',stations:'START'}[page];
   this.element.scrollTop=0;
   if(page==='guide'){this.device=undefined;this.setInput(this.actions.input());}
   if(page==='actions'&&this.actions.trial)this.actions.trial.retry.hidden=!this.actions.trial.checkpoint();
@@ -167,9 +174,10 @@ export class TripPauseDock {
  }
  back(){
   if(this.page==='primary')return false;
-  const from=this.page==='confirm'?this.origin:this.page==='guide'?this.node('help'):this.moreButton;
+  const from=this.page==='confirm'?this.origin:this.page==='guide'?this.node('help'):this.page==='stations'?this.node('jump'):this.moreButton;
   this.collapse();
   if(from?.closest('#tp-actions'))this.show('actions');
+  if(import.meta.env.DEV&&from?.closest('#tp-stations'))this.show('stations');
   from?.focus();
   return true;
  }

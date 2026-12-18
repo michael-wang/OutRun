@@ -1,3 +1,4 @@
+import {playerHalf} from '../player-footprint';
 import {BoxGeometry,Group,Mesh,MeshStandardMaterial,CylinderGeometry,TorusGeometry,SphereGeometry,Vector3,type Object3D} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {fleetModels,fleetSlot} from '../arcade/civilian-fleet';
@@ -306,7 +307,7 @@ export function createWildRidgeTraffic(scene:Object3D){
    if(!valid(z)||Math.abs(z-sample(s1).z)>13)continue;
    const a=poseAt(i,z0,t0),b=poseAt(i,z1,t1),spec=VEHICLE[entry.kind];
    const touch=sweptVehicleContact(p0[0]-a.x,p0[2]-a.z,p1[0]-b.x,p1[2]-b.z,
-    .96,2.19,playerYaw,spec.width*.5,spec.length*.5,poseAt(i,z,(t0+t1)*.5).heading);
+    playerHalf.x,playerHalf.z,playerYaw,spec.width*.5,spec.length*.5,poseAt(i,z,(t0+t1)*.5).heading);
    if(!touch||wrContactLeavesFace(touch)||touch.time>=first)continue;
    const t=touch.time;
    if(Math.abs((p0[1]-a.y)*(1-t)+(p1[1]-b.y)*t)>1.2)continue;
@@ -482,7 +483,7 @@ export function createMountainRaceTraffic(scene:Object3D){
    // can share the race station without sharing the race surface.
    const touch=sweptVehicleContact(
     p0[0]-vehicle0.p[0],p0[2]-vehicle0.p[2],p1[0]-vehicle1.p[0],p1[2]-vehicle1.p[2],
-    .96,2.19,playerYaw,spec.width*.5,spec.length*.5,travelPose(driver,(a+b)*.5).heading);
+    playerHalf.x,playerHalf.z,playerYaw,spec.width*.5,spec.length*.5,travelPose(driver,(a+b)*.5).heading);
    if(!touch||wrContactLeavesFace(touch)||touch.time>=best)continue;
    const t=touch.time;
    if(Math.abs((p0[1]-vehicle0.p[1])*(1-t)+(p1[1]-vehicle1.p[1])*t)>1.2)continue;

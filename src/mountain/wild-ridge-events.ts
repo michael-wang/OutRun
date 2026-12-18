@@ -1,3 +1,4 @@
+import {playerHalf} from '../player-footprint';
 type WorkSlice=()=>Promise<void>|undefined;
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -449,7 +450,7 @@ export class WildRidgeEvents{
     // Slab clipping in the relative-motion frame; both dimensions must overlap at the same instant.
     let lo=0,hi=1;
     for(let axis=0;axis<2;axis++){
-     const a=axis?u0:gap0, b=axis?u1:gap1, limit=axis?1.57:2.38, delta=b-a;
+     const a=axis?u0:gap0, b=axis?u1:gap1, limit=axis?playerHalf.x+.446:playerHalf.z+.048, delta=b-a;
      if(Math.abs(delta)<1e-7){if(Math.abs(a)>limit){lo=1;hi=0;break;}continue;}
      const enter=(-limit-a)/delta,exit=(limit-a)/delta;
      lo=Math.max(lo,Math.min(enter,exit));hi=Math.min(hi,Math.max(enter,exit));

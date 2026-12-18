@@ -1,3 +1,4 @@
+import {axleSupport} from '../../player-footprint';
 import {MathUtils, type Vector3} from 'three'
 import {point,sample} from '../route'
 import {rim,guard} from '../network'
@@ -55,7 +56,7 @@ export function contact(u:number,dir:number,heading:number,rotation:number){
  const yaw=dir*(heading+rotation)
  // Project the leading support of the existing Easy hull (+/-1.35 m)
  // onto the rail. Broadside contact is supported along the whole sill.
- const nose=u+1.35*Math.cos(yaw)/forward
+ const nose=u+axleSupport()*Math.cos(yaw)/forward
  const joint=nose-cell(nose)
  const face=present(nose,dir)
  // At a driveway the bonnet reaches the first unit before the car centre.

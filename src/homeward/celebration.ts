@@ -3,6 +3,12 @@ import {lamp} from './places';
 import {point,finish} from './route';
 
 export const finaleDuration=5;
+// Seconds from the finish, forward and lateral metres, height and colour.
+export const fireworks=[
+ [0,142,11,43,0xffce51],[.44,168,-57,53,0xff735d],[.98,193,93,60,0x75eaff],
+ [1.8,180,-6,65,0xff855d],[2.2,160,62,40,0xf8dd5d],[2.8,175,-71,55,0x89e5ff],
+ [3.25,170,23,50,0xffbc40],[3.72,194,-24,59,0xff6994],[4,190,72,60,0xffef9b],
+] as const;
 export function celebration(scene:T.Scene,journey=false){
  const c=document.createElement('canvas');c.width=c.height=96;
  const ctx=c.getContext('2d')!,g=ctx.createRadialGradient(48,48,0,48,48,48);
@@ -11,11 +17,7 @@ export function celebration(scene:T.Scene,journey=false){
  const flare=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),blending:T.AdditiveBlending,depthWrite:false,fog:false}));
  flare.position.copy(lamp).setY(78);scene.add(flare);
  // One points draw for all shells. Each particle has a short falling tail.
- const shells=[
-  [0,142,11,43,0xffce51],[.44,168,-57,53,0xff735d],[.98,193,93,60,0x75eaff],
-  [1.8,180,-6,65,0xff855d],[2.2,160,62,40,0xf8dd5d],[2.8,175,-71,55,0x89e5ff],
-  [3.25,170,23,50,0xffbc40],[3.72,194,-24,59,0xff6994],[4,190,72,60,0xffef9b],
- ].map(([delay,along,d,y,tint])=>({delay,origin:point(finish+along,d,y),color:new T.Color(tint)}));
+ const shells=fireworks.map(([delay,along,d,y,tint])=>({delay,origin:point(finish+along,d,y),color:new T.Color(tint)}));
  const count=journey?197:116,tail=journey?9:5;
  const velocity=Array.from({length:count},(_,i)=>new T.Vector3().setFromSphericalCoords(
   18+12*Math.sin(i*7.47)**2,Math.acos(2*i/count-1),2.4*i));

@@ -1,3 +1,4 @@
+import {playerHalf} from '../player-footprint';
 import {h3Pile,h3PileRing,h3LaneRock,h3LaneRockRing,map,obstacles,point} from './canyon-road';
 
 type Obstacle=(typeof obstacles)[number];
@@ -53,7 +54,7 @@ function sweep(p:readonly XZ[],x0:number,z0:number,x1:number,z1:number,c:number,
   const nx=j===-2?c:j===-1?s:b[1]-a[1],nz=j===-2?-s:j===-1?c:a[0]-b[0];
   let lo=Infinity,hi=-Infinity;
   for(const [x,z] of p){const v=nx*x+nz*z;lo=Math.min(lo,v);hi=Math.max(hi,v);}
-  const r=.92*Math.abs(nx*c-nz*s)+2.15*Math.abs(nx*s+nz*c);
+  const r=playerHalf.x*Math.abs(nx*c-nz*s)+playerHalf.z*Math.abs(nx*s+nz*c);
   lo-=r;hi+=r;
   const from=x0*nx+z0*nz,d=(x1-x0)*nx+(z1-z0)*nz;
   if(Math.abs(d)<1e-8){if(from<lo||from>hi)return;continue;}

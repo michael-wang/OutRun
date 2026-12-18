@@ -1,3 +1,4 @@
+import {playerHalf} from './player-footprint';
 import {fleetSlot,fleetModels,fleetLamps,serviceType} from './arcade/civilian-fleet';
 import {civilianGeometry,civilianMaterial} from './city/civilian-cars.mjs';
 import {lightCoastMaterial} from './coast-lamp-lighting';
@@ -235,7 +236,7 @@ export class Traffic {
  update(time:number,player:number,playerLateral=Infinity,playerSpeed=0,camera?:THREE.PerspectiveCamera,viewportHeight=412,submitVisuals=true,showMobileCue=false){
   if(submitVisuals){this.runningLights?.begin();this.mobileCue?.begin();}
   if(time<this.time)this.reset();const dt=time-this.time,previousById=new Map(this.actors.map(actor=>[actor.id,actor]));this.time=time;
-  this.playerSnapshot={id:-9999,distance:player,lateral:playerLateral,speed:playerSpeed,width:2.28,length:4.9};
+  this.playerSnapshot={id:-9999,distance:player,lateral:playerLateral,speed:playerSpeed,width:2*playerHalf.x,length:2*playerHalf.z};
   this.raceWorld.advance(time,this.rivalBodies(),Number.isFinite(playerLateral)?this.playerSnapshot:undefined);
   this.observerDrawn?.clear();
   const before=this.previousPlayer;this.previousPlayer=player;
@@ -565,7 +566,7 @@ export class Traffic {
   this.previousPlayer=undefined;this.playerSnapshot=undefined;
  }
  /** Swept overlap plus persistent separation. Returns a new event only on contact entry. */
- hit(time:number,s:DrivingState,previous:{distance:number;lateral:number},dt:number,halfWidth=1.55,halfLength=2.8,heading=0):TrafficCollision|undefined {
+ hit(time:number,s:DrivingState,previous:{distance:number;lateral:number},dt:number,halfWidth:number=playerHalf.x,halfLength:number=playerHalf.z,heading=0):TrafficCollision|undefined {
   let event:TrafficCollision|undefined;
   let playerPlane:{yaw:number;x:number;z:number;oldX:number;oldZ:number}|undefined;
   for(const a of this.actors){

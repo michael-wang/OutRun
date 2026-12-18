@@ -1,3 +1,4 @@
+import {playerHalf} from '../player-footprint';
 import {sweptVehicleContact} from '../traffic-impact';
 import {integration,point,r8Art,sample,smooth,stationAtZ,worldYaw} from './canyon-road';
 import {wildRidgeLocalQuery} from './wr-local-query';
@@ -63,6 +64,6 @@ export function hitRanchRockfall(
  const enter=leading>=0?0:clamp(-leading/(trailing-leading));
  const p=point(fromS,fromU),q=point(toS,toU);
  const ax=p[0]-a.x,az=p[2]-a.z,bx=q[0]-b.x,bz=q[2]-b.z;
- const contact=sweptVehicleContact(lerp(ax,bx,enter),lerp(az,bz,enter),bx,bz,.96,2.19,heading,RADIUS,RADIUS,worldYaw(sample(b.station).heading));
+ const contact=sweptVehicleContact(lerp(ax,bx,enter),lerp(az,bz,enter),bx,bz,playerHalf.x,playerHalf.z,heading,RADIUS,RADIUS,worldYaw(sample(b.station).heading));
  return Boolean(contact);
 }

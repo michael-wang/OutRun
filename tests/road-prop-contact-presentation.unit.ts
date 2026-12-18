@@ -1,6 +1,17 @@
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
 import {RoadCones} from '../src/road-cones';
+import {playerHalf} from '../src/player-footprint';
+
+it('knocks a cone only once the player nose reaches the base',()=>{
+ const cones=new RoadCones(()=>{throw Error('No draw during contact')},()=>8.75,new THREE.Scene(),804,5200);
+ try{
+  const cone=cones.recipe[0];
+  const at=cone.distance-.475-playerHalf.z,lateral=cone.side*(8.75-cone.inset);
+  expect(cones.stepContacts(1,at-.01,lateral,35,{distance:at-.2,lateral})).toBe(0);
+  expect(cones.stepContacts(1.01,at+.01,lateral,35,{distance:at-.01,lateral})).toBe(1);
+ }finally{cones.dispose();}
+});
 
 it('does the same swept collision and renders the same in-flight and settled cone poses while omitting substep draw construction',()=>{
  const make=(defer:boolean)=>{

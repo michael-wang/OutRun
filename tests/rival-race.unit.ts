@@ -1,3 +1,4 @@
+import {playerHalf} from '../src/player-footprint';
 import {describe,it,expect} from 'vitest';
 import {RivalRace,worldSpeed,crossingTime,raceEntries,equalRiviera,rivalDriverName,RIVAL_DRIVER_NAMES,rivalSkidDemand,type Obstacle} from '../src/rival-race';
 import {createState,step} from '../src/handling';
@@ -201,7 +202,7 @@ describe('Riviera GT race',()=>{
   expect(p.speed).toBeLessThan(35);
   expect(p.speed).toBeGreaterThan(0);
   expect(Math.abs(impact.velocity)).toBeGreaterThan(0);
-  expect(r.distance-p.distance).toBeGreaterThanOrEqual(4.89);
+  expect(r.distance-p.distance).toBeCloseTo(r.length/2+playerHalf.z+.002,5);
   expect(race.step(dt,p,p)).toBeUndefined();
  });
  it('rear contact transfers more speed loss and sideslip to the leading Rival',()=>{

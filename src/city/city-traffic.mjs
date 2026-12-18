@@ -1,3 +1,4 @@
+import {playerHalf} from '../player-footprint';
 import {serviceType,fleetModels} from '../arcade/civilian-fleet';
 import {RaceTrafficWorld} from '../race-traffic-world';
 import {plannedTrafficLane, nearestTrafficLane} from '../traffic-flow';
@@ -111,7 +112,7 @@ export class CityTraffic {
     c.cruiseSpeed=wanted;
    }
   }
-  const user={id:playerID,distance:p.d,lateral:p.x,speed:p.speed,width:1.92,length:4.38};
+  const user={id:playerID,distance:p.d,lateral:p.x,speed:p.speed,width:p.width??2*playerHalf.x,length:p.length??2*playerHalf.z};
   this.world.advance(this.time,[],user);
   let impact;
   for(const c of this.actors){
@@ -138,12 +139,13 @@ export class CityTraffic {
  resolve(a,b){
   const player=a.id===undefined,aid=player?playerID:a.id,key=aid*128+b.id;
   const was=this.before[b.id],dx=(player?a.x:a.lateral)-b.lateral,dz=(player?a.d:a.distance)-b.distance;
-  const halfW=((player?a.width??1.92:a.width)+b.width)*.5,halfL=((player?a.length??4.38:a.length)+b.length)*.5;
+  const axHalf=(a.width??2*playerHalf.x)*.5,azHalf=(a.length??2*playerHalf.z)*.5;
+  const halfW=axHalf+b.width*.5,halfL=azHalf+b.length*.5;
   const oriented=player&&this.contactPose?(()=>{
    const [ax,az,ah]=this.contactPose(a.d,a.x),[bx,bz,bh]=this.contactPose(b.distance,b.lateral);
    const [a0x,a0z]=this.contactPose(a.oldD,a.oldX),[b0x,b0z]=this.contactPose(was.d,was.x);
    const fromX=a0x-b0x,fromZ=a0z-b0z,toX=ax-bx,toZ=az-bz;
-   const solve=(x,z)=>sweptVehicleContact(x,z,toX,toZ,(a.width??1.92)*.5,(a.length??4.38)*.5,ah+(a.heading??0),b.width*.5,b.length*.5,bh+(b.stopYaw??0));
+   const solve=(x,z)=>sweptVehicleContact(x,z,toX,toZ,axHalf,azHalf,ah+(a.heading??0),b.width*.5,b.length*.5,bh+(b.stopYaw??0));
    return {sweep:()=>solve(fromX,fromZ),overlap:()=>solve(toX,toZ)};
   })():null;
   const held=this.latched.get(key);
@@ -171,8 +173,8 @@ export class CityTraffic {
    const x=a.oldX+(a.x-a.oldX)*cross.time;
    const [cx,cz,heading]=this.contactPose(at,x);
    const yaw=heading+(a.heading??0),rx=Math.cos(yaw),rz=-Math.sin(yaw);
-   const arm=(a.width??1.92)*.5*Math.abs(cross.normalX*rx+cross.normalZ*rz)
-    +(a.length??4.38)*.5*Math.abs(-cross.normalX*rz+cross.normalZ*rx);
+   const arm=axHalf*Math.abs(cross.normalX*rx+cross.normalZ*rz)
+    +azHalf*Math.abs(-cross.normalX*rz+cross.normalZ*rx);
    sparkContact={at,x:cx-cross.normalX*arm,z:cz-cross.normalZ*arm,normalX:cross.normalX,normalZ:cross.normalZ};
   }
   if(player){

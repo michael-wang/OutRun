@@ -19,7 +19,7 @@ test('touch selection, portrait guide, results, replay and repeated menu returns
   await page.locator('[data-stage=canyon]').tap();
   await expect(start).toHaveText(/開始試駕/);
   await page.locator('[data-stage=homeward]').tap();
-  await expect(start).toHaveText(/開始預覽/);
+  await expect(start).toHaveText(/開始競速/);
   await page.locator('[data-stage=coast]').tap();
   await page.setViewportSize({width:412,height:915});
   await start.tap();

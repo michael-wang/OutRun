@@ -561,6 +561,7 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
  }
  let last=-1000;
  return {
+  shadeFoliage(material:T.Material){trees?.shade(material);},
   shadeCar(car:T.Group){
    if(!trees)return;
    const seen=new Set<T.Material>();

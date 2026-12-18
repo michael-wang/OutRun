@@ -19,15 +19,19 @@ test('Homeward checkpoint retry preserves the explicitly selected development ga
  await pick.selectOption('4370');
  await home.locator('#go').click();
  await expect(home.locator('#watch')).toHaveText('4.37 / 21.60 km',{timeout:30000});
+ await expect(home.locator('[data-cp-time]')).toHaveText('11.0');
  await page.keyboard.down('ArrowUp');
  await home.waitForFunction(()=>(window as any).homewardReview.state().s>4665,null,{timeout:60000});
  await page.keyboard.up('ArrowUp');
  await page.keyboard.press('p');
+ await expect(home.locator('[data-cp-cleared]')).toHaveText('CP 01');
  await home.locator('#tp-more').click();
  await home.locator('#retry').click();
  await expect(home.locator('#tp-cancel')).toBeFocused();
  await home.locator('#tp-accept').click();
  await expect(home.locator('#watch')).toHaveText('4.65 / 21.60 km',{timeout:30000});
+ await expect(home.locator('[data-cp-time]')).toHaveText('59.0');
+ await expect(home.locator('[data-cp-pass]')).toBeHidden();
  await expect(pick).toHaveValue('4370');
  await page.keyboard.down('ArrowUp');
  await expect(home.locator('#trial-toggle')).toBeHidden();
@@ -118,7 +122,7 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await shot('pause');
   if(!mobile)await page.keyboard.up('ArrowUp');
   for(const item of [timer,distance,dial,pause,root.locator('#touch'),root.locator('.stage-segment-hud'),page.locator('#runtime-readout')])await expect(item).toBeVisible();
-  await expect(timer).toHaveText(stage==='homeward'?'--':/\d+\.\d/);
+  await expect(timer).toHaveText(/\d+\.\d/);
   const values=()=>Promise.all([timer,distance,dial].map(el=>el.textContent()));
   const paused=await values();
   if(!mobile)await expect(root.locator('#touch [data-control="gas"]')).toHaveAttribute('data-pedal-level','3');

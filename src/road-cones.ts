@@ -1,3 +1,4 @@
+import {playerHalf} from './player-footprint';
 import {warningLeaders,warningTriangleGeometry,type Breakdown} from './breakdowns';
 import {breakdownLaneLateral,type TrafficRoadSweep} from './race-traffic-world';
 import {coastCurveConeLayout} from './coast-curve-cones';
@@ -114,25 +115,26 @@ export class RoadCones {
   return hits;
  }
  /** Fixed-step contact only. The next camera frame rebuilds poses from throw time. */
- stepContacts(time:number,player:number,lateral:number,speed:number,previous:{distance:number;lateral:number},halfWidth=1.55){
+ stepContacts(time:number,player:number,lateral:number,speed:number,previous:{distance:number;lateral:number},halfWidth:number=playerHalf.x){
   let hits=0;
   const delta=player-previous.distance;
-  // A swept hit must stay within this conservative longitudinal interval.
-  const start=Math.max(player-161,Math.min(player,previous.distance)-3.201);
-  const end=Math.min(player+650,Math.max(player,previous.distance)+3.201);
+  // The warning reflector is a flat upright plate. The cone has a 95 cm base.
+  const reach=playerHalf.z+(this.triangles?0:.475);
+  const start=Math.max(player-161,Math.min(player,previous.distance)-reach);
+  const end=Math.min(player+650,Math.max(player,previous.distance)+reach);
   for(const c of this.recipe){
    if(c.distance<start||c.distance>end||this.throws.has(c.id)||!this.ready(c.distance))continue;
    const x=c.lateral??c.side*(this.halfAt(c.distance)-c.inset);
    const t=Math.max(0,Math.min(1,(c.distance-previous.distance)/(Math.abs(delta)<1e-6?1e-6:delta)));
    const near=previous.distance+delta*t,px=previous.lateral+(lateral-previous.lateral)*t;
-   if(Math.abs(near-c.distance)<3.2&&Math.abs(px-x)<halfWidth+(this.triangles?1.15:.43)){
+   if(Math.abs(near-c.distance)<reach&&Math.abs(px-x)<halfWidth+(this.triangles?1.15:.43)){
     if(this.knock(c,time,speed))hits++;
    }
   }
   this.lastTime=time;
   return hits;
  }
- update(time:number,player:number,lateral:number,speed:number,previous?:{distance:number;lateral:number},halfWidth=1.55){
+ update(time:number,player:number,lateral:number,speed:number,previous?:{distance:number;lateral:number},halfWidth:number=playerHalf.x){
   const hits=previous?this.stepContacts(time,player,lateral,speed,previous,halfWidth):0;
   let count=0;this.shown=[];
   for(const c of this.recipe){
