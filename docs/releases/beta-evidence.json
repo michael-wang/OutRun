@@ -1,16 +1,16 @@
 {
-  "version": "0.12.13",
+  "version": "0.12.14",
   "channel": "open",
-  "sourceDigest": "7c3981857049e2cef6ee5f9c9666af8c836d1ba1178ea0a4e830155aa385e469",
+  "sourceDigest": "c8d952739bc66532040eba591f0aef50f1c3690c5f2d30c73998bfc514b9bb1f",
   "ownerApproval": "https://github.com/michael-wang/OutRun/blob/main/docs/releases/beta-evidence.json#L8-L11",
-  "rights": "https://github.com/michael-wang/OutRun/blob/88c0774a1e0f42b4dc9368e4c27a05064d0ecb1f/content/homeward-d12/README.md",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/377acb25851987f17749b58a08109b1016121c48",
+  "rights": "https://github.com/michael-wang/OutRun/blob/f627e6332e474c3c403acf1ea0a39652b89c3484/content/homeward-d12/README.md",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/d7027457ef11dc5713e1f6c7bd7b725fc44b6123",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "On 2026-12-19 the owner requested publication of the completed beta after the v0.12.13 local candidate and Pixel 8 checks. The owner previously accepted racing, rivals and grove changes, declined the earlier v0.12.11 menu and requested the simplified menu and updated loading art. No separate full owner playthrough of v0.12.13 is claimed."
+    "notes": "On 2026-12-19 the owner accepted the local controller menu update and requested publication to the existing beta. That preview displayed v0.12.13. All three implementation files and both test files match the reviewed preview by SHA-256. Only the package version changed for the candidate. No separate owner replay of the renumbered build or physical controller verification is claimed."
   },
-  "candidate": "88c0774a1e0f42b4dc9368e4c27a05064d0ecb1f",
-  "publication": "Existing publicly accessible Pages beta. The single menu offers Swallow 62 racing and Little Orange touring on all four courses. Touring is immediately available during the beta and existing unlock records are preserved. Includes Homeward racing, rivals, sound and grove updates and new Swallow 62 loading art.",
-  "technicalChecks": "Node 22 clean install, version check, production build, 867 tests, P0 (47), P1 (52), asset manifest, 36 asset tests, source audit, hygiene and scenic checks passed. Pixel 8 local candidate checks covered all four courses. Initial road downloads require connectivity. No iOS or sustained performance claim.",
-  "rollbackPlan": "Restore v0.12.4 source through the normal release workflow with a new patch version if necessary. Keep existing tags unchanged."
+  "candidate": "f627e6332e474c3c403acf1ea0a39652b89c3484",
+  "publication": "Existing publicly accessible Pages beta. Left stick and D-pad select a course and then a car. Confirm advances one step, back returns to the selected course. Includes controller prompts and connection-time input handling. Vehicle, driving and unlock rules are unchanged.",
+  "technicalChecks": "Node 22 clean install, version and production build, 867 tests, P0 (47), P1 (52), asset manifest and 36 asset tests passed. Pre-bump browser checks covered first press, reconnect, held confirmation, keyboard and touch, and four starts with simulated gamepads. No physical gamepad, iOS or sustained performance claim.",
+  "rollbackPlan": "Restore v0.12.13 source through the normal release workflow with a new patch version if necessary. Keep existing tags unchanged."
 }
