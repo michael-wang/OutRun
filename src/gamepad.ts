@@ -1,6 +1,6 @@
 import {type MenuHandoff,menuFaceButtons,PadMenuNavigation,PAD_FULLSCREEN_BUTTON} from './pad-menu-navigation';
 import type {InputLatch} from './input';
-export type PadAction='station'|'vehicle'|'confirm'|'back'|'pause'|'fullscreen'|'up'|'down'|'left'|'right'|'camera-prev'|'camera-next'|'camera-reset'|'photo'|'qa';
+export type PadAction='vehicle'|'confirm'|'back'|'pause'|'fullscreen'|'up'|'down'|'left'|'right'|'camera-prev'|'camera-next'|'camera-reset'|'photo'|'qa';
 export function connectedPad(preferred?:number,stageMenu=false){
  try{
   const pads=Array.from(navigator.getGamepads?.()??[]).filter((p):p is Gamepad=>!!p?.connected);
@@ -78,7 +78,6 @@ export class GamepadInput {
   if(edge(4)||edge(5))this.action('vehicle');
   else if(face&&edge(face.confirm))this.action('confirm');
   else if(face&&edge(face.back))this.action('back');
-  else if(import.meta.env.DEV&&pad.mapping==='standard'&&edge(3))this.action('station');
   this.previous=pressed;return;
  }
  if(driving==='result-menu'){

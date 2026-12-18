@@ -6,9 +6,7 @@ for(const stage of ['coast','city','canyon','homeward']){
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');
   await page.locator('.mini-stage[data-stage='+stage+']').click();
-  const options=page.locator('.practice-picker option');
-  const target=Number(await options.last().getAttribute('value'));
-  const count=await options.count();
+  await expect(page.locator('#racing-menu select')).toHaveCount(0);
   await page.locator('#start-race').click();
   const root=stage==='homeward'?page.frameLocator('#homeward-stage'):page;
   const grid=root.locator('[data-gas-ready]');
@@ -31,7 +29,9 @@ for(const stage of ['coast','city','canyon','homeward']){
   const frozen=await distance();
   await root.locator('#tp-jump').click();
   const rows=root.locator('#tp-stations button[data-at]');
-  await expect(rows).toHaveCount(count);
+  await expect(rows).toHaveCount({coast:9,city:6,canyon:5,homeward:16}[stage]!);
+  const target=Number(await rows.last().getAttribute('data-at'));
+  expect(target).toBeGreaterThan(before);
   await rows.last().click();
   await expect(root.locator('#tp-cancel')).toBeFocused();
   await root.locator('#tp-cancel').click();

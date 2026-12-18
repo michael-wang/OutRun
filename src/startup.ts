@@ -136,10 +136,10 @@ async function bootMenu(firstEntry: boolean,selectedStage?:string) {
     });
     button.onclick=null;
   }
-  await mountMenu((stage,station) => {
+  await mountMenu(stage => {
     if(stage.id==='city')prepareMenuHandoff();
     if(stage.id!=='homeward')armStageAudio();
-    void enter(stage,undefined,station);
+    void enter(stage);
   }, waitForEntry,selectedStage);
   boot.hidden = true;
   delete document.documentElement.dataset.loading;

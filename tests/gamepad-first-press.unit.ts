@@ -65,7 +65,7 @@ it('accepts the very first fresh confirm and does not repeat a held button after
    buttons[button].pressed=true;menu.poll('stage-menu');menu.poll('stage-menu');
    buttons[button].pressed=false;menu.poll('stage-menu');
   }
-  expect(actions.slice(3)).toEqual(['vehicle','vehicle','station']);
+  expect(actions.slice(3)).toEqual(['vehicle','vehicle']);
  }finally{menu?.dispose();}
 });
 

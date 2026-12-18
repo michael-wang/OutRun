@@ -10,10 +10,16 @@ for(const touring of [false,true]){
   await page.goto('/');
   await page.locator('#boot-enter').tap();
   await page.locator('button[data-stage=homeward]').tap();
-  await page.locator('.practice-picker select').selectOption('4370');
   await page.locator(touring?'#start-tour':'#start-race').tap();
   const frame=page.frameLocator('#homeward-stage'),timer=frame.locator('[data-cp-time]');
   await page.locator('#game-loading').waitFor({state:'hidden',timeout:90000});
+  await expect(timer).toHaveText(touring?'--':'70.0');
+  await frame.locator('[data-gas-ready]').tap();
+  await frame.locator('#pause').tap();
+  await frame.locator('#tp-jump').tap();
+  await frame.locator('#tp-stations [data-at="4370"]').tap();
+  await frame.locator('#tp-accept').tap();
+  await expect(frame.locator('[data-gas-ready]')).toBeVisible({timeout:30000});
   await expect(timer).toHaveText(touring?'--':'11.0');
   await frame.locator('[data-gas-ready]').tap();
   const home=page.frame({url:/\/src\/homeward\/$/})!;

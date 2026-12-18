@@ -6,7 +6,7 @@ import { InputLatch } from './input';
 import { renderMiniatures } from './racing-miniatures';
 import { stages, type RacingStage } from './racing-stages';
 
-export async function mountMenu(enter: (stage:RacingStage,station?:number) => void, waitForEntry: () => Promise<void>, selectedStage?:string) {
+export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry: () => Promise<void>, selectedStage?:string) {
   const menu=document.createElement('main');
   menu.id='racing-menu';
   menu.innerHTML=`
@@ -15,14 +15,11 @@ export async function mountMenu(enter: (stage:RacingStage,station?:number) => vo
     </div>
     <header class="cabinet-header">
       <div class="cabinet-logo"><strong lang="en">OUTRUN</strong><span>極速漫遊</span></div>
-      <div class="menu-tools">
-        <a aria-label="音樂製作" title="音樂製作" class="music-credits" href="${import.meta.env.BASE_URL}music-credits.html" target="_blank" rel="noopener">
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8 5v10a4 3.2 0 1 0 2 2.7V9l10-2v6a4 3.2 0 1 0 2 2.7V2Z"/></svg></a>
-      </div>
     </header>
     <section class="stage-hero" aria-label="目前路線">
       <div class="stage-kicker" lang="en"></div>
       <h1></h1>
+      <div class="stage-facts"><strong></strong><span></span><span></span></div>
     </section>
     <div class="stage-grid" role="group" aria-label="選擇賽道">
       ${stages.map((s,i)=>`
@@ -56,6 +53,7 @@ export async function mountMenu(enter: (stage:RacingStage,station?:number) => vo
           <span><small>小橘</small><b>開始觀光</b></span>
         </button>
       </div>
+      <a class="music-credits" lang="en" title="音樂製作" href="${import.meta.env.BASE_URL}music-credits.html" target="_blank" rel="noopener">Credit</a>
     </footer>
     <span class="racing-sr" role="status" aria-live="polite"></span>`;
   const buttons=Array.from(menu.querySelectorAll<HTMLButtonElement>('.mini-stage'));
@@ -66,6 +64,7 @@ export async function mountMenu(enter: (stage:RacingStage,station?:number) => vo
   const race=menu.querySelector<HTMLButtonElement>('#start-race')!;
   const tour=menu.querySelector<HTMLButtonElement>('#start-tour')!;
   const status=menu.querySelector<HTMLElement>('.racing-sr')!;
+  const [distance,racing,touringTime]=Array.from(menu.querySelectorAll<HTMLElement>('.stage-facts > *'));
   const available=canTour();
   tour.disabled=!available;
   if(!available)tour.querySelector('b')!.textContent='完賽解鎖';
@@ -74,9 +73,6 @@ export async function mountMenu(enter: (stage:RacingStage,station?:number) => vo
   }
   const events=new AbortController();
   let selected=0, closed=false, frame=0, discovery=0;
-  const practice=import.meta.env.DEV
-    ? (await import('./practice-menu')).mountPractice(menu,()=>select(selected))
-    : undefined;
   function select(index:number,focus=false) {
     selected=(index+stages.length)%stages.length;
     buttons.forEach((button,i)=>{
@@ -85,13 +81,15 @@ export async function mountMenu(enter: (stage:RacingStage,station?:number) => vo
       art[i].classList.toggle('current',selected===i);
     });
     const stage=stages[selected];
-    practice?.route(stage.id);
     menu.dataset.route=stage.id;
     menu.querySelector('.stage-kicker')!.textContent=stage.english;
     menu.querySelector('h1')!.textContent=stage.name;
+    distance.textContent=(stage.metres/1000).toFixed(2)+' km';
+    racing.textContent='競速約 '+stage.minutes.race+' 分';
+    touringTime.textContent='觀光約 '+stage.minutes.tour+' 分';
     race.setAttribute('aria-disabled',String(!stage.enter));
     tour.setAttribute('aria-disabled',String(!stage.enter||!available));
-    race.querySelector('b')!.textContent=!stage.enter?'尚未開放':practice?.station()?'分段試駕':stage.underConstruction?'開始預覽':stage.trial?'開始試駕':'開始競速';
+    race.querySelector('b')!.textContent=!stage.enter?'尚未開放':stage.underConstruction?'開始預覽':stage.trial?'開始試駕':'開始競速';
     if(available)tour.querySelector('b')!.textContent=stage.enter?'開始觀光':'尚未開放';
     status.textContent=stage.name+(stage.underConstruction?'，施工中':'');
     if(focus)buttons[selected].focus({preventScroll:true});
@@ -106,11 +104,10 @@ export async function mountMenu(enter: (stage:RacingStage,station?:number) => vo
     closed=true;
     selectTouring(asTour);
     events.abort();cancelAnimationFrame(frame);clearTimeout(discovery);pad.dispose();menu.remove();
-    enter(stage,practice?.station());
+    enter(stage);
   }
   function navigate(action: PadAction) {
     if(action==='left'||action==='right')select(selected+(action==='left'?-1:1),true);
-    if(action==='station')practice?.cycle(1);
     if(action==='vehicle')switchVehicle();
     if(action==='back')select(0,true);
     if(action==='confirm')confirm(document.activeElement===tour);
@@ -135,10 +132,6 @@ export async function mountMenu(enter: (stage:RacingStage,station?:number) => vo
   document.addEventListener('visibilitychange',syncGamepads,{signal:events.signal});
   window.addEventListener('keydown',e=>{
     if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
-    if(practice&&e.target instanceof HTMLSelectElement)return;
-    if(practice&&(e.key==='['||e.key===']')){
-      e.preventDefault();if(!e.repeat)practice.cycle(e.key==='['?-1:1);return;
-    }
     if(e.code==='KeyC'){if(!e.repeat)switchVehicle();return;}
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape'].includes(e.key))return;
     if(e.key==='Enter' && (e.target as HTMLElement)?.closest('.landscape-control, .music-credits, .drive-actions'))return;

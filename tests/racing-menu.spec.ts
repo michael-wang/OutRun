@@ -4,6 +4,15 @@ const site=new URL(process.env.OUTRUN_SITE_BASE??'/','http://127.0.0.1:4173');
 const shot=(page:Page,name:string)=>page.screenshot({path:test.info().outputPath(name+'.png')});
 test.use({serviceWorkers:'block'});
 
+test('selected course shows its driven distance and separate pace estimates',async({page})=>{
+  await page.goto(site.href);
+  await expect(page.getByRole('link',{name:'Credit',exact:true})).toHaveAttribute('href',/music-credits\.html$/);
+  for(const [id,km,race,tour] of [['coast','9.80',3,5],['city','7.11',2,4],['canyon','9.52',4,6],['homeward','21.60',5,10]]){
+    await page.locator('button[data-stage='+id+']').click();
+    await expect(page.locator('.stage-facts > *')).toHaveText([km+' km','競速約 '+race+' 分','觀光約 '+tour+' 分']);
+  }
+});
+
 for(const earned of [false,true]){
   test('one press starts a tour on the selected route, earned='+earned,async({page})=>{
     test.setTimeout(120000);
@@ -149,7 +158,7 @@ test('boot retry recovers when the entry script is unavailable',async({page})=>{
 test('city enters through stage two, releases input and can re-enter',async({page})=>{
   await page.goto(site.href);
   for(let visit=0;visit<2;visit++){
-    await page.getByRole('button',{name:'城際快線，競速'}).click();
+    await page.getByRole('button',{name:'城際快線',exact:true}).click();
     await page.locator('#start-race').click();
     const city=page.locator('#city-stage');
     await expect(city).toHaveAccessibleName('城際快線');

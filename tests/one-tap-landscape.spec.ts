@@ -167,7 +167,7 @@ test('system fullscreen exit can be recovered in the selector and a paused drive
     expect(await page.evaluate(()=>(window as any).__orientationRequests)).toEqual(Array(3).fill('landscape'));
     await page.setViewportSize(landscape);
     const dock=page.locator('#trip-pause-dock');
-    await expect(dock.locator('button:visible')).toHaveText(['繼續','重新開始','回到主選單','設定','操作說明']);
+    await expect(dock.locator('button:visible')).toHaveText(['繼續','重新開始','切換起跑點','回到主選單','設定','操作說明']);
     await page.screenshot({path:test.info().outputPath('pause-menu.png')});
     await dock.getByRole('button',{name:'設定',exact:true}).tap();
     await expect(dock.locator('button:visible')).toHaveText(['操作設定','離開全螢幕','聲音　ON','返回']);

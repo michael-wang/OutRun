@@ -34,15 +34,22 @@ html,body{margin:0;width:100%;height:100%;background:#15191e}
 .stage-scenery:after{content:"";background:
  linear-gradient(0deg,#0b171f 0%,rgba(11,23,31,.75) 11%,rgba(11,23,31,.05) 32%,transparent 58%,#05111a40),
  linear-gradient(90deg,#0b171fbf,#0b171f7a 22%,#0b171f17 49%,transparent 75%)}
-.cabinet-header,.menu-tools,.cabinet-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cabinet-header,.cabinet-footer{display:flex;align-items:center;gap:12px}
 .cabinet-header .cabinet-logo{white-space:nowrap;text-shadow:0 2px 6px #07182f}
 .cabinet-header .cabinet-logo strong{font-size:clamp(21px,2.1vw,40px)}
 .cabinet-header .cabinet-logo span{font-size:clamp(12px,1vw,18px);border-color:#ffffff78}
-.menu-tools{min-width:0}
-.music-credits{display:grid;place-items:center;flex:0 0 44px;color:inherit;width:44px;height:44px;background:#091a2b80;border-radius:50%}
+.music-credits{
+ position:absolute;left:max(var(--gutter),env(safe-area-inset-left));display:grid;place-items:center;
+ color:#cedbe5;text-decoration:none;padding-inline:.8em;
+ font:600 clamp(13px,1.1vw,20px)/1 Arial,sans-serif;letter-spacing:.04em;min-height:44px;
+}
+.music-credits:before{content:"";position:absolute;inset:5px 0;border:1px solid #8ca6ba80;border-radius:4px}
 .stage-hero{align-self:center;position:relative}
 .stage-kicker{display:flex;align-items:center;gap:.8em;font:800 italic clamp(12px,1.22vw,23px)/1.25 Arial,sans-serif;letter-spacing:.17em;text-transform:uppercase;text-shadow:0 2px 5px #07182f}
 .stage-kicker:before{content:"";width:2.1em;height:3px;background:var(--gold)}
+.stage-facts{display:flex;align-items:center;gap:.9em;margin-top:1em;font-size:clamp(13px,1.25vw,24px);font-weight:600;white-space:nowrap;text-shadow:0 1px 4px #031120,0 1px 8px #031120}
+.stage-facts strong{font-variant-numeric:tabular-nums}
+.stage-facts span{border-left:1px solid #fffa;padding-left:.9em;line-height:1}
 .stage-hero h1{
  font-weight:1000;font-size:clamp(38px,min(7.3vw,11.6dvh),156px);line-height:1.16;letter-spacing:.055em;
  transform:skew(-9deg);margin:.12em 0 0 -.025em;width:fit-content;
@@ -94,11 +101,11 @@ html,body{margin:0;width:100%;height:100%;background:#15191e}
  .model-view{left:44%}
 }
 @media(orientation:landscape) and (max-height:560px){
- #racing-menu{--card-h:clamp(54px,18dvh,96px);--gap:3dvh;padding-top:max(1.8dvh,env(safe-area-inset-top))}
+ #racing-menu{--card-h:clamp(54px,18dvh,96px);--gap:3dvh;padding-top:max(4dvh,env(safe-area-inset-top))}
  .stage-scenery{height:76%}
  .stage-scenery img{width:min(100%,152dvh);object-position:68% 76%}
  .stage-hero h1{font-size:min(7.4vw,11dvh)}
- .drive-actions{width:min(84vw,460px)}
+ .drive-actions{width:min(68vw,460px)}
  .drive-actions button{font-size:16px;min-height:48px;padding-block:4px}
 }
 @media(orientation:landscape) and (max-width:740px){
@@ -124,8 +131,20 @@ html,body{margin:0;width:100%;height:100%;background:#15191e}
  .drive-actions button{min-height:54px;gap:3%;padding:4px 2%;font-size:clamp(14px,3.85vw,24px)}
  .drive-actions button:after{margin-left:3%}
 }
+@media(orientation:portrait),(max-width:600px){
+ #racing-menu{padding-bottom:calc(46px + env(safe-area-inset-bottom))}
+ .music-credits{bottom:env(safe-area-inset-bottom);font-size:12px}
+}
+@media(orientation:landscape) and (max-width:600px){
+ .drive-actions{width:90%}
+}
 @media(orientation:portrait) and (max-height:700px){
  #racing-menu{--gap:1.45dvh;--card-h:8.2dvh}
+}
+@media(max-width:580px),(max-height:380px){
+ .stage-facts{font-size:12px;gap:.65em;margin-top:.7em}
+ .stage-facts span{padding-left:.65em}
+ .stage-kicker{display:none}
 }
 @media(prefers-reduced-motion:reduce){.boot-meter:before{animation:none}#racing-menu .mini-stage,.model-view canvas,.stage-scenery img,#loading-fill{transition:none}}
 #game-loading{z-index:10000;isolation:isolate;background:#242d36}

@@ -1,4 +1,4 @@
-import {describe,expect,it} from 'vitest';
+import {describe,expect,it,vi} from 'vitest';
 import {starts,stationLabel} from '../src/practice-menu';
 import {stages} from '../src/racing-stages';
 import road from '../content/stages/coast/road.json';
@@ -7,6 +7,16 @@ import {FINISH,gates as ridgeGates} from '../src/mountain/canyon-road';
 import {finish,gates} from '../src/homeward/route';
 
 describe('development stage starts',()=>{
+ it('matches the menu distances to the four driving lines in the shipped profile',async()=>{
+  vi.stubGlobal('location',{search:''});
+  try{
+   vi.resetModules();
+   const ridge=await import('../src/mountain/canyon-road');
+   expect(ridge.integration).toBeTruthy();
+   const lengths={coast:road.length,city:length,canyon:ridge.FINISH,homeward:finish};
+   for(const stage of stages)expect(stage.metres).toBe(Math.round(lengths[stage.id]));
+  }finally{vi.unstubAllGlobals();}
+ });
  const end={coast:road.startDistance+road.length,city:length,canyon:FINISH,homeward:finish};
  for(const {id} of stages)it(id+' has a full course, then unique stops in driving order',()=>{
   const points=starts[id];
