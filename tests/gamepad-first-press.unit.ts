@@ -112,15 +112,21 @@ it('accepts a fresh D-pad edge immediately after keyboard/mouse pause neutraliza
 it.each(['stick','confirm'] as const)('accepts a first exposed %s on the stage selector, including after reconnect',kind=>{
  const button={pressed:false,value:0};
  const pad={id:'PS4',index:0,connected:true,mapping:'standard',buttons:[button],axes:[0,0]};
- let visible=false;
- vi.stubGlobal('document',{hidden:false,hasFocus:()=>true,createElement:()=>({setAttribute(){},remove(){}}),querySelector:()=>({append(){}}),getElementById:()=>null});
+ let visible=false,hidden=false;
+ vi.stubGlobal('document',{get hidden(){return hidden;},hasFocus:()=>true,createElement:()=>({setAttribute(){},remove(){}}),querySelector:()=>({append(){}}),getElementById:()=>null});
  vi.stubGlobal('window',{addEventListener(){},removeEventListener(){}});
  vi.stubGlobal('navigator',{getGamepads:()=>visible?[pad]:[]});
  const actions:string[]=[],controller=new GamepadInput(new InputLatch(),a=>actions.push(a));
  controller.startStageMenu(null);
  const set=(on:boolean)=>{button.pressed=kind==='confirm'&&on;pad.axes[0]=kind==='stick'&&on?.85:0;};
  for(let i=0;i<2;i++){
-  visible=false;controller.poll('stage-menu');
+  visible=false;
+  if(i===1){
+   // The tab lost focus while the controller was absent. The next focused
+   // empty sample must clear the blur guard before the pad is revealed.
+   hidden=true;controller.poll('stage-menu');hidden=false;
+  }
+  controller.poll('stage-menu');
   set(true);visible=true;controller.poll('stage-menu');controller.poll('stage-menu');
   set(false);controller.poll('stage-menu');
  }

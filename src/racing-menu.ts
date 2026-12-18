@@ -1,6 +1,6 @@
 import {canTour,selectTouring,touring} from './touring';
 import {landscapeControl} from './immersive';
-import {takeMenuHandoff} from './pad-menu-navigation';
+import {menuFaceButtons,takeMenuHandoff} from './pad-menu-navigation';
 import { GamepadInput, type PadAction } from './gamepad';
 import { InputLatch } from './input';
 import { renderMiniatures } from './racing-miniatures';
@@ -15,6 +15,11 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     </div>
     <header class="cabinet-header">
       <div class="cabinet-logo"><strong lang="en">OUTRUN</strong><span>極速漫遊</span></div>
+      <div class="pad-guide" hidden aria-label="搖桿操作">
+        <span><kbd>L</kbd><span class="pad-move"></span></span>
+        <span><kbd class="pad-confirm"></kbd><span class="pad-next"></span></span>
+        <span class="pad-return"><kbd></kbd>返回</span>
+      </div>
     </header>
     <section class="stage-hero" aria-label="目前路線">
       <div class="stage-kicker" lang="en"></div>
@@ -63,6 +68,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
   menu.querySelector('.cabinet-footer')!.prepend(landscapeControl());
   const race=menu.querySelector<HTMLButtonElement>('#start-race')!;
   const tour=menu.querySelector<HTMLButtonElement>('#start-tour')!;
+  const guide=menu.querySelector<HTMLElement>('.pad-guide')!;
   const status=menu.querySelector<HTMLElement>('.racing-sr')!;
   const [distance,racing,touringTime]=Array.from(menu.querySelectorAll<HTMLElement>('.stage-facts > *'));
   const available=canTour();
@@ -106,20 +112,57 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     events.abort();cancelAnimationFrame(frame);clearTimeout(discovery);pad.dispose();menu.remove();
     enter(stage);
   }
+  function choosingCar(){
+    return document.activeElement===race||document.activeElement===tour;
+  }
+  function updateGuide(){
+    const cars=choosingCar();
+    guide.querySelector('.pad-move')!.textContent=cars?'選車':'選關';
+    guide.querySelector('.pad-next')!.textContent=cars?'出發':'選車';
+    guide.querySelector<HTMLElement>('.pad-return')!.hidden=!cars;
+    menu.dataset.padFocus=cars?'car':'stage';
+    guide.hidden=false;
+  }
+  function hideGuide(){
+    guide.hidden=true;
+    delete menu.dataset.padFocus;
+  }
   function navigate(action: PadAction) {
-    if(action==='left'||action==='right')select(selected+(action==='left'?-1:1),true);
+    const cars=choosingCar();
+    if(action==='left'||action==='right'){
+      if(cars)switchVehicle();
+      else select(selected+(action==='left'?-1:1),true);
+    }
     if(action==='vehicle')switchVehicle();
-    if(action==='back')select(0,true);
-    if(action==='confirm')confirm(document.activeElement===tour);
+    if(action==='back')select(cars?selected:0,true);
+    if(action==='confirm'){
+      if(!cars&&stages[selected].enter)race.focus({preventScroll:true});
+      else confirm(document.activeElement===tour);
+    }
+    if(!closed)updateGuide();
   }
   const pad=new GamepadInput(new InputLatch(),navigate);
   pad.startStageMenu(takeMenuHandoff());
+  let controllerId='';
+  function sample(controller=pad.stageMenuPad){
+    if(controller&&!menuFaceButtons(controller))controller=undefined;
+    const id=controller?controller.index+':'+controller.id:'';
+    if(id!==controllerId){
+      controllerId=id;
+      if(controller){
+        const xbox=/xbox|xinput|045e/i.test(controller.id);
+        guide.querySelector('.pad-confirm')!.textContent=xbox?'A':'×';
+        guide.querySelector('.pad-return kbd')!.textContent=xbox?'B':'○';
+        updateGuide();
+      }else hideGuide();
+    }
+    pad.poll('stage-menu',false,controller??null);
+    return controller;
+  }
   function poll() {
     frame=0;
     if(closed||document.hidden)return;
-    let connected=false;
-    try{connected=Array.from(navigator.getGamepads?.()??[]).some(p=>p?.connected);}catch{}
-    pad.poll('stage-menu');
+    const connected=sample();
     if(closed)return;
     if(connected)frame=requestAnimationFrame(poll);
     else discovery=window.setTimeout(poll,32);
@@ -128,15 +171,26 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     cancelAnimationFrame(frame);clearTimeout(discovery);
     if(!closed&&!document.hidden)frame=requestAnimationFrame(poll);
   }
-  for(const event of ['gamepadconnected','gamepaddisconnected'])window.addEventListener(event,syncGamepads,{signal:events.signal});
+  // A quick press can expose the pad and be released before the next frame.
+  window.addEventListener('gamepadconnected',event=>{
+    if(!document.hidden&&event.gamepad?.connected&&menuFaceButtons(event.gamepad))sample(event.gamepad);
+    syncGamepads();
+  },{signal:events.signal});
+  window.addEventListener('gamepaddisconnected',syncGamepads,{signal:events.signal});
+  window.addEventListener('focus',()=>{if(!document.hidden)sample();},{signal:events.signal});
   document.addEventListener('visibilitychange',syncGamepads,{signal:events.signal});
+  menu.addEventListener('pointerdown',hideGuide,{signal:events.signal});
   window.addEventListener('keydown',e=>{
     if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey)return;
+    hideGuide();
     if(e.code==='KeyC'){if(!e.repeat)switchVehicle();return;}
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape'].includes(e.key))return;
     if(e.key==='Enter' && (e.target as HTMLElement)?.closest('.landscape-control, .music-credits, .drive-actions'))return;
     e.preventDefault();
-    if(!e.repeat)navigate(e.key==='Enter'?'confirm':e.key==='Escape'?'back':e.key==='ArrowLeft'||e.key==='ArrowUp'?'left':'right');
+    if(e.repeat)return;
+    if(e.key==='Enter')confirm(false);
+    else if(e.key==='Escape')select(0,true);
+    else select(selected+(e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1),true);
   },{signal:events.signal});
   buttons.forEach((button,i)=>button.onclick=()=>select(i));
   race.onclick=()=>confirm(false);

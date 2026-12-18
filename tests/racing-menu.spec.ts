@@ -101,6 +101,8 @@ test('boot, four previews and input ownership before the coast module',async({pa
   await expect(page.locator('#start-tour')).toBeFocused();
   await pulse(4);
   await expect(page.locator('#start-race')).toBeFocused();
+  await pulse(1);
+  await expect(stage('canyon')).toBeFocused();
   await pulse(14);
   await expect(stage('city')).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('#start-race')).toHaveAttribute('aria-disabled','false');
@@ -121,6 +123,8 @@ test('boot, four previews and input ownership before the coast module',async({pa
   let resume!:()=>void;
   const stageDownload=new Promise<void>(resolve=>resume=resolve);
   await page.route('**/main-*.js',async route=>{await stageDownload;await route.continue();});
+  await pulse(0);
+  await expect(page.locator('#start-race')).toBeFocused();
   await pulse(0);
   await expect(page.locator('#racing-menu')).toHaveCount(0);
   await expect(page.locator('#game-loading')).toBeVisible();
@@ -188,6 +192,12 @@ test('stage selector discovers a standard pad beside an idle device and consumes
   await page.evaluate(()=>{(window as any).selectorPad.axes[1]=.9;});
   await expect(page.locator('[data-stage=city]')).toBeFocused();
   await page.evaluate(()=>{const pad=(window as any).selectorPad;pad.axes[1]=0;pad.buttons[0].pressed=true;});
+  await expect(page.locator('#start-race')).toBeFocused();
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await expect(page.locator('#start-race')).toBeFocused();
+  await page.evaluate(()=>{(window as any).selectorPad.buttons[0].pressed=false;});
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await page.evaluate(()=>{(window as any).selectorPad.buttons[0].pressed=true;});
   await expect(page.locator('#city-stage')).toHaveAttribute('data-race-phase','ready',{timeout:90000});
   await expect(page.locator('#go')).toBeVisible();
   // Count ready frames even on software WebGL where a frame can take longer than 300 ms.
@@ -197,6 +207,68 @@ test('stage selector discovers a standard pad beside an idle device and consumes
   await expect(page.locator('#exit-cancel')).toBeFocused({timeout:30000});
   await page.locator('#exit-accept').click();
   await expect(page.locator('.mini-stage[data-stage=coast]')).toHaveAttribute('aria-pressed','true',{timeout:30000});
+});
+
+test('first connection tap enters car selection, stick switches cars and back keeps the route',async({page})=>{
+  await page.setViewportSize({width:844,height:390});
+  await page.addInitScript(()=>{
+    const pad={id:'DualSense 054c',index:0,connected:false,mapping:'standard',axes:[0,0],
+      buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+    Object.defineProperty(navigator,'getGamepads',{value:()=>pad.connected?[pad]:[]});
+    const frame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+    Object.assign(window,{control:async(key:string)=>{
+      if(key==='connect'){
+        pad.connected=true;
+        pad.buttons[0].pressed=true;
+        window.dispatchEvent(Object.assign(new Event('gamepadconnected'),{gamepad:pad}));
+        pad.buttons[0].pressed=false; // Already up before the next animation frame.
+      }else if(key==='disconnect'){
+        pad.connected=false;
+        window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:pad}));
+      }else{
+        if(key==='stick')pad.axes[0]=.85;
+        else pad.buttons[Number(key)].pressed=true;
+        await frame();
+        pad.axes[0]=0;
+        pad.buttons.forEach(b=>b.pressed=false);
+      }
+      await frame();
+    }});
+  });
+  await page.goto(site.href);
+  const guide=page.locator('.pad-guide'),home=page.locator('button[data-stage=homeward]');
+  const send=(key:string)=>page.evaluate(k=>(window as any).control(k),key);
+  await home.click();
+  await expect(guide).toBeHidden();
+  await send('connect');
+  await expect(page.locator('#start-race')).toBeFocused();
+  await expect(guide.locator(':scope > span:visible')).toHaveText(['L選車','×出發','○返回']);
+  await send('stick');
+  await expect(page.locator('#start-tour')).toBeFocused();
+  await expect(home).toHaveAttribute('aria-pressed','true');
+  await shot(page,'pad-tour');
+  await send('1');
+  await expect(home).toBeFocused();
+  await expect(guide.locator(':scope > span:visible')).toHaveText(['L選關','×選車']);
+  await shot(page,'pad-stage');
+  await send('disconnect');
+  await expect(guide).toBeHidden();
+  await page.evaluate(()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
+  await send('connect');
+  await expect(page.locator('#start-race')).toBeFocused();
+  await send('15');
+  await expect(page.locator('#start-tour')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(guide).toBeHidden();
+  await expect(page.locator('[data-stage=canyon]')).toBeFocused();
+  await send('stick');
+  await expect(home).toBeFocused();
+  await send('0');
+  await send('stick');
+  await send('0');
+  const frame=page.frameLocator('#homeward-stage');
+  await expect(frame.locator('[data-gas-ready]')).toBeVisible({timeout:90000});
+  await expect(frame.locator('html')).toHaveAttribute('data-player-car','Mandarin-SUN-062-R7');
 });
 
 test('race opens the complete Homeward production entry', async({page})=>{
