@@ -7,7 +7,8 @@ import {visible as visibleConcrete} from '../src/homeward/d12/spacing.js';
 import {strait} from '../src/homeward/strait';
 import {returningBoats} from '../src/homeward/returning-boats';
 import {flagPosts} from '../src/homeward/catch-flags';
-import {concourse,mountainStation} from '../src/homeward/mountain-station';
+import {concourse,mountainStation,stationPath} from '../src/homeward/mountain-station';
+import {busLoop,busX,courtY,pickupAt,stationTerrace} from '../src/homeward/station-terrace';
 import {headlamps} from '../src/homeward/headlamps';
 import {grassZone,meadow,pasture} from '../src/homeward/meadow';
 import {checkpointView} from '../src/homeward/checkpoints';
@@ -16,7 +17,7 @@ import {harbourScene} from '../src/homeward/harbour';
 import {twinCreeks} from '../src/homeward/twin-creeks';
 import {highlands} from '../src/homeward/highlands';
 import {Group,Mesh,PerspectiveCamera,type WebGLRenderer} from 'three';
-import {stationRamps,stationWalk} from '../src/homeward/places';
+import {railway,stationRamps,stationWalk} from '../src/homeward/places';
 import {batches,model,tileIndex} from '../src/homeward/world';
 import {waterMain} from '../scripts/homeward/landmarks';
 import {street} from '../scripts/homeward/street';
@@ -385,6 +386,34 @@ describe('Homeward harbour and mountain art',()=>{
 });
 
 describe('Homeward station approaches',()=>{
+ it('fits the two-way driveway and brings the coach alongside the boarding kerb',()=>{
+  const loop=busLoop();
+  for(const v of [loop[0],loop.at(-1)!]){
+   for(const z of [v.z-v.left,v.z+v.right])expect(guard(pickupAt-z,1)).toBe(false);
+   expect(Math.abs(point(pickupAt).y+courtY(v.z)-point(pickupAt-v.z).y)).toBeLessThan(.05);
+  }
+  for(const z of [-8,12]){
+   expect(loop.find(v=>v.z===z&&v.x===busX)).toMatchObject({dx:0,dz:1,right:1.69});
+  }
+  const g=stationTerrace();
+  g.computeBoundingBox();
+  expect(g.boundingBox!.min.x).toBeGreaterThan(12.39);
+  expect(g.index!.count/3).toBeLessThan(700);
+  g.dispose();
+ });
+ it('keeps the walk from the upper lobby to the valley crossing clear of the hillside',()=>{
+  const path=stationPath();
+  expect(path[0].distanceTo(point(14606.5,27.4,path[0].y-point(14606.5).y))).toBeLessThan(.01);
+  expect(path.at(-1)!.distanceTo(railway(new Kit(()=>{}),1).at(59,-.12,-80))).toBeLessThan(.01);
+  for(let i=1;i<path.length;i++){
+   const a=path[i-1],b=path[i],t=b.clone().sub(a).normalize();
+   expect(Math.abs(t.y)/Math.hypot(t.x,t.z)).toBeLessThan(.084);
+   for(let j=0;j<=10;j++){
+    const p=a.clone().lerp(b,j/10);
+    for(const d of [-1.5,1.5])expect(p.y-land(p.x-t.z*d,-p.z-t.x*d)).toBeGreaterThan(.1);
+   }
+  }
+ });
  it('reuses the prepared tea street at the reveal and frees it after the station',()=>{
   const scene=new Scene();
   const update=mountainStation(scene,model,[],()=>new Mesh());

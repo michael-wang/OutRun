@@ -15,6 +15,12 @@ function at(k:Kit,s:number,d:number,angle=0){
 function fields(k:Kit,start:number,end:number,side:number,count:number){
  for(let j=0;j<count;j++){
   for(let s=start+j*7;s<end-j*5;s+=6){
+   // The upper station now occupies the last tea plot. Still draw the
+   // worker's colour so the rest of the authored journey keeps its seed.
+   if(side===1&&s>=14474&&s<14580){
+    if(j===0&&(s-start)%42===12)rand();
+    continue;
+   }
    const d=side*(23+j*8+2.6*Math.sin((s-start)*.033+.13*j));
    const a=at(k,s,d),b=at(k,s+6,d),o=at(k,s+3,d);
    const pitch=Math.atan2(b.p.y-a.p.y,b.p.distanceTo(a.p));
@@ -78,6 +84,7 @@ export function hills(k:Kit){
  // finish at a loading pad cut into the first terrace.
  for(const {s,side} of driveways){
   if(s<6800||s>14600)continue;
+  if(s===14520){rand();continue} // bus loop replaces the loading pad and worker
   const terrace=s>11800;
   const pad=onRoad(k,s,side*(terrace?23:28));
   const apron=point(s,side*15.18,.04);

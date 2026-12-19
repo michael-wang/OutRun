@@ -3,6 +3,7 @@ import {Kit,onRoad,type Label,vehicle} from './kit';
 import {railway,stationWalk as crossingAt} from './places';
 import {reflectionLayer} from './shower';
 import {point,sample} from './route';
+import {bayDeck,courtY,pickupAt} from './station-terrace';
 
 // The line and the bus loop sit on the valley floor. An upper entrance spans
 // the viaduct and descends to the near corner of the existing station plaza.
@@ -182,6 +183,51 @@ export function concourse(root:Kit){
  }
 }
 
+// At the far door of the upper lobby the walk follows the hill, then runs
+// on the sea side of the feeder. The last landing faces the valley bus stop.
+export function stationPath(){
+ const base=railway(new Kit(()=>{}),1);
+ const top=point(pickupAt).y+bayDeck+.17;
+ const hillside=[[14606.5,27.4,0],[14613,27.4,0],[14634,27,.62],[14654,27,.96],
+  [14674,27,1.15],[14694,27,1.36],[14714,27,1.67],[14734,27,2.12]].map(([s,d,drop])=>{
+   const v=point(s,d);v.y=top-drop;return v;
+  });
+ const valley=[[382,-135,26.1],[355,-132,25.12],[334,-128,24.27],[284,-120,20.38],
+  [223,-103,15.25],[166,-83,10.3],[111,-64,5.52],[83,-56,3.15],[69,-56,2.01],
+  [62,-62,1.25],[59,-72,.42],[59,-80,-.12]].map(([x,z,y])=>base.at(x,y,z));
+ return [...hillside,...valley];
+}
+
+function descent(root:Kit){
+ const path=stationPath();
+ for(let i=1;i<path.length;i++){
+  const a=path[i-1],b=path[i],d=b.clone().sub(a),length=d.length();
+  const h=Math.atan2(d.x,-d.z),grade=Math.asin(d.y/length);
+  const k=new Kit(root.write,a.clone().lerp(b,.5),h);
+  const overhang=i>=16?1.36:.58;
+  k.box(0xadac9c,0,-.27,0,3.05,.54,length+overhang,0,grade);
+  k.box(brass,0,.014,0,.18,.023,length+.24,0,grade);
+  const spans=Math.ceil(length/11);
+  for(const side of [-1,1]){
+   k.box(teal,side*1.39,.95,0,.12,.16,length+overhang,0,grade);
+   k.box(oxide,side*1.39,.42,0,.08,.12,length+overhang,0,grade);
+   for(let j=0;j<spans;j++){
+    const t=(j+.5)/spans-.5;
+    k.pole(iron,1.39*side,.47+d.y*t,-t*Math.hypot(d.x,d.z),.12,1.04);
+    if(side===1&&j===0)lamp(k,0xffce82,1.39,1.05+d.y*t,-t*Math.hypot(d.x,d.z),.21,.18,.21);
+    if(side===1)k.pole(0x898b81,0,-9.21+d.y*t,-t*Math.hypot(d.x,d.z),1.12,17.6);
+   }
+  }
+ }
+ const lot=railway(root,1);
+ // Walk behind the waiting queue to the existing covered hall entrance.
+ lot.box(stone,57.84,-.45,-80,4.82,.64,3.82);
+ lot.box(stone,42.34,-.46,-80,11.81,.54,3.82);
+ for(let i=0;i<10;i++)lot.box(0xfff3cf,48.66+i*.74,-.237,-80,.38,.039,3.24);
+ lot.box(brass,42.19,-.173,-80,11.43,.034,.21);
+ lot.box(stone,38.75,-.48,-76,3.62,.56,6.68);
+}
+
 function clockAndHall(root:Kit){
  const k=railway(root,1),hall=k.child(23,.7,-105);
  const clock=hall.child(0,17,-34,Math.PI/2);
@@ -295,12 +341,11 @@ function teaStreet(root:Kit,signs:Label[]){
  }
  // The forecourt opens through the existing 14.52 km driveway. A smaller
  // covered tea counter on the uphill side opens onto the service lane.
- const court=onRoad(root,14520,26,-.14);
- court.box(0x5b646b,0,-2.84,0,23.9,5.57,68);
- court.box(0x868988,-7.46,-.182,0,7.25,.4,18);
- for(let i=0;i<5;i++)vehicle(court.child(-4+i*.92,.02,11+Math.sin(i*5),i*.17),'scooter',i%2?teal:0x884331,false);
- for(const [s,d,width,tall] of [[14490,28,14,2],[14507,29,17,1],[14542,27,18,2],[14566,-30.6,18,1]]){
-  const side=Math.sign(d),a=onRoad(root,s,d,-.13,side*Math.PI/2);
+ const court=onRoad(root,pickupAt);
+ court.box(0x868988,16.4,courtY(59)-.13,61,7,.44,15.9);
+ for(let i=0;i<5;i++)vehicle(court.child(15+i*.92,courtY(59)+.09,56+Math.sin(i*5),i*.17),'scooter',i%2?teal:0x884331,false);
+ for(const [s,d,width,tall] of [[14490,28,14,2],[14507,29,17,1],[14542,35.6,18,2],[14566,-30.6,18,1]]){
+  const side=Math.sign(d),a=onRoad(root,s,d,s===14542?.44:-.13,side*Math.PI/2);
   const wall=side>0?0x9e5642:0x537d77,top=tall*3.8+1.3;
   a.box(stone,0,-3,1.46,width+.33,6,15.61);
   a.box(wall,0,top/2,-.9,width,top,10.42);
@@ -334,19 +379,108 @@ function teaStreet(root:Kit,signs:Label[]){
   if(s!==14507)a.sign(s===14490?'茶園直售':s===14542?'山海便當':'製茶所',s===14542?0x993922:0x136854,0,4.74,9.79,width*.72,1.68);
   roof(a,top+.62,width+.98,11.89,false);
  }
- const stop=onRoad(root,14523,33,.01,Math.PI/2);
- stop.box(oxide,0,3.78,0,10,.38,5.14,0,-.061);
- lamp(stop,0xffd987,0,3.53,1.71,8.66,.14,.21);
- for(const t of [-1,1])stop.pole(iron,4.71*t,1.76,-1.4,.21,3.74);
- stop.box(cedar,0,.46,-1.29,7.9,.37,.85);
- for(let i=0;i<5;i++)passenger(stop,-3.22+i*1.31,.014,Math.sin(i*2.36),i%2?0xbd7126:0x2e536d,1.61+.14*Math.sin(i),i%2?1:-1);
- stop.sign('車站接駁',0x156260,0,3.62,2.76,7,1.28);
+ upperStation(court);
+}
+
+// Upper entrance above the valley platforms. Keep the inside of the
+// turning circle planted, and carry the yellow line to the covered walk.
+function upperStation(court:Kit){
+ const floor=bayDeck+.17,k=court.child(0,floor,0);
+ // Shop arcade and landing opposite the painted crossing.
+ k.box(stone,32.9,-.6,11.56,18.5,1.18,8);
+ k.box(brass,26.27,.002,10,5.3,.022,.26);
+ k.box(brass,28.79,.01,11.92,.26,.022,4.02);
+ for(let j=0;j<6;j++)k.box(stone,29.5,-.21-j*.166,32.5+j*.45,8.5,.2,.49);
+ // The bus doors and the taxi kerb share a single, step-free passenger island.
+ k.box(stone,24.17,-.21,-37,22.9,.431,11.5);
+ k.box(oxide,15.1,3.13,-21.6,3.76,.22,22.65,0,0,.073);
+ k.box(teal,13.27,2.98,-21.6,.15,.31,22.64);
+ k.box(oxide,20.45,3.19,-34.17,14.7,.23,4.61);
+ lamp(k,0xffcb72,19.42,3.06,-32.11,11.6,.09,.103);
+ for(let j=0;j<=5;j++){
+  const z=-10.77-j*4.56;
+  k.box(iron,13.84,1.43,z,.155,3.1,.155);
+  k.beam(iron,k.at(13.84,2.03,z),k.at(16.39,3.08,z),.14);
+  lamp(k,0xffcc89,15.61,2.97,z-1,.13,.083,2.12);
+  if(j>0)k.box(oxide,13.82,.78,z+2.28,.1,.09,4.59);
+ }
+ for(const x of [17.8,21.8])k.box(teal,x,1.51,-35.94,.19,3.04,.19);
+ // A warm ticket lobby framed by the same copper roof as the clock hall.
+ const gate=k.child(27.4,0,-38.25);
+ gate.box(stone,0,2.6,0,13.75,5.2,7.24);
+ gate.box(iron,0,2.1,3.65,12.9,4.2,.22);
+ for(let j=-5;j<=5;j++){
+  const x=j*1.12;
+  lamp(gate,Math.abs(j)<=1?0xffdc93:0xdb8843,x,1.88,3.8,1.025,3.68,.12);
+  if(Math.abs(j)>1)gate.box(teal,x,1.05,3.9,1.11,.101,.09);
+ }
+ for(const t of [-1,1]){
+  gate.box(cedar,t*6.6,2.55,4.39,.32,5.1,.36);
+  gate.beam(cedar,gate.at(t*6.6,3.55,4.39),gate.at(t*5.39,4.72,4.39),.22);
+ }
+ roof(gate,5.93,16.9,10.47,true);
+ gate.box(teal,0,5.91,5.56,10.84,1.96,.4);
+ gate.sign('車站入口',0x154456,0,5.93,5.78,10.54,1.75);
+ gate.box(brass,0,6.93,5.6,11.21,.13,.64);
+ // Ticket validators, a backlit departures board and a tiled side return.
+ for(const x of [-1.75,-.63,.49,1.89]){
+  gate.box(teal,x,.53,4.47,.28,1.06,.98);
+  gate.box(stone,x,1.09,4.47,.31,.13,1);
+  lamp(gate,0x7affae,x,.94,4.98,.135,.118,.034);
+ }
+ gate.box(iron,-4.14,2.41,4.02,3.56,1.6,.19);
+ for(let i=0;i<4;i++){
+  lamp(gate,i===1?0xff7949:0xffd863,-5.21,2.89-i*.3,4.13,.89,.13,.05);
+  lamp(gate,0xffdd82,-3.51,2.89-i*.3,4.13,1.76-.17*(i%3),.13,.05);
+ }
+ for(let i=0;i<5;i++){
+  const z=-2.84+i*1.41;
+  gate.box(cedar,-6.98,2.38,z-.68,.25,4.8,.17);
+  lamp(gate,0xf4b256,-6.91,2.47,z,.12,2.31,1.17);
+ }
+ gate.box(teal,-7,1,0,.21,1.18,7.39);
+ gate.box(cedar,0,4.12,3.93,13.7,.19,.43);
+ for(const x of [-4.8,4.8])lamp(gate,0xffbc69,x,3.92,4.19,3.3,.07,.12);
+ for(const [x,z,t] of [[16.18,-11.19,1],[15.27,-16.8,-1],[15.78,-24.58,1],[22.42,-33.77,-1],[26.06,-32.73,1],[28.41,-33.17,-1]]){
+  passenger(k,x,0,z,t>0?0xd97732:0x29776d,t>0?1.76:1.58,t);
+ }
+
+ // Planted middle of the loop. Stone borders, sunken greens and flowering
+ // shrubs sit beyond the swept ends of the bus, leaving both doors in view.
+ k.box(0x877d72,33.28,.034,-5.43,16.7,.52,25.35);
+ k.box(0x52683d,33.28,.279,-5.43,16.38,.18,25.06);
+ for(const t of [-1,1])k.box(stone,33.28+t*8.17,.356,-5.43,.41,.25,25.35);
+ for(const [x,z,h] of [[29,4,6.4],[35,-4.5,9.1],[28,-12,7.83],[38,-14,6],[47,-32,9],[50,-20,7],[16.8,-43,7.1],[37,-41,10],[41,5,7.7]]){
+  k.pole(0x493832,x,h*.28,z,.42,h*.68);
+  for(let j=0;j<7;j++){
+   const dx=Math.sin(j*2.4)*.19*h,dz=Math.cos(j*2.4)*.19*h;
+   k.shape(6,j%2?0x26634b:0x497745,x+dx,h*(.61+j*.045),z+dz,h*.54,h*.4,h*.52,j);
+  }
+ }
+ for(let j=0;j<27;j++){
+  const z=6.3-j*.89;
+  k.shape(6,j%2?0x466b38:0x627e37,26.11,.79,z,1.95,1.16,1.72,j);
+  if(j%4)k.shape(6,j%3?0xe26060:0xf8a27e,25.86,1.23,z,1.21,.53,.99,j);
+ }
+ for(const x of [51.1,55.74,61.6]){
+  const y=x<53?0:x<60?-1.66:-5.08;
+  for(let j=0;j<6;j++){
+   const z=-37+j*8.18;
+   k.shape(6,j%2?0x648947:0x526f3a,x,y+.68,z,3.8,2.3,11.6);
+  }
+ }
+ // Guard the exposed side of the hill. Keep the sea visible over the rail.
+ for(let j=0;j<21;j++){
+  const z=-42+j*4.5,y=courtY(z);
+  court.pole(teal,51.53,y+.56,z,.18,1.17);
+  if(j)for(const v of [.44,1.08])court.beam(stone,court.at(51.53,y+v,z),court.at(51.53,courtY(z-4.5)+v,z-4.5),.12);
+ }
 }
 
 // Wind-sheared crowns and small groups on the uphill side of the departure.
 // Leave the chevrons, ramp, and the downhill view of the clock uncovered.
 function teaBank(root:Kit){
- for(const [at,d,count] of [[14406,26,5],[14453,23,4],[14599,34,4],[14619,-23,7],[14661,-32,9],
+ for(const [at,d,count] of [[14406,26,5],[14453,23,4],[14619,-23,7],[14661,-32,9],
   [14717,-22,5],[14776,-26,7],[14823,-29,6],[14867,-38,4],[14905,-57,5]]){
   for(let i=0;i<count;i++){
    const s=at+13*Math.sin(i*1.73+at),offset=d+6*Math.cos(i*2.3+at);
@@ -437,7 +571,7 @@ export function mountainStation(scene:T.Scene,model:Model,signs:Label[],label:(a
   }
   if(s>=13820&&s<=15580){
    if(concourseGroup)return;
-   concourseGroup=model(k=>{concourse(k);clockAndHall(k)});
+   concourseGroup=model(k=>{concourse(k);clockAndHall(k);descent(k)});
    lightWindows(concourseGroup);
    concourseGroup.name='山海車站 · 雨廊';
    concourseGroup.add(nameplate());scene.add(concourseGroup);

@@ -3,7 +3,8 @@ import {Press,ink,ivory,silver,glass} from './haiching-body';
 import {cooler,shop,stop} from './day-signs';
 import {point,sample} from './route';
 import {localBus} from './day-bodies';
-import {pickupBay,pickupAt,bayDeck} from './station-pickup';
+import {pickupBay} from './station-pickup';
+import {bayDeck,busX,pickupAt,stationTerrace} from './station-terrace';
 
 const sea=0x00847f,gold=0xffb32a,navy=0x123e5a;
 function school(){
@@ -97,12 +98,17 @@ export function dayStops(scene:T.Scene,mesh:(g:T.BufferGeometry)=>T.Mesh,panes:(
  const bay=mesh(pickupBay());
  bay.name='62 · 山海車站接送區';
  point(pickupAt,0,0,bay.position);bay.rotation.y=-sample(pickupAt).h;
+ const terrace=mesh(stationTerrace());
+ terrace.position.copy(bay.position);terrace.rotation.y=bay.rotation.y;
+ terrace.name='山海車站 · 上站迴車道';terrace.castShadow=false;
+ terrace.visible=false;scene.add(terrace);
  const bus=mesh(localBus(1,true));
- bus.position.set(20.86,bayDeck+.02,-2);
- bus.rotation.y=Math.PI+.23;
+ bus.position.set(busX,bayDeck+.02,-2);
+ bus.rotation.y=Math.PI;
  bus.add(panes());bay.add(bus);bay.visible=false;scene.add(bay);
  return (s:number)=>{
   schoolStop(s);fishStop(s);
   bay.visible=s>pickupAt-360&&s<pickupAt+105;
+  terrace.visible=s>pickupAt-650&&s<pickupAt+255;
  };
 }

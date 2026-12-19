@@ -1,10 +1,11 @@
 import * as T from 'three';
 import {Press,ink,steel,ivory,silver,glass,type XYZ} from './haiching-body';
 import {stationBay} from './day-signs';
+import {pickupAt,bayDeck,busX} from './station-terrace';
+export {pickupAt};
 
 // The upper loop is on a straight. Local +X goes away from the highway,
 // +Z looks back towards the tea shops. Keep the pavement outside the rail.
-export const pickupAt=14565,bayDeck=.48;
 const petrol=0x006963,navy=0x103847,sun=0xffb619,red=0xef3928,skin=0xffbf88;
 const round=new T.SphereGeometry(.5,8,5);
 const wheel=new T.CylinderGeometry(.325,.325,.188,10).rotateZ(Math.PI/2);
@@ -61,7 +62,7 @@ function meet(p:Press,x:number,z:number,colour:number,turn:number,pose:'wave'|'c
 
 function taxi(p:Press){
  // A yellow station cab with a roof lamp, red plate and black door checks.
- const x=16.14,y=bayDeck,z=-14.58;
+ const x=busX,y=bayDeck,z=-11.55;
  const box=(c:number,u:number,v:number,w:number,a:number,b:number,d:number,f=1)=>
   p.box(c,x+u,y+v,z+w,a,b,d,f);
  box(ink,0,.378,0,1.78,.37,4.58);
@@ -86,10 +87,7 @@ function taxi(p:Press){
 export function pickupBay(){
  const p=new Press(),y=bayDeck;
  // Boarding island and the short covered walk to the shop arcade.
- p.box(0x535862,22.1,y-1.21,-6,17.42,2.42,38);
- p.box(0xbeb6a5,15.91,y+.077,-.31,5,.184,23.62);
- p.box(sun,18.07,y+.178,-.32,.143,.019,22.89,4);
- for(let j=0;j<5;j++)p.box(ivory,16.04,y+.009,-18.4+j*.82,4.01,.016,.388);
+ p.box(sun,18.07,y+.178,-2.12,.143,.019,19.46,4);
  for(const z of [-9.5,-5,-.5]){
   p.box(petrol,14.53,y+1.94,z,.18,3.59,.18);
   p.bar(petrol,[14.53,y+2.47,z],[17.67,y+3.71,z],.148);
