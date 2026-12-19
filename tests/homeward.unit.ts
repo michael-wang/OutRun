@@ -11,6 +11,7 @@ import {grassZone,meadow,pasture} from '../src/homeward/meadow';
 import {checkpointView} from '../src/homeward/checkpoints';
 import {flights,flocks} from '../src/homeward/flocks';
 import {harbourScene} from '../src/homeward/harbour';
+import {twinCreeks} from '../src/homeward/twin-creeks';
 import {Group,Mesh} from 'three';
 import {stationRamps,stationWalk} from '../src/homeward/places';
 import {batches,model,tileIndex} from '../src/homeward/world';
@@ -194,6 +195,45 @@ describe('Homeward full art journey',()=>{
 });
 
 describe('Homeward harbour and mountain art',()=>{
+ it('keeps the same citrus tank across the switchbacks and releases both farm textures on exit',()=>{
+  const scene=new Scene(),update=twinCreeks(scene,model,()=>new Mesh(),true);
+  const tank='雙溪 · 蜜柑蓄水塔',house='雙溪 · 蜜柑字牌';
+  update(4000);expect(scene.children).toHaveLength(0);
+  update(5420);expect(scene.getObjectByName('雙溪 · 橋畔')).toBeDefined();
+  update(7050);
+  const top=scene.getObjectByName(tank) as Mesh,sign=scene.getObjectByName(house) as Mesh;
+  let retired=0;
+  for(const part of [top,sign]){
+   part.geometry.addEventListener('dispose',()=>retired++);
+   part.material.addEventListener('dispose',()=>retired++);
+  }
+  update(7160);update(7640);
+  expect(scene.getObjectByName(tank)).toBe(top);
+  expect(scene.getObjectByName(house)).toBeUndefined();expect(retired).toBe(2);
+  update(8590);expect(scene.children).toHaveLength(0);expect(retired).toBe(4);
+  update(7140);
+  expect(scene.getObjectByName(tank)).toBeDefined();expect(scene.getObjectByName(tank)).not.toBe(top);
+  expect(scene.getObjectByName(house)).toBeDefined();
+ });
+ it('leaves both carriageway and old-street lane free of new plots and farm props',()=>{
+  const scene=new Scene();
+  let main=Infinity,branch=Infinity;
+  const update=twinCreeks(scene,draw=>{
+   draw(new Kit(([,,x,_y,z,w,h,d,qx,qy,qz,qw])=>{
+    const rotation=new Quaternion(qx,qy,qz,qw);
+    for(const i of [-.5,.5])for(const j of [-.5,.5])for(const t of [-.5,.5]){
+     const p=new Vector3(i*w,t*h,j*d).applyQuaternion(rotation);
+     const {s,side,dist}=closest(x+p.x,-z-p.z),lane=access(s,Math.sign(side));
+     main=Math.min(main,dist-rim(s,Math.sign(side)));
+     if(lane!==undefined)branch=Math.min(branch,Math.abs(dist-lane));
+    }
+   }));
+   return new Group();
+  },()=>new Mesh(),false);
+  update(5420);update(6460);update(7650);
+  expect(main).toBeGreaterThan(2);
+  expect(branch).toBeGreaterThan(laneWidth/2+1);
+ });
  it('places the checkpoint crest at each real trigger and clears it behind the camera',()=>{
   for(const [index,at] of checkpoints.entries()){
    expect(checkpointView(at-120)).toEqual({index,at,lead:120});

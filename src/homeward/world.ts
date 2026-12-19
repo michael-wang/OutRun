@@ -3,6 +3,7 @@ import {present,castBlock} from './d12/blocks'
 import {shoulder as margin,taper} from './d12/island.js'
 import * as T from 'three';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
+import {twinCreeks} from './twin-creeks';
 import {harbourScene} from './harbour';
 import {hillside,type Hillside} from './hillside';
 import {meadow} from './meadow';
@@ -513,6 +514,11 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
  }
  wild?.near.forEach((g,i)=>proxies?.set(g,wild.far[i]));
  const originals=new Map(proxies&&Array.from(proxies,([from,to])=>[to,from]));
+ const farms=look?.journey?twinCreeks(scene,draw=>{
+  // Share the verge foliage and rice materials with the existing field tiles.
+  const parts:number[]=[];draw(new Kit(v=>parts.push(...v)));
+  return batches(parts,grove,trees,wild,compact);
+ },label,compact):undefined;
  const wind=turbines(scene,atlas.rotors),festival=kites(scene,atlas.anchors);
  let quay:ReturnType<typeof harbourScene>|undefined;
  if(look?.harbour&&atlas.fleetStart!==undefined){
@@ -582,7 +588,7 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
    evening.color.setScalar(.15+1.35*streetPower(s,showers));
    pier?.(s,elapsed);wind(elapsed);festival(elapsed,s);herbs?.(s,elapsed);
    if(Math.abs(s-last)<30)return;
-   quay?.(s);detail?.(s);grove?.update(s);trees?.update(s);station?.(s);
+   quay?.(s);farms?.(s);detail?.(s);grove?.update(s);trees?.update(s);station?.(s);
    last=s;const p=point(s),ahead=point(s+410);
    roadside(p);
    for(const t of atlas.tiles){
