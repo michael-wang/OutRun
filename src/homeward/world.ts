@@ -570,6 +570,15 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
  }
  let last=-1000;
  return {
+  async warmTimber(renderer:T.WebGLRenderer,camera:T.Camera){
+   if(!trees)return;
+   // Starts above the camphor grove first see this instanced shader beyond
+   // the gallery. Match the tile's per-instance colours without loading it.
+   const trunk=new T.InstancedMesh(trees.distantTrunk,trees.timber,1);
+   trunk.setColorAt(0,new T.Color());
+   try{await renderer.compileAsync(trunk,camera,scene)}
+   finally{trunk.dispose()}
+  },
   shadeFoliage(material:T.Material){trees?.shade(material);},
   shadeCar(car:T.Group){
    if(!trees)return;

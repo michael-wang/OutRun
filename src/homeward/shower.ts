@@ -207,7 +207,7 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
   drops.attributes.position.needsUpdate=true;
  }
  let last=-1,refreshed=false;
- function reflect(camera:T.PerspectiveCamera,s:number,time:number,prepare?:T.Object3D){
+ function reflect(camera:T.PerspectiveCamera,s:number,time:number,prepare?:readonly (T.Object3D|undefined)[]){
   // A frame slipping to 33 ms must not make every subsequent frame pay
   // for a mirror. Keep the previous projection with its matching texture.
   if(compact&&time>last&&(time-last<.031||refreshed&&time-last<.064)){
@@ -229,9 +229,9 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
   renderer.shadowMap.enabled=false;renderer.setClearAlpha(0);renderer.setRenderTarget(target);
   try{
    renderer.render(scene,view);
-   // The reflected car uses a different colour space and no shadow map.
-   // Compile with the mirror still bound, even if the first van is out of view.
-   if(prepare)return renderer.compileAsync(prepare,view,scene);
+   // Mirror programs depend on the bound target, shadow state and mirror
+   // lighting. Start every compile before restoring the main pass in finally.
+   if(prepare)return Promise.all(prepare.map(o=>o&&renderer.compileAsync(o,view,scene)));
   }finally{
    renderer.setRenderTarget(null);renderer.setClearAlpha(alpha);renderer.shadowMap.enabled=shadow;
   }
@@ -239,8 +239,12 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
  return {mat,
   // Compile the shadow-free reflection variants on the starting grid. The
   // first rain film only appears halfway through the full-length run.
-  warm(camera:T.PerspectiveCamera,s:number,coach?:T.Object3D){
-   const ready=reflect(camera,s,0,coach);last=-1;return ready;
+  warm(camera:T.PerspectiveCamera,s:number,...vehicles:(T.Object3D|undefined)[]){
+   // End on the mirror pass. The next grid frame must also exercise the
+   // transition back to a shadowed camera, just like the first wet frame.
+   const streaks=renderer.compileAsync(veil,camera,scene),halos=renderer.compileAsync(glow,camera,scene);
+   const ready=reflect(camera,s,0,vehicles);last=-1;
+   return Promise.all([streaks,halos,ready]);
   },
   reset(){last=-1;refreshed=false;spray.clear();veil.visible=false},
   inspect:()=>({...spray.inspect(),film:uniforms.film.value,rain:uniforms.shower.value}),

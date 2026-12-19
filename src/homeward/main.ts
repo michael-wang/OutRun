@@ -467,6 +467,7 @@ export async function main(){
  const coach=traffic.coachworkSample;
  await progress(80,'正在準備起跑區');
  await Promise.all([map.ready(selectedStart),paving&&renderer.compileAsync(paving,camera,scene),
+  map.warmTimber(renderer,camera),
   rival&&renderer.compileAsync(rival.body,camera,scene),
   renderer.compileAsync(flags.group,camera,scene),
   renderer.compileAsync(leaves.mesh,camera,scene),
@@ -476,7 +477,9 @@ export async function main(){
  sheet('回帆線','朝潮・暮燈　 /　全程 21.60 km　 /　44 彎');
  render(.016,0);
  await progress(94,'正在準備雨景與路面反光');
- await weather.warm(camera,selectedStart,coach);
+ // The first wet stretch can see both the GT and the tea pickup, even
+ // when neither is visible at the selected start.
+ await weather.warm(camera,selectedStart,coach,rival?.body,traffic.truckSample);
  await ready();
  menu.hidden=false;showGrid(true);
  if(import.meta.env.PROD&&isSecureContext&&'serviceWorker' in navigator){void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(console.warn);}

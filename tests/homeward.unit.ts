@@ -1,4 +1,4 @@
-import {describe,it,expect} from 'vitest';
+import {describe,it,expect,vi} from 'vitest';
 import {point,sample,turns,finish,under,crossing,tower,half,laneWidth,checkpoints,banks,crossfall,opening} from '../src/homeward/route';
 import {tick,newDrive} from '../src/homeward/drive';
 import {IcosahedronGeometry,MathUtils,Object3D,InstancedMesh,Quaternion,Scene,Vector3} from 'three';
@@ -13,7 +13,7 @@ import {flights,flocks} from '../src/homeward/flocks';
 import {harbourScene} from '../src/homeward/harbour';
 import {twinCreeks} from '../src/homeward/twin-creeks';
 import {highlands} from '../src/homeward/highlands';
-import {Group,Mesh} from 'three';
+import {Group,Mesh,PerspectiveCamera,type WebGLRenderer} from 'three';
 import {stationRamps,stationWalk} from '../src/homeward/places';
 import {batches,model,tileIndex} from '../src/homeward/world';
 import {waterMain} from '../scripts/homeward/landmarks';
@@ -23,7 +23,7 @@ import {portLanes} from '../scripts/homeward/settlement';
 import {shore,land,tideline,grazingLand} from '../scripts/homeward/land';
 import {Kit,type Label} from '../src/homeward/kit';
 import {lighting,rainfront,streetPower} from '../src/homeward/day';
-import {depressions,reflectionLayer} from '../src/homeward/shower';
+import {depressions,reflectionLayer,shower} from '../src/homeward/shower';
 import {markCoastShadowCaster} from '../src/coast-shadow-layers';
 import {sweptPuddle} from '../src/coast-farm-spray';
 import {seaGate} from '../scripts/homeward/island';
@@ -40,6 +40,39 @@ import {postcards} from '../scripts/homeward/postcards';
 import {closest} from '../scripts/homeward/land';
 
 describe('Homeward full art journey',()=>{
+ it('prepares hidden opponents and deliveries in the wet-road pass before driving',async()=>{
+  vi.stubGlobal('matchMedia',()=>({matches:false}));
+  try{
+   const scene=new Scene(),camera=new PerspectiveCamera(),shadowMap={enabled:true};
+   const coach=new Group(),rival=new Group(),truck=new Group(),mirrored:Object3D[]=[];
+   rival.visible=truck.visible=false;
+   let target:unknown=null,alpha=1,rendered=0;
+   const renderer={
+    shadowMap,getClearAlpha:()=>alpha,setClearAlpha:(n:number)=>{alpha=n},
+    setRenderTarget:(t:unknown)=>{target=t},render:()=>{rendered++},
+    async compileAsync(object:Object3D,view:PerspectiveCamera,world:Scene){
+     expect(world).toBe(scene);
+     if(view===camera){
+      // The grid needs to go from a mirror to a shadowed main frame once.
+      expect(mirrored).toHaveLength(0);expect(target).toBeNull();
+      expect(shadowMap.enabled).toBe(true);return;
+     }
+     expect(view.layers.isEnabled(reflectionLayer)).toBe(true);
+     expect(target).toBeTruthy();expect(shadowMap.enabled).toBe(false);
+     mirrored.push(object);
+    }
+   } as unknown as WebGLRenderer;
+   const weather=shower(scene,renderer);
+   await weather.warm(camera,10620,coach,rival,truck);
+   expect(mirrored).toEqual([coach,rival,truck]);
+   expect(rendered).toBe(1);expect(target).toBeNull();
+   expect(shadowMap.enabled).toBe(true);expect(alpha).toBe(1);
+   expect(rival.visible||truck.visible).toBe(false);
+   mirrored.length=0;
+   await weather.warm(camera,12700,coach,undefined,truck);
+   expect(mirrored).toEqual([coach,truck]);
+  }finally{vi.unstubAllGlobals()}
+ });
  it('reflects the street without submitting the shared player shadow meshes',()=>{
   const player=markCoastShadowCaster(new Mesh(),'dynamic','player');
   const street=model(k=>k.box(0xffbc78,1,2,3,1,2,3)).children[0];
