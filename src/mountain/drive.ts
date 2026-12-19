@@ -2,6 +2,7 @@ import {playerEdgeReach,playerProjectedHalfWidth} from '../player-footprint';
 import {confirmExit,exitAction} from '../arcade/exit-confirm';
 import {setRuntimeFps} from '../runtime-fps';
 import {cedarBoreCarLight} from './wild-ridge-gallery';
+import {mountRacePhoto} from '../race-photo';
 import {GAME_VERSION} from '../build-info';
 import {clearRaceCheckpoint,saveStageRaceCheckpoint,type StageRaceCheckpoint} from '../race-recovery';
 import {restoreWildRidgeSession,saveWildRidgeSession} from './wr-race-recovery';
@@ -385,7 +386,12 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  }
  function pause(){if(phase==='playing'||phase==='arrival'){pauseFrom=phase;setPhase('paused');persistRace();}else if(phase==='paused')backPause();}
  function resume(){if(phase!=='paused')return;if(pauseFrom==='arrival'){sound.startMusic(false);setPhase('arrival');}else start();}
+ const photograph=mountRacePhoto({stage:'野脊線',signal,distance:()=>drive.s,render:()=>{
+  if(overview)renderer!.render(overview,overviewCamera);else paintStream();
+  return renderer!.domElement;
+ }});
  function onPad(action:PadAction){
+  if(action==='photo'){void photograph();return;}
   if(!readyToDrive)return;
   if(exitAction(action))return;
   if(overview){if(action==='back'||action==='pause')closeSurvey();if(action==='left'||action==='right')aimSurvey(view+(action==='left'?-1:1));return;}

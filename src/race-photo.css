@@ -1,0 +1,28 @@
+/* The icon is quiet, but keeps a full-size touch target and safe-area inset. */
+body > button#race-photo {
+ all:unset; position:fixed; z-index:1100; box-sizing:border-box;
+ top:max(8px,env(safe-area-inset-top)); right:calc(max(12px,env(safe-area-inset-right)) + 100px);
+ width:44px; height:44px; display:grid; place-items:center; cursor:pointer;
+ color:#fff9ed; opacity:.65; touch-action:manipulation; user-select:none;
+ -webkit-tap-highlight-color:transparent;
+}
+body > #race-photo svg {
+ width:19px; height:19px; padding:6px; box-sizing:content-box;
+ border-radius:50%; background:#0a1b2e42;
+ filter:drop-shadow(0 1px 2px #091c2b);
+}
+body > #race-photo:is(:active,:focus-visible,.taking){opacity:1;color:#ffdf71}
+body > #race-photo:focus-visible{outline:2px solid #ffdf71;border-radius:12px}
+@media(hover:hover){body > #race-photo:hover{opacity:1}}
+@media(max-width:740px){
+ body > button#race-photo{top:calc(max(8px,env(safe-area-inset-top)) + 48px);right:max(12px,env(safe-area-inset-right))}
+}
+#trip-pause-dock #tp-photo-folder{overflow-wrap:anywhere}
+body > #race-photo-result {
+ position:fixed;z-index:1101;top:calc(max(8px,env(safe-area-inset-top)) + 52px);
+ right:calc(max(12px,env(safe-area-inset-right)) + 50px);border-radius:8px;
+ color:#fff6e8;background:#081a31e8;pointer-events:none;
+ max-width:65vw;overflow-wrap:anywhere;padding:8px 12px;font:700 13px/1.5 system-ui,sans-serif;
+}
+body > #race-photo-result a{pointer-events:auto;color:#91ffe3;padding:10px 0 10px 12px}
+html[data-loading=true] body > #race-photo, body > #race-photo-result[hidden]{display:none!important}

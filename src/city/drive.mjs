@@ -62,7 +62,7 @@ import {createPowertrain,advancePowertrain} from '../powertrain';
 import {ExhaustEffects,isHighRevUpshift} from '../exhaust-effects';
 import {cityRaceAudio} from './race-audio.mjs';
 import {EMERGENCY_AUDIBLE_METERS,emergencyRelativePose} from '../arcade/emergency-voice';
-import {takeMenuHandoff,PAD_FULLSCREEN_BUTTON} from '../pad-menu-navigation';
+import {takeMenuHandoff,PAD_FULLSCREEN_BUTTON,photoButtonIndex} from '../pad-menu-navigation';
 import {takeStageAudio} from '../stage-audio';
 import stageMarkup from './stage.html?raw';
 import {steeringFace,pedalIcon} from '../driving-control-faces';
@@ -81,6 +81,7 @@ import readyStyle from '../arcade/race-ready.css?inline';
 import {mountThrottleStart} from '../arcade/race-ready';
 import {freezeControls,racePhasePresentation} from '../arcade/race-phase';
 import {clearRaceCheckpoint,saveStageRaceCheckpoint} from '../race-recovery';
+import {mountRacePhoto} from '../race-photo';
 import {GAME_VERSION} from '../build-info';
 import checkpointStyle from '../arcade/checkpoint-hud.css?inline';
 import {mountCheckpointHud,stepPresentedCheckpoint} from '../arcade/checkpoint-hud';
@@ -1244,6 +1245,8 @@ window.addEventListener("keydown",e=>{
  }
  if(phase==='drive'&&raceKeyControl(e.code)){e.preventDefault();keys.add(e.code);}
 },scope);window.addEventListener("keyup",e=>{keys.delete(e.code);heldCommands.delete(e.code);},scope);
+const photograph=mountRacePhoto({stage:'城際快線',signal:events.signal,distance:()=>d,
+ render:()=>{renderer.render(scene,camera);return renderer.domElement;}});
 function controls(pad,now){
  const buttons=Array.from(pad?.buttons||[],b=>!!b?.pressed||b?.value>.5),edge=i=>buttons[i]&&!previousButtons[i];
  const ax=Number.isFinite(pad?.axes[0])?pad.axes[0]:0,ay=Number.isFinite(pad?.axes[1])?pad.axes[1]:0;
@@ -1251,6 +1254,7 @@ function controls(pad,now){
  const capture=()=>menuNav.capture(ax,ay,buttons);
  if(!focused){inputFocused=false;orbitNeedsNeutral=true;return;}
  if(!pad){
+  previousButtons=[];menuPadIdentity=null;
   if(cueSource==='gamepad'){
    cueSource=matchMedia('(pointer:coarse)').matches?'touch':'keyboard';
    host.dataset.inputMode=cueSource;dock.setInput(cueSource);
@@ -1266,6 +1270,7 @@ function controls(pad,now){
  if(direction||buttons.some((pressed,i)=>pressed&&!previousButtons[i])){
   cueSource='gamepad';host.dataset.inputMode=cueSource;dock.setInput(cueSource);
  }
+ if(pad.mapping==='standard'&&edge(photoButtonIndex(buttons.length)))void photograph();
  if(exitPending()){
   previousButtons=buttons;
   if(back)exitAction('back');

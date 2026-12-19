@@ -2,6 +2,7 @@ import * as T from 'three';
 import {createArcadePlayerCar} from '../car';
 import {preparePlayerCarPresentation,badge} from './d12/entry.js';
 import {rainfront as liveSky} from './day';
+import {mountRacePhoto} from '../race-photo';
 import {GAME_VERSION} from '../build-info';
 const heroSession=new AbortController();window.addEventListener('pagehide',e=>{if(!e.persisted)heroSession.abort()});
 import {InputController} from '../input';
@@ -135,7 +136,10 @@ export async function main(){
  const input=new InputController(document.body,playing,undefined,true);
  let pausedAtGrid=false;
  const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint);
+ const photograph=mountRacePhoto({stage:'回帆線',signal:heroSession.signal,distance:()=>drive.s,
+  render:()=>{renderer.render(scene,camera);return renderer.domElement;}});
  const pad=new GamepadInput(input,a=>{
+  if(a==='photo'){void photograph();return;}
   if(exitAction(a))return;
   if(a==='fullscreen'){void fullscreen();return}
   if(a==='pause'){pause();return}

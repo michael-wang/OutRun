@@ -1,6 +1,10 @@
 /** Left stick and D-pad menu movement, with hysteresis and bounded repeat. */
 export type MenuDirection = 'up' | 'down' | 'left' | 'right';
 
+// Standard mapping places the exposed DualShock touchpad click after Home.
+// Browsers that stop at Home still give the player a dedicated L3 shutter.
+export const photoButtonIndex=(buttonCount:number)=>buttonCount>17?17:10;
+
 /** Share / View / Select in the Standard Gamepad layout. */
 export const PAD_FULLSCREEN_BUTTON=8;
 

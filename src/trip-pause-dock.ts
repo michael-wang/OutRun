@@ -1,4 +1,6 @@
 import './trip-pause-dock.css';
+import {photoFolderSettings} from './photo-storage';
+import {photoButtonIndex} from './pad-menu-navigation';
 import type {RacingStage} from './racing-stages';
 import {mountVolume,volumeRow} from './arcade/volume';
 import {COAST_SHADOW_TECHNIQUES,coastShadowTechniqueSnapshot,type CoastShadowTechnique} from './coast-shadow-techniques';
@@ -8,18 +10,19 @@ type Page='primary'|'actions'|'guide'|'confirm'|'stations';
 
 function instructions(device:DrivingDevice,holdReset:boolean){
  if(device==='touch')return [
-  ['轉向','按住方向條左右滑動'],['加速','按住上方踏板'],['煞車','按住下方踏板'],['滑行','移到兩個踏板之間'],['暫停','點右上角暫停鍵'],
+  ['轉向','按住方向條左右滑動'],['加速','按住上方踏板'],['煞車','按住下方踏板'],['滑行','移到兩個踏板之間'],['暫停','點右上角暫停鍵'],['截圖','點右上角相機圖示'],
  ];
  if(device==='gamepad'){
   const pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected&&p.mapping==='standard');
-  const xbox=/xbox|xinput|045e/i.test((pads.find(p=>p?.buttons.some(b=>b.pressed))??pads[0])?.id??'');
+  const pad=pads.find(p=>p?.buttons.some(b=>b.pressed))??pads[0];
+  const xbox=/xbox|xinput|045e/i.test(pad?.id??'');
   return [
    ['轉向','左搖桿 ／ 方向鍵'],['加速',xbox?'RT':'R2'],['煞車',xbox?'LT':'L2'],['環視','右搖桿左右轉動'],
-   ['回到追車視角',(holdReset?'長按':'按下')+(xbox?'右搖桿':' R3')+(holdReset?'半秒':'')],['暫停',xbox?'MENU':'OPTIONS'],['確認 ／ 返回',xbox?'A ／ B':'✕ ／ ○'],
+   ['回到追車視角',(holdReset?'長按':'按下')+(xbox?'右搖桿':' R3')+(holdReset?'半秒':'')],['截圖',photoButtonIndex(pad?.buttons.length??0)===17?'按下觸控板':xbox?'按下左搖桿':'L3'],['暫停',xbox?'MENU':'OPTIONS'],['確認 ／ 返回',xbox?'A ／ B':'✕ ／ ○'],
   ];
  }
  return [
-  ['轉向','A D　／　← →'],['加速','W　↑　空白鍵'],['煞車','S　↓　Enter'],['暫停','P　／　Esc'],['重新開始','R　再確認'],['確認 ／ 返回','Enter　／　Esc'],
+  ['轉向','A D　／　← →'],['加速','W　↑　空白鍵'],['煞車','S　↓　Enter'],['截圖','F8'],['暫停','P　／　Esc'],['重新開始','R　再確認'],['確認 ／ 返回','Enter　／　Esc'],
  ];
 }
 export interface TripPauseActions {
@@ -84,6 +87,7 @@ export class TripPauseDock {
      <button id="tp-back" type="button">返回</button>
    </div>`;
   root.append(element);
+  photoFolderSettings(element.querySelector<HTMLElement>('#tp-actions')!);
   const button=(id:string)=>element.querySelector<HTMLButtonElement>('#'+id)!;
   this.title=element.querySelector('.tp-title')!;
   this.resumeButton=button('tp-resume');

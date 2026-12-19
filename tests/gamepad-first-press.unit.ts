@@ -12,6 +12,7 @@ it('keeps Touchpad-first/L3 photo and independent R3 reset, clearing orbit on fo
  vi.stubGlobal('window',{addEventListener(){},removeEventListener(){}});
  vi.stubGlobal('navigator',{getGamepads:()=>connected?[pad]:[]});
  const actions:string[]=[],controller=new GamepadInput(new InputLatch(),a=>actions.push(a));
+ controller.analogDrive=true;
  controller.poll(false);expect(controller.orbitAxis).toBe(.8);
  pad.buttons[10].pressed=true;controller.poll(true);expect(actions).toEqual([]);
  pad.buttons[17].pressed=true;controller.poll(true);expect(actions).toEqual(['photo']);
@@ -26,7 +27,10 @@ it('keeps Touchpad-first/L3 photo and independent R3 reset, clearing orbit on fo
  focused=false;controller.poll(true);expect(controller.orbitAxis).toBe(0);
  expect(controller.cameraResetHeld).toBe(false);
  focused=true;controller.poll(true);expect(controller.orbitAxis).toBe(.8);
- connected=false;controller.poll(true);expect(controller.orbitAxis).toBe(0);controller.dispose();
+ connected=false;controller.poll(true);expect(controller.orbitAxis).toBe(0);
+ connected=true;controller.poll(true);controller.poll(true);
+ expect(actions.slice(5)).toEqual(['photo']);
+ controller.dispose();
 });
 
 it('accepts the very first fresh confirm and does not repeat a held button after screen transition',()=>{

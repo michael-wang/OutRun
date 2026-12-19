@@ -24,6 +24,12 @@ export async function enterHomeward(onExit:()=>void,station?:number){
  frame.src=import.meta.env.BASE_URL+'src/homeward/';
  frame.inert=true;
  const events=new AbortController();
+ // Keyboard focus can remain in the shell after a menu or gamepad launch.
+ window.addEventListener('keydown',event=>{
+  if(event.code!=='F8'||event.repeat||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||frame.inert)return;
+  event.preventDefault();
+  frame.contentWindow?.dispatchEvent(new KeyboardEvent('keydown',{code:'F8'}));
+ },{signal:events.signal});
  const retry=document.getElementById('stage-retry')!;
  let started=false;
  let failed=false;

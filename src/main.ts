@@ -101,6 +101,7 @@ import touchPedalCss from './touch-pedals.css?inline';
 import {ROAD_START as BRICK_START} from './road-profile';
 import {mountCoastReview} from './coast-review';
 import {DriveTelemetry} from './drive-telemetry';
+import {mountRacePhoto} from './race-photo';
 import {PhotoCapture} from './photo-capture';
 import {TireEffects,driftTrailIntensity,type TireContact,type WindSampler} from './tire-effects';
 import {sampleCoastWind} from './coast-wind';
@@ -976,7 +977,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyQ'&&sceneInspector){e.preventDefault();toggleSceneQa();return;}
   if(e.code==='Escape'&&sceneInspector?.isOpen){e.preventDefault();toggleSceneQa();return;}
   if(e.code==='Escape'&&brickCompleted&&observed>=0){e.preventDefault();followRacer(-1);return;}
-  if(e.code==='F8'&&(mode==='playing'||(trip&&params.has('at')&&mode==='paused'))&&!settingsOpen){e.preventDefault();capturePhoto();return;}
+  if(!playerUi&&e.code==='F8'&&(mode==='playing'||(trip&&params.has('at')&&mode==='paused'))&&!settingsOpen){e.preventDefault();capturePhoto();return;}
   if(e.code==='Escape'){e.preventDefault();if(settingsOpen){$('close-settings').click();return;}pause();return;}
   if(settingsOpen)return;
   if(debugRace&&e.code==='KeyV'&&(mode==='playing'||mode==='countdown'||mode==='paused'||brickCompleted)){
@@ -1350,7 +1351,11 @@ let photoStatusTimer=0;
 const photos=new PhotoCapture(renderer.domElement,()=>render(0),()=>{const p=world.sample(state.distance);return {buildVersion:GAME_VERSION,fps:perf.fps,stageCode:stage?.stageCode??'FREE',seed:stage?.seed??0,capturedAt:new Date().toISOString(),time:elapsed,distance:state.distance,speed:state.speed*3.6,steer:state.appliedSteer,grade:state.grade,roadX:state.lateral,halfWidth:world.halfAt(state.distance),carPosition:world.car.position.toArray(),carRotation:[world.car.rotation.x,world.car.rotation.y,world.car.rotation.z],roadPosition:p.position.toArray(),surfaceGap:surfaceError(),wheels:wheelContacts};},message=>{if(signal.aborted)return;$('photo-status').textContent=message;$('photo-status').hidden=false;clearTimeout(photoStatusTimer);photoStatusTimer=window.setTimeout(()=>{$('photo-status').hidden=true;},message==='📸 Saved'?2000:7000);});
 function capturePhoto(){if(settingsOpen||l2UI?.feedbackOpen||mode==='countdown')return;const meta=photos.capture();if(meta){telemetry?.mark('photo',elapsed,state.distance-BRICK_START,meta);}}
 $('photo-button').onclick=capturePhoto;
+// Keep the developer-only QA archive separate from local player screenshots.
+const photograph=playerUi?mountRacePhoto({stage:'海濱公路',signal,distance:()=>state.distance-coastStart,
+ render:()=>{renderer.render(world.scene,camera);return renderer.domElement;}}):capturePhoto;
 const pad=new GamepadInput(input,action=>{
+ if(action==='photo'){void photograph();return;}
  if(exitAction(action))return;
  if(brickCompleted&&!standingsPanel.hidden){
   const actions=[$('result-replay'),$('result-menu')];
@@ -1370,7 +1375,6 @@ const pad=new GamepadInput(input,action=>{
  if(!settingsOpen&&trip&&mode==='paused'&&action==='back'&&tripPauseDock?.back())return;
  if(sceneInspector?.isOpen&&['confirm','back','pause','up','down','left','right'].includes(action)&&sceneInspector.control(action as 'confirm'|'back'|'pause'|'up'|'down'|'left'|'right'))return;
  if(action==='fullscreen'){void immersive.toggle();return;}
- if(action==='photo'){capturePhoto();return;}
  if(action==='camera-prev'||action==='camera-next'){
   if(debugRace&&!settingsOpen&&(mode==='playing'||mode==='countdown'||mode==='paused'||brickCompleted))
    cycleRacer(action==='camera-prev'?-1:1);
