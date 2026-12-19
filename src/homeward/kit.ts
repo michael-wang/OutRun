@@ -32,6 +32,26 @@ export class Kit{
 export function onRoad(root:Kit,s:number,d=0,y=0,angle=0){
  return new Kit(root.write,point(s,d,y),sample(s).h+angle,root.label);
 }
+export function twoWheelRider(k:Kit,paint:number,bike:boolean,local:boolean,trim:boolean){
+ k.orb(local?paint:[0xffbc47,0x477c9a,0x8a3c40,0x306756,0xe9daab][paint%5],0,1.19,local?.12:0,.48,.73,.51);
+ if(local){
+  k.orb(0xbc8b69,0,1.63,.06,.31,.36,.31);k.orb(0xe2e1d7,0,1.74,.13,.38,.27,.37);
+  if(paint%2)k.orb(0xbabcbc,0,1.69,.31,.23,.23,.23);
+ }else{
+  k.orb(rubber,0,1.58,-.16,.3,.34,.31);k.orb(cream,0,1.7,-.16,.38,.26,.39);
+ }
+ for(const t of [-1,1]){
+  if(trim){
+   const knee=k.at(t*.175,.692,-.233),ankle=k.at(t*.169,bike?.34+t*.081:.426,-.063);
+   k.beam(0x25334b,k.at(t*.14,.91,.13),knee,.136);
+   k.beam(0x374b5b,knee,ankle,.118);
+   k.box(rubber,t*.169,ankle.y,-.12,.141,.087,.255);
+   k.orb(local?paint:0x344b64,t*.19,1.316,0,.176,.244,.171);
+   if(!local)k.orb(0x394453,t*.116,1.63,-.253,.114,.126,.13);
+  }else k.beam(0x283444,k.at(t*.14,.91,.13),k.at(t*.18,.46,-.17),.12);
+  k.beam(0xb18671,k.at(t*.18,1.35,0),k.at(t*.26,.99,-.47),.088);
+ }
+}
 // Local -Z is forward. Sizes include wheels and roof.
 const rubber=0x262932,glass=0x254252,cream=0xffedca;
 export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike',paint:number,rider=paint!==0x987b65,local=false,trim=false){
@@ -70,11 +90,7 @@ export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike',paint:numb
   k.box(rubber,0,.86,.3,trim&&bike?.211:.49,.09,trim&&bike?.26:.55);
   k.box(0xdf4733,0,.65,.74,.3,.13,.06);
   k.box(cream,0,.47,.76,.21,.12,.04);
-  if(bike||rider){
-   k.orb(local?paint:[0xffbc47,0x477c9a,0x8a3c40,0x306756,0xe9daab][paint%5],0,1.19,local?.12:0,.48,.73,.51);
-   if(local){
-    k.orb(0xbc8b69,0,1.63,.06,.31,.36,.31);k.orb(0xe2e1d7,0,1.74,.13,.38,.27,.37);
-    if(paint%2)k.orb(0xbabcbc,0,1.69,.31,.23,.23,.23);
+  if(local&&bike){
     k.box(0x7f5a3c,0,.88,.73,.59,.39,.44);
     k.box(0xe2ad69,0,1.04,.73,.62,.1,.48);
     k.orb(0x578337,.16,1.13,.74,.31,.36,.39);
@@ -83,21 +99,8 @@ export function vehicle(k:Kit,type:'bus'|'scooter'|'van'|'car'|'bike',paint:numb
     k.box(0x976336,0,.85,-.83,.54,.36,.43);k.box(0xe6c175,0,1,-.83,.58,.09,.49);
     k.orb(0x7c9831,.07,1.12,-.83,.25,.33,.24);
     k.box(0xa6b3af,0,.66,.66,.42,.07,.47);
-   }else{
-    k.orb(rubber,0,1.58,-.16,.3,.34,.31);k.orb(cream,0,1.7,-.16,.38,.26,.39);
-   }
-   for(const t of [-1,1]){
-    if(trim){
-     const knee=k.at(t*.175,.692,-.233),ankle=k.at(t*.169,bike?.34+t*.081:.426,-.063);
-     k.beam(0x25334b,k.at(t*.14,.91,.13),knee,.136);
-     k.beam(0x374b5b,knee,ankle,.118);
-     k.box(rubber,t*.169,ankle.y,-.12,.141,.087,.255);
-     k.orb(local?paint:0x344b64,t*.19,1.316,0,.176,.244,.171);
-     if(!local)k.orb(0x394453,t*.116,1.63,-.253,.114,.126,.13);
-    }else k.beam(0x283444,k.at(t*.14,.91,.13),k.at(t*.18,.46,-.17),.12);
-    k.beam(0xb18671,k.at(t*.18,1.35,0),k.at(t*.26,.99,-.47),.088);
-   }
   }
+  if(rider)twoWheelRider(k,paint,bike,local,trim);
   return;
  }
  const l=bus?10.6:van?4.98:4.5,w=bus?2.49:van?1.86:1.8,r=bus?.5:.34;

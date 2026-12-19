@@ -38,3 +38,16 @@ export function rearImpactResponse(severity:number):RearImpactResponse{
   leadingSideSpeed:3.8+5.7*strength,
  };
 }
+
+/** Civilian contacts trade a short speed loss for a deflection that both
+ * drivers can correct. The competitive rival keeps its own blocking rules. */
+export function civilianContact(kind:'rear'|'side',trailing:boolean,severity:number,mass=1){
+ const f=clamp(severity,0,1),rear=kind==='rear',light=mass<.8;
+ const loss=light?.012+.066*f:!rear?.012+.095*f:trailing?.033+.157*f:.008+.031*f;
+ return {
+  playerSpeedMultiplier:1-loss*(light?mass/.56:mass),
+  targetSpeedMultiplier:1-(rear?(trailing?.06+.14*f:.04+.2*f):.025+.15*f)/mass,
+  playerSideSpeed:light?.38+1.45*f:(1.25+3.75*f)*Math.sqrt(mass),
+  targetSideSpeed:(1.65+3.55*f)/Math.sqrt(mass),
+ };
+}

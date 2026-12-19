@@ -16,7 +16,7 @@ it('vehicle sparks burst once and fade, while guardrails retain continuous conta
  for(let i=2;i<100;i++)sparks.update(i/60,p,r,t,1);expect(sparks.inspect().particles).toBe(0);expect(sparks.inspect().flash).toBe(false);sparks.dispose();
  const rail=new ImpactSparks(scene);for(let i=0;i<100;i++)rail.update(i/60,p,r,t,1);expect(rail.inspect().particles).toBeGreaterThan(0);rail.clear();expect(rail.inspect().particles).toBe(0);rail.dispose();expect(scene.children).toHaveLength(0);
 });
-it('keeps golden collision sparks at the contact height with no upward motion',()=>{
+it('fans hot metal above and below contact, falls under gravity and fades',()=>{
  const scene=new THREE.Scene(),p=new THREE.Vector3(2,.65,6),r=new THREE.Vector3(1,0,0),t=new THREE.Vector3(0,.4,1).normalize(),fx=new ImpactSparks(scene,true,true);
  fx.update(1,p,r,t,0);fx.burst(1,p,r,t,1,'metal',45,1);fx.update(1.16,p,r,t,0,45);
  const mesh=scene.getObjectByName('vehicle-sparks') as THREE.Points<THREE.BufferGeometry,THREE.ShaderMaterial>;
@@ -26,12 +26,15 @@ it('keeps golden collision sparks at the contact height with no upward motion',(
  expect(mesh.material.depthTest).toBe(true);
  expect(mesh.material.vertexShader).toContain('4.,21.');
  expect(mesh.material.vertexShader).toContain('1.,5.'); // nonmetal footprint stays unchanged
+ const heights=[];
  for(let i=0;i<positions.count;i++) if(alpha.getX(i)>0){
-  expect(positions.getY(i)).toBeGreaterThan(p.y-.02);
-  expect(positions.getY(i)).toBeLessThanOrEqual(p.y+.00001);
+  heights.push(positions.getY(i));
+  expect(positions.getY(i)).toBeGreaterThan(p.y-.44);
+  expect(positions.getY(i)).toBeLessThanOrEqual(p.y+.4);
   expect(positions.getZ(i)).toBeGreaterThan(p.z);
   expect(positions.getZ(i)).toBeLessThan(p.z+45*.1); // head always trails the car
  }
+ expect(Math.max(...heights)).toBeGreaterThan(.8);expect(Math.min(...heights)).toBeLessThan(.6);
  fx.update(1.30,p,r,t,0);expect(fx.inspect().particles).toBe(62);expect(alpha.getX(0)).toBeGreaterThan(.6);
  const prevZ=positions.getZ(0);fx.update(1.31,p,r,t,0,0);expect(positions.getZ(0)).toBeLessThan(prevZ);
  fx.burst(1.31,p,r,t,1,'concrete');fx.burst(1.31,p,r,t,1,'stone');fx.update(1.32,p,r,t,0);

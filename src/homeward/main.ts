@@ -40,6 +40,7 @@ import {afterglow} from './afterglow';
 import {environment} from './environment';
 import {loadAtlas,world} from './world';
 import {point,road,roadGrade,sample,finish,sections,turns} from './route';
+import {ImpactSparks} from '../impact-sparks';
 import {newDrive,tick,type Impact} from './drive';
 import {lanes,dirt,guideOffset} from './network';
 import {celebration,finaleDuration} from './celebration';
@@ -70,6 +71,20 @@ export async function main(){
  const compact=matchMedia('(pointer: coarse)').matches;
  const renderer=new T.WebGLRenderer({canvas:el('drive'),antialias:true,powerPreference:'high-performance'});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.12,10500);
+ const sparks=new ImpactSparks(scene,true,true);
+ const sparkOrigin=new T.Vector3(),sparkRight=new T.Vector3(),sparkAlong=new T.Vector3();
+ let nextScrape=0;
+ function scatter(side:number,strength:number,face?:Impact['face'],scrape=false){
+  const {s,m,elapsed}=drive;
+  if(m.speed<3)return;
+  const at=s+(face==='rear'?1.96:face==='behind'?-1.96:.35);
+  const {h}=sample(at);
+  sparkRight.set(Math.cos(h),0,Math.sin(h));sparkAlong.set(Math.sin(h),0,-Math.cos(h));
+  const offset=face==='rear'||face==='behind'?side*.88:Math.sign(side)*.97;
+  point(at,m.lateral+offset,.5,sparkOrigin);
+  sparks.burst(elapsed,sparkOrigin,sparkRight,sparkAlong,strength,'metal',m.speed,side*.45,scrape);
+  nextScrape=elapsed+.065;
+ }
  const forward=new T.Vector3(),lean=new T.Quaternion();
  const aim=new T.Vector3(),chase=new ArcadeChaseFeel(),orbit=new HomewardOrbit();
  function fit(){
@@ -170,10 +185,10 @@ export async function main(){
  },pauseMenu.pad,()=>{orbit.reset();pauseMenu.disconnect();});
  pad.analogDrive=true;
  const grid=el('home-grid'),go=el('go'),touch=el('touch');
- pick.hidden=pick.disabled=import.meta.env.PROD;
+ pick.hidden=pick.disabled=false;
  document.querySelector<HTMLElement>('label[for=startAt]')!.hidden=pick.hidden;
  pick.add(new Option('全程　潮汐街口　0.00 km','0'));
- if(import.meta.env.DEV){
+ {
   const {homewardPoints}=await import('./practice-points');
   for(const {at,name} of homewardPoints.slice(1))pick.add(new Option(name+'　'+km(Math.round(at/10)*10)+' km',String(at)));
  }
@@ -255,6 +270,7 @@ export async function main(){
   go.focus();
  }
  function resetRace(s:number){
+  sparks.clear();nextScrape=0;
   sound?.reset();
   drive=newDrive(s);clock=homewardRace(s);rewardMessage='';
   leaves.reset(drive);
@@ -262,7 +278,7 @@ export async function main(){
   pursuit.reset(s);orbit.reset();
  }
  // A checkpoint retry changes this drive's origin, never the selected restart point.
- function restart(){void start(import.meta.env.DEV&&!pick.hidden?Number(pick.value):0);}
+ function restart(){void start(Number(pick.value));}
  async function start(s:number,fromCheckpoint=false){
   if(phase==='loading'||phase==='celebrating')return;
   finale=-1;
@@ -320,6 +336,7 @@ export async function main(){
  },{signal:heroSession.signal});
  function render(dt:number,ds:number){
   const {m,elapsed,split}=drive;
+  sparks.update(elapsed,sparkOrigin,sparkRight,sparkAlong,0,m.speed);
   const t=Math.max(0,finale),s=drive.s+59*(1-Math.exp(-t*m.speed/59));
   const p=sample(s),brake=input.pedal('brake',pad.braking);
   const lock=brakeSkid(m.speed,brake);
@@ -416,6 +433,13 @@ export async function main(){
      const {force,side,glance}=drive.impact;
      chase.kick(force*(.76-.33*glance)*(.48+.52*Math.abs(side)),side);
      sound?.impact(drive.impact);
+     if(drive.impact.kind!=='curb')scatter(side,force,drive.impact.face);
+    }else if(drive.elapsed>=nextScrape&&drive.rub>0&&drive.rubKind!=='curb'&&drive.offTime>=.31){
+     scatter(drive.edgeSide,drive.rub,undefined,true);
+    }else if(drive.elapsed>=nextScrape&&drive.impact?.face==='side'&&drive.elapsed-drive.impactAt<.45){
+     const car=traffic.pool.find(a=>a.active&&a.touchingPlayer);
+     if(car&&Math.abs(car.x-drive.m.lateral)<car.halfX+1.1&&Math.abs(car.s-drive.s)<car.halfZ+2.1)
+      scatter(Math.sign(car.x-drive.m.lateral),drive.impact.force,'side',true);
     }
     const event=advanceHomeward(clock,station,drive.s,begin,drive.elapsed,pass,touring);
     const bonus=clock.awards-awards;
@@ -467,6 +491,7 @@ export async function main(){
  if(import.meta.env.DEV){
   Object.assign(window,{homewardReview:{
    audio:()=>({context:audio?.state,...sound?.inspect()}),
+   sparks:()=>sparks.inspect(),
    traffic:()=>traffic.pool.filter(a=>a.active).map(({at,type,s,x,speed,hornAt,crashedAt})=>({at,type,s,x,speed,hornAt,crashedAt})),
    cameraOrbit:()=>({angle:orbit.angle,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),car:car.position.toArray()}),
    state:()=>({phase,...drive,selectedStart,rival:pursuit.active,passes:pursuit.passes,leaves:leaves.stats(),

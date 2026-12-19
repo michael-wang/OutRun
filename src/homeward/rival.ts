@@ -8,8 +8,7 @@ import type {Drive} from './drive';
 import {lanes} from './network';
 import {finish,sample} from './route';
 import type {actors} from './traffic';
-import {trafficLine} from './road-users';
-import {stopAfterCrash} from '../civilian-driving';
+import {deflectDriver,trafficLine} from './road-users';
 
 const {clamp}=MathUtils;
 export const rivalHalf={x:1.04,z:2.28};
@@ -28,7 +27,7 @@ export const encounters=[
 ] as const;
 
 type Body={s:number,x:number,speed:number,halfX:number,halfZ:number};
-type Civilian=Pick<ReturnType<typeof actors>['pool'][number],keyof Body|'active'|'type'|'d'|'at'>;
+type Civilian=Pick<ReturnType<typeof actors>['pool'][number],keyof Body|'active'|'type'|'d'|'at'|'contactAt'|'steer'|'vx'|'nextPlan'>;
 type Hazard=Body & {line?:(t:number)=>number};
 const brake=30;
 const laneChoices=[-6,-4,-2,0,2,4,6];
@@ -216,7 +215,7 @@ export class HomewardPursuit {
   const previousX=r.x,previousS=r.s,previousGap=r.s-previousStation;
   r.advance(dt);
   r.separate(player,previousX,d,previousS);
-  for(const a of this.traffic)if(a.active&&r.separate(a,previousX))stopAfterCrash(a,d.elapsed);
+  for(const a of this.traffic)if(a.active&&r.separate(a,previousX))deflectDriver(a,d.elapsed,a.x-r.x);
   const gap=r.s-d.s;
   r.checkRun(gap,dt);
   const passed=!r.passed&&gap< -7;

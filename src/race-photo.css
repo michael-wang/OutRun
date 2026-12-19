@@ -14,7 +14,7 @@ body > #race-photo svg {
 body > #race-photo:is(:active,:focus-visible,.taking){opacity:1;color:#ffdf71}
 body > #race-photo:focus-visible{outline:2px solid #ffdf71;border-radius:12px}
 @media(hover:hover){body > #race-photo:hover{opacity:1}}
-@media(max-width:740px){
+@media(max-width:740px) and (orientation:portrait){
  body > button#race-photo{top:calc(max(8px,env(safe-area-inset-top)) + 48px);right:max(12px,env(safe-area-inset-right))}
 }
 #trip-pause-dock #tp-photo-folder{overflow-wrap:anywhere}

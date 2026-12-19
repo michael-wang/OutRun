@@ -1,13 +1,14 @@
 import type {DrivingState} from './handling';
-import {trafficVehicleContactResponse} from './arcade-contact';
-export interface TrafficCollision {actorId:number;type:number;kind:'side'|'rear';side:number;distance:number;lateral:number;severity:number;relativeSpeed?:number;playerIsTrailing?:boolean}
+import {civilianContact,trafficVehicleContactResponse} from './arcade-contact';
+export interface TrafficCollision {actorId:number;type:number;civilian?:boolean;kind:'side'|'rear';side:number;distance:number;lateral:number;severity:number;relativeSpeed?:number;playerIsTrailing?:boolean}
 /** Short road-space impulse layered after the unchanged steering integrator. */
 export class TrafficImpact {
  velocity=0;yaw=0;roll=0;slide=0;flash=0;event?:TrafficCollision;
  reset(){this.velocity=this.yaw=this.roll=this.slide=this.flash=0;this.event=undefined;}
  kick(s:DrivingState,event:TrafficCollision){
   this.event=event;const v=event.severity;
-  const response=trafficVehicleContactResponse(event.kind,event.playerIsTrailing!==false,v);
+  const response=event.civilian?civilianContact(event.kind,event.playerIsTrailing!==false,v,[1,1.32,1.18,1.1][event.type]):
+   trafficVehicleContactResponse(event.kind,event.playerIsTrailing!==false,v);
   s.speed*=response.playerSpeedMultiplier;
   this.velocity=event.side*response.playerSideSpeed;
   this.flash=.12+.12*v;

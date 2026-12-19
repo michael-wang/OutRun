@@ -8,7 +8,7 @@ const FLASH_LIFETIME=.105;
 export type ContactParticles='metal'|'stone'|'concrete'|'soft';
 /** Fixed pool, a single draw, and a short burst window owned by the contact episode. */
 export class ImpactSparks {
- private positions=new Float32Array(POOL*3);private alpha=new Float32Array(POOL);private style=new Float32Array(POOL);private streak=new Float32Array(POOL*3);private lane=new Float32Array(POOL*2);private roadSpeed=new Float32Array(POOL);private velocity=new Float32Array(POOL*3);private born=new Float64Array(POOL).fill(-100);
+ private positions=new Float32Array(POOL*3);private alpha=new Float32Array(POOL);private style=new Float32Array(POOL);private streak=new Float32Array(POOL*3);private lane=new Float32Array(POOL*2);private roadSpeed=new Float32Array(POOL);private floor=new Float32Array(POOL);private velocity=new Float32Array(POOL*3);private born=new Float64Array(POOL).fill(-100);
  private geometry=new THREE.BufferGeometry();private mesh:THREE.Points;private materialKind:ContactParticles='metal';private cursor=0;private time=0;private emission=0;private flash?:THREE.Mesh;private flashBorn=-100;private flashStrength=0;
  constructor(scene:THREE.Scene,private vehicle=false,occlude=!vehicle){
   this.geometry.setAttribute('position',new THREE.BufferAttribute(this.positions,3).setUsage(THREE.DynamicDrawUsage));this.geometry.setAttribute('alpha',new THREE.BufferAttribute(this.alpha,1).setUsage(THREE.DynamicDrawUsage));
@@ -51,12 +51,12 @@ export class ImpactSparks {
  }
  clear(){this.born.fill(-100);this.alpha.fill(0);this.cursor=this.time=this.emission=0;this.mesh.visible=false;this.flashBorn=-100;if(this.flash)this.flash.visible=false;}
  /** One contact burst: subsequent frames only age the particles, never emit at a stale point. */
- burst(time:number,origin:THREE.Vector3,right:THREE.Vector3,tangent:THREE.Vector3,strength:number,kind:ContactParticles='metal',carry=0,fan=0){
+ burst(time:number,origin:THREE.Vector3,right:THREE.Vector3,tangent:THREE.Vector3,strength:number,kind:ContactParticles='metal',carry=0,fan=0,scrape=false){
   this.materialKind=kind;
   const bright=kind==='metal'||kind==='stone';
   const style=kind==='metal'?3:kind==='stone'?2:kind==='concrete'?1:0;
-  if(bright){this.flashBorn=time;this.flashStrength=strength;this.flash?.position.copy(origin);}
-  const nParticles=kind==='metal'?38+Math.round(24*strength):kind==='stone'?24+Math.round(17*strength):kind==='concrete'?4+Math.round(5*strength):2+Math.round(3*strength);
+  if(bright&&!scrape){this.flashBorn=time;this.flashStrength=strength;this.flash?.position.copy(origin);}
+  const nParticles=scrape?6+Math.round(8*strength):kind==='metal'?38+Math.round(24*strength):kind==='stone'?24+Math.round(17*strength):kind==='concrete'?4+Math.round(5*strength):2+Math.round(3*strength);
   const tx=tangent.x,tz=tangent.z,scale=1/Math.max(.001,Math.hypot(tx,tz));
   const fx=tx*scale,fz=tz*scale;
   for(let n=0;n<nParticles;n++){
@@ -65,13 +65,14 @@ export class ImpactSparks {
    // others trail off faster. A slight wide fan exposes a rear impact from chase view.
    const lag=bright?4+u*u*19+strength*4:.6+i%3;
    const initial=bright?.012+shape*.036:0;
-   const out=(Math.cos(a)*(2.6+u*4.7)+fan*4)*(bright?1:.36);
+   const out=(Math.cos(a)*(3.1+u*5.5)+fan*4)*(bright?1:.36);
    const vx=right.x*out-fx*lag,vz=right.z*out-fz*lag;
    this.style[i]=style;this.lane[i*2]=fx;this.lane[i*2+1]=fz;this.roadSpeed[i]=bright?Math.max(0,carry):0;
    this.streak[i*3]=vx;this.streak[i*3+1]=vz;this.streak[i*3+2]=shape;
    this.positions[i*3]=origin.x+vx*initial;this.positions[i*3+1]=origin.y;
    this.positions[i*3+2]=origin.z+vz*initial;
-   this.velocity[i*3]=vx;this.velocity[i*3+1]=-.03*Math.abs(Math.sin(a));this.velocity[i*3+2]=vz;this.born[i]=time;
+   this.floor[i]=origin.y-.43;
+   this.velocity[i*3]=vx;this.velocity[i*3+1]=bright?Math.sin(a)*1.25+shape*(scrape?1:2.1):.12;this.velocity[i*3+2]=vz;this.born[i]=time;
   }
  }
  update(time:number,origin:THREE.Vector3,right:THREE.Vector3,tangent:THREE.Vector3,strength:number,playerRoadSpeed=Infinity){
@@ -80,7 +81,16 @@ export class ImpactSparks {
   let count=0;for(let i=0;i<POOL;i++){const age=time-this.born[i],style=this.style[i],life=style===3?SPARK_LIFETIME:style===2?STONE_LIFETIME:DUST_LIFETIME;this.alpha[i]=age>=0&&age<life?Math.min(1,(1-age/life)*(style>1?1.68:1)):0;if(this.alpha[i]<=0)continue;count++;
    const carry=Math.min(this.roadSpeed[i],Math.max(0,playerRoadSpeed));
    this.positions[i*3]+=(this.velocity[i*3]+this.lane[i*2]*carry)*dt;
-   this.positions[i*3+1]+=this.velocity[i*3+1]*dt;
+   const y=i*3+1;
+   this.positions[y]+=this.velocity[y]*dt;
+   if(style>1){
+    this.velocity[y]-=13*dt;
+    if(this.positions[y]<this.floor[i]){
+     this.positions[y]=this.floor[i];this.velocity[y]=Math.abs(this.velocity[y])*.36;
+     this.velocity[y-1]*=.78;this.velocity[y+1]*=.78;
+    }
+    this.alpha[i]*=.9+.10*Math.sin(age*37+i);
+   }
    this.positions[i*3+2]+=(this.velocity[i*3+2]+this.lane[i*2+1]*carry)*dt;}
   if(this.flash){const age=time-this.flashBorn;this.flash.visible=age>=0&&age<FLASH_LIFETIME;const uniforms=(this.flash.material as THREE.ShaderMaterial).uniforms;uniforms.alpha.value=(.43+.41*this.flashStrength)*Math.max(0,1-age/FLASH_LIFETIME);uniforms.size.value=.4+.3*this.flashStrength;}
   this.mesh.visible=count>0;if(count>0){this.geometry.attributes.position.needsUpdate=true;this.geometry.attributes.alpha.needsUpdate=true;this.geometry.attributes.style.needsUpdate=true;this.geometry.attributes.trail.needsUpdate=true;}

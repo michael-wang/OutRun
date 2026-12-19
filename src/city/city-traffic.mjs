@@ -4,7 +4,7 @@ import {serviceType,fleetModels} from '../arcade/civilian-fleet';
 import {RaceTrafficWorld} from '../race-traffic-world';
 import {plannedTrafficLane, nearestTrafficLane} from '../traffic-flow';
 import {sweptContact,sweptVehicleContact} from '../traffic-impact';
-import {trafficVehicleContactResponse,movingVehicleSeverity} from '../arcade-contact';
+import {civilianContact,trafficVehicleContactResponse,movingVehicleSeverity} from '../arcade-contact';
 import {bend,edge,drivableEdge,laneWidth,length as finish} from './route.mjs';
 
 export const incidents=[
@@ -155,12 +155,12 @@ export class CityTraffic {
   if(held!==undefined){
    if((Math.abs(dx)>halfW+.44||Math.abs(dz)>halfL+1.60)&&this.time-held>.38)this.latched.delete(key);
    else if(player){
+    const lo=-drivableEdge(a.d,-1)+axHalf,hi=drivableEdge(a.d,1)-axHalf;
     const face=oriented?.overlap();
     if(oriented?!face:Math.abs(dx)>=halfW||Math.abs(dz)>=halfL)return;
-    const lo=-drivableEdge(a.d,-1)+axHalf,hi=drivableEdge(a.d,1)-axHalf;
     // A fender already alongside a wreck separates across its contact
     // normal. Rewinding it behind the tail each frame traps the driver.
-    if(b.stationary&&face){
+    if(face){
      const side=oriented.side(face);
      if(Math.abs(side)>.65){
       const clear=a.x+(face.remainingInset+.018)/side;
@@ -168,7 +168,9 @@ export class CityTraffic {
      }
     }
     if(a.oldD<=was.d&&a.speed>b.speed){
-     a.d=Math.min(a.d,b.distance-halfL);a.speed=b.speed;
+     a.d=Math.min(a.d,b.distance-halfL);
+     if(b.stationary||b.racer)a.speed=b.speed;
+     else a.x=clamp(a.x+(Math.sign(dx)||1)*3.6*this.dt,lo,hi);
      if(b.stationary)a.x=clamp(a.x+bumperSlide(a.steer??0,a.gas??0,0,this.dt),lo,hi);
     }
    }
@@ -178,7 +180,8 @@ export class CityTraffic {
   const cross=oriented?oriented.sweep():sweptContact(oldX,oldZ,dx,dz,halfW,halfL);if(!cross)return;
   const relative=Math.abs(a.speed-b.speed),sideSpeed=player?Math.abs(a.vel):Math.abs(((a.lateral-this.before[aid].x)-(b.lateral-was.x))/this.dt);
   const force=b.stationary?clamp((cross.kind==='rear'?relative/37:sideSpeed/12),.10,1):movingVehicleSeverity(cross.kind,relative,sideSpeed);
-  const trailing=oldZ<=0,response=trafficVehicleContactResponse(cross.kind,trailing,force);
+  const trailing=oldZ<=0,civilian=!b.stationary&&!b.racer;
+  const response=(civilian?civilianContact:trafficVehicleContactResponse)(cross.kind,trailing,force);
   let sign=Math.sign(Math.abs(oldX)>.08?oldX:dx)||1;
   if(Math.abs(dx)<.6&&Math.abs(b.lateral)>4)sign=-Math.sign(b.lateral);
   const before=a.speed,sideKick=(b.stationary&&cross.kind==='side'?trafficVehicleContactResponse('rear',trailing,force).playerSideSpeed:response.playerSideSpeed)*sign;
@@ -186,7 +189,7 @@ export class CityTraffic {
   // The collision solve already provides the swept instant and normal. Read
   // the contact before separation moves the player back off the target.
   let sparkContact;
-  if(player&&oriented&&!b.stationary){
+  if(player&&oriented){
    const at=a.oldD+(a.d-a.oldD)*cross.time;
    const x=a.oldX+(a.x-a.oldX)*cross.time;
    const [cx,cz,heading]=this.contactPose(at,x);
@@ -202,11 +205,14 @@ export class CityTraffic {
    a.kick=sideKick;
   }else this.world.forceContact(a.id,mult,sideKick);
   if(b.stationary)this.world.bumpIncident(b.id,before,-sign);
-  else this.world.forceContact(b.id,response.targetSpeedMultiplier,-sign*response.targetSideSpeed);
+  else{
+   const push=civilian&&trailing&&cross.kind==='rear'?Math.min(12,Math.max(0,before-b.speed)*.4):0;
+   this.world.forceContact(b.id,response.targetSpeedMultiplier,-sign*response.targetSideSpeed);
+   b.speed+=push;
+  }
   this.latched.set(key,this.time);
   const event={time:this.time,a:player?'player':aid,b:b.id,type:b.stationary?'incident':b.id>=rivalStart?'rival':'civilian',kind:cross.kind,force,before,after:a.speed,d:player?a.d:a.distance,...sparkContact&&{sparkContact}};
-  if(!player)this.world.crash(aid);
-  this.world.crash(b.id);
+
   if(this.contacts.length===80)this.contacts.shift();this.contacts.push(event);return event;
  }
 }

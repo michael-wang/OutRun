@@ -1,3 +1,4 @@
+import {civilianContact} from '../arcade-contact';
 import {playerHalf} from '../player-footprint';
 import {BoxGeometry,Group,Mesh,MeshStandardMaterial,CylinderGeometry,TorusGeometry,SphereGeometry,Vector3,type Object3D} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -16,7 +17,7 @@ import {body,propOccupancy,incidentOccupancy,chooseMountainLine,newPassingState,
 
 type Warning=(time:number,at:number|undefined,dz:number,dx:number,heavy:boolean)=>void;
 export type TrafficWreck={highway:boolean,id:number,at:number,x:number,time:number,born:number,lastPlayerContact?:number};
-type Delay=DriverSignals & {wreck?:{at:number,x:number};time:number;dt:number;lag:number;before:number;speed:number;line:PassingState};
+type Delay=DriverSignals & {kick?:{at:number,side:number};wreck?:{at:number,x:number};time:number;dt:number;lag:number;before:number;speed:number;line:PassingState};
 const delay=(speed:number):Delay=>({time:-Infinity,dt:0,lag:0,before:0,speed,line:newPassingState()});
 function wreck(d:Delay,time:number,at:number,x:number){
  if(d.wreck)return;
@@ -25,8 +26,20 @@ function wreck(d:Delay,time:number,at:number,x:number){
 // Player impacts use the oriented sweep in hitPlayer, including the actual
 // world height at bridges. All other bodies share this road-space snapshot.
 function struck(me:RoadOccupant,world:readonly RoadOccupant[]){
- return world.some(o=>o!==me&&o.id!==me.id&&o.id!=='player'&&o.surface===me.surface&&
+ return world.find(o=>o!==me&&o.id!==me.id&&o.id!=='player'&&o.surface===me.surface&&
   Math.abs(o.station-me.station)<(o.length+me.length)*.5&&overlaps(body(me),body(o)));
+}
+function jolt(d:Delay,time:number,side:number,force:number,sideHit=false){
+ if(d.wreck||d.kick&&time-d.kick.at<.75)return;
+ const response=civilianContact(sideHit?'side':'rear',true,force);
+ d.speed*=response.targetSpeedMultiplier;
+ d.kick={at:time,side:side*response.targetSideSpeed};
+}
+// Transient displacement in the same road frame used by rendering and sweeps.
+function recoil(d:Delay|undefined,time:number){
+ if(!d?.kick)return 0;
+ const t=Math.max(0,time-d.kick.at);
+ return d.kick.side*t*Math.exp(-t/.51);
 }
 function follow(d:Delay,dt:number,time:number,cruise:number,scale:number,next:ReturnType<typeof chooseMountainLine>){
  if(next.warning)protest(d,time,d.speed);
@@ -155,7 +168,7 @@ function poseBikeCrash(root:Group,age:number,push:number,heading:number,grade:nu
  const inverse=root.quaternion.clone().invert();
  const down=smooth(age/.58),fold=smooth(age/.15),land=smooth((age-.34)/.57);
  rig.bike.position.set(...bikePoint).sub(root.position).applyQuaternion(inverse);
- rig.bike.rotation.set(-.16*Math.sin(age*6)*(1-land),push*.49*down,push*(-1.27*down+.22*Math.sin(age*16)*(1-land)),'YXZ');
+ rig.bike.rotation.set(-.73*Math.sin(Math.PI*smooth(age/.52))*(1-down*.68),push*.49*down,push*(-1.27*down+.22*Math.sin(age*16)*(1-land)),'YXZ');
  rig.front.rotation.set(-.52*fold,push*1.02*fold,-push*.72*fold,'YXZ');
  rig.rider.position.set(riderPoint[0],riderPoint[1]+height,riderPoint[2]).sub(root.position).applyQuaternion(inverse);
  rig.rider.rotation.set(-1.85*smooth(age/.68),push*1.07*smooth(age/.78),push*(-.30-1.15*smooth(age/.66)),'YXZ');
@@ -275,9 +288,10 @@ export function createWildRidgeTraffic(scene:Object3D){
  let state: {id:number;kind:'bus'|'car';z:number;x:number;y:number;speed:number;visible:boolean;opacity:number}[]=[];
  const waits=entries.map(e=>delay(e.v));let live:readonly RoadOccupant[]|undefined;
  const at=(i:number,time:number)=>waits[i].wreck?.at??entries[i].z+(entries[i].lane<0?1:-1)*(entries[i].v*Math.max(0,time-born)-lagAt(waits[i],time));
- const laneX=(i:number,z:number)=>{
+ const laneX=(i:number,z:number,time=waits[i].time)=>{
   const entry=entries[i],spec=VEHICLE[entry.kind];
-  return waits[i].wreck?.x??(z<FORK||z>RETURN?openLane(stationAtZ(z),-entry.lane,spec.width,spec.length,live):-entry.lane);
+  const home=z<FORK||z>RETURN?openLane(stationAtZ(z),-entry.lane,spec.width,spec.length,live):-entry.lane;
+  return waits[i].wreck?.x??home+Math.max(-.62,Math.min(.62,recoil(waits[i],time)));
  };
  const poseAt=(i:number,z:number)=>bypassAt(z,-laneX(i,z));
  const valid=(z:number)=>z>ROAD_START&&z<ROAD_END;
@@ -295,7 +309,7 @@ export function createWildRidgeTraffic(scene:Object3D){
     setTrafficOpacity(model,opacity);
     blink(model,entry.kind,!!waits[i].wreck,time,opacity);
     model.position.set(pose.x,pose.y+.035,pose.z);
-    model.rotation.set(-Math.atan(pose.grade)*(entry.lane<0?1:-1),pose.heading+(entry.lane<0?0:Math.PI),0,'YXZ');
+    model.rotation.set(-Math.atan(pose.grade)*(entry.lane<0?1:-1),pose.heading+(entry.lane<0?0:Math.PI)+recoil(waits[i],time)*.14,0,'YXZ');
     if(entry.lane<0&&!(player.z>FORK&&player.z<RETURN))cueTraffic(cue,model,entry.kind,stationAtZ(z)-s,opacity);
    }
    return {id:i,kind:entry.kind,z,x:pose?.x??0,y:pose?.y??0,speed:waits[i].speed,crashed:!!waits[i].wreck,visible:model.visible,opacity};
@@ -314,7 +328,8 @@ export function createWildRidgeTraffic(scene:Object3D){
    const i=Number(actor.id.slice(8)),e=entries[i],d=waits[i],dir=e.lane<0?1:-1,z=at(i,time-dt);
    const scale=Math.max(.5,stationAtZ(z+.5)-stationAtZ(z-.5));
    if(d.wreck)continue;
-   if(struck(actor,world)){wreck(d,time,z,actor.x);continue;}
+   const other=struck(actor,world);
+   if(other)jolt(d,time,Math.sign(actor.x-other.x)||1,.76);
    // The public road has one legal lane each way. Reverse the longitudinal
    // axis for oncoming traffic when applying the same following rule.
    const along=(o:RoadOccupant)=>({...o,station:o.station*dir,speed:o.speed*dir});
@@ -351,8 +366,8 @@ export function createWildRidgeTraffic(scene:Object3D){
   hitAt.set(pick,t1);
   const target=pick,entry=entries[target];
   const contact={kind:entry.kind,side,speed:waits[target].speed,id:target,contactKind,playerIsTrailing,oncoming:entry.lane>0};
-  return {...contact,...wrRoadContactCorrection(s1,u1,p1,face),fresh,applyTarget(_force:number){
-   if(fresh)wreck(waits[target],t1,at(target,t1),laneX(target,at(target,t1)));
+  return {...contact,...wrRoadContactCorrection(s1,u1,p1,face),fresh,applyTarget(force:number){
+   if(fresh)jolt(waits[target],t1,contact.side,force,contact.contactKind==='side');
   }};
  };
  const wrecks=():TrafficWreck[]=>waits.flatMap((d,id)=>d.wreck?
@@ -424,11 +439,12 @@ export function createMountainRaceTraffic(scene:Object3D){
   }
   return x;
  };
- const contactLane=(driver:Driver,at:number,_time:number)=>{
+ const contactLane=(driver:Driver,at:number,time:number)=>{
   const road=sample(at),lane=laneAt(driver,at),margin=VEHICLE[driver.kind].width*.5+1.0;
   const d=waits.get(driver.id);
   if(d?.wreck)return d.wreck.x;
-  return !d?.line.x?lane:Math.max(-road.leftHalf+margin,Math.min(road.rightHalf-margin,lane+d.line.x));
+  const shift=(d?.line.x??0)+recoil(d,time);
+  return !shift?lane:Math.max(-road.leftHalf+margin,Math.min(road.rightHalf-margin,lane+shift));
  };
  const occupants=(time:number):RoadOccupant[]=>drivers.flatMap(driver=>{
   if(!Number.isFinite(driver.born)||driver.crash)return [];
@@ -442,9 +458,14 @@ export function createMountainRaceTraffic(scene:Object3D){
    const id=Number(me.id.slice(6)),driver=drivers.find(d=>d.id===id)!;
    let d=waits.get(id);if(!d){d=delay(driver.v);waits.set(id,d);}
    if(d.wreck)continue;
-   if(struck(me,world)){wreck(d,time,me.station,me.x);continue;}
+   const other=struck(me,world);
+   if(other)jolt(d,time,Math.sign(me.x-other.x)||1,.76);
    const home=laneAt(driver,me.station);
    const next=chooseMountainLine(me,home,driver.v,dt,d.line,world);
+   // The planner starts at the displaced pose. Keep only its steering
+   // contribution so the impact isn't integrated twice.
+   if(d.kick&&time-d.kick.at<.48)d.line.x=me.x-home-recoil(d,time-dt);
+   else d.line.x-=recoil(d,time-dt);
    follow(d,dt,time,driver.v,1,next);
    if(d.hornAt===time&&driver.kind!=='bicycle')warn?.(time,d.hornAt,me.station,me.x,driver.kind==='bus');
   }
@@ -492,7 +513,7 @@ export function createMountainRaceTraffic(scene:Object3D){
     rig.apply(at-driver.s0,waits.get(driver.id)?.speed??driver.v,turn-laneChange*.085,pose.grade,opacity);
    }else setTrafficOpacity(model,opacity);
    model.position.set(...pose.p);
-   model.rotation.set(-Math.atan(pose.grade),pose.heading,pose.bank,'YXZ');
+   model.rotation.set(-Math.atan(pose.grade),pose.heading+recoil(waits.get(driver.id),time)*.14,pose.bank,'YXZ');
    if(!forkInterior(sample(s).z)&&!forkInterior(sample(at).z))cueTraffic(cue,model,driver.kind,at-s,opacity);
   });
  };
@@ -537,13 +558,13 @@ export function createMountainRaceTraffic(scene:Object3D){
   if(fresh&&(pick.kind==='bicycle'||pick.kind==='motorcycle')){
    const at=actorS(pick,time);
    const approach=Math.max(0,(toS-fromS)/Math.max(.001,toTime-fromTime)-pick.v);
-   pick.crash={time,at,lane:laneAt(pick,at),push:-side as -1|1,closingSpeed:approach};
+   pick.crash={time,at,lane:contactLane(pick,at,time),push:-side as -1|1,closingSpeed:approach};
   }
   const target=pick,contact={side,distance:fromS+(toS-fromS)*best,speed:waits.get(target.id)?.speed??target.v,kind:target.kind,id:target.id,contactKind,playerIsTrailing,oncoming:false};
-  return {...contact,...wrRoadContactCorrection(toS,toX,p1,face),fresh,applyTarget(_force:number){
+  return {...contact,...wrRoadContactCorrection(toS,toX,p1,face),fresh,applyTarget(force:number){
    if(fresh&&!target.crash){
-    const d=waits.get(target.id)??delay(target.v),at=actorS(target,time);
-    wreck(d,toTime,at,contactLane(target,at,time));waits.set(target.id,d);
+    const d=waits.get(target.id)??delay(target.v);
+    jolt(d,toTime,side,force,contact.contactKind==='side');waits.set(target.id,d);
    }
   }};
  };

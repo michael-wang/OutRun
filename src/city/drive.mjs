@@ -1172,10 +1172,10 @@ paint.value=readCarColor();
 if(touring)paint.closest('label').hidden=true;
 paint.onchange=()=>{if(isCarColor(paint.value)){saveCarColor(paint.value);car.userData.paintController?.set(paint.value);}};
 const dock=new TripPauseDock(ui,{
- practice:import.meta.env.DEV?{route:'city',current:()=>entry,jump:(at,full)=>{
+ practice:{route:'city',current:()=>entry,jump:(at,full)=>{
   segment=!full;entry=at;
   closePause();start(false);
- }}:undefined,
+ }},
  input:()=>cueSource,
  resume:()=>resumeRace(performance.now()),
  restart:()=>{closePause();start(false);},

@@ -8,6 +8,7 @@ import {PassBy,PassByMixer,type PassActor} from '../pass-by';
 import {playerProjectedHalfWidth} from '../player-footprint';
 import {rivalAudioMix} from '../rival-audio';
 import {fireworks} from './celebration';
+import {buildRiderYell} from '../arcade/bicycle-impact-voice';
 import {birdSample,fireworkSample,nearbyFlight,noiseSample,rustleSample,sampleRate,surroundings,wheelMix} from './acoustics';
 import type {Drive,Impact} from './drive';
 import type {PursuitCar} from './rival';
@@ -191,6 +192,7 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
    lastHit=hit;
    const {kind,force,side,glance}=hit,scrape=glance>.63,variant=hits++%3;
    const pan=side*(.24+.47*glance);
+   if(kind==='light')shot('rider',()=>buildRiderYell(sampleRate),pan,.29+.12*force,.92+.075*variant);
    const level=(.075+.395*clamp(force))*(kind==='light'?.74:kind==='curb'?.83:1);
    target(playerBus.gain,playerLevel*(1-.59*force),.008);
    playerBus.gain.setTargetAtTime(playerLevel,ctx.currentTime+.064,.092);

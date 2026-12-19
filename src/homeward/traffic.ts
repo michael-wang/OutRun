@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {Kit,train,vehicle} from './kit';
+import {Kit,train,vehicle,twoWheelRider} from './kit';
 import {iron,cruise,shipPosition,cable,ropeway,railway} from './places';
 import {access,cycleway,frontages,localEdges,bridgeCycle,bridgePath,pathHeight} from './network';
 import {haiching} from './haiching';
@@ -10,9 +10,9 @@ import {finish,point,roadGrade,sample} from './route';
 import type {Drive} from './drive';
 import {meetVehicle} from './vehicle-contact';
 import {playerHalf,playerProjectedHalfWidth} from '../player-footprint';
-import {overlaps,stopAfterCrash,type Obstacle,type RoadProp} from '../civilian-driving';
+import {overlaps,type Obstacle,type RoadProp} from '../civilian-driving';
 import {rivalHalf,type PursuitCar} from './rival';
-import {driveCivilian,driverState,trafficLine} from './road-users';
+import {deflectDriver,driveCivilian,driverState,trafficLine} from './road-users';
 export {trafficLine,scooterLine} from './road-users';
 
 type Kind=Parameters<typeof vehicle>[1]|'pickup';
@@ -64,15 +64,24 @@ export function actors(scene:T.Scene,look?:Afterglow){
   return {obj,roll:undefined};
  }
  const pool=traffic.map(([at,d,v,type,c])=>{
-  const {obj,roll}=transport(type,at,c,v);
+  const bike=type==='bike',local=bike&&v<5,trim=!!look?.journey;
+  const frame=bike||type==='scooter'?model(k=>vehicle(k,type,c,false,local,trim)):null;
+  const rider=frame?model(k=>twoWheelRider(k,c,bike,local,trim)):null;
+  const {obj,roll}=frame?{obj:new T.Group(),roll:undefined}:transport(type,at,c,v);
+  if(frame&&rider){
+   // Rotate around the torso, independently of the fork/front wheel.
+   rider.children.forEach(mesh=>mesh.position.y-=1.05);
+   rider.position.y=1.05;obj.add(frame,rider);
+  }
   obj.visible=false;scene.add(obj);
   const cape=type==='scooter'&&at>=12000&&at<15150?model(k=>{
    const coat=at%2?0x78c5bd:0xffc32f;
    k.cone(coat,0,1.12,.11,.96,1.09,1.32);
    k.orb(coat,0,1.35,.02,.64,.56,.66);
   }):null;
-  if(cape)obj.add(cape);
-  return {at,d,v,type,obj,cape,roll,s:0,x:0,...driverState(v),...trafficHalf(type),active:false,passed:false,touchingPlayer:false};
+  if(cape&&rider){cape.position.y=-1.05;rider.add(cape);}
+  const fall=null as null|{time:number,s:number,x:number,side:number,launch:number};
+  return {at,d,v,type,obj,cape,roll,frame,rider,fall,s:0,x:0,...driverState(v),...trafficHalf(type),active:false,passed:false,touchingPlayer:false};
  });
  const bikes=[496,523,608,629,645,720,747,773,812,884,912,948,996,1060,1087,1138,1201,1224,1289,1378,1399,1452,1491,1550,1623,1650,1714,1763].map((at,i)=>{
   const local=i%3===1||i%7===0;
@@ -143,22 +152,15 @@ export function actors(scene:T.Scene,look?:Afterglow){
  let approach=-1,summit=-1;
  const axis=new T.Vector3(),bank=new T.Quaternion();
  const active:typeof pool=[],road:Obstacle[]=[];
- const warning=new T.InstancedMesh(new T.BoxGeometry(.18,.113,.073),
-  new T.MeshBasicMaterial({color:0xffac23}),pool.length*4);
- warning.name='事故車雙黃燈';warning.frustumCulled=false;warning.count=0;scene.add(warning);
- const lamp=new T.Matrix4();
- function signal(a:typeof pool[number],time:number){
-  if(a.crashedAt===undefined||!a.obj.visible||(time-a.crashedAt)%.79>.41)return;
-  const small=a.halfX<.5;
-  a.obj.updateMatrix();
-  for(const end of [-1,1])for(const side of (small?[0]:[-1,1])){
-   lamp.makeTranslation(side*a.halfX*.75,small?.75:.67,end*(a.halfZ+.035));
-   warning.setMatrixAt(warning.count++,lamp.premultiply(a.obj.matrix));
-  }
- }
  function reset(showers=true){
-  warning.count=0;
-  for(const a of pool)if(a.cape)a.cape.visible=showers;
+  for(const a of pool){
+   if(a.cape)a.cape.visible=showers;
+   a.fall=null;
+   if(a.frame&&a.rider){
+    a.frame.rotation.set(0,0,0);a.frame.position.set(0,0,0);
+    a.rider.rotation.set(0,0,0);a.rider.position.set(0,1.05,0);
+   }
+  }
   approach=summit=-1;
   for(const a of pool){a.active=false;a.passed=false;a.obj.visible=false;a.touchingPlayer=false;Object.assign(a,driverState(a.v))}
   for(const a of bikes)a.obj.visible=false;
@@ -168,8 +170,28 @@ export function actors(scene:T.Scene,look?:Afterglow){
  }
  function update(d:Drive,dt:number,rival?:PursuitCar,props:readonly RoadProp[]=[]){
   const retireBefore=Math.min(d.s,rival?.s??d.s)-70;
-  active.length=road.length=warning.count=0;
+  active.length=road.length=0;
   for(const a of pool){
+   if(a.fall&&a.frame&&a.rider){
+    const {time,s,x,side,launch}=a.fall,t=Math.max(0,d.elapsed-time);
+    const slide=launch*(1-Math.exp(-t*2.3))/2.3;
+    a.s=Math.min(finish,s+slide);a.x=x+side*Math.min(1.3,slide*.18);
+    a.obj.visible=t<4&&a.s-d.s> -65;
+    if(!a.obj.visible)continue;
+    place(a.obj,a.s,a.x);
+    const tip=Math.min(1,t/.19),drop=T.MathUtils.smoothstep(t,.13,.57);
+    const pitch=.85*Math.sin(tip*1.57)*(1-drop);
+    a.frame.rotation.set(-pitch,side*drop*.36,-side*drop*1.48,'YXZ');
+    a.frame.position.y=.62*Math.sin(pitch)+drop*.21;
+    // The rider leaves the saddle before the frame rolls over. Forward
+    // travel decays into a short slide, with one small bounce on landing.
+    const flight=Math.min(.75,t),land=Math.max(0,t-.75);
+    const lift=1.05+4.65*flight-7.6*flight*flight;
+    a.rider.position.set(-side*Math.min(1.35,t*2.1),lift+.14*Math.sin(Math.min(1,land*4)*Math.PI),
+     -Math.min(4,launch*.09)*(1-Math.exp(-3.2*t)));
+    a.rider.rotation.set(-1.42*T.MathUtils.smoothstep(t,0,.72),side*flight,-side*.28*flight,'YXZ');
+    continue;
+   }
    const gap=a.at-d.s;
    if(!a.active&&!a.passed&&gap<1020&&gap>80){
     a.active=true;a.s=a.at-gap*a.v/79;
@@ -187,26 +209,32 @@ export function actors(scene:T.Scene,look?:Afterglow){
   for(const a of active)driveCivilian(a,road,d.elapsed,dt);
   for(let i=0;i<active.length&&dt>0;i++){
    const a=active[i];
-   if(meetVehicle(d,a,a.type,a.halfX,a.halfZ,a.previousS,a.vx))stopAfterCrash(a,d.elapsed);
+   const launch=Math.max(a.speed,m.speed);
+   if(meetVehicle(d,a,a.type,a.halfX,a.halfZ,a.previousS,a.vx)&&a.frame){
+    a.fall={s:a.s,x:a.x,time:d.elapsed,side:Math.sign(a.steer)||1,launch};
+    a.active=false;a.passed=true;continue;
+   }
    if(a.crashedAt===undefined)for(const b of props)if(overlaps(a,b)){
-    a.s=a.previousS;a.x=a.previousX;stopAfterCrash(a,d.elapsed);break;
+    a.s=a.previousS;a.x=a.previousX;deflectDriver(a,d.elapsed,a.x-b.x,.32);break;
    }
    for(let j=0;j<i;j++){
     const b=active[j];
-    if(!overlaps(a,b)||a.crashedAt!==undefined&&b.crashedAt!==undefined)continue;
-    for(const c of [a,b])if(c.crashedAt===undefined){
-     c.s=c.previousS;c.x=c.previousX;stopAfterCrash(c,d.elapsed);
-    }
+    if(!b.active||!overlaps(a,b))continue;
+    const side=Math.sign(a.x-b.x)||1;
+    deflectDriver(a,d.elapsed,side);
+    deflectDriver(b,d.elapsed,-side);
+    const [tail,lead]=a.s<b.s?[a,b]:[b,a];
+    tail.s=Math.max(tail.previousS,lead.s-tail.halfZ-lead.halfZ);
+    tail.speed=Math.min(tail.speed,lead.speed);
    }
   }
   for(const a of active){
+   if(!a.active)continue;
    a.obj.visible=a.s-d.s<835;
    if(a.roll&&Math.abs(a.s-d.s)<110)a.roll(a.s);
    place(a.obj,a.s,a.x);
    if(a.steer)a.obj.rotateY(-Math.atan2(a.steer,Math.max(12,a.speed)));
-   signal(a,d.elapsed);
   }
-  if(warning.count)warning.instanceMatrix.needsUpdate=true;
   for(const {obj,at,v,offset} of bikes){
    const s=at+d.elapsed*v;
    obj.visible=s<2008&&Math.abs(d.s-s)<720;

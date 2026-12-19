@@ -28,26 +28,27 @@ describe('Wild Ridge traffic cooldown and separating face',()=>{
   expect(traffic.inspect(actor.s,t+.08).find(a=>a.id===actor.id)!.speed).toBe(originalSpeed);
   hit!.applyTarget(.8);
   expect(originalSpeed).toBeGreaterThan(0);
-  expect(traffic.inspect(actor.s,t+.08).find(a=>a.id===actor.id)!.speed).toBe(0);
-  const restored=createMountainRaceTraffic(new Scene());
-  restored.restoreWrecks(JSON.parse(JSON.stringify(traffic.wrecks())));
-  const saved=restored.occupants(t+.08).find(a=>a.id==='mixed:'+actor.id)!;
-  expect(saved.speed).toBe(0);
-  expect(restored.occupants(t+20).find(a=>a.id===saved.id)).toEqual(saved);
-  expect(restored.hitPlayer(hit!.safeS,hit!.safeX,actor.s+6,actor.x,t+.08,t+.12)?.fresh).toBe(false);
+  const saved=traffic.occupants(t+.08).find(a=>a.id==='mixed:'+actor.id)!;
+  expect(saved.speed).toBeGreaterThan(0);expect(saved.speed).toBeLessThan(originalSpeed);
+  expect(traffic.wrecks()).toHaveLength(0);
+  for(let i=1;i<=120;i++)traffic.stepDecision(1/60,t+.08+i/60,[]);
+  const after=traffic.occupants(t+2.08).find(a=>a.id===saved.id)!;
+  expect(after.speed).toBeGreaterThan(saved.speed);expect(after.station).toBeGreaterThan(saved.station+10);
  });
- it('restores a highway wreck without a new fade-in, contact or movement',()=>{
+ it('gives a highway coach a recoverable impulse without creating a saved wreck',()=>{
   const road=createWildRidgeTraffic(new Scene()),entry=stationAtZ(map.bypass[0][0]-155);
   road.update(entry,0);road.update(entry,5);
   const bus=road.occupants(5).find(c=>c.id==='highway:0')!;
   const hit=road.hitPlayer(bus.station-10,bus.x,bus.station+3,bus.x,4.96,5);
   expect(hit?.fresh).toBe(true);hit!.applyTarget(.8);
-  const loaded=createWildRidgeTraffic(new Scene());
-  loaded.restoreWrecks(JSON.parse(JSON.stringify(road.wrecks())));
-  loaded.update(entry,5.08);
-  expect(loaded.inspect()[0]).toMatchObject({opacity:1,speed:0,visible:true});
-  expect(loaded.hitPlayer(bus.station-10,bus.x,bus.station+3,bus.x,5.04,5.08)?.fresh).toBe(false);
-  expect(loaded.occupants(8)[0]).toEqual(road.occupants(5.08)[0]);
+  expect(road.wrecks()).toHaveLength(0);
+  road.update(entry,5.08);
+  const slowed=road.inspect()[0].speed;
+  expect(slowed).toBeGreaterThan(0);
+  expect(road.hitPlayer(bus.station-10,bus.x,bus.station+3,bus.x,5.04,5.08)?.fresh).toBe(false);
+  for(let i=1;i<=120;i++)road.stepDecision(1/60,5.08+i/60,[]);
+  road.update(entry,7.08);
+  expect(road.inspect()[0].speed).toBeGreaterThan(slowed);
  });
  it('moves an oriented rear sweep back to the entry face, not through the far face',()=>{
   const at=450,fromS=439,toS=460,x=0;

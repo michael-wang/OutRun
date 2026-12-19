@@ -1,7 +1,7 @@
 import {approachTrafficSpeed,roadLaneCenters,nearestTrafficLane,plannedTrafficLateral,trafficFollowingTarget,trafficStopBeforeLeader} from './traffic-flow';
 import type {TrafficSlot} from './traffic-flow';
 import {worldSpeed} from './pace';
-import {approachRisk,laneConflict,overlaps,protest,stopAfterCrash,type DriverSignals,type RoadProp} from './civilian-driving';
+import {approachRisk,laneConflict,overlaps,protest,type DriverSignals,type RoadProp} from './civilian-driving';
 import {sweptContact} from './traffic-impact';
 import {incidentContactImpulse} from './arcade-contact';
 
@@ -30,7 +30,7 @@ export interface TrafficWorldCar extends TrafficSlot,DriverSignals {
  racer?:boolean;
  driverStyle:TrafficDriverStyle;
  type:number;cruiseSpeed:number;targetSpeed:number;targetLateral:number;
- width:number;group:number;member:number;finished:boolean;sideVelocity:number;
+ width:number;group:number;member:number;finished:boolean;sideVelocity:number;recoilUntil?:number;
  stopLane?:number;stopSide?:number;stopYaw?:number;stopOffset?:number;incidentId?:'A4'|number;
  incidentMotion?:{forward:number;side:number;spin:number;hits:number;lastAt:number};
  blockedFor:number;reverseLeft:number;escapeUntil:number;escapeCooldown:number;indicateUntil:number;laneChangeUntil:number;
@@ -70,7 +70,7 @@ export function coastRaceCruise(seed:number,id:number,type:number):number{
 const roadBody=(c:RaceRoadUser)=>c.prop??({s:c.distance,x:c.lateral,speed:c.speed,halfX:c.width/2,halfZ:c.length/2});
 export class RaceTrafficWorld {
  readonly cars:TrafficWorldCar[];
- /** Set when the host resolves swept pair contacts and calls crash itself. */
+ /** Set when the host resolves swept pair contacts and applies the impulses itself. */
  externalPairContacts=false;
  private readonly byId=new Map<number,TrafficWorldCar>();
  private time=0;
@@ -106,12 +106,11 @@ export class RaceTrafficWorld {
   this.incidents.push(...this.cars.filter(c=>c.incidentId!==undefined));
  }
  get(id:number){return this.byId.get(id);}
- crash(id:number){
+ deflect(id:number,side:number,retention=.83){
   const c=this.byId.get(id);
-  if(!c||c.stationary||c.racer||c.finished)return;
-  stopAfterCrash(c,this.time);
-  c.stationary=true;c.targetLateral=c.lateral;
-  c.targetSpeed=c.sideVelocity=c.reverseLeft=c.escapeUntil=c.indicateUntil=0;
+  if(!c||c.stationary||c.racer||c.finished||(c.recoilUntil??0)>this.time)return;
+  c.recoilUntil=this.time+.7;
+  this.forceContact(id,retention,side*3.8);
  }
  /** Bump the real incident body. A parked car stays a traffic obstacle but
   * may slide/rotate under an arcade impulse; the camera never owns motion. */
@@ -219,7 +218,7 @@ export class RaceTrafficWorld {
       car.speed*=.48;car.sideVelocity+=(car.lateral<=wreck.lateral?-1:1)*1.8;
      }
      car.distance=Math.min(car.distance,wreck.distance-length-.05);
-     this.crash(car.id);
+     this.deflect(car.id,Math.sign(car.lateral-wreck.lateral)||1,1);
      car.targetSpeed=Math.min(car.targetSpeed,car.speed);
      break;
     }
@@ -255,8 +254,12 @@ export class RaceTrafficWorld {
      const lead=current[j];if(lead.finished)continue;
      if(lead.distance-car.distance>40)break;
      if(!this.externalPairContacts&&Math.abs(lead.distance-car.distance)<(lead.length+car.length)*.5&&overlaps(roadBody(car),roadBody(lead))){
-      this.crash(car.id);this.crash(lead.id);
-      if(car.stationary)break;
+      const dir=Math.sign(car.lateral-lead.lateral)||1;
+      this.deflect(car.id,dir);this.deflect(lead.id,-dir,.91);
+      if(car.distance<=lead.distance){
+       car.distance=lead.distance-(lead.length+car.length)*.5-.01;
+       car.speed=Math.min(car.speed,lead.speed);
+      }
      }
      if(lead.distance<=car.distance)continue;
      if(Math.abs(lead.lateral-car.lateral)>(lead.width+car.width)*.5+.16)continue;
@@ -268,7 +271,10 @@ export class RaceTrafficWorld {
       &&(!nearest||lead.distance<nearest.distance))nearest=lead;
     // Player and rival contacts are resolved by their swept body tests.
     // Never erase a genuine contact with a last-frame headway correction.
-    for(const other of this.users)if(other.prop&&overlaps(roadBody(car),other.prop))this.crash(car.id);
+    for(const other of this.users)if(other.prop&&overlaps(roadBody(car),other.prop)){
+     this.deflect(car.id,Math.sign(car.lateral-other.lateral)||1,.42);
+     car.targetSpeed=0;
+    }
     if(!car.stationary&&nearest&&car.escapeUntil<=this.time&&!overlaps(roadBody(car),roadBody(nearest))) {
      const safe=trafficStopBeforeLeader(car,nearest);
      if(safe<car.distance){car.distance=safe;car.speed=Math.min(car.speed,nearest.speed);}

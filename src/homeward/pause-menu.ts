@@ -23,9 +23,9 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
  let device:DrivingDevice=fallback;
  let volume=readStageSfxLevel();
  const dock=new TripPauseDock(document.body,{
-  practice:import.meta.env.DEV?{route:'homeward',current:()=>Number(pick.value),jump:at=>{
+  practice:{route:'homeward',current:()=>Number(pick.value),jump:at=>{
    pick.value=String(at);restart();
-  }}:undefined,
+  }},
   resume,restart,exitToMenu:requestLeave,display,input:()=>device,
   settings:()=>{},
   sfx:{level:volume,change:value=>{volume=value;saveStageSfxLevel(value);}},

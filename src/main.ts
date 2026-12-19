@@ -1634,13 +1634,13 @@ if(trip)tripPauseDock=new TripPauseDock($('app'),{
   fpsTestRequested=true;
   restart();
  }:undefined,
- practice:import.meta.env.DEV?{route:'coast',current:()=>atDistance??coastStart,jump:(at,full)=>{
+ practice:{route:'coast',current:()=>atDistance??coastStart,jump:(at,full)=>{
   if(replayPreparing)return;
   developmentRace=false;
   practice=segment=!full;
   atDistance=at;
   restartFromGrid();
- }}:undefined,
+ }},
  input:()=>inputMode,resume:start,restart:restartFromGrid,exitToMenu:returnToMainMenu,
  settings:()=>{$('settings').click();},sound:()=>{$('sound').click();},
  music:{level:stageMusicLevel,change:level=>{saveStageMusicLevel(level);sound.configureMusic(level);}},

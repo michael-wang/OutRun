@@ -64,7 +64,7 @@ async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint,station?:numb
       // The loading overlay is z-index 10000 and would hide the actual
       // stage selector (z-index 200) even though showMenu() re-mounted it.
       revealStageSelect(surface,document.documentElement);
-      showMenu(false,station!==undefined||stage.id==='homeward'?stage.id:undefined);
+      showMenu(false,stage.id);
     },recovery,station); }
     catch (error) {
       activeRace=false;

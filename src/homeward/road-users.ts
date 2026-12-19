@@ -13,7 +13,7 @@ function centre(a:Line,s:number){
  return a.type==='scooter'?scooterLine(s,a.d,a.at):laneOffset(s,a.d);
 }
 export function driverState(v:number){
- return {speed:v,limit:v,offset:0,goal:0,steer:0,vx:0,nextPlan:0,hold:0,
+ return {contactAt:-Infinity,speed:v,limit:v,offset:0,goal:0,steer:0,vx:0,nextPlan:0,hold:0,
   hornAt:undefined as number|undefined,blockedAt:undefined as number|undefined,crashedAt:undefined as number|undefined,previousS:0,previousX:0};
 }
 export type Driver=RoadBody & Line & ReturnType<typeof driverState> & {v:number};
@@ -89,6 +89,13 @@ function decide(a:Driver,time:number,others:readonly Obstacle[]){
    a.goal=goal;a.hold=time+2.4;break;
   }
  }
+}
+
+export function deflectDriver(a:Pick<Driver,'speed'|'type'|'contactAt'|'steer'|'vx'|'nextPlan'>,time:number,side:number,slow=.82){
+ if(time-a.contactAt<.65)return;
+ a.contactAt=time;a.speed*=slow;
+ a.steer=a.vx=(Math.sign(side)||1)*(a.type==='bus'?2.3:3.5);
+ a.nextPlan=time;
 }
 
 export function driveCivilian(a:Driver,others:readonly Obstacle[],time:number,dt:number){

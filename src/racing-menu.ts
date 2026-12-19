@@ -1,4 +1,4 @@
-import {canTour,selectTouring,touring} from './touring';
+import {canTour,selectTouring} from './touring';
 import {landscapeControl} from './immersive';
 import {menuFaceButtons,takeMenuHandoff} from './pad-menu-navigation';
 import { GamepadInput, type PadAction } from './gamepad';
@@ -199,7 +199,6 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
   select(initial<0?0:initial);
   document.body.append(menu);
   // Removing a focused browsing context can leave keyboard and gamepad input unfocused.
-  if(touring&&available)tour.focus({preventScroll:true});
-  else if(selectedStage)buttons[selected].focus({preventScroll:true});
+  if(selectedStage)buttons[selected].focus({preventScroll:true});
   syncGamepads();
 }

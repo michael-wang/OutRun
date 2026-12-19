@@ -22,7 +22,7 @@ import type {Obstacle,RivalState} from './rival-race';
 import {worldSpeed} from './pace';
 import {bumperSlide,type RoadProp} from './civilian-driving';
 import {RaceTrafficWorld,breakdownLaneLateral,coastRaceCruise,type RaceRoadUser} from './race-traffic-world';
-import {rearImpactResponse,movingVehicleSeverity} from './arcade-contact';
+import {rearImpactResponse,movingVehicleSeverity,civilianContact} from './arcade-contact';
 import {coastPassingTraffic} from './coast-passing-traffic';
 import type {DrivingState} from './handling';
 import type {createTrack} from './track';
@@ -560,10 +560,8 @@ export class Traffic {
     const other=this.spec(b);
     if(Math.abs(a.distance-b.distance)>=(other.length+spec.length)/2||
        Math.abs(a.lateral-b.lateral)>=(other.width+spec.width)/2)continue;
-    for(const car of [a,b]){
-     this.raceWorld.crash(car.id);
-     if(this.raceWorld.get(car.id)?.stationary){car.speed=0;car.stationary=true;}
-    }
+    const side=Math.sign(a.lateral-b.lateral)||1;
+    this.raceWorld.deflect(a.id,side);this.raceWorld.deflect(b.id,-side);
    }
   }
   // The original endless-road feeder retires its recipe once passed.
@@ -646,23 +644,23 @@ export class Traffic {
    const reaction=r??{offset:0,velocity:0,boost:0,yaw:0,roll:0,skid:new SkidFeedback(),effects,touching:false,lastHit:0,slide:0};
    const mass=a.type===0?1:a.type===1?3.2:a.type===2?2.3:1.6;
    const playerBehind=previous.distance<(a.previousDistance??a.distance);
-   const response=rearImpactResponse(severity);
+   const response=civilianContact(kind,playerBehind,severity);
    const trafficSide=Math.abs(a.lateral)>this.halfAt(a.distance)-spec.width/2-1?-Math.sign(a.lateral):-side;
-   reaction.velocity=a.stationary?0:trafficSide*(kind==='rear'?(playerBehind?response.leadingSideSpeed:response.trailingSideSpeed):2.5+4*severity)/Math.sqrt(mass);
-   if(kind==='rear')a.speed*=playerBehind
-    ?Math.max(.62,response.leadingSpeedMultiplier-(mass<1.5?.02:0))
-    :response.trailingSpeedMultiplier;
+   reaction.velocity=a.stationary?0:trafficSide*response.targetSideSpeed/Math.sqrt(mass);
+   if(!a.stationary){
+    if(kind==='rear'&&playerBehind)a.speed+=Math.min(10,relative*.31)/Math.sqrt(mass);
+    else a.speed*=response.targetSpeedMultiplier;
+   }
    if(a.incidentId!==undefined&&a.stationary)
     this.raceWorld.bumpIncident(a.id,Math.max(10,relative),-side);
    else if(!a.stationary){
     this.raceWorld.impact(a.id,a.speed,a.lateral);
-    this.raceWorld.crash(a.id);
-    if(this.raceWorld.get(a.id)?.stationary){a.stationary=true;a.speed=0;}
+    if(this.racing)this.raceWorld.forceContact(a.id,1,reaction.velocity);
    }
    const leader=this.actors.filter(b=>b.id!==a.id&&b.distance>a.distance&&Math.abs(b.lateral-a.lateral)<2.7).sort((a,b)=>a.distance-b.distance)[0];
    const room=leader?Math.max(0,leader.distance-a.distance-18):120;
    reaction.boost=kind==='rear'&&playerBehind&&!a.stationary?Math.min(3,relative*.12,room/.85):0;reaction.touching=true;reaction.lastHit=time;this.reactions.set(a.id,reaction);
-   event={actorId:a.id,type:a.type,kind,side,distance:kind==='rear'?a.distance-spec.length/2:(a.distance+s.distance)/2,lateral:kind==='side'?a.lateral+side*spec.width/2:(a.lateral+s.lateral)/2,severity,relativeSpeed:relative,playerIsTrailing:kind==='rear'?playerBehind:undefined};this.lastEvent=event;this.impacts++;
+   event={actorId:a.id,type:a.type,kind,side,civilian:!a.stationary,distance:kind==='rear'?a.distance-spec.length/2:(a.distance+s.distance)/2,lateral:kind==='side'?a.lateral+side*spec.width/2:(a.lateral+s.lateral)/2,severity,relativeSpeed:relative,playerIsTrailing:kind==='rear'?playerBehind:undefined};this.lastEvent=event;this.impacts++;
    break;
   }
   return event;
@@ -721,9 +719,8 @@ export class Traffic {
    reaction.velocity+=side*kick.leadingSideSpeed;
    reaction.lastHit=this.time;
    this.raceWorld.impact(id,actor.speed,actor.lateral);
-   actor.stationary=true;actor.speed=0;
-  }
-  this.raceWorld.crash(id);
+   if(this.racing)this.raceWorld.forceContact(id,1,side*kick.leadingSideSpeed);
+  }else this.raceWorld.forceContact(id,kick.leadingSpeedMultiplier,side*kick.leadingSideSpeed);
  }
  yieldBehindRival(row:Obstacle,distance:number,speed:number,time:number){
   if(row.type===undefined)return;

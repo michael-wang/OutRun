@@ -311,7 +311,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   }finally{readyToDrive=true;dock.element.inert=false;}
  }
  const dock=new TripPauseDock(host,{
-  practice:import.meta.env.DEV?{route:'canyon',current:()=>startStation,jump}:undefined,
+  practice:{route:'canyon',current:()=>startStation,jump},
   input:()=>device,
   resume,restart,exitToMenu:exit,
   settings:()=>{dock.update(false,muted);options.hidden=false;closeSettings.focus();},
@@ -828,7 +828,8 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
     if(roadContact){
      ds+=roadContact.safeS-drive.s;drive.s=roadContact.safeS;drive.motion.lateral=roadContact.safeX;
      if(!roadContact.fresh&&roadContact.contactKind==='rear'&&roadContact.playerIsTrailing){
-      if(!roadContact.oncoming)drive.motion.speed=Math.min(drive.motion.speed,roadContact.speed);
+      const m=drive.motion,edge=sample(drive.s);
+      m.lateral=Math.max(-edge.leftHalf+1,Math.min(edge.rightHalf-1,m.lateral-roadContact.side*h*Math.min(4,m.speed*.12)));
       if(roadContact.speed===0)bumperUntil=drive.elapsed+.14;
      }
     }
@@ -839,26 +840,24 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
     }
     const vehicle=rivalContact?rivalContact.fresh?{...rivalContact.strike,applyTarget:rivalContact.applyTarget}:null:
      roadContact?.fresh?roadContact:null;
-    if(vehicle||rivalContact?.strike.contactKind==='side'&&drive.motion.speed>7&&drive.elapsed>=nextScrapeSpark){
-     const event=vehicle??rivalContact!.strike;
-     if(event.kind==='car'||event.kind==='bus'){
+    const event=vehicle??rivalContact?.strike??roadContact;
+    if(event&&(vehicle||event.contactKind==='side'&&drive.motion.speed>7&&drive.elapsed>=nextScrapeSpark)){
       const s=drive.s,x=drive.motion.lateral,heading=sample(s).heading,side=event.side;
       sparkOrigin.fromArray((rivalContact?.sparkPoint??point(s+(event.contactKind==='rear'?2.12:0),x+side*(event.contactKind==='side'?.94:.25),.57)) as [number,number,number]);
       sparkRight.set(-Math.cos(heading),0,-Math.sin(heading));
       const ahead=point(s+1,x),here=point(s,x);sparkTangent.set(ahead[0]-here[0],0,ahead[2]-here[2]).normalize();
       const sparkCarry=drive.motion.speed;
       const sparkStrength=vehicle?Math.min(.96,.53+Math.abs(drive.motion.speed-event.speed)*.017):.24;
-      vehicleSparks.burst(drive.elapsed,sparkOrigin,sparkRight,sparkTangent,sparkStrength,'metal',sparkCarry,event.contactKind==='rear'?0:event.side);
-      nextScrapeSpark=drive.elapsed+.14;
-     }
+      vehicleSparks.burst(drive.elapsed,sparkOrigin,sparkRight,sparkTangent,sparkStrength,'metal',sparkCarry,event.contactKind==='rear'?0:event.side,!vehicle);
+      nextScrapeSpark=drive.elapsed+.09;
     }
     if(vehicle){
      passImpactId=rivalContact?rivalContact.strike.id:mixedContact?mixedContact.id:'highway:'+roadContact!.id;
      const m=drive.motion,big=vehicle.kind==='bus',twoWheels=vehicle.kind==='bicycle'||vehicle.kind==='motorcycle';
-     const force=mountVehicleImpact(m,vehicle);vehicle.applyTarget(force);drive.hit++;
+     const force=mountVehicleImpact(m,vehicle,!!rivalContact);vehicle.applyTarget(force);drive.hit++;
      drive.lastHit=big?'碰撞大客車':vehicle.kind==='bicycle'?'碰撞自行車':vehicle.kind==='motorcycle'?'碰撞重機':'碰撞民車';
      chase.kick(force,-vehicle.side);sound.impact(force,twoWheels?'soft':'vehicle');
-    if(vehicle.kind==='bicycle')sound.bicycleImpactCue(vehicle.id,force,vehicle.side);
+    if(twoWheels)sound.bicycleImpactCue(vehicle.id,force,vehicle.side);
     }
     const e=stepPresentedCheckpoint(timer,checkpointCue,clock,old,drive.s,start,drive.elapsed,rivalSegments);
     if(rival.passed(drive.s)){

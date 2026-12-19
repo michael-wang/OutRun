@@ -2,7 +2,7 @@ import {playerHalf,playerEdgeReach} from '../player-footprint';
 import {cedarGrassExtra,cedarGrassContact} from './cedar-grass-shoulder';
 import {createFlowMotion,stepEasyArcade,easySlideContact} from '../arcade/flow-driving';
 import {createPowertrain} from '../powertrain';
-import {trafficVehicleContactResponse,movingVehicleSeverity} from '../arcade-contact';
+import {civilianContact,trafficVehicleContactResponse,movingVehicleSeverity} from '../arcade-contact';
 import {createWildRidgeIncidents,hitWildRidgeIncident,moveWildRidgeIncidents} from './wild-ridge-incidents';
 import {bumpCedarRock,cedarRockOffset,cedarRockRetention,createCedarRockSlide,fordFootprintHit,stepCedarRock,usesFordFootprint} from './ford-boulder-contact';
 import {advanceRanchRockfall,createRanchRockfallState,hitRanchRockfall,RANCH_ROCKFALL_RETENTION,type RanchRockfallTrack} from './wr-r13-ranch-rockfall';
@@ -13,22 +13,18 @@ type MountainDrive=ReturnType<typeof createMountainDrive>;
 /** Translate the shared rear-end impulse to Mountain's route-relative heading.
  * Two-wheel crashes and head-on encounters retain their distinct local response. */
 export function mountVehicleImpact(
- m:MountainDrive['motion'],vehicle:{kind:'car'|'bus'|'bicycle'|'motorcycle';side:number;speed:number;oncoming:boolean;contactKind:'rear'|'side';playerIsTrailing:boolean},
+ m:MountainDrive['motion'],vehicle:{kind:'car'|'bus'|'bicycle'|'motorcycle';side:number;speed:number;oncoming:boolean;contactKind:'rear'|'side';playerIsTrailing:boolean},rival=false,
 ){
  const big=vehicle.kind==='bus',twoWheels=vehicle.kind==='bicycle'||vehicle.kind==='motorcycle';
  const relative=m.speed-(vehicle.oncoming?-vehicle.speed:vehicle.speed);
  const force=twoWheels||vehicle.oncoming?Math.min(.9,.27+Math.abs(relative)*.014+(big?.15:0)):
   movingVehicleSeverity(vehicle.contactKind,relative,m.sideSpeed);
- if(!twoWheels&&!vehicle.oncoming){
-  const impulse=trafficVehicleContactResponse(vehicle.contactKind,vehicle.playerIsTrailing,force);
-  m.speed*=impulse.playerSpeedMultiplier;
-  m.heading-=vehicle.side*Math.min(.21,Math.atan2(impulse.playerSideSpeed,Math.max(8,m.speed)));
- }else{
-  // Preserve the coach head-on and two-wheel penalties and their original kick.
-  m.speed*=vehicle.oncoming?(big?.53:.61):.68;
-  m.heading-=vehicle.side*.1;
- }
- easySlideContact(m,force);
+ const mass=big?1.4:twoWheels?vehicle.kind==='bicycle'?.42:.56:1;
+ const impulse=rival?trafficVehicleContactResponse(vehicle.contactKind,vehicle.playerIsTrailing,force):
+  civilianContact(vehicle.contactKind,vehicle.playerIsTrailing,force,mass);
+ m.speed*=vehicle.oncoming?(big?.67:.74):impulse.playerSpeedMultiplier;
+ m.heading-=vehicle.side*Math.min(twoWheels?.058:.16,Math.atan2(impulse.playerSideSpeed,Math.max(8,m.speed)));
+ easySlideContact(m,twoWheels?force*.45:force);
  return force;
 }
 export function advanceMountain(d:MountainDrive,dt:number,steer:number,gas:number,brake:number,ranchTrack?:RanchRockfallTrack){

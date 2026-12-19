@@ -62,16 +62,23 @@ describe('shared civilian driving',()=>{
   road.advance(.2,[],undefined,[{...rock,s:430}]);
   expect(c.hornAt).toBeDefined();expect(c.speed).toBeLessThan(20);
   road.advance(.21,[],undefined,[{...rock,s:c.distance}]);
-  expect(c.stationary).toBe(true);
+  expect(c.stationary).toBeFalsy();
+  expect(c.speed).toBeLessThan(12);
+  road.advance(3);
+  expect(c.speed).toBeGreaterThan(12);
  });
- it('stops both traffic bodies on unavoidable contact and preserves the actual crash lane',()=>{
+ it('separates overlapping traffic bodies and restores their cruise after the deflection',()=>{
   const road=new RaceTrafficWorld([0,1].map(id=>({id,type:0,distance:400+id*3,speed:20,group:id,startLane:2})),
    1,9000,()=>7,()=>({width:2,length:4}),true,false);
   road.advance(dt);
   const saved=road.snapshot();
-  expect(saved.cars.every(c=>c.stationary&&c.speed===0&&c.crashedAt!==undefined)).toBe(true);
-  road.adopt(0,900,40,7);road.forceContact(1,1,4);road.advance(8);
-  expect(road.snapshot().cars).toEqual(saved.cars);
+  expect(saved.cars.every(c=>!c.stationary&&c.speed>0&&c.crashedAt===undefined)).toBe(true);
+  expect(saved.cars[0].sideVelocity*saved.cars[1].sideVelocity).toBeLessThan(0);
+  road.advance(8);
+  for(const c of road.snapshot().cars){
+   expect(c.distance).toBeGreaterThan(440);
+   expect(Math.abs(c.sideVelocity)).toBeLessThan(.2);
+  }
  });
 });
 
@@ -118,15 +125,14 @@ describe('Homeward fruit truck approaching a slow driver',()=>{
   for(let i=0;i<6/dt;i++)step(0);
   expect(a.s).toBeGreaterThan(wall.s+15);expect(a.speed).toBeGreaterThan(10);
  });
- it('stops at a sudden impact, flashes hazards and clears both on restart',()=>{
-  const {a,d,traffic,step,scene}=delivery();
+ it('brakes for a stationary player, then resumes without leaving a wreck',()=>{
+  const {a,d,traffic,step}=delivery();
   d.s=a.s+3;step(0);
-  expect(d.impacts).toBe(1);expect(a.speed).toBe(0);expect(a.crashedAt).toBeDefined();
-  const at=a.s,x=a.x;
-  const count=()=>Reflect.get(scene.getObjectByName('事故車雙黃燈')!,'count');
-  expect(count()).toBe(4);
-  for(let i=0;i<.5/dt;i++)step(0);
-  expect(count()).toBe(0);expect(a.s).toBe(at);expect(a.x).toBe(x);expect(d.impacts).toBe(1);
-  traffic.reset();expect(a.crashedAt).toBeUndefined();expect(a.speed).toBe(a.v);expect(count()).toBe(0);
+  expect(d.impacts).toBe(1);expect(a.speed).toBe(0);expect(a.crashedAt).toBeUndefined();
+  const at=a.s;
+  d.m.lateral=-7;
+  for(let i=0;i<4/dt;i++)step(0);
+  expect(a.s).toBeGreaterThan(at+10);expect(a.speed).toBeGreaterThan(6);expect(d.impacts).toBe(1);
+  traffic.reset();expect(a.crashedAt).toBeUndefined();expect(a.speed).toBe(a.v);
  });
 });

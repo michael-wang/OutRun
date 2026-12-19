@@ -1,3 +1,4 @@
+import {civilianContact} from '../arcade-contact';
 import {bumperSlide} from '../civilian-driving';
 import {playerEdgeReach,playerHalf,playerProjectedHalfWidth} from '../player-footprint';
 import {followAt,hit,type Drive} from './drive';
@@ -6,7 +7,7 @@ import {rim} from './network';
 // Relative resistance of the body, independent of the speed of its driver.
 const weight={bike:.42,scooter:.56,car:1,pickup:1.10,van:1.18,bus:1.4,rival:1};
 type Vehicle=keyof typeof weight;
-type Body={s:number,x:number,speed:number,touchingPlayer:boolean};
+type Body={s:number,x:number,speed:number,touchingPlayer:boolean,steer?:number,vx?:number,contactAt?:number};
 const unit=(x:number)=>Math.max(0,Math.min(1,x));
 
 // Normal is from the player towards the other body. Longitudinal and lateral
@@ -21,7 +22,7 @@ export function meetVehicle(d:Drive,a:Body,type:Vehicle,halfX:number,halfZ:numbe
 
  const first=!a.touchingPlayer;
  a.touchingPlayer=true;
- const dir=Math.sign(dx)||1;
+ const dir=type!=='rival'&&Math.abs(dx)<.08?(a.x>0?1:-1):Math.sign(dx)||1;
  const material=weight[type];
  const kind=material<1?'light':material>1?'heavy':'car';
  const side=dx/width;
@@ -35,6 +36,46 @@ export function meetVehicle(d:Drive,a:Body,type:Vehicle,halfX:number,halfZ:numbe
  const lateralLimit=rim(d.s,-dir)-playerEdgeReach(m.heading+m.rotation);
  const room=width+.02-dir*a.x<=lateralLimit;
  const rear=longitudinal?overlap>.22||!room:reach-Math.abs(gap)<overlap;
+ // A movable civilian can be deflected. A stopped queue or the GT must
+ // still be able to hold the player's nose and guard a checkpoint.
+ if(type!=='rival'&&(a.steer!==undefined||a.speed>0||material<1)){
+  const behind=rear&&gap<0;
+  const normal=rear?Math.max(0,behind?-closing:closing):slip;
+  const force=unit(.05+normal/(rear?47:13)+(rear?0:Math.abs(closing)/320));
+  const kick=civilianContact(rear?'rear':'side',!behind,force,material);
+  if(first){
+   hit(d,kick.playerSpeedMultiplier,{kind,side:rear?side:dir,force:force*(material<1?.62:1),
+    glance:rear?Math.abs(side)*.5:1-unit((slip-1.5)/9),face:behind?'behind':rear?'rear':'side'});
+   const yaw=Math.min(.106,kick.playerSideSpeed/Math.max(18,m.speed));
+   m.heading=rear?m.heading-dir*yaw:dir*Math.min(dir*m.heading,-yaw);
+   m.sideSpeed=m.speed*Math.sin(m.heading);
+   a.contactAt=d.elapsed;
+   a.steer=a.vx=dir*Math.min(3.65,kick.targetSideSpeed);
+   // Transfer forward momentum on a rear hit, scrub it on a side hit.
+   if(rear&&!behind)a.speed+=Math.min(12,normal*.32/material);
+   else a.speed*=kick.targetSpeedMultiplier;
+  }
+  if(material<1){
+   if(!rear)m.lateral-=dir*Math.min(.12,overlap+.012);
+   return behind?'behind':rear?'rear':'side';
+  }
+  if(behind){
+   a.s=Math.min(a.s,d.s-reach-.01);a.speed=Math.min(a.speed,m.speed);
+  }else if(rear){
+   followAt(d,a.s-reach-.01);
+   // Short bumper slide while the two bodies are separating. If the road
+   // really is blocked, settle into following rather than pushing through.
+   const age=d.elapsed-(a.contactAt??d.elapsed);
+   if(age<.5){
+    const slide=dir*(1.4+Math.min(3.2,m.speed*.06))*d.previous.dt;
+    m.lateral=-dir*Math.min(lateralLimit,-dir*(m.lateral-slide));
+   }else m.speed=Math.max(0,m.speed-Math.min(Math.max(0,closing),26*d.previous.dt));
+  }else{
+   const clear=halfX+playerProjectedHalfWidth(m.heading+m.rotation)+.012;
+   m.lateral=-dir*Math.min(lateralLimit,Math.max(-dir*m.lateral,clear-dir*a.x));
+  }
+  return behind?'behind':rear?'rear':'side';
+ }
  if(rear){
   const behind=gap<0;
   const approach=Math.max(0,behind?-closing:closing);

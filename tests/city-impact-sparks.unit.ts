@@ -27,11 +27,11 @@ describe('City moving-vehicle visual contact',()=>{
   expect(hit?.sparkContact).toMatchObject({at:800,z:800,normalX:-1,normalZ:0});
   expect(hit?.sparkContact?.x).toBeCloseTo(-actor.width/2,7);
  });
- it('does not emit a moving-vehicle visual on a parked incident',()=>{
+ it('anchors metal sparks on a parked incident too',()=>{
   const {traffic,actor}=fixture(civilianCount);
   const player={oldD:794,d:798,oldX:0,x:0,speed:44,vel:0,kick:0,width:2,length:4.4};
   const hit=traffic.resolve(player,actor);
   expect(hit?.type).toBe('incident');
-  expect(hit?.sparkContact).toBeUndefined();
+  expect(hit?.sparkContact?.z).toBeCloseTo(800-actor.length/2,6);
  });
 });

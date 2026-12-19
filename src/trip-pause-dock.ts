@@ -117,7 +117,7 @@ export class TripPauseDock {
    }
   });
   button('tp-restart').onclick=()=>this.requestRestart();
-  if(import.meta.env.DEV&&actions.practice){
+  if(actions.practice){
    const practice=actions.practice;
    void import('./practice-menu').then(({mountJump})=>mountJump(this,practice,()=>this.show('stations')));
   }
@@ -153,8 +153,8 @@ export class TripPauseDock {
   this.page=page;
   this.element.dataset.page=page;
   for(const id of ['primary','actions','guide','confirm'])this.node(id).hidden=id!==page;
-  if(import.meta.env.DEV&&this.node('stations'))this.node('stations').hidden=page!=='stations';
-  this.title.textContent={primary:'暫停',actions:'設定',guide:'操作說明',confirm:'重新開始？',stations:import.meta.env.DEV?'選擇起跑點':''}[page];
+  if(this.node('stations'))this.node('stations').hidden=page!=='stations';
+  this.title.textContent={primary:'暫停',actions:'設定',guide:'操作說明',confirm:'重新開始？',stations:'選擇起跑點'}[page];
   this.element.querySelector('.tp-status')!.textContent={primary:'PAUSE',actions:'SETTINGS',guide:'HELP',confirm:'RESTART',stations:'START'}[page];
   this.element.scrollTop=0;
   if(page==='guide'){this.device=undefined;this.setInput(this.actions.input());}
@@ -181,7 +181,7 @@ export class TripPauseDock {
   const from=this.page==='confirm'?this.origin:this.page==='guide'?this.node('help'):this.page==='stations'?this.node('jump'):this.moreButton;
   this.collapse();
   if(from?.closest('#tp-actions'))this.show('actions');
-  if(import.meta.env.DEV&&from?.closest('#tp-stations'))this.show('stations');
+  if(from?.closest('#tp-stations'))this.show('stations');
   from?.focus();
   return true;
  }

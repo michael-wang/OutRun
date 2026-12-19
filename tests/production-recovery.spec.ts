@@ -62,13 +62,17 @@ test('Homeward production settings cannot silently change the starting gate',asy
  await atStart();
  for(const direction of [14,15,13,12,'x','y'] as const){
   await input(direction);
-  await expect(home.locator('#go')).toBeFocused();
-  await expect(pick).toBeHidden();
-  await expect(pick).toBeDisabled();
-  await input(0);
+  await expect(pick).toBeVisible();
+  await expect(pick).toBeEnabled();
+  await expect(pick).toBeFocused();
+  await expect(pick.locator('option')).toHaveCount(16);
+  await expect(pick).toHaveValue('0');
+  await input(15);
+  await expect(pick).not.toHaveValue('0');
+  await input(1);
   await atStart();
  }
- await input(15);await input(15);
+ await input(15);await input(13);
  await expect(home.locator('#rain')).toBeFocused();
  await input(0);
  await expect(home.locator('#rain')).not.toBeChecked();
@@ -94,6 +98,21 @@ test('Homeward production settings cannot silently change the starting gate',asy
  await expect(home.locator('#exit-accept')).toBeFocused();
  await input(1);
  await atStart();
+ await input(15);await input(15);
+ const target=Number(await pick.inputValue());
+ expect(target).toBeGreaterThan(0);
+ await input(0);
+ await expect(home.locator('#watch')).toHaveText((target/1000).toFixed(2)+' / 21.60 km');
+ await input(1);await input(15);
+ // Confirm unloads the game frame before its next animation frame.
+ await home.locator('#exit-accept').evaluate(()=>{
+  const pad=navigator.getGamepads()[0] as any;
+  pad.buttons[0]={pressed:true,value:1};
+ });
+ const stage=page.locator('button[data-stage=homeward]');
+ await expect(stage).toBeFocused();
+ await expect(stage).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#racing-menu')).toHaveAttribute('data-pad-focus','stage');
  expect(errors).toEqual([]);
 });
 
