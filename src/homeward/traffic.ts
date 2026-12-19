@@ -5,7 +5,9 @@ import {access,cycleway,frontages,localEdges,bridgeCycle,bridgePath,pathHeight} 
 import {haiching} from './haiching';
 import {flyingRider} from './rider-fall';
 import {familySedans} from './sedan';
-import {coachFinish,coachwork} from './crossing-cars';
+import {dayStops} from './day-stops';
+import {dayFleet} from './day-fleet';
+import {coachFinish} from './crossing-cars';
 import type {Afterglow} from './afterglow';
 import {model} from './world';
 import {finish,point,roadGrade,sample} from './route';
@@ -57,19 +59,20 @@ function trafficHalf(type:Kind){
  return {halfX:small ? .40 : type==='bus'?1.26:1,halfZ:small ? .73 : type==='bus'?5.20:2.33};
 }
 export function actors(scene:T.Scene,look?:Afterglow){
- const paint=look?coachwork(look):undefined;
+ const fleet=dayFleet(look);
+ const corners=dayStops(scene,fleet.mesh);
  const delivery=haiching();
  const sedan=familySedans(look?coachFinish(look):new T.MeshLambertMaterial({vertexColors:true}));
  function transport(type:Kind,at:number,c:number,v:number){
   if(type==='car')return sedan(c);
   if(type==='pickup')return delivery(at);
-  const obj=paint&&(look?.journey||at>=(look?.station?14670:15885)&&at<=17096||look?.harbour&&at>=2650&&at<5560)&&(type==='bus'||type==='van')
-   ?paint(type,c):model(k=>vehicle(k,type,c,true,type==='bike'&&v<5,look?.journey));
+  const obj=type==='bus'||type==='van'?fleet.vehicle(type,at,c):
+   model(k=>vehicle(k,type,c,true,type==='bike'&&v<5,look?.journey));
   return {obj,roll:undefined};
  }
  const pool=traffic.map(([at,d,v,type,c])=>{
   const bike=type==='bike',local=bike&&v<5,trim=!!look?.journey;
-  const frame=bike||type==='scooter'?model(k=>vehicle(k,type,c,false,local,trim)):null;
+  const frame=type==='scooter'?fleet.vehicle('scooter',at,c):bike?model(k=>vehicle(k,type,c,false,local,trim)):null;
   const seated=frame?model(k=>twoWheelRider(k,c,bike,local,trim)):null;
   const rider=seated?new T.Group():null;
   let flying:ReturnType<typeof flyingRider>|undefined;
@@ -110,14 +113,19 @@ export function actors(scene:T.Scene,look?:Afterglow){
   const obj=model(k=>vehicle(k,'bike',[0xf36337,0xf9c244,0x147187,0x6267b5][i%4],true,false,look?.journey));
   scene.add(obj);return {at,obj,v,begin:-1};
  });
+ function localScooter(at:number,colour:number){
+  const obj=fleet.vehicle('scooter',at,colour);
+  obj.add(model(k=>twoWheelRider(k,colour,false,false,false)));
+  return obj;
+ }
  const service=[[571,1],[1055,1],[1428,1],[2935,-1],[3080,-1],[6124,1],[6399,1]].map(([at,side])=>{
-  const obj=model(k=>vehicle(k,side<0?'van':'scooter',side<0?0x469296:0xd7614a));
+  const obj=side<0?fleet.vehicle('van',at,0x469296):localScooter(at,0xd7614a);
   scene.add(obj);return {at,obj,side,begin:-1};
  });
  // A few local errands run along the frontage roads. Riders pull over
  // beside their destination and stay parked if the player lingers.
  const locals=[0,2,3,5].map((i,j)=>{
-  const b=frontages[i],obj=model(k=>vehicle(k,'scooter',[0x337c84,0x904247,0xda9841,0x536072][j]));
+  const b=frontages[i],obj=localScooter(b.start,[0x337c84,0x904247,0xda9841,0x536072][j]);
   scene.add(obj);
   return {b,obj,begin:-1,speed:6.3+.7*j};
  });
@@ -184,6 +192,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
   }
  }
  function update(d:Drive,dt:number,rival?:PursuitCar,props:readonly RoadProp[]=[]){
+  corners(d.s);
   const retireBefore=Math.min(d.s,rival?.s??d.s)-70;
   active.length=road.length=0;
   for(const a of pool){
@@ -300,7 +309,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
    if(z< -540)obj.visible=false;
   }
  }
- // All painted cars, vans and coaches share one material in the full journey.
+ // Prime the bus, courier and scooter paint together.
  return {reset,update,pool,truckSample:pool.find(a=>a.type==='pickup')?.obj,
   coachworkSample:look?.journey?pool.find(a=>a.type==='van')?.obj:undefined};
 }
