@@ -854,6 +854,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
     if(vehicle){
      passImpactId=rivalContact?rivalContact.strike.id:mixedContact?mixedContact.id:'highway:'+roadContact!.id;
      const m=drive.motion,big=vehicle.kind==='bus',twoWheels=vehicle.kind==='bicycle'||vehicle.kind==='motorcycle';
+     if(!rivalContact&&!twoWheels)warnTraffic(drive.elapsed,drive.elapsed,0,vehicle.side*2,big,true);
      const force=mountVehicleImpact(m,vehicle,!!rivalContact);vehicle.applyTarget(force);drive.hit++;
      drive.lastHit=big?'碰撞大客車':vehicle.kind==='bicycle'?'碰撞自行車':vehicle.kind==='motorcycle'?'碰撞重機':'碰撞民車';
      chase.kick(force,-vehicle.side);sound.impact(force,twoWheels?'soft':'vehicle');

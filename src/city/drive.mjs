@@ -905,6 +905,7 @@ function advanceRoadUsers(h,oldD,oldX,now){
  const e=cityTraffic.step(h,p);d=p.d;x=p.x;speed=p.speed;
  if(raceSound)for(const car of cityTraffic.actors)if(car.hornAt!==undefined)raceSound.warnTraffic(cityTraffic.time,car,d,x);
  if(e){
+  if(e.type==='civilian')raceSound?.warnTraffic(cityTraffic.time,cityTraffic.actors[e.b],d,x,true);
   passImpactId=e.b;
   trafficKick=p.kick;impact=e.force;chaseFeel.kick(e.force,Math.sign(p.kick)||1);driveRecovery=Math.max(driveRecovery,.15+e.force*.65);
   hitSound(e.force);driveFeedback(e.type==='incident'?'碰撞事故車':e.type==='rival'?'對手接觸':'車流接觸',now);

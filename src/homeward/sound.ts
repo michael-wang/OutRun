@@ -187,11 +187,12 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
   },
   pause,
   reset(){pause();horn.reset();passes.reset();lastFlight=lastLift=lastRustle=-1;calls=burst=nextShell=hits=rustles=0;lastHit=undefined;},
-  impact(hit:Impact){
+  impact(hit:Impact,elapsed:number){
    if(!active||ctx.state!=='running')return;
    lastHit=hit;
    const {kind,force,side,glance}=hit,scrape=glance>.63,variant=hits++%3;
    const pan=side*(.24+.47*glance);
+   if(hit.civilian)horn.play(ctx,bus,elapsed,elapsed,0,side*2,kind==='heavy',true);
    if(kind==='light')shot('rider',()=>buildRiderYell(sampleRate),pan,.29+.12*force,.92+.075*variant);
    const level=(.075+.395*clamp(force))*(kind==='light'?.74:kind==='curb'?.83:1);
    target(playerBus.gain,playerLevel*(1-.59*force),.008);

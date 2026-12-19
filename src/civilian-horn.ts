@@ -2,16 +2,21 @@
 // while each driver's cooldown is tracked in simulation time.
 export class CivilianHorn {
  private last=-Infinity;
+ private lastWasImpact=false;
  private voices=new Set<OscillatorNode>();
  count=0;
- play(ctx:AudioContext|undefined,bus:AudioNode|undefined,time:number,at:number|undefined,dz:number,dx:number,heavy=false){
+ play(ctx:AudioContext|undefined,bus:AudioNode|undefined,time:number,at:number|undefined,dz:number,dx:number,heavy=false,impact=false){
   if(at===undefined||time<at||time-at>.28||!ctx||!bus||ctx.state!=='running')return;
-  if(Math.abs(dz)>94||time>=this.last&&time-this.last<.85)return;
-  this.last=time;this.count++;
-  const t=ctx.currentTime,pan=ctx.createStereoPanner(),volume=ctx.createGain();
+  const age=time>=this.last?time-this.last:Infinity;
+  if(Math.abs(dz)>94||age<.85&&(!impact||this.lastWasImpact))return;
+  // Leave room for the impact transient and any warning already sounding.
+  // Schedule on the audio clock so pause/reset can cancel the pending notes.
+  const delay=impact?Math.max(.145,.49-age):0;
+  this.last=time;this.lastWasImpact=impact;this.count++;
+  const t=ctx.currentTime+delay,pan=ctx.createStereoPanner(),volume=ctx.createGain();
   pan.pan.value=Math.max(-.86,Math.min(.86,dx/(4+.14*Math.abs(dz))));
   volume.connect(pan).connect(bus);
-  const peak=.13/(1+(dz/40)**2);
+  const peak=(impact?.17:.13)/(1+(dz/40)**2);
   const g=volume.gain;
   g.setValueAtTime(0,t);
   const beep=(start:number,length:number)=>{
@@ -34,5 +39,5 @@ export class CivilianHorn {
   for(const v of this.voices){v.disconnect();v.stop();}
   this.voices.clear();
  }
- reset(){this.silence();this.last=-Infinity;this.count=0;}
+ reset(){this.silence();this.last=-Infinity;this.lastWasImpact=false;this.count=0;}
 }

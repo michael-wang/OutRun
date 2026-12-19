@@ -424,7 +424,7 @@ export async function main(){
     if(drive.impacts>hits&&drive.impact){
      const {force,side,glance}=drive.impact;
      chase.kick(force*(.76-.33*glance)*(.48+.52*Math.abs(side)),side);
-     sound?.impact(drive.impact);
+     sound?.impact(drive.impact,drive.elapsed);
      if(drive.impact.kind!=='curb')scatter(side,force,drive.impact.face);
     }else if(drive.elapsed>=nextScrape&&drive.rub>0&&drive.rubKind!=='curb'&&drive.offTime>=.31){
      scatter(drive.edgeSide,drive.rub,undefined,true);

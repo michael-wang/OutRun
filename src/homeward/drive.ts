@@ -7,7 +7,7 @@ import {dirt,guard,lanes,rim} from './network';
 import {finish,sample,checkpoints} from './route';
 
 export type Impact={kind:'rail'|'concrete'|'curb'|'car'|'heavy'|'light',side:number,force:number,glance:number,
- face?:'rear'|'side'|'behind'};
+ face?:'rear'|'side'|'behind',civilian?:boolean};
 export function newDrive(s=0){
  return {s,start:s,m:createFlowMotion(),gear:createPowertrain(),elapsed:0,impacts:0,cooldown:0,
   previous:{s,checkpoint:s,split:0,dt:0},impactAt:-Infinity,edgeSide:0,rub:0,rubKind:'curb' as Impact['kind'],

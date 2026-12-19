@@ -40,6 +40,7 @@ for(const kind of ['scooter','bike','car','pickup','bus'] as const){
   expect(first).toBeLessThan(65);
   expect(min).toBeGreaterThan(65*(a.halfX<.5?.88:.70));
   expect(d.impacts).toBe(1);
+  expect(d.impact?.civilian).toBe(kind!=='scooter'&&kind!=='bike');
   expect(correction).toBeGreaterThan(.005);
   expect(d.s-5100).toBeGreaterThan(85);
   if(kind==='scooter'||kind==='bike'){

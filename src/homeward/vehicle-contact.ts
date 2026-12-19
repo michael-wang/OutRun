@@ -44,7 +44,7 @@ export function meetVehicle(d:Drive,a:Body,type:Vehicle,halfX:number,halfZ:numbe
   const force=unit(.05+normal/(rear?47:13)+(rear?0:Math.abs(closing)/320));
   const kick=civilianContact(rear?'rear':'side',!behind,force,material);
   if(first){
-   hit(d,kick.playerSpeedMultiplier,{kind,side:rear?side:dir,force:force*(material<1?.62:1),
+   hit(d,kick.playerSpeedMultiplier,{kind,civilian:material>=1,side:rear?side:dir,force:force*(material<1?.62:1),
     glance:rear?Math.abs(side)*.5:1-unit((slip-1.5)/9),face:behind?'behind':rear?'rear':'side'});
    const yaw=Math.min(.106,kick.playerSideSpeed/Math.max(18,m.speed));
    m.heading=rear?m.heading-dir*yaw:dir*Math.min(dir*m.heading,-yaw);

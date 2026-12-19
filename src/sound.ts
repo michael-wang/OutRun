@@ -26,8 +26,8 @@ type PassengerCue=Cheer|'clap';
 import {CivilianHorn} from './civilian-horn';
 export class EngineSound {
   private civilianHorn=new CivilianHorn();
-  warnTraffic(time:number,at:number|undefined,dz:number,dx:number,heavy:boolean){
-    if(!this.muted)this.civilianHorn.play(this.context,this.effects?.bus,time,at,dz,dx,heavy);
+  warnTraffic(time:number,at:number|undefined,dz:number,dx:number,heavy:boolean,impact=false){
+    if(!this.muted)this.civilianHorn.play(this.context,this.effects?.bus,time,at,dz,dx,heavy,impact);
   }
   private listenerSpeed=0;
 
