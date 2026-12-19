@@ -1,4 +1,4 @@
-import {Group,MathUtils,Quaternion} from 'three';
+import {Group,MathUtils,Quaternion,type Mesh} from 'three';
 import {cyclistCrashFlight} from '../mountain/wild-ridge-cyclist';
 import {twoWheelRider} from './kit';
 import {model} from './world';
@@ -6,8 +6,9 @@ import {finish,point} from './route';
 
 // Keep the seated figure batched. Build the four articulated limbs only on
 // first contact, then reuse them on retries. The rain cape stays on the rider.
-export function flyingRider(paint:number,bike:boolean,local:boolean,trim:boolean){
- const body=model(k=>twoWheelRider(k.child(0,-1.05,0),paint,bike,local,trim,true));
+export function flyingRider(paint:number,bike:boolean,local:boolean,trim:boolean,torso?:Mesh){
+ const body=torso?new Group():model(k=>twoWheelRider(k.child(0,-1.05,0),paint,bike,local,trim,true));
+ if(torso){torso.position.y=-1.05;body.add(torso);}
  const limbs=[-1,1].map(side=>{
   const arm=model(k=>{
    k.beam(0x344b64,k.at(0,0,0),k.at(side*.13,-.24,0),.142);

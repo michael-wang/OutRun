@@ -39,6 +39,19 @@ describe('回帆線的一天',()=>{
   expect(a.color).not.toBe(b.color);
   expect(models(2780).near.geometry.index).toBe(models(3860).near.geometry.index);
  });
+ it('retains the scooter jacket and helmet through a fall, and resets rain gear',()=>{
+  const scooter=at(225),seated=scooter.rider!.children[0] as T.Mesh;
+  const torso=scooter.airborne(true)!.body.children[0] as T.Mesh;
+  expect(seated.visible).toBe(false);
+  expect(torso.material).toBe(seated.material);
+  expect(torso.geometry.index!.count).toBeLessThan(seated.geometry.index!.count);
+  expect(seated.geometry.index!.count/3).toBeLessThan(2500);
+  traffic.reset(false);
+  expect(seated.visible).toBe(true);
+  expect(at(14300).cape!.visible).toBe(false);
+  traffic.reset(true);
+  expect(at(14300).cape!.visible).toBe(true);
+ });
  it('keeps the waiting area outside both lanes and hides distant stops',()=>{
   const stop=scene.getObjectByName('62 · 海風國小站') as T.Mesh;
   const fish=scene.getObjectByName('白帆鮮魚 · 漁港取貨口')!;

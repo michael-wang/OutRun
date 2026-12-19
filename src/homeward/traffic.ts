@@ -6,6 +6,7 @@ import {haiching} from './haiching';
 import {flyingRider} from './rider-fall';
 import {familySedans} from './sedan';
 import {dayStops} from './day-stops';
+import {scooterWardrobe} from './scooter-rider';
 import {dayFleet} from './day-fleet';
 import {coachFinish} from './crossing-cars';
 import type {Afterglow} from './afterglow';
@@ -61,6 +62,7 @@ function trafficHalf(type:Kind){
 export function actors(scene:T.Scene,look?:Afterglow){
  const fleet=dayFleet(look);
  const corners=dayStops(scene,fleet.mesh);
+ const wardrobe=scooterWardrobe(fleet.mesh);
  const delivery=haiching();
  const sedan=familySedans(look?coachFinish(look):new T.MeshLambertMaterial({vertexColors:true}));
  function transport(type:Kind,at:number,c:number,v:number){
@@ -73,14 +75,14 @@ export function actors(scene:T.Scene,look?:Afterglow){
  const pool=traffic.map(([at,d,v,type,c])=>{
   const bike=type==='bike',local=bike&&v<5,trim=!!look?.journey;
   const frame=type==='scooter'?fleet.vehicle('scooter',at,c):bike?model(k=>vehicle(k,type,c,false,local,trim)):null;
-  const seated=frame?model(k=>twoWheelRider(k,c,bike,local,trim)):null;
+  const seated=type==='scooter'?wardrobe.rider(c):bike?model(k=>twoWheelRider(k,c,bike,local,trim)):null;
   const rider=seated?new T.Group():null;
   let flying:ReturnType<typeof flyingRider>|undefined;
   function airborne(active:boolean){
    if(!seated||!rider)return;
    seated.visible=!active;
    if(active&&!flying){
-    flying=flyingRider(c,bike,local,trim);
+    flying=flyingRider(c,bike,local,trim,bike?undefined:wardrobe.rider(c,true));
     rider.add(flying.body);
    }
    if(flying)flying.body.visible=active;
@@ -92,11 +94,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
    rider.position.y=1.05;obj.add(frame,rider);
   }
   obj.visible=false;scene.add(obj);
-  const cape=type==='scooter'&&at>=12000&&at<15150?model(k=>{
-   const coat=at%2?0x78c5bd:0xffc32f;
-   k.cone(coat,0,1.12,.11,.96,1.09,1.32);
-   k.orb(coat,0,1.35,.02,.64,.56,.66);
-  }):null;
+  const cape=type==='scooter'&&at>=12000&&at<15150?wardrobe.cape(at):null;
   if(cape&&rider){cape.position.y=-1.05;rider.add(cape);}
   const fall=null as null|{time:number,s:number,x:number,side:number,launch:number,speed:number,pose:ReturnType<typeof flyingRider>['pose']};
   return {at,d,v,type,obj,cape,roll,frame,rider,fall,airborne,s:0,x:0,...driverState(v),...trafficHalf(type),active:false,passed:false,touchingPlayer:false};
@@ -115,7 +113,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
  });
  function localScooter(at:number,colour:number){
   const obj=fleet.vehicle('scooter',at,colour);
-  obj.add(model(k=>twoWheelRider(k,colour,false,false,false)));
+  obj.add(wardrobe.rider(colour));
   return obj;
  }
  const service=[[571,1],[1055,1],[1428,1],[2935,-1],[3080,-1],[6124,1],[6399,1]].map(([at,side])=>{
