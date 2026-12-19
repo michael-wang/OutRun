@@ -21,7 +21,7 @@ export function motorSamples(touring:boolean){
    body:Math.sin(u)*Math.exp(-t*240)+.35*Math.sin(u*.5)*Math.exp(-t*185),
    port:Math.sin(4*u)*Math.exp(-t*690)+.42*Math.sin(8*u)*Math.exp(-t*1040),
    collector:(Math.sin(u)+.68*Math.sin(2*u)+.31*Math.sin(3*u))*Math.exp(-t*215),
-   hiss:1.4*Math.exp(-t*660),
+   hiss:(touring?1.4:.46)*Math.exp(-t*660),
   };
  });
  let wander=0;
@@ -53,12 +53,13 @@ export function motorSamples(touring:boolean){
 // breaks in adhesion interrupt the hiss. Lock-up has more chatter than yaw.
 export function frictionSample(locked:boolean){
  const out=new Float32Array(sampleRate*2),random=randomSource(locked?83:377);
- const bands=(locked?[[580,180,.48],[1010,68,.85],[1540,150,.35]]:[[758,51,.79],[957,35,.97],[1370,115,.38]])
+ const bands=(locked?[[470,110,.33],[842,36,.58],[1083,53,.51],[1775,130,.18]]:[[758,51,.79],[957,35,.97],[1370,115,.38]])
   .map(([hz,width,level])=>{
    const r=Math.exp(-Math.PI*width/sampleRate);
    return {a:2*r*Math.cos(tau*hz/sampleRate),b:r*r,gain:level*Math.sin(tau*hz/sampleRate)*Math.sqrt(1-r),x:0,y:0};
   });
  let low=0,top=0,texture=0,goal=1,next=0;
+ let left=0,right=0,slip=0;
  for(let i=0;i<out.length;i++){
   const n=random()*2-1;
   if(i>=next){
@@ -67,11 +68,21 @@ export function frictionSample(locked:boolean){
   }
   texture+=.018*(goal-texture);
   low+=.086*(n-low);top+=.68*(n-top);
-  let sum=(top-low)*(locked?.85:.5);
+  let sum=(top-low)*(locked?.22:.5);
   for(const b of bands){
    const sample=b.a*b.x-b.b*b.y+b.gain*n;
    b.y=b.x;b.x=sample;
    sum+=sample;
+  }
+  if(locked){
+   // Stick-slip at two loaded tyres. Their modes catch, release and beat
+   // against one another rather than following engine rpm.
+   const t=i/sampleRate;
+   slip+=.004*(goal-.8-slip);
+   left+=tau*(856+109*slip+13*Math.sin(t*73)+7*low)/sampleRate;
+   right+=tau*(994-86*slip+24*Math.sin(t*52)+13*low)/sampleRate;
+   const chatter=.79+.14*Math.sin(t*94+.9*Math.sin(t*39))+.07*Math.sin(t*197);
+   sum=.66*sum+chatter*(.43*Math.sin(left)+.31*Math.sin(right)+.108*Math.sin(2*left+.4));
   }
   out[i]=Math.tanh(sum*texture)*Math.min(1,i/125,(out.length-1-i)/125);
  }
@@ -108,6 +119,7 @@ export function homewardMotor(ctx:BaseAudioContext,output:AudioNode,touring:bool
  const exhaust=loop(samples.low,output),pipes=loop(samples.high,throat);
  const slide=loop(samples.slide,pan),brake=loop(samples.brake,output);
  const voices=[exhaust,pipes,slide,brake];
+ let bite=0;
  const startAt=ctx.currentTime+.018;
  for(const v of voices)v.source.start(startAt);
  function set(p:AudioParam,value:number,lag=.035){p.setTargetAtTime(value,ctx.currentTime,lag);}
@@ -117,17 +129,21 @@ export function homewardMotor(ctx:BaseAudioContext,output:AudioNode,touring:bool
    const {m,gear}=d,{pressure,load}=mix;
    const rpm=gear.rpm/6000,now=ctx.currentTime;
    exhaust.rate.setTargetAtTime(rpm,now,.019);pipes.rate.setTargetAtTime(rpm,now,.019);
-   set(exhaust.gain,.4+.65*load+.24*pressure);
-   set(pipes.gain,(.074+load*(.14+.27*smoothstep(gear.rpm,2400,6800))+.29*pressure)*(touring?.62:1));
-   set(throat.frequency,590+gear.rpm*.123+load*500+pressure*1340);
+   set(exhaust.gain,.4+.65*load+.29*pressure);
+   set(pipes.gain,(.074+load*(.14+.27*smoothstep(gear.rpm,2400,6800))+.086*pressure)*(touring?.62:1));
+   set(throat.frequency,590+gear.rpm*.123+load*500+pressure*120);
    set(pan.pan,mix.pan,.08);
-   set(slide.gain,mix.slide*.59,.032);set(brake.gain,mix.lock*.62,.024);
+   set(slide.gain,mix.slide*.59,.032);
+   if(mix.lock>.25&&!bite)bite=now+.115;
+   if(mix.lock<.08)bite=0;
+   const attack=Math.max(0,(bite-now)/.115);
+   set(brake.gain,mix.lock*(.92+attack*.22),mix.lock>.25?.014:.042);
    set(slide.rate,.965+.055*Math.min(1,m.speed/75),.12);
-   set(brake.rate,.945+.088*Math.min(1,m.speed/75),.1);
+   set(brake.rate,.79+.255*smoothstep(m.speed,10,82)+.1*attack,.038);
    roll.update(m.speed,1,stones);
    return mix;
   },
-  silence(){roll.silence();for(const v of voices)set(v.gain,0,.022);},
+  silence(){bite=0;roll.silence();for(const v of voices)set(v.gain,0,.022);},
   state:()=>({exhaust:exhaust.gain.value,pipes:pipes.gain.value,tire:Math.max(slide.gain.value,brake.gain.value),
    slide:slide.gain.value,lock:brake.gain.value,rolling:roll.state()}),
   dispose(){

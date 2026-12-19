@@ -3,6 +3,7 @@ import {Kit,train,vehicle,twoWheelRider} from './kit';
 import {iron,cruise,shipPosition,cable,ropeway,railway} from './places';
 import {access,cycleway,frontages,localEdges,bridgeCycle,bridgePath,pathHeight} from './network';
 import {haiching} from './haiching';
+import {flyingRider} from './rider-fall';
 import {familySedans} from './sedan';
 import {coachFinish,coachwork} from './crossing-cars';
 import type {Afterglow} from './afterglow';
@@ -69,11 +70,22 @@ export function actors(scene:T.Scene,look?:Afterglow){
  const pool=traffic.map(([at,d,v,type,c])=>{
   const bike=type==='bike',local=bike&&v<5,trim=!!look?.journey;
   const frame=bike||type==='scooter'?model(k=>vehicle(k,type,c,false,local,trim)):null;
-  const rider=frame?model(k=>twoWheelRider(k,c,bike,local,trim)):null;
+  const seated=frame?model(k=>twoWheelRider(k,c,bike,local,trim)):null;
+  const rider=seated?new T.Group():null;
+  let flying:ReturnType<typeof flyingRider>|undefined;
+  function airborne(active:boolean){
+   if(!seated||!rider)return;
+   seated.visible=!active;
+   if(active&&!flying){
+    flying=flyingRider(c,bike,local,trim);
+    rider.add(flying.body);
+   }
+   if(flying)flying.body.visible=active;
+   return flying;
+  }
   const {obj,roll}=frame?{obj:new T.Group(),roll:undefined}:transport(type,at,c,v);
-  if(frame&&rider){
-   // Rotate around the torso, independently of the fork/front wheel.
-   rider.children.forEach(mesh=>mesh.position.y-=1.05);
+  if(frame&&rider&&seated){
+   seated.position.y=-1.05;rider.add(seated);
    rider.position.y=1.05;obj.add(frame,rider);
   }
   obj.visible=false;scene.add(obj);
@@ -83,8 +95,8 @@ export function actors(scene:T.Scene,look?:Afterglow){
    k.orb(coat,0,1.35,.02,.64,.56,.66);
   }):null;
   if(cape&&rider){cape.position.y=-1.05;rider.add(cape);}
-  const fall=null as null|{time:number,s:number,x:number,side:number,launch:number};
-  return {at,d,v,type,obj,cape,roll,frame,rider,fall,s:0,x:0,...driverState(v),...trafficHalf(type),active:false,passed:false,touchingPlayer:false};
+  const fall=null as null|{time:number,s:number,x:number,side:number,launch:number,speed:number,pose:ReturnType<typeof flyingRider>['pose']};
+  return {at,d,v,type,obj,cape,roll,frame,rider,fall,airborne,s:0,x:0,...driverState(v),...trafficHalf(type),active:false,passed:false,touchingPlayer:false};
  });
  const bikes=[496,523,608,629,645,720,747,773,812,884,912,948,996,1060,1087,1138,1201,1224,1289,1378,1399,1452,1491,1550,1623,1650,1714,1763].map((at,i)=>{
   const local=i%3===1||i%7===0;
@@ -158,7 +170,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
  function reset(showers=true){
   for(const a of pool){
    if(a.cape)a.cape.visible=showers;
-   a.fall=null;
+   a.fall=null;a.airborne(false);
    if(a.frame&&a.rider){
     a.frame.rotation.set(0,0,0);a.frame.position.set(0,0,0);
     a.rider.rotation.set(0,0,0);a.rider.position.set(0,1.05,0);
@@ -177,7 +189,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
   for(const a of pool){
    if(a.fall&&a.frame&&a.rider){
     const {time,s,x,side,launch}=a.fall,t=Math.max(0,d.elapsed-time);
-    const slide=launch*(1-Math.exp(-t*2.3))/2.3;
+    const slide=launch*.57*(1-Math.exp(-t*2.3))/2.3;
     a.s=Math.min(finish,s+slide);a.x=x+side*Math.min(1.3,slide*.18);
     a.obj.visible=t<4&&a.s-d.s> -65;
     if(!a.obj.visible)continue;
@@ -186,13 +198,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
     const pitch=.85*Math.sin(tip*1.57)*(1-drop);
     a.frame.rotation.set(-pitch,side*drop*.36,-side*drop*1.48,'YXZ');
     a.frame.position.y=.62*Math.sin(pitch)+drop*.21;
-    // The rider leaves the saddle before the frame rolls over. Forward
-    // travel decays into a short slide, with one small bounce on landing.
-    const flight=Math.min(.75,t),land=Math.max(0,t-.75);
-    const lift=1.05+4.65*flight-7.6*flight*flight;
-    a.rider.position.set(-side*Math.min(1.35,t*2.1),lift+.14*Math.sin(Math.min(1,land*4)*Math.PI),
-     -Math.min(4,launch*.09)*(1-Math.exp(-3.2*t)));
-    a.rider.rotation.set(-1.42*T.MathUtils.smoothstep(t,0,.72),side*flight,-side*.28*flight,'YXZ');
+    a.fall.pose(a.rider,a.obj,t,s,x,side,a.fall.speed,launch-a.fall.speed);
     continue;
    }
    const gap=a.at-d.s;
@@ -212,9 +218,9 @@ export function actors(scene:T.Scene,look?:Afterglow){
   for(const a of active)driveCivilian(a,road,d.elapsed,dt);
   for(let i=0;i<active.length&&dt>0;i++){
    const a=active[i];
-   const launch=Math.max(a.speed,m.speed);
+   const speed=a.speed,launch=Math.max(speed,m.speed);
    if(meetVehicle(d,a,a.type,a.halfX,a.halfZ,a.previousS,a.vx)&&a.frame){
-    a.fall={s:a.s,x:a.x,time:d.elapsed,side:Math.sign(a.steer)||1,launch};
+    a.fall={s:a.s,x:a.x,time:d.elapsed,side:Math.sign(a.steer)||1,launch,speed,pose:a.airborne(true)!.pose};
     a.active=false;a.passed=true;continue;
    }
    if(a.crashedAt===undefined)for(const b of props)if(overlaps(a,b)){

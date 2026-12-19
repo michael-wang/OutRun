@@ -23,6 +23,14 @@ for(const kind of ['scooter','bike','car','pickup','bus'] as const){
     expect(a.rider!.position.y).toBeGreaterThan(1.4);
     expect(a.rider!.position.z).toBeLessThan(-.4);
    }
+   if(a.rider&&i===48){
+    expect(a.rider.position.y).toBeGreaterThan(2.5);
+    expect(Math.abs(a.rider.rotation.z)).toBeGreaterThan(.8);
+    const limbs=a.airborne(true)!.body.children.filter(o=>o.type==='Group');
+    expect(limbs.length).toBe(4);
+    expect(limbs[0].rotation.z).toBeLessThan(-.7);
+    expect(limbs[2].rotation.z).toBeGreaterThan(.7);
+   }
    if(a.frame&&i===84)expect(Math.abs(a.frame.rotation.z)).toBeGreaterThan(1);
    min=Math.min(min,d.m.speed);
    maxShift=Math.max(maxShift,Math.abs(a.x-x));

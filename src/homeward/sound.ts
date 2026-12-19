@@ -135,14 +135,14 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
    }
   }
   const {load,pressure,wind}=player.update(d,gas,lock,wheels.stones,env.spray);
-  target(intake.volume,(touring?.043:.074)*load+pressure*.052);
-  target(intake.cutoff,380+gear.rpm*.149+pressure*1020);
+  target(intake.volume,(touring?.043:.054)*load+pressure*.009);
+  target(intake.cutoff,380+gear.rpm*.149+pressure*80);
   // The air on each side of the cockpit carries on after the throttle closes.
-  const rush=wind*(.074+.027*pressure)*(1-.64*env.gallery);
+  const rush=wind*(touring?.074:.059)*(1-.64*env.gallery);
   const yaw=Math.max(-.38,Math.min(.38,m.heading+m.rotation));
   target(left.volume,rush*(1+yaw+.09*Math.sin(elapsed*4.6)),.12);
   target(right.volume,rush*(1-yaw+.1*Math.sin(elapsed*3.2)),.12);
-  target(left.cutoff,470+wind*1120,.15);target(right.cutoff,520+wind*1270,.15);
+  target(left.cutoff,470+wind*(touring?1120:545),.15);target(right.cutoff,520+wind*(touring?1270:624),.15);
   const pace=clamp((speed-1)/36);
   const strip=wheels.strip*pace;
   target(rumble.volume,strip*.168,.027);target(depth.gain,strip*.107,.027);

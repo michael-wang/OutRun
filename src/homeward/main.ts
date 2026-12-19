@@ -25,7 +25,8 @@ import '../stage-segment-hud.css';
 import '../touch-pedals.css';
 import '../driving-control-ink.css';
 import {arcadeChase,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
-import {brakeSkid,rivieraBodyRoll} from '../arcade/motion';
+import {roadStance} from './stance';
+import {brakeSkid} from '../arcade/motion';
 import {TireEffects,driftTrailIntensity} from '../tire-effects';
 import {bendGuides} from '../arcade/bend-guides';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
@@ -39,7 +40,7 @@ import {shower} from './shower';
 import {afterglow} from './afterglow';
 import {environment} from './environment';
 import {loadAtlas,world} from './world';
-import {point,road,roadGrade,sample,finish,sections,turns} from './route';
+import {point,road,sample,finish,sections,turns} from './route';
 import {ImpactSparks} from '../impact-sparks';
 import {newDrive,tick,type Impact} from './drive';
 import {lanes,dirt,guideOffset} from './network';
@@ -85,7 +86,6 @@ export async function main(){
   sparks.burst(elapsed,sparkOrigin,sparkRight,sparkAlong,strength,'metal',m.speed,side*.45,scrape);
   nextScrape=elapsed+.065;
  }
- const forward=new T.Vector3(),lean=new T.Quaternion();
  const aim=new T.Vector3(),chase=new ArcadeChaseFeel(),orbit=new HomewardOrbit();
  function fit(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
@@ -140,6 +140,7 @@ export async function main(){
  for(const panel of scene.getObjectByName('approach-bend-guides')!.children)lamps.receive((panel as T.Mesh).material as T.Material,'panel');
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(touring?1.03:1.25,touring?2.14:2.63,1);scene.add(shadow);
+ const stance=roadStance(car,shadow);
  const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});
  const places=[...sections].reverse();
  const hudRoot=el('hud'),place=el('place'),watch=el('watch'),notice=el('notice');
@@ -270,7 +271,7 @@ export async function main(){
   go.focus();
  }
  function resetRace(s:number){
-  sparks.clear();nextScrape=0;
+  stance.reset();sparks.clear();nextScrape=0;
   sound?.reset();
   drive=newDrive(s);clock=homewardRace(s);rewardMessage='';
   leaves.reset(drive);
@@ -340,23 +341,16 @@ export async function main(){
   const t=Math.max(0,finale),s=drive.s+59*(1-Math.exp(-t*m.speed/59));
   const p=sample(s),brake=input.pedal('brake',pad.braking);
   const lock=brakeSkid(m.speed,brake);
-  // Apply the road frame outside body roll, including the shadow and contact patches.
-  forward.set(Math.sin(p.h),0,-Math.cos(p.h));
-  lean.setFromAxisAngle(forward,-Math.atan(p.bank));
-  point(s,m.lateral,.05,car.position);
-  const grade=roadGrade(s,m.lateral,p);
-  car.rotation.set(-Math.atan(grade),Math.PI-p.h-m.heading-m.rotation,rivieraBodyRoll(-m.steering),'YXZ');
-  car.quaternion.premultiply(lean);
+  const grade=stance.set(s,m.lateral,m.heading+m.rotation,m.steering,m.speed,brake,dt,p);
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
   const beam=lamps.update(car,s,rain.checked,true);car.userData.beam=beam;
   car.userData.brakeLights?.set(brake>.22);
   if(brake<=.22)car.userData.optionBLights.rear.emissiveIntensity=.035+.39*beam;
-  point(s,m.lateral,.038,shadow.position);shadow.rotation.set(-Math.PI/2-Math.atan(grade),-p.h-m.heading-m.rotation,0,'YXZ');
-  shadow.quaternion.premultiply(lean);
   chase.begin(s,m.lateral);
   const body=chase.step(m.speed,input.arcadeAxis,dt,playing());
   const pitch=drive.impact?.face==='rear'?drive.impact.force*.034*Math.exp(-11*(elapsed-drive.impactAt)):0;
   car.userData.applyChassisMotion(body.bodyY,body.bodyPitch+pitch);
+  stance.settle(s,p);
   const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation);
   camera.fov=followArcadeFov(camera.fov,rig.fov,dt);camera.updateProjectionMatrix();
   poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);
@@ -381,13 +375,11 @@ export async function main(){
   }
   rival?.update(pursuit.active,s,camera,finale);
   const trail=driftTrailIntensity(m.rotation);
-  const contacts=car.userData.wheelPivots.map((wheel:T.Object3D)=>{
-   const v=wheel.getWorldPosition(new T.Vector3());
+  const contacts=stance.wheels.map(({rest,foot:v})=>{
    const x=(v.x-p.x)*Math.cos(p.h)+(v.z-p.z)*Math.sin(p.h);
    const onRoad=Math.abs(x)<=lanes(s).edge||!dirt(s,Math.sign(x));
-   v.y=p.y+.032+p.bank*x+grade*((v.x-p.x)*Math.sin(p.h)-(v.z-p.z)*Math.cos(p.h));
-   const rear=wheel.position.z<0;
-   return {x,rear,side:wheel.position.x<0?-1:1,name:(rear?'rear':'front')+'-wheel-'+(wheel.position.x<0?'-1':'1'),gap:0,surface:v.toArray(),onRoad};
+   const rear=rest.z<0;
+   return {x,rear,side:rest.x<0?-1:1,name:(rear?'rear':'front')+'-wheel-'+(rest.x<0?'-1':'1'),gap:0,surface:[v.x,v.y+.032,v.z] as [number,number,number],onRoad};
   });
   const lifted=leaves.step(drive,contacts,camera,dt,playing());
   if(playing())sound?.drive(drive,m.previousGas,lock,contacts,pursuit.active,traffic.pool,rain.checked,lifted,leaves.pan);

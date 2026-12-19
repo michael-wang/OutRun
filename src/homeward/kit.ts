@@ -32,7 +32,7 @@ export class Kit{
 export function onRoad(root:Kit,s:number,d=0,y=0,angle=0){
  return new Kit(root.write,point(s,d,y),sample(s).h+angle,root.label);
 }
-export function twoWheelRider(k:Kit,paint:number,bike:boolean,local:boolean,trim:boolean){
+export function twoWheelRider(k:Kit,paint:number,bike:boolean,local:boolean,trim:boolean,torsoOnly=false){
  k.orb(local?paint:[0xffbc47,0x477c9a,0x8a3c40,0x306756,0xe9daab][paint%5],0,1.19,local?.12:0,.48,.73,.51);
  if(local){
   k.orb(0xbc8b69,0,1.63,.06,.31,.36,.31);k.orb(0xe2e1d7,0,1.74,.13,.38,.27,.37);
@@ -41,6 +41,10 @@ export function twoWheelRider(k:Kit,paint:number,bike:boolean,local:boolean,trim
   k.orb(rubber,0,1.58,-.16,.3,.34,.31);k.orb(cream,0,1.7,-.16,.38,.26,.39);
  }
  for(const t of [-1,1]){
+  if(torsoOnly){
+   if(trim&&!local)k.orb(0x394453,t*.116,1.63,-.253,.114,.126,.13);
+   continue;
+  }
   if(trim){
    const knee=k.at(t*.175,.692,-.233),ankle=k.at(t*.169,bike?.34+t*.081:.426,-.063);
    k.beam(0x25334b,k.at(t*.14,.91,.13),knee,.136);
