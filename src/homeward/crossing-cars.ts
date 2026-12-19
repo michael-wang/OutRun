@@ -6,7 +6,7 @@ import {reflectionLayer} from './shower';
 
 // Five close passes. Bodies, glass, rubber and lamps share one opaque draw per vehicle.
 // Finish ids: 0 matte, 1 painted, 2 tinted glass, 3 self-lit.
-export function coachwork(look:Afterglow){
+export function coachFinish(look:Afterglow){
  const material=new T.MeshLambertMaterial({vertexColors:true});
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,look.uniforms);
@@ -25,6 +25,10 @@ export function coachwork(look:Afterglow){
    else if(coat>.5)outgoingLight+=c*(.052+.29*edge);
    #include <opaque_fragment>`);
  };
+ return material;
+}
+export function coachwork(look:Afterglow){
+ const material=coachFinish(look);
  return (kind:'car'|'van'|'bus',paint:number)=>{
   const pieces:T.BufferGeometry[]=[];
   const black=0x161622,rubber=0x24232a,metal=0xbcbabe,ink=0x172336,glass=0x243452;

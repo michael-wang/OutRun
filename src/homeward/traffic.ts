@@ -3,7 +3,8 @@ import {Kit,train,vehicle,twoWheelRider} from './kit';
 import {iron,cruise,shipPosition,cable,ropeway,railway} from './places';
 import {access,cycleway,frontages,localEdges,bridgeCycle,bridgePath,pathHeight} from './network';
 import {haiching} from './haiching';
-import {coachwork} from './crossing-cars';
+import {familySedans} from './sedan';
+import {coachFinish,coachwork} from './crossing-cars';
 import type {Afterglow} from './afterglow';
 import {model} from './world';
 import {finish,point,roadGrade,sample} from './route';
@@ -57,9 +58,11 @@ function trafficHalf(type:Kind){
 export function actors(scene:T.Scene,look?:Afterglow){
  const paint=look?coachwork(look):undefined;
  const delivery=haiching();
+ const sedan=familySedans(look?coachFinish(look):new T.MeshLambertMaterial({vertexColors:true}));
  function transport(type:Kind,at:number,c:number,v:number){
+  if(type==='car')return sedan(c);
   if(type==='pickup')return delivery(at);
-  const obj=paint&&(look?.journey||at>=(look?.station?14670:15885)&&at<=17096||look?.harbour&&at>=2650&&at<5560)&&(type==='bus'||type==='car'||type==='van')
+  const obj=paint&&(look?.journey||at>=(look?.station?14670:15885)&&at<=17096||look?.harbour&&at>=2650&&at<5560)&&(type==='bus'||type==='van')
    ?paint(type,c):model(k=>vehicle(k,type,c,true,type==='bike'&&v<5,look?.journey));
   return {obj,roll:undefined};
  }

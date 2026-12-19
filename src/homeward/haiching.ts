@@ -208,7 +208,7 @@ function outline(i:number){
  return p.finish();
 }
 
-function tyreContact(){
+export function tyreContact(){
  const size=32,data=new Uint8Array(size*size*4);
  for(let i=0;i<size*size;i++){
   const x=Math.abs((i%size+.5)/16-1),y=Math.abs((Math.floor(i/size)+.5)/16-1);
