@@ -41,17 +41,22 @@ const saltRoad=`
   vec2 uvM=vRoad.yx;
   vec4 baseGrit=texture2D(grit,uvM/6.1);
   vec4 longGrit=texture2D(grit,uvM*vec2(.057,.012));
-  float nearSalt=1.-smoothstep(42.,148.,length(vRoadWorld-cameraPosition));
+  float distanceToRoad=length(vRoadWorld-cameraPosition);
+  float nearSalt=1.-smoothstep(42.,148.,distanceToRoad);
   float tracks=abs(fract((vRoad.y+.1)*.5)-.5);
   float grain=(baseGrit.r-.5)*.54+(longGrit.b-.5)*.24;
   float wear=1.-.14*smoothstep(.2,.47,tracks);
   vec3 tar=outgoingLight*vec3(.68,.81,.96)*wear*(.89+grain*nearSalt+.35*longGrit.g);
-  vec3 ray=reflect(normalize(vRoadWorld-cameraPosition),vec3(0.,1.,0.));
-  vec3 cloud=summer(ray);
-  float edge=smoothstep(5.5,11.,abs(vRoad.y));
-  float wash=smoothstep(2930.,3090.,vRoad.x)*(1.-smoothstep(3450.,3670.,vRoad.x));
-  float salt=smoothstep(.46,.76,longGrit.g+.29*(baseGrit.g-.5));
-  tar+=cloud*(.013+.064*pow(1.-clamp(ray.y,.0,1.),6.)+.31*edge*wash*salt);
+  // Diffuse skylight on dry asphalt. Only the seaward edge of the
+  // detached fish-market lane (centre -16.15 m) catches wash water.
+  tar+=vec3(.032,.048,.068)*smoothstep(7.,101.,distanceToRoad);
+  if(vRoad.y < -15.6 && vRoad.x>3040. && vRoad.x<3300.){
+   float quay=smoothstep(15.6,17.8,-vRoad.y)*smoothstep(3040.,3090.,vRoad.x)
+              *(1.-smoothstep(3260.,3300.,vRoad.x));
+   float wash=smoothstep(.49,.74,longGrit.g+.29*(baseGrit.g-.5));
+   vec3 ray=reflect(normalize(vRoadWorld-cameraPosition),vec3(0.,1.,0.));
+   tar=mix(tar,tar*.72+summer(ray)*.22,quay*wash);
+  }
   outgoingLight=mix(outgoingLight,tar,harbourLight);
  }`;
 // Microtexture only. Keep the accepted dry line, grade and spray masks.
