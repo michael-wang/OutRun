@@ -3,7 +3,7 @@ import type {Kit} from './kit';
 
 // Hand-painted gable, enamel shop signs, door numbers and auction board.
 // Their quads share one draw and are released with the harbour.
-type Panel=[number,number,number,number];
+export type Panel=[number,number,number,number];
 const mural:Panel=[4,4,504,248],logo:Panel=[516,4,120,120],badge:Panel=[644,4,120,120];
 const clock:Panel=[772,4,248,120],dispatch:Panel=[516,132,504,120];
 const fronts=['白帆鮮魚','東岸小卷','阿春魚丸','現撈海產','漁港魚湯','漁會供銷部'];
@@ -74,7 +74,7 @@ function paint(){
  return map;
 }
 
-export function marketSigns(){
+export function printedPanels(paint:()=>T.Texture|null,name:string){
  const pos:number[]=[],uv:number[]=[],index:number[]=[];
  function put(k:Kit,[u,v,w,h]:Panel,x:number,y:number,z:number,width:number,height:number){
   const start=pos.length/3;
@@ -89,8 +89,12 @@ export function marketSigns(){
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);
   const m=new T.Mesh(g,new T.MeshBasicMaterial({map:paint()}));
-  m.name='白帆 · 市場字牌';return m;
+  m.name=name;return m;
  }
- return {put,build,logo,mural,tag,clock,badge,dispatch,bay};
+ return {put,build};
+}
+
+export function marketSigns(){
+ return {...printedPanels(paint,'白帆 · 市場字牌'),logo,mural,tag,clock,badge,dispatch,bay};
 }
 export type MarketSigns=ReturnType<typeof marketSigns>;

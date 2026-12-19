@@ -2,6 +2,8 @@ import * as T from 'three';
 import {Kit,onRoad,type Label} from './kit';
 import {berths,railway} from './places';
 import {marketSigns,type MarketSigns} from './market-signs';
+import {quaySigns,type QuaySigns} from './quay-signs';
+import {landing} from './landing';
 import {marketGate,marketRoof,marketStreet} from './fish-market';
 
 const milk=0xfff5d9,ink=0x182d46,glass=0x144b61,blue=0x127895,foam=0x15c9bd,red=0xf14326,brass=0xffb526;
@@ -9,7 +11,7 @@ const signal=[red,0xffaf13,0x00a3ca,0xf75e2b,milk,0x19c8ba];
 
 // Skin bent hulls, palm fronds, canvas and fins as one double-sided coloured
 // surface. Hard folds stay crisp at the chines and the edge of each sail.
-class Skin{
+export class Skin{
  vertices:number[]=[];
  colors:number[]=[];
  tri(c:number,a:T.Vector3,b:T.Vector3,d:T.Vector3){
@@ -44,9 +46,9 @@ function bunting(k:Kit,skin:Skin,from:T.Vector3,to:T.Vector3,dip:number,n:number
 
 function trawler(p:Kit,skin:Skin,i:number){
  const paint=[blue,red,0x157974,0x1b5885,0xf87131][i%5];
- const fly=i%3!==1,y=fly?11.32:8.26,mast=y+8+i%4;
+ const net=i%3===1,fly=!net&&i%3!==0,y=fly?11.32:8.26,mast=y+(net?4:8)+i%4;
  // Increasing flare from the waterline to the white rubbing strake.
- const stations=[[-15,1.9,.5],[-11,4.1,.23],[0,4.48,.14],[8,4.21,.34],[12,3.24,1.25],[15.7,.1,2.28]];
+ const stations=net?[[-12,2.4,.55],[-9,4,.25],[0,4.3,.12],[7,3.79,.22],[10,2.94,.73],[12.8,.1,1.53]]:[[-15,1.9,.5],[-11,4.1,.23],[0,4.48,.14],[8,4.21,.34],[12,3.24,1.25],[15.7,.1,2.28]];
  for(const side of [-1,1]){
   const at=(j:number,t:number)=>{
    const [z,w,r]=stations[j];return p.at(side*w*(.78+.22*t),-1+t*(4.71+r),z*(.92+t*.09));
@@ -60,13 +62,13 @@ function trawler(p:Kit,skin:Skin,i:number){
    p.beam(milk,a.clone().add(up),b.clone().add(up),.099);
    skin.quad(0xbac6bd,a,b,p.at(0,a.y,stations[j][0]),p.at(0,b.y,stations[j+1][0]));
   }
-  for(let j=-9;j<=9;j+=3.3){
+  for(let j=-8;j<=8;j+=3.8){
    p.beam(ink,p.at(side*4.19,4.2,j),p.at(side*4.54,2.3,j),.075);
-   p.orb(j<1?ink:0xf58232,side*4.51,2.52,j,.84,1.3,1.12);
+   p.shape(6,j<1?ink:0xf58232,side*4.51,2.52,j,.84,1.3,1.12);
   }
  }
  for(let deck=0;deck<(fly?2:1);deck++){
-  const a=p.child(0,3.84+deck*3.04,-2+deck*.73),w=3.76-deck*.61;
+  const a=p.child(0,3.84+deck*3.04,net?1.8:-2+deck*.73),w=3.76-deck*.61;
   a.box(milk,0,1.44,0,2*w,3.04,10.4-deck*2.4);
   a.box(glass,0,2.11,0,2*w+.16,1.29,10.6-deck*2.4);
   for(const s of [-1,1]){
@@ -88,14 +90,31 @@ function trawler(p:Kit,skin:Skin,i:number){
   p.beam(ink,p.at(0,mast-.43,-4),p.at(4.18*s,4.12,-10.7),.061);
   p.beam(milk,p.at(s*2.45,y-1.46,-1),p.at(s*4.04,mast+1.7,-1),.085);
  }
- for(let j=-4;j<=4;j++)p.orb(milk,j*1.06,mast-4.35,-4,.4,.78,.4);
+ if(net){
+  // A shorter inshore netter with an open aft deck and transverse winch.
+  for(const s of [-1,1]){
+   p.box(paint,s*2.98,5.37,-7.92,.4,3.06,.73);
+   p.shape(1,brass,s*2.55,6.38,-7.92,3.65,.33,3.65,0,0,Math.PI/2);
+  }
+  p.shape(1,0x137269,0,6.38,-7.92,3.15,5.05,3.15,0,0,Math.PI/2);
+  for(let j=-3;j<=3;j++)p.shape(6,red,j*.68,7.83,-7.24,.71,.71,.71);
+  return;
+ }
+ for(let j=-4;j<=4;j++)p.shape(6,milk,j*1.06,mast-4.35,-4,.4,.78,.4);
+ if(!fly){
+  for(const s of [-1,1]){
+   p.beam(milk,p.at(s*3,4,1),p.at(s*12,14,2),.28);
+   p.beam(ink,p.at(0,mast,-4),p.at(s*12,14,2),.092);
+  }
+  return;
+ }
  p.beam(milk,p.at(0,4.3,8),p.at(0,12.6,13.2),.39);
  bunting(p,skin,p.at(0,mast-.52,-4),p.at(0,12.6,13.2),1.26,9,.97,i);
  const flag=p.at(0,mast,-4),tail=p.at(4.3,mast+.5,-6.1);
  skin.quad(i%2?red:brass,flag,tail,p.at(0,mast-2.22,-4),p.at(4.28,mast-1.24,-6.09));
  p.beam(ink,p.at(0,12.6,13.2),p.at(0,5.96,15.2),.07);
  p.box(0x39867a,0,4.17,-9.84,5.4,1.31,3.3);
- for(let j=0;j<7;j++)p.orb(j%2?red:brass,-2.24+j*.72,5.08,-9.74,.56,.67,.6);
+ for(let j=0;j<7;j++)p.shape(6,j%2?red:brass,-2.24+j*.72,5.08,-9.74,.56,.67,.6);
 }
 
 // A swordfish leaping from the corner of the auction house. A rounded
@@ -198,9 +217,9 @@ function quayside(k:Kit,skin:Skin,labels:Label[],art:MarketSigns){
  // A second line of moving colour below the rigging, parallel to quay traffic.
  for(const [j,f] of [-64,-36,38,65,93,124,174].entries()){
   const p=wharf.child(-22.5,3.56,-f,Math.PI*.5*(f>0?-1:1));
-  if(j!==1&&j!==5)stall(p,skin,j%2?0x168b91:0xd9502c);
+  if(j>2&&j!==5)stall(p,skin,j%2?0x168b91:0xd9502c);
  }
- for(let j=0;j<=9;j++){
+ for(let j=5;j<=9;j++){
   const a=wharf.at(-20,11.2+Math.sin(j*5),93-31*j);
   wharf.pole(0x286879,-20,(a.y+3.56)/2,93-31*j,.176,a.y-3.56);
   if(j===9)break;
@@ -259,6 +278,7 @@ function quayside(k:Kit,skin:Skin,labels:Label[],art:MarketSigns){
 export function harbourScene(scene:T.Scene,proxies:T.Group,labels:Label[],
  model:(draw:(k:Kit)=>void)=>T.Group,label:(a:Label)=>T.Mesh){
  let town:T.Group|undefined,skin:ReturnType<Skin['build']>|undefined;
+ let quay:T.Group|undefined,plates:ReturnType<QuaySigns['build']>|undefined;
  let stalls:T.Group|undefined,signs:ReturnType<MarketSigns['build']>|undefined;
  return (s:number)=>{
   const visible=s>1700&&s<4680;
@@ -266,25 +286,31 @@ export function harbourScene(scene:T.Scene,proxies:T.Group,labels:Label[],
   // Build the near boats and market on the loading screen, before the
   // first approach. The cheap fleet still owns the view until the reveal.
   if(s<4680&&!town){
-   const faces:Label[]=[],shape=new Skin(),art=marketSigns();
+   const faces:Label[]=[],shape=new Skin(),art=marketSigns(),prints=quaySigns();
    town=model(root=>{
     const k=new Kit(root.write,undefined,0,a=>faces.push(a));
     const base=onRoad(k,3200);base.p.y=0;
-    berths.forEach((f,i)=>trawler(base.child(i<6?-45:-61,0,-f,.064*Math.sin(i*3.9)),shape,i));
+    berths.forEach((f,i)=>i&&trawler(base.child(i<6?-45:-61,0,-f,.064*Math.sin(i*3.9)),shape,i));
     quayside(k,shape,labels,art);
    });
    stalls=model(k=>marketStreet(k,art,labels));stalls.name='白帆 · 拍賣場與攤棚';
    signs=art.build();
+   quay=model(k=>landing(k,shape,prints,labels));quay.name='白帆 · 卸魚與港街';
+   plates=prints.build();town.add(quay,plates);
    skin=shape.build();town.add(skin,stalls,signs);
    for(const a of faces)town.add(label(a));
    town.name='白帆 · 早市';scene.add(town);
   }else if(s>=4680&&town){
    town.removeFromParent();town.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
-   signs!.geometry.dispose();signs!.material.map?.dispose();signs!.material.dispose();
+   for(const m of [signs!,plates!]){
+    m.geometry.dispose();m.material.map?.dispose();m.material.dispose();
+   }
+   quay=undefined;plates=undefined;
    stalls=undefined;signs=undefined;
    skin!.geometry.dispose();skin!.material.dispose();town=undefined;skin=undefined;
   }
   if(town)town.visible=visible;
+  if(quay&&plates)quay.visible=plates.visible=visible;
   if(stalls&&signs)stalls.visible=signs.visible=s>2850&&s<3590;
  };
 }
