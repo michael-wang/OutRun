@@ -26,6 +26,7 @@ import '../touch-pedals.css';
 import '../driving-control-ink.css';
 import {arcadeChase,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
 import {roadStance} from './stance';
+import {tireWake} from './tire-wake';
 import {brakeSkid} from '../arcade/motion';
 import {TireEffects,driftTrailIntensity} from '../tire-effects';
 import {bendGuides} from '../arcade/bend-guides';
@@ -129,7 +130,7 @@ export async function main(){
  ]);
  look.enamel(car);map.shadeCar(car);weather.attachCar(car);
  const leaves=camphorWake(scene,map.shadeFoliage,heroSession.signal);
- const traffic=actors(scene,look),tires=new TireEffects(scene),dust=new TireEffects(scene,'dust');
+ const traffic=actors(scene,look),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
  const color=el('rival-color') as HTMLSelectElement;
  el('rival-setting').hidden=color.disabled=touring;
  const pursuit=new HomewardPursuit(traffic.pool,touring?'off':'auto');
@@ -384,7 +385,8 @@ export async function main(){
   const lifted=leaves.step(drive,contacts,camera,dt,playing());
   if(playing())sound?.drive(drive,m.previousGas,lock,contacts,pursuit.active,traffic.pool,rain.checked,lifted,leaves.pan);
   else if(finale>=0)sound?.finale(finale);
-  tires.update(elapsed,m.speed,lock,contacts,1,trail,trail,lock);
+  const sky=liveSky(s,rain.checked);
+  tires.update(elapsed+t,m.speed,lock,trail*Math.sign(m.rotation),contacts,stance.normal,sky.wet);
   dust.update(elapsed,m.speed,0,contacts,1);
   panels.update(s);map.update(s,elapsed+t,rain.checked);
   const {sun,horizon}=ocean(camera,dt,s,rain.checked);
@@ -403,7 +405,7 @@ export async function main(){
    const progress=km(drive.s)+' / 21.60 km';
    if(watch.textContent!==progress)watch.textContent=progress;
   }
-  if(car.userData.seaBreeze){car.userData.seaBreeze(dt,playing()||finale>=0,drive,p.k,sample(Math.min(21600,s+m.speed*.48)).k,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59));car.userData.swallowLights?.();car.userData.coastLight(sun,liveSky(s,rain.checked),camera,p,grade,brake);}renderer.render(scene,camera);
+  if(car.userData.seaBreeze){car.userData.seaBreeze(dt,playing()||finale>=0,drive,p.k,sample(Math.min(21600,s+m.speed*.48)).k,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59));car.userData.swallowLights?.();car.userData.coastLight(sun,sky,camera,p,grade,brake);}renderer.render(scene,camera);
  }
  function frame(now:number){if(heroSession.signal.aborted)return;
   const dt=Math.min(.12,Math.max(0,(now-lastFrame)/1000));lastFrame=now;

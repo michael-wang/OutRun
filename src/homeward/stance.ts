@@ -65,5 +65,5 @@ export function roadStance(car:T.Group,shadow:T.Mesh){
   }
   shade.instanceMatrix.needsUpdate=true;
  }
- return {set,settle,wheels,reset(){roll=dive=0;}};
+ return {set,settle,wheels,normal,reset(){roll=dive=0;}};
 }

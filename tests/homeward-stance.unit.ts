@@ -1,7 +1,65 @@
 import {it,expect} from 'vitest';
-import {Group,Mesh,Scene,Vector3} from 'three';
+import {Group,InstancedBufferGeometry,Mesh,Scene,Vector3} from 'three';
 import {sample,roadGrade} from '../src/homeward/route';
 import {roadStance} from '../src/homeward/stance';
+import {tireWake} from '../src/homeward/tire-wake';
+
+function runWake(hz:number,lock:number,slide:number,wet=0){
+ const scene=new Scene(),wake=tireWake(scene),up=new Vector3(-.08,1,.04).normalize();
+ const feet=[-1,1].flatMap(side=>[true,false].map(rear=>({side,rear,surface:[side,0,0],onRoad:true})));
+ function step(frame:number){
+  for(const c of feet){
+   const z=(c.rear?1:-1)-60*frame/hz;
+   c.surface=[c.side,.08*c.side-.04*z,z];
+  }
+  wake.update(frame/hz,60,lock,slide,feet,up,wet);
+ }
+ for(let i=0;i<=hz/2;i++)step(i);
+ const smoke=scene.getObjectByName('tire-smoke') as Mesh<InstancedBufferGeometry>;
+ const marks=scene.getObjectByName('tire-marks') as Mesh<InstancedBufferGeometry>;
+ return {wake,smoke,marks,step,feet,geo:smoke.geometry};
+}
+
+it('spaces smoke by distance along banked skid marks regardless of display rate',()=>{
+ const {geo,marks}=runWake(60,1,0),slow=runWake(30,1,0).geo;
+ const ends=(g:InstancedBufferGeometry)=>Array.from({length:g.instanceCount},(_,i)=>{
+  const a=g.attributes.endAt;
+  expect(a.getY(i)).toBeCloseTo(.08*a.getX(i)-.04*a.getZ(i),5);
+  return a.getZ(i).toFixed(3);
+ }).sort();
+ expect(geo.attributes.startAt).toBe(marks.geometry.attributes.startAt);
+ expect(ends(geo)).toEqual(ends(slow));
+ expect(new Set(ends(geo)).size).toBeGreaterThan(90);
+});
+
+it('uses both axles under lock, rear only under slide, and leaves room for wet spray',()=>{
+ const {geo}=runWake(60,0,1),wet=runWake(60,0,1,1).geo;
+ expect(runWake(60,0,0).smoke.visible).toBe(false);
+ expect(geo.instanceCount).toBeGreaterThan(45);
+ expect(runWake(60,1,0).geo.instanceCount).toBeGreaterThan(1.8*geo.instanceCount);
+ for(let i=0;i<geo.instanceCount;i++){
+  expect(Math.abs(geo.attributes.slip.getZ(i))).toBe(2);
+  expect(wet.attributes.slip.getY(i)).toBeLessThan(.2*geo.attributes.slip.getY(i));
+ }
+});
+
+it('recycles the wake, drops off-road links and clears both layers on restart',()=>{
+ const {geo,step,feet,marks,smoke,wake}=runWake(60,1,0);
+ for(let i=31;i<=300;i++)step(i);
+ expect(geo.instanceCount).toBe(768);
+ for(const c of feet)c.onRoad=false;
+ for(let i=301;i<=360;i++)step(i);
+ expect(smoke.visible).toBe(false);
+ expect(marks.visible).toBe(true);
+ for(const c of feet)c.onRoad=true;
+ step(361);
+ expect(smoke.visible).toBe(false);
+ step(362);
+ expect(smoke.visible).toBe(true);
+ wake.clear();
+ expect(geo.instanceCount).toBe(0);
+ expect(marks.visible||smoke.visible).toBe(false);
+});
 
 it.each([.46,.38])('keeps all four %s m wheels on the hill through yaw, dive, roll and reset',radius=>{
  const car=new Group(),shadow=new Mesh();
