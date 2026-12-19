@@ -2,6 +2,8 @@ import * as T from 'three';
 import {Press,ink,ivory,silver,glass} from './haiching-body';
 import {cooler,shop,stop} from './day-signs';
 import {point,sample} from './route';
+import {localBus} from './day-bodies';
+import {pickupBay,pickupAt,bayDeck} from './station-pickup';
 
 const sea=0x00847f,gold=0xffb32a,navy=0x123e5a;
 function school(){
@@ -82,7 +84,7 @@ function wharf(){
  return p.finish();
 }
 
-export function dayStops(scene:T.Scene,mesh:(g:T.BufferGeometry)=>T.Mesh){
+export function dayStops(scene:T.Scene,mesh:(g:T.BufferGeometry)=>T.Mesh,panes:()=>T.Mesh){
  function corner(s:number,x:number,name:string,geometry:T.BufferGeometry){
   const obj=mesh(geometry);obj.name=name;obj.visible=false;
   point(s,x,0,obj.position);obj.rotation.y=-sample(s).h;
@@ -91,5 +93,16 @@ export function dayStops(scene:T.Scene,mesh:(g:T.BufferGeometry)=>T.Mesh){
  }
  const schoolStop=corner(1482,15.48,'62 · 海風國小站',school());
  const fishStop=corner(3418,14.08,'白帆鮮魚 · 漁港取貨口',wharf());
- return (s:number)=>{schoolStop(s);fishStop(s);};
+ // This is a parked service on the upper forecourt, outside the traffic pool.
+ const bay=mesh(pickupBay());
+ bay.name='62 · 山海車站接送區';
+ point(pickupAt,0,0,bay.position);bay.rotation.y=-sample(pickupAt).h;
+ const bus=mesh(localBus(1,true));
+ bus.position.set(20.86,bayDeck+.02,-2);
+ bus.rotation.y=Math.PI+.23;
+ bus.add(panes());bay.add(bus);bay.visible=false;scene.add(bay);
+ return (s:number)=>{
+  schoolStop(s);fishStop(s);
+  bay.visible=s>pickupAt-360&&s<pickupAt+105;
+ };
 }

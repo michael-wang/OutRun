@@ -599,8 +599,9 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
    wild?.dusk(T.MathUtils.smoothstep(s,18750,21100));
    evening.color.setScalar(.15+1.35*streetPower(s,showers));
    pier?.(s,elapsed);wind(elapsed);festival(elapsed,s);herbs?.(s,elapsed);
+   detail?.(s,elapsed);
    if(Math.abs(s-last)<30)return;
-   quay?.(s);farms?.(s);ridge?.(s);detail?.(s);grove?.update(s);trees?.update(s);station?.(s);
+   quay?.(s);farms?.(s);ridge?.(s);grove?.update(s);trees?.update(s);station?.(s);
    last=s;const p=point(s),ahead=point(s+410);
    roadside(p);
    for(const t of atlas.tiles){

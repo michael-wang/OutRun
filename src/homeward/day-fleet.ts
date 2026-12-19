@@ -54,6 +54,7 @@ export function dayFleet(look?:Afterglow){
  paint.map=daySigns();
  const fishBox=courier(true),riceBox=courier(false),scooter=cityScooter();
  const shade=tyreContact(),windows=busWindows(),tint=cabinGlass(.34);
+ const panes=()=>new T.Mesh(windows,tint);
  let vans=0,bikes=0;
  function mesh(g:T.BufferGeometry){
   const m=new T.Mesh(g,paint);
@@ -71,9 +72,9 @@ export function dayFleet(look?:Afterglow){
    small?'小滿 125':fish?'海勤 1800 · 白帆鮮魚':'海勤 1800 · 山海便當';
   const body=mesh(g);body.position.y=small?-.042:-.028;near.add(body);
   if(bus){
-   const panes=new T.Mesh(windows,tint);
-   panes.position.y=body.position.y;
-   near.add(panes);
+   const glass=panes();
+   glass.position.y=body.position.y;
+   near.add(glass);
   }
   if(!small){
    const patch=shade.clone();patch.position.y=-.028;
@@ -84,5 +85,5 @@ export function dayFleet(look?:Afterglow){
   obj.add(lod);
   return obj;
  }
- return {vehicle,mesh};
+ return {vehicle,mesh,panes};
 }

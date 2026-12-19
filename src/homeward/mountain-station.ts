@@ -38,6 +38,51 @@ function roof(k:Kit,y:number,width:number,depth:number,lit:boolean){
  k.box(brass,0,y+depth*.06+.137,0,width+.39,.31,.48);
 }
 
+// Same four o'clock as the valley platform. The upper dial faces the road.
+function exitClock(k:Kit){
+ k.shape(1,iron,0,0,0,6.14,.56,6.14,0,Math.PI/2);
+ k.shape(1,brass,0,0,.26,5.81,.23,5.81,0,Math.PI/2);
+ for(let j=-12;j<=12;j++){
+  const y=j*.21;
+  lamp(k,0xffe6ac,0,y,.41,2*Math.sqrt(6.99-y*y),.218,.101);
+ }
+ for(let j=0;j<12;j++){
+  const a=j*Math.PI/6;
+  k.box(iron,Math.sin(a)*2.215,Math.cos(a)*2.215,.51,.132,j%3?.277:.573,.065,0,0,-a);
+ }
+ k.box(iron,0,.87,.57,.182,2.193,.095);
+ k.box(iron,.62,-.31,.58,1.813,.238,.103,0,0,-.464);
+ k.shape(1,0xc32d1b,0,0,.652,.361,.13,.361,0,Math.PI/2);
+}
+
+function arrivals(k:Kit){
+ // Clear the mullions. A family greets a traveller with a roller bag.
+ for(const [x,h,d] of [[-18.92,1.7,1],[-17.25,1.84,-1],[-15.18,1.59,-1],[-12.48,1.72,1],
+  [-11.68,1.25,-1],[-10.36,1.81,1],[10.08,1.85,-1],[11.71,1.35,1],[12.43,1.72,1],
+  [15.27,1.6,-1],[17.37,1.74,-1],[18.63,1.53,1]]){
+  const p=k.child(x,9.98,3.295);
+  const height=h*1.18,child=h<1.4,coat=child?0xbd4522:iron;
+  p.orb(iron,0,height*.905,0,.358,.408,.344);
+  p.orb(coat,0,height*.602,0,.558,height*.479,.365);
+  if(child)p.box(0xff9f23,d*.039,height*.994,0,.465,.152,.317);
+  for(const t of [-1,1]){
+   const hand=t===d&&(child||x===10.08||x===-12.48);
+   p.beam(iron,p.at(t*.091,height*.404,0),p.at(t*.215,.058,0),.148);
+   const elbow=p.at(t*.38,height*(hand?.789:.551),0);
+   p.beam(coat,p.at(t*.159,height*.715,0),elbow,.129);
+   p.beam(iron,elbow,p.at(t*.477,height*(hand?1.035:.43),0),.104);
+  }
+  if(!child&&x!==12.43){
+   p.beam(iron,p.at(-.43,height*.43,0),p.at(-.598,.48,0),.046);
+   p.box(0x573135,-.632,.336,0,.362,.637,.283,0,0,-.16);
+  }
+ }
+ for(const t of [-1,1]){
+  k.box(iron,t*14.72,10.4,3.687,11.62,.067,.082);
+  for(let j=0;j<6;j++)k.box(iron,t*(9.45+j*2),10.14,3.69,.057,.596,.07);
+ }
+}
+
 export function concourse(root:Kit){
  const k=onRoad(root,crossingAt);
  // The underside clears the full racing surface and both rails. Both lifts
@@ -54,10 +99,7 @@ export function concourse(root:Kit){
   if(j%3===0)k.box(cedar,x-.856,11.55,3.62,.29,4.58,.5);
   if(j%4===0)k.box(teal,x+.52,11.67,3.22,.063,3.7,.1);
  }
- for(const [x,h,d] of [[-19,1.73,1],[-17.85,1.6,1],[-14.4,1.8,-1],[-11.6,1.64,-1],
-  [10,1.5,-1],[11.3,1.76,1],[15.1,1.72,1],[16,1.55,1],[18.7,1.81,-1]]){
-  passenger(k,x,9.84,3.36,0x273447,h,d);
- }
+ arrivals(k);
  for(const z of [-2.8,0,2.8]){
   k.box(iron,0,8.16,z,44,.34,.62);
   lamp(k,0xffcf80,0,7.97,z,26,.071,.22);
@@ -96,11 +138,30 @@ export function concourse(root:Kit){
    core.box(0xab7352,j*3.42,1,6.487,.17,2*top,.16);
   }
   roof(core,top,11.82,14.5,true);
+  if(side>0)exitClock(core.child(0,9.54,6.99));
+  for(const t of [-1,1]){
+   const x=t*4.26;
+   core.box(cedar,x,8.86,6.28,.312,8.45,.51);
+   lamp(core,0xffae56,x,8.86,6.57,.095,8.26,.091);
+   core.beam(cedar,core.at(x,top-2.11,5.71),core.at(t*5.61,top-1.04,6.89),.256);
+  }
   core.box(oxide,0,-.74,7.6,9.7,.52,4.4,0,.13);
   // Trussed knees frame the road without reducing the sight distance.
   for(const z of [-3,3])k.beam(teal,k.at(side*20,2.84,z),k.at(side*14.67,8.29,z),.7);
  }
  roof(k,14.37,43.74,10.62,true);
+ for(const t of [-1,1]){
+  for(let j=0;j<5;j++){
+   const x=t*(10.05+2.22*j);
+   k.box(cedar,x,13.438,4.296,.29,.34,2.41);
+   k.box(brass,x,13.43,5.517,.322,.293,.103);
+  }
+  lamp(k,0xffb252,t*14.62,13.58,5.614,11.69,.099,.104);
+  for(const v of [-1,1]){
+   const a=t*(8.03+v*.221);
+   k.box(brass,a,11.57,4.728,.078,3.85,.087);
+  }
+ }
  k.box(iron,0,11.57,4.25,17.53,4.22,.85);
  lamp(k,0xffc979,0,9.42,4.46,17.29,.134,.17);
  // A sheltered path runs from the plaza lift to the station, across the bus
@@ -153,6 +214,51 @@ function clockAndHall(root:Kit){
  for(const t of [-1,1]){
   lamp(k,0xffdb8d,12.69*t,5.68,-111,.21,.19,121);
   for(let i=0;i<10;i++)lamp(k,0xffc868,t*8.31,5.4,-58-11.6*i,4.06,.17,.48);
+ }
+}
+
+// Facing the 62 terminus. The short return of the arcade and the projecting
+// blade face oncoming drivers, the long counter serves the boarding island.
+function bento(a:Kit){
+ a.box(0xb7aa92,0,.19,7.7,18.5,.54,6.7);
+ a.box(iron,0,1.17,6.38,12.94,1.44,1.22);
+ a.box(cedar,0,1.11,7.03,13.23,1.15,.14);
+ a.box(0xffe6b9,0,1.78,6.48,13.42,.125,1.52);
+ for(let j=-6;j<=6;j++){
+  a.box(0x682627,j,1.09,7.138,.063,1.09,.083);
+  a.box(j%2===0?0xa7261e:0xc03c22,j,3.59,7.29,.967,.901,.08);
+  a.box(0xffc361,j,3.219,7.337,.946,.068,.04);
+  if(j%4){
+   const h=.11*(2+(j+6)%4);
+   a.box(stone,j,1.841+h*.5,6.67,.66,h,.65);
+   a.box(0xce4232,j,1.855+h,6.67,.67,.053,.67);
+   a.box(0xf4bc72,j,1.848+h,6.67,.108,.088,.673);
+  }
+ }
+ for(const x of [-6,-1,4]){
+  a.orb(iron,x,2.227,5.91,.51,.78,.381);
+  a.orb(0xd1996a,x,2.719,5.95,.324,.39,.34);
+  a.pole(0xf8ecd2,x,2.883,5.94,.41,.152);
+ }
+ for(let j=-2;j<=2;j++){
+  const x=j*3.89;
+  a.pole(iron,x,3.48,8.83,.093,1.03);
+  for(let j=-3;j<=3;j++){
+   const r=.377*Math.sqrt(1-j*j/14);
+   lamp(a,j%2?0xed3517:0xff6623,x,3.14+j*.128,8.83,2*r,.131,2*r);
+  }
+  a.pole(brass,x,2.667,8.83,.354,.126);
+  a.pole(0xc12b1a,x,2.42,8.83,.108,.426);
+ }
+ const blade=a.child(9.18,7.55,7.68,-1.24);
+ for(const y of [6.2,8.48])a.box(iron,8.8,y,6.04,.115,.151,3.57);
+ blade.box(iron,0,0,0,1.862,5.271,.456);
+ blade.sign('山海便當',0xa5261b,0,0,.24,1.73,5.13);
+ for(const x of [-1,1])lamp(blade,0xffb93b,x*.896,0,.237,.056,5.21,.06);
+ for(const x of [-7.4,7.4]){
+  const u=a.child(x,.46,8.47);
+  passenger(u,0,0,0,0x2e7481,1.73,1);
+  u.box(0xcf492a,0,.707,.425,.415,.38,.264);
  }
 }
 
@@ -216,7 +322,7 @@ function teaStreet(root:Kit,signs:Label[]){
   }
   for(const t of [-1,1]){
    a.box(iron,t*(width/2-.31),2.29,8,.32,4.58,.35);
-   for(const i of [0,1]){
+   if(s!==14542)for(const i of [0,1]){
     const x=t*(width*.2+i*.71);
     passenger(a,x,.07,6.3+i*.57, i?0x764038:0x175565,1.56+.17*i,t);
    }
@@ -224,6 +330,7 @@ function teaStreet(root:Kit,signs:Label[]){
   a.box(oxide,0,4.5,6.79,width+.6,.35,5.81,0,.071);
   lamp(a,0xffd9a3,0,4.13,8.81,width-.5,.136,.26);
   a.box(teal,0,4.7,9.58,width+.62,1.27,.31);
+  if(s===14542)bento(a);
   if(s!==14507)a.sign(s===14490?'茶園直售':s===14542?'山海便當':'製茶所',s===14542?0x993922:0x136854,0,4.74,9.79,width*.72,1.68);
   roof(a,top+.62,width+.98,11.89,false);
  }
@@ -239,7 +346,7 @@ function teaStreet(root:Kit,signs:Label[]){
 // Wind-sheared crowns and small groups on the uphill side of the departure.
 // Leave the chevrons, ramp, and the downhill view of the clock uncovered.
 function teaBank(root:Kit){
- for(const [at,d,count] of [[14406,26,5],[14453,23,4],[14579,29,4],[14619,-23,7],[14661,-32,9],
+ for(const [at,d,count] of [[14406,26,5],[14453,23,4],[14599,34,4],[14619,-23,7],[14661,-32,9],
   [14717,-22,5],[14776,-26,7],[14823,-29,6],[14867,-38,4],[14905,-57,5]]){
   for(let i=0;i<count;i++){
    const s=at+13*Math.sin(i*1.73+at),offset=d+6*Math.cos(i*2.3+at);

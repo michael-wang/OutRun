@@ -61,7 +61,7 @@ function trafficHalf(type:Kind){
 }
 export function actors(scene:T.Scene,look?:Afterglow){
  const fleet=dayFleet(look);
- const corners=dayStops(scene,fleet.mesh);
+ const corners=dayStops(scene,fleet.mesh,fleet.panes);
  const wardrobe=scooterWardrobe(fleet.mesh);
  const delivery=haiching();
  const sedan=familySedans(look?coachFinish(look):new T.MeshLambertMaterial({vertexColors:true}));

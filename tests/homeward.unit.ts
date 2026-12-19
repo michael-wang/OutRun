@@ -5,6 +5,8 @@ import {IcosahedronGeometry,MathUtils,Object3D,InstancedMesh,Quaternion,Scene,Ve
 import {present as concreteContact} from '../src/homeward/d12/blocks';
 import {visible as visibleConcrete} from '../src/homeward/d12/spacing.js';
 import {strait} from '../src/homeward/strait';
+import {returningBoats} from '../src/homeward/returning-boats';
+import {flagPosts} from '../src/homeward/catch-flags';
 import {concourse,mountainStation} from '../src/homeward/mountain-station';
 import {headlamps} from '../src/homeward/headlamps';
 import {grassZone,meadow,pasture} from '../src/homeward/meadow';
@@ -429,6 +431,34 @@ describe('Homeward station approaches',()=>{
 });
 
 describe('Homeward bridge art sample',()=>{
+ it('keeps both approaches offshore and releases the moving welcome flags on a jump',()=>{
+  const scene=new Scene(),update=strait(scene,model);
+  update(16190,10);
+  const fleet=scene.children.filter(m=>m.name==='回帆橋 · 白帆歸航');
+  expect(fleet).toHaveLength(2);
+  for(const time of [10,22,1200]){
+   update(17050,time);
+   for(const [i,m] of fleet.entries()){
+    const {yaw,size}=returningBoats[i];
+    for(const x of [-10,0,10])for(const z of [-34,0,39]){
+     const a=m.position.x+size*(x*Math.cos(yaw)-z*Math.sin(yaw));
+     const b=m.position.z+size*(x*Math.sin(yaw)+z*Math.cos(yaw));
+     expect(land(a,-b)).toBeLessThan(-5);
+    }
+   }
+  }
+  const flags=scene.getObjectByName('風口庄 · 迎船大漁旗') as Mesh;
+  const pos=flags.geometry.attributes.position;
+  const fixed=pos.getZ(0),tip=pos.getZ(24);
+  expect(pos.count).toBe(26*flagPosts.length);
+  update(17051,1200.3);
+  expect(pos.getZ(0)).toBe(fixed);expect(pos.getZ(24)).not.toBe(tip);
+  let disposed=0;
+  flags.geometry.addEventListener('dispose',()=>disposed++);
+  update(14100,0);
+  expect(disposed).toBe(1);
+  expect(fleet.every(m=>!m.parent)).toBe(true);
+ });
  it('keeps the glazed station passage and its lift cores clear of both shoulders',()=>{
   const o=point(stationWalk),{h}=sample(stationWalk);
   const right=new Vector3(Math.cos(h),0,Math.sin(h));

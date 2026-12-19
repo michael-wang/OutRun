@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {Press,ink,silver,ivory,glass,amber,steel,black,type XYZ} from './haiching-body';
-import {destination,line,shop,plate,service} from './day-signs';
+import {destination,line,shop,plate,service,shuttlePlate} from './day-signs';
 import {passengerCabin} from './bus-cabin';
 
 const pi=Math.PI,cream=0xfff1c9,sea=0x087f80,deep=0x0a4352,coral=0xf34d2f,sun=0xffb52a;
@@ -36,7 +36,7 @@ function tail(p:Press,t:number,x:number,y:number,z:number,w:number){
 }
 
 // 潮聲 62. Rear engine, split passenger doors and a low floor between axles.
-export function localBus(route:number){
+export function localBus(route:number,atBay=false){
  const p=new Press(),box=p.box.bind(p),colour=route===1?0xc35325:sea;
  const skirt=route===1?0x722935:deep;
  box(ink,0,.427,0,2.29,.336,10.24,0,.11);
@@ -65,8 +65,13 @@ export function localBus(route:number){
    if(t===1&&(i===0||i===3)){
     edge(ink,1.618,z,2.46,1.348,1.25);
     for(const sign of [-1,1]){
-     edge(glass,1.71,z+sign*.31,2.034,.55,1.267,2);
-     edge(amber,1.42,z+sign*.11,.61,.024,1.278);
+     edge(glass,1.71,z+sign*(atBay?.58:.31),2.034,atBay?.15:.55,1.267,2);
+     edge(amber,1.42,z+sign*(atBay?.48:.11),atBay?1.6:.61,.024,1.278);
+    }
+    if(atBay){
+     edge(0xffe7ac,2.655,z,.079,1.17,1.273,3);
+     box(steel,1.347,.358,z,.23,.076,1.13);
+     edge(sun,.38,z,.038,1.13,1.464,3);
     }
     edge(sun,.415,z,.056,1.33,1.267);
     continue;
@@ -109,7 +114,7 @@ export function localBus(route:number){
   }
   p.mark(destination(route),[0,2.596,end*5.181],1.864,.422,end<0?pi:0,3);
   box(silver,0,.474,end*5.177,2.27,.034,.028,1);
-  p.mark(plate(route),[0,.519,end*5.203],.567,.187,end<0?pi:0);
+  p.mark(atBay?shuttlePlate:plate(route),[0,.519,end*5.203],.567,.187,end<0?pi:0);
  }
  box(glass,0,1.834,-5.176,2.13,1.021,.019,2);
  box(lens,0,2.33,5.19,.527,.04,.02,3);

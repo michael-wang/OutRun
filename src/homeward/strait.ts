@@ -2,6 +2,8 @@ import * as T from 'three';
 import {Kit,onRoad} from './kit';
 import {tower,point} from './route';
 import {rim} from './network';
+import {returningBoats} from './returning-boats';
+import {catchFlags,flagPoles} from './catch-flags';
 
 // Warm enamel faces and a narrow amber reveal over the grey structure.
 // The landward face is in shade, so most of the orange is indirect light.
@@ -85,22 +87,48 @@ function rail(root:Kit,lo:number){
 
 type Model=(draw:(k:Kit)=>void)=>T.Group;
 export function strait(scene:T.Scene,model:Model){
- const parts:{start:number;end:number;draw:(k:Kit)=>void;group?:T.Group}[]=[
+ let flags:ReturnType<typeof catchFlags>|undefined;
+ type Part={start:number;end:number;draw:(k:Kit)=>void;group?:T.Group};
+ const fleet=returningBoats.map(boat=>({
+  boat,arrival:0,part:{start:15240,end:17630,draw:boat.draw} as Part
+ }));
+ const parts:Part[]=[
   {start:14550,end:16900,draw:lacquer},
   {start:15600,end:17170,draw:sockets},
+  ...fleet.map(v=>v.part),
+  {start:16380,end:17530,draw:flagPoles},
  ];
  for(let s=15520;s<17480;s+=240)parts.push({start:s-620,end:s+330,draw:k=>rail(k,s)});
- return (s:number)=>{
+ let last=-Infinity;
+ function stream(s:number,time:number){
   for(const p of parts){
    const visible=s>=p.start&&s<=p.end;
    if(visible&&!p.group){
     p.group=model(p.draw);p.group.name='回帆橋 · 琺瑯鋼構';scene.add(p.group);
+    const craft=fleet.find(v=>v.part===p);
+    if(craft){
+     p.group.name='回帆橋 · 白帆歸航';craft.arrival=time;
+     p.group.scale.setScalar(craft.boat.size);
+     p.group.rotation.y=-craft.boat.yaw;
+    }else if(p.draw===flagPoles){
+     flags=catchFlags();p.group.add(flags.mesh);
+    }
     // Keep reflection in the existing small puddle target. Main deck casts the shadow.
     for(const m of p.group.children)m.castShadow=false;
    }else if(!visible&&p.group){
+    if(p.draw===flagPoles){flags?.dispose();flags=undefined;}
     for(const m of p.group.children)if(m instanceof T.InstancedMesh)m.dispose();
     p.group.removeFromParent();p.group=undefined;
    }
+  }
+ }
+ return (s:number,time=0)=>{
+  if(Math.abs(s-last)>=30||time===0){stream(s,time);last=s;}
+  flags?.wave(time);
+  for(const {part,boat,arrival} of fleet)if(part.group){
+   // Slow approach into the bay. Stay in surveyed water even if the player stops.
+   const travel=43*Math.tanh(Math.max(0,time-arrival)/34);
+   part.group.position.set(boat.x-Math.sin(boat.yaw)*travel,.33*Math.sin(1.8*time+boat.x),boat.z+Math.cos(boat.yaw)*travel);
   }
  };
 }

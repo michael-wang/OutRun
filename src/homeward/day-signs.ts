@@ -8,6 +8,7 @@ export const line:Tile=[2,155,201,55],stop:Tile=[2,215,201,38];
 export const shop=(fish:boolean):Tile=>[212,fish?2:99,265,91];
 export const service:Tile=[212,196,265,55];
 export const cooler:Tile=[487,224,254,29];
+export const stationBay:Tile=[487,2,254,54],shuttlePlate:Tile=[487,62,81,23];
 export const plate=(i:number):Tile=>[751+87*(i%3),31+28*Math.floor(i/3),81,23];
 export function daySigns(){
  if(typeof document==='undefined')return null;
@@ -60,6 +61,11 @@ export function daySigns(){
  });
  tile(service,blue,()=>{text('低溫配送',132,29,235,45,'white');});
  tile(cooler,red,()=>{text('漁　港　取　貨　口',127,16,236,23,cream);});
+ tile(stationBay,teal,()=>{
+  rect(0,0,66,54,gold);text('62',33,29,57,47,blue);
+  text('山海車站',160,29,167,39,cream);
+ });
+ tile(shuttlePlate,'#15755a',()=>text('HF-6260',40,12,76,20,'white'));
  for(let i=0;i<24;i++)tile(plate(i),i<3?'#15755a':'#fffef4',()=>{
   text((i<3?'HF':i<12?'BT':'MU')+'-'+(6231+73*i),40,12,76,20,i<3?'white':'#122238');
  });
