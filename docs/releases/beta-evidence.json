@@ -1,16 +1,16 @@
 {
-  "version": "0.12.30",
+  "version": "0.12.31",
   "channel": "open",
-  "sourceDigest": "ca044ddf98c3df3c53c1d606df5bfe58079a62530e9eb1b101ab34bd8f969f39",
+  "sourceDigest": "70c70d6403ca7eb745b6d67fdc373c80a1ee6ceae80c3c6c7c22c29d043cd45a",
   "ownerApproval": "https://github.com/michael-wang/OutRun/blob/main/docs/releases/beta-evidence.json#L8-L11",
-  "rights": "https://github.com/michael-wang/OutRun/blob/8fa504b2561cc9be6400c985c1abfd42139b92de/content/homeward-d12/README.md",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/17b01bdd0a534fbc717d03f9e7708de114cc577a",
+  "rights": "https://github.com/michael-wang/OutRun/blob/9804ef4312b345e7e7d28459d45e205316554867/content/homeward-d12/README.md",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/59c2eb641895c097dff78587c44f58c7c9dc5d04",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "On 2026-12-19 the owner confirmed the playtest passed and explicitly requested updating the existing beta to v0.12.30 after the Homeward tunnel hitch fix. This records acceptance of the named local candidate. It does not assert particular phone performance or PWA results."
+    "notes": "On 2026-12-20 the owner explicitly requested direct deployment of the presented local v0.12.31 candidate to the existing beta without additional testing. This is acceptance for release based on the supplied results. No personal playthrough, phone or PWA test is asserted for this version."
   },
-  "candidate": "8fa504b2561cc9be6400c985c1abfd42139b92de",
-  "publication": "Existing publicly accessible GitHub Pages beta. Includes the Homeward scenery and civilian vehicle updates, contact and traffic responses, route and start selection, local screenshots, sound and cornering refinements, and the v0.12.30 pursuit warmup fix.",
-  "technicalChecks": "Node 22 clean install, version check against v0.12.14, production build, 913 tests, P0 (47), P1 (52) and 36 asset tests passed. Manifest and local Git source checks completed within their existing limited scope. No new licensing or native source restoration claim.",
-  "rollbackPlan": "Restore v0.12.14 source through the normal release workflow with a new patch version if necessary. Preserve existing tags."
+  "candidate": "9804ef4312b345e7e7d28459d45e205316554867",
+  "publication": "Existing publicly accessible GitHub Pages beta. Homeward buses have original 3D passengers, interiors and glazing. No changes to driving rules or traffic behavior.",
+  "technicalChecks": "Existing evidence for this candidate includes the version check against v0.12.30, a production build, 116 Homeward tests, desktop Chrome drives and a menu-to-Homeward launch of the built candidate. No additional device testing requested. Standard release CI remains enabled.",
+  "rollbackPlan": "Restore v0.12.30 source through the normal release workflow with a new patch version if needed. Preserve existing tags."
 }
