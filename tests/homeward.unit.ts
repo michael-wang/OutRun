@@ -12,6 +12,7 @@ import {checkpointView} from '../src/homeward/checkpoints';
 import {flights,flocks} from '../src/homeward/flocks';
 import {harbourScene} from '../src/homeward/harbour';
 import {twinCreeks} from '../src/homeward/twin-creeks';
+import {highlands} from '../src/homeward/highlands';
 import {Group,Mesh} from 'three';
 import {stationRamps,stationWalk} from '../src/homeward/places';
 import {batches,model,tileIndex} from '../src/homeward/world';
@@ -195,6 +196,47 @@ describe('Homeward full art journey',()=>{
 });
 
 describe('Homeward harbour and mountain art',()=>{
+ it('streams the farms and tea street in overlapping sight lines, disposing retired batches on jumps',()=>{
+  const scene=new Scene(),update=highlands(scene,model,[],true);
+  update(7400);expect(scene.children).toHaveLength(0);
+  update(9160);
+  const farm=scene.children[0],board=farm.children.at(-1) as Mesh;
+  let freed=0;
+  board.geometry.addEventListener('dispose',()=>freed++);
+  board.material.addEventListener('dispose',()=>freed++);
+  const instances=farm.children[0] as InstancedMesh;
+  instances.addEventListener('dispose',()=>freed++);
+  update(9450);expect(scene.children).toHaveLength(2);
+  expect(scene.children[0]).toBe(farm);
+  update(10260);expect(freed).toBe(3);
+  expect(scene.children.map(g=>g.name)).toEqual(['雲頂 · 山谷牧場']);
+  update(11740);expect(scene.children.map(g=>g.name)).toEqual(['望海 · 茶寮']);
+  update(12980);expect(scene.children.map(g=>g.name)).toEqual(['望海 · 茶莊','望海 · 雨中茶村']);
+  const village=scene.children[1];
+  update(14160);expect(scene.children).toEqual([village]);
+  update(15110);expect(scene.children).toHaveLength(0);
+  update(9100);expect(scene.children[0].name).toBe(farm.name);expect(scene.children[0]).not.toBe(farm);
+ });
+ it('keeps the mountain plots, shelter and portal details clear of the driving surface',()=>{
+  let main=Infinity,service=Infinity;
+  const update=highlands(new Scene(),draw=>{
+   draw(new Kit(([,,x,y,z,w,h,d,qx,qy,qz,qw])=>{
+    const rotation=new Quaternion(qx,qy,qz,qw);
+    for(const i of [-.5,.5])for(const j of [-.5,.5])for(const t of [-.5,.5]){
+     const p=new Vector3(i*w,t*h,j*d).applyQuaternion(rotation);
+     const {s,side,dist}=closest(x+p.x,-z-p.z);
+     if(y+p.y>=sample(s).y+8)continue; // lintel above the existing tunnel roof
+     main=Math.min(main,dist-rim(s,Math.sign(side)));
+     const road=frontages.find(b=>b.side===Math.sign(side)&&s>=b.start&&s<b.end);
+     if(road)service=Math.min(service,dist-localEdges(s,road).outer);
+    }
+   }));
+   return new Group();
+  },[],false);
+  for(const s of [9100,10260,11740,12780,14100])update(s);
+  expect(main).toBeGreaterThan(1);
+  expect(service).toBeGreaterThan(.5);
+ });
  it('keeps the same citrus tank across the switchbacks and releases both farm textures on exit',()=>{
   const scene=new Scene(),update=twinCreeks(scene,model,()=>new Mesh(),true);
   const tank='雙溪 · 蜜柑蓄水塔',house='雙溪 · 蜜柑字牌';
