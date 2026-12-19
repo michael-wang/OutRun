@@ -450,6 +450,7 @@ export async function main(){
   rival&&renderer.compileAsync(rival.body,camera,scene),
   renderer.compileAsync(flags.group,camera,scene),
   renderer.compileAsync(leaves.mesh,camera,scene),
+  traffic.truckSample&&renderer.compileAsync(traffic.truckSample,camera,scene),
   coach&&renderer.compileAsync(coach,camera,scene)]);
  traffic.update(drive,0);
  sheet('回帆線','朝潮・暮燈　 /　全程 21.60 km　 /　44 彎');

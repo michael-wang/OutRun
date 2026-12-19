@@ -2,6 +2,7 @@ import * as T from 'three';
 import {Kit,train,vehicle} from './kit';
 import {iron,cruise,shipPosition,cable,ropeway,railway} from './places';
 import {access,cycleway,frontages,localEdges,laneOffset,bridgeCycle,bridgePath,pathHeight} from './network';
+import {haiching} from './haiching';
 import {coachwork} from './crossing-cars';
 import type {Afterglow} from './afterglow';
 import {model} from './world';
@@ -9,7 +10,7 @@ import {finish,point,roadGrade,sample} from './route';
 import type {Drive} from './drive';
 import {meetVehicle} from './vehicle-contact';
 
-type Kind=Parameters<typeof vehicle>[1];
+type Kind=Parameters<typeof vehicle>[1]|'pickup';
 // Intended encounter station, lane centre, cruising speed (m/s), body and paint.
 // Slower scooters travel in pairs near towns. Keep braking zones and the tea lookout open.
 export const traffic:[number,number,number,Kind,number][]=[
@@ -60,9 +61,15 @@ function trafficHalf(type:Kind){
 }
 export function actors(scene:T.Scene,look?:Afterglow){
  const paint=look?coachwork(look):undefined;
- const pool=traffic.map(([at,d,v,type,c])=>{
+ const delivery=haiching();
+ function transport(type:Kind,at:number,c:number,v:number){
+  if(type==='pickup')return delivery(at);
   const obj=paint&&(look?.journey||at>=(look?.station?14670:15885)&&at<=17096||look?.harbour&&at>=2650&&at<5560)&&(type==='bus'||type==='car'||type==='van')
    ?paint(type,c):model(k=>vehicle(k,type,c,true,type==='bike'&&v<5,look?.journey));
+  return {obj,roll:undefined};
+ }
+ const pool=traffic.map(([at,d,v,type,c])=>{
+  const {obj,roll}=transport(type,at,c,v);
   obj.visible=false;scene.add(obj);
   const cape=type==='scooter'&&at>=12000&&at<15150?model(k=>{
    const coat=at%2?0x78c5bd:0xffc32f;
@@ -70,7 +77,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
    k.orb(coat,0,1.35,.02,.64,.56,.66);
   }):null;
   if(cape)obj.add(cape);
-  return {at,d,v,type,obj,cape,s:0,x:0,speed:v,...trafficHalf(type),active:false,passed:false,touchingPlayer:false};
+  return {at,d,v,type,obj,cape,roll,s:0,x:0,speed:v,...trafficHalf(type),active:false,passed:false,touchingPlayer:false};
  });
  const bikes=[496,523,608,629,645,720,747,773,812,884,912,948,996,1060,1087,1138,1201,1224,1289,1378,1399,1452,1491,1550,1623,1650,1714,1763].map((at,i)=>{
   const local=i%3===1||i%7===0;
@@ -171,6 +178,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
    a.x=trafficLine(a,a.s);
    a.speed=dt>0?(a.s-previous)/dt:a.v;
    if(dt>0&&meetVehicle(d,a,a.type,a.halfX,a.halfZ,previous,(a.x-previousX)/dt)==='behind')a.x=trafficLine(a,a.s);
+   if(a.roll&&Math.abs(a.s-d.s)<110)a.roll(a.s);
    place(a.obj,a.s,a.x);
   }
   for(const {obj,at,v,offset} of bikes){
@@ -230,5 +238,6 @@ export function actors(scene:T.Scene,look?:Afterglow){
   }
  }
  // All painted cars, vans and coaches share one material in the full journey.
- return {reset,update,pool,coachworkSample:look?.journey?pool.find(a=>a.type==='van')?.obj:undefined};
+ return {reset,update,pool,truckSample:pool.find(a=>a.type==='pickup')?.obj,
+  coachworkSample:look?.journey?pool.find(a=>a.type==='van')?.obj:undefined};
 }
