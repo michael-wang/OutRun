@@ -52,13 +52,22 @@ export function batches(parts:ArrayLike<number>,grove?:ReturnType<typeof windbre
  };
  const root=new T.Group();
  const counts=geometry.map(()=>0),types=new Uint8Array(parts.length/12);
+ const baseCount=geometry.length;
+ let foundation=-1;
  for(let i=0;i<parts.length;i+=12){
-  const id=type(i);types[i/12]=id;counts[id]++;
+  let id=type(i);
+  // waterMain's wide approach girders and end piers sit below the asphalt.
+  // The virtual camera travels inside them, crossing a solid face every 8 m.
+  // Keep the boxes on the main camera and in shadows, out of the puddle pass.
+  if(id===0&&parts[i+5]>20&&(parts[i+1]===0x948e83||parts[i+1]===0xbcb7a9)){
+   if(foundation<0){foundation=geometry.length;geometry.push(box);counts.push(0)}
+   id=foundation;
+  }
+  types[i/12]=id;counts[id]++;
  }
  // Dense crowds used to straddle the whole 400 m tile, including behind
  // the camera. Split only their small details for spatial culling and LOD.
  const cells=new Map<number,number>();
- const baseCount=geometry.length;
  if(compact&&counts[2]>=150){
   for(let j=0;j<types.length;j++){
    const i=j*12;
@@ -76,15 +85,16 @@ export function batches(parts:ArrayLike<number>,grove?:ReturnType<typeof windbre
   const paint=i>=baseCount?clay:i>=12?wild!.materials[i-12]:i===11?trees!.timber:i>=9?trees!.leaf:i===8?grove!.material:
    i===4?sail:i===5?lit:i===7?evening:clay;
   const m=new T.InstancedMesh(g,paint,counts[i]);
-  m.castShadow=m.receiveShadow=i!==5&&i!==7&&i<9;
+  m.castShadow=m.receiveShadow=i===foundation||i!==5&&i!==7&&i<9;
   // At 224 × 128, individual heads and hands cost more than the entire
   // reflected street. Keep bodies, stalls, light boxes and vehicles.
-  if(i>=baseCount)m.name='small-crowd';
+  if(i===foundation)m.name='bridge-foundation';
+  else if(i>=baseCount)m.name='small-crowd';
   else m.layers.enable(reflectionLayer);
   root.add(m);counts[i]=0;return m;
  });
  for(let i=0;i<parts.length;i+=12){
-  const slot=types[i/12],id=slot>=baseCount?2:slot,m=meshes[slot]!,j=counts[slot]++;
+  const slot=types[i/12],id=slot===foundation?0:slot>=baseCount?2:slot,m=meshes[slot]!,j=counts[slot]++;
   position.fromArray(parts,i+2);scale.fromArray(parts,i+5);rotation.fromArray(parts,i+8);
   m.setMatrixAt(j,matrix.compose(position,rotation,scale));
   const rgb=parts[i+1];

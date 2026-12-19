@@ -626,6 +626,28 @@ describe('Homeward greybox',()=>{
   expect(guard(16600,-1)).toBe(true);expect(access(10000,1)).toBeUndefined();
   expect(cycleway(924)-cycleway(740)).toBeGreaterThan(3.5);
  });
+ it('keeps both approach foundations visible without blocking the puddle camera',()=>{
+  const parts:number[]=[],k=new Kit(p=>parts.push(...p));
+  waterMain(k);
+  k.box(0x948e83,11,-10,0,4,20,12.2); // fair wall in the same finish
+  for(const compact of [false,true]){
+   const group=batches(new Float32Array(parts),undefined,undefined,undefined,compact);
+   const all=group.children as InstancedMesh[];
+   const hidden=all.filter(m=>!m.layers.isEnabled(reflectionLayer));
+   expect(hidden).toHaveLength(1);
+   const [base]=hidden;
+   expect(base.count).toBe(22); // ten girders and one end pier per shore
+   expect(base.layers.isEnabled(0)&&base.castShadow&&base.receiveShadow).toBe(true);
+   expect(all.reduce((total,m)=>total+m.count,0)).toBe(parts.length/12);
+   for(const [end,dir] of [[15520,-1],[17485,1]]){
+    const locations=Array.from({length:11},(_,j)=>new Vector3().fromArray(
+      base.instanceMatrix.array,16*(j+(dir<0?0:11))+12));
+    for(let j=0;j<10;j++)
+     expect(locations[j].distanceTo(point(end+dir*(8*j+4),0,-2.34))).toBeLessThan(.001);
+    expect(locations[10].y).toBeLessThan(point(end).y);
+   }
+  }
+ });
  it('runs the water main under the deck and terminates both ends below terrain',()=>{
   const parts:number[][]=[];
   waterMain(new Kit(p=>parts.push(p)));
