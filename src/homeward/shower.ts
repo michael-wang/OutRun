@@ -5,6 +5,7 @@ import {stationWalk} from './places';
 import {streetLights} from './network';
 import {sample,point} from './route';
 import {rainfront,streetPower} from './day';
+import {CarRain} from './car-rain';
 
 const {smoothstep}=T.MathUtils;
 const width=128,length=2048,period=1024;
@@ -129,6 +130,7 @@ const wetCode=`
 // high-detail body out of the small street/traffic reflection pass.
 export const reflectionLayer=4;
 export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
+ const carRain=new CarRain();
  const compact=matchMedia('(pointer: coarse)').matches;
  const ground=depressions();
  // The post stands on banked ground, but its arm is horizontal in world space.
@@ -236,7 +238,7 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
    renderer.setRenderTarget(null);renderer.setClearAlpha(alpha);renderer.shadowMap.enabled=shadow;
   }
  }
- return {mat,
+ return {mat,attachCar:(car:T.Object3D)=>carRain.attach(car),
   // Compile the shadow-free reflection variants on the starting grid. The
   // first rain film only appears halfway through the full-length run.
   warm(camera:T.PerspectiveCamera,s:number,...vehicles:(T.Object3D|undefined)[]){
@@ -246,7 +248,7 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
    const ready=reflect(camera,s,0,vehicles);last=-1;
    return Promise.all([streaks,halos,ready]);
   },
-  reset(){last=-1;refreshed=false;spray.clear();veil.visible=false},
+  reset(){last=-1;refreshed=false;spray.clear();veil.visible=false;carRain.reset()},
   inspect:()=>({...spray.inspect(),film:uniforms.film.value,rain:uniforms.shower.value}),
   update(camera:T.PerspectiveCamera,s:number,time:number,speed:number,enabled:boolean,
     contacts:{surface:number[];name:string;rear:boolean;side:number}[],sun:T.Vector3,horizon:T.Color){
@@ -255,7 +257,9 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
    uniforms.tone.value.copy(horizon);uniforms.sunDir.value.copy(sun);
    const squall=look?.uniforms.storm.value??0;
    const sheltered=squall*smoothstep(Math.abs(s-stationWalk),2,6)+(1-squall);
-   rain(camera,time,speed,(amount+squall*(Math.sqrt(amount)-amount))*sheltered);
+   const exposure=(amount+squall*(Math.sqrt(amount)-amount))*sheltered;
+   rain(camera,time,speed,exposure);
+   carRain.update(s,time,speed,exposure,enabled);
    power.value=streetPower(s,enabled);resolution.value=renderer.domElement.height;
    glow.visible=power.value>.001;
    if(wet>.002){

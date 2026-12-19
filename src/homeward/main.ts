@@ -127,7 +127,7 @@ export async function main(){
   }),
   preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look).then(()=>advance(12,'正在準備海岸公路')),
  ]);
- look.enamel(car);map.shadeCar(car);
+ look.enamel(car);map.shadeCar(car);weather.attachCar(car);
  const leaves=camphorWake(scene,map.shadeFoliage,heroSession.signal);
  const traffic=actors(scene,look),tires=new TireEffects(scene),dust=new TireEffects(scene,'dust');
  const color=el('rival-color') as HTMLSelectElement;

@@ -26,6 +26,7 @@ import {shore,land,tideline,grazingLand} from '../scripts/homeward/land';
 import {Kit,type Label} from '../src/homeward/kit';
 import {lighting,rainfront,streetPower} from '../src/homeward/day';
 import {depressions,reflectionLayer,shower} from '../src/homeward/shower';
+import {CarRain} from '../src/homeward/car-rain';
 import {markCoastShadowCaster} from '../src/coast-shadow-layers';
 import {sweptPuddle} from '../src/coast-farm-spray';
 import {seaGate} from '../scripts/homeward/island';
@@ -786,6 +787,26 @@ describe('Homeward greybox',()=>{
   a.at(15730);expect(a.sun.x).toBeLessThan(-.8);
   expect(a.at(finish).day).toBeLessThan(.5);
   expect(a.at(13700)).toEqual(lighting().at(13700));
+ });
+ it('retains beads under cover, respects pause and drains with time and travel',()=>{
+  const coat=new CarRain();
+  const wet=coat.update(14280,0,0,1,true).clone();
+  expect(wet.x).toBe(1);
+  const shelter=coat.update(14310,1,30,0,true).clone();
+  expect(shelter.x).toBeGreaterThan(.9);
+  expect(shelter.x).toBeLessThan(wet.x);
+  expect(shelter.y).toBe(0);
+  expect(shelter.z).toBeGreaterThan(wet.z);
+  expect(coat.update(14310,1,30,0,true)).toEqual(shelter);
+  const idle=coat.update(14310,2,0,0,true).x;
+  expect(idle).toBeLessThan(shelter.x);
+  expect(shelter.x-idle).toBeLessThan(wet.x-shelter.x);
+  expect(coat.update(15820,33,50,0,true).x).toBe(0);
+  coat.update(14280,0,15,1,true);
+  expect(coat.update(14280,0,15,0,false).x).toBe(0);
+  coat.update(14280,0,15,1,true);
+  coat.reset();
+  expect(coat.update(13040,0,0,0,true).x).toBe(0);
  });
  it('leaves the gallery sheltered, dries gradually, and supports a completely dry repeat',()=>{
   const sky=lighting();
