@@ -232,11 +232,28 @@ describe('Homeward harbour and mountain art',()=>{
   expect(prepared.visible).toBe(false);expect(fleet.visible).toBe(true);
   update(2900);update(3310);expect(fleet.visible).toBe(false);expect(scene.children).toHaveLength(1);
   expect(scene.children[0]).toBe(prepared);expect(prepared.visible).toBe(true);
+  const shops=prepared.getObjectByName('白帆 · 拍賣場與攤棚')!;
+  const panels=prepared.getObjectByName('白帆 · 市場字牌') as Mesh;
+  expect(shops.visible&&panels.visible).toBe(true);
+  expect(shops.children.length).toBeLessThanOrEqual(6);
+  expect(panels.geometry.index!.count).toBeGreaterThanOrEqual(9*6);
+  const uv=panels.geometry.getAttribute('uv');
+  for(let i=0;i<uv.count;i++){
+   expect(Math.min(uv.getX(i),uv.getY(i))).toBeGreaterThan(0);
+   expect(Math.max(uv.getX(i),uv.getY(i))).toBeLessThan(1);
+  }
+  let released=false;
+  panels.geometry.addEventListener('dispose',()=>{released=true});
   const a=labels.find(v=>v.text==='白帆漁港')!;
   const v=point(3330).sub(new Vector3(a.x,a.y,a.z)).normalize();
   expect(v.dot(new Vector3(-Math.sin(a.angle),0,Math.cos(a.angle)))).toBeGreaterThan(.72);
+  update(3600);expect(shops.visible||panels.visible).toBe(false);
   update(5090);expect(fleet.visible).toBe(true);expect(scene.children).toHaveLength(0);
+  expect(released).toBe(true);
   update(2660);expect(scene.children).toHaveLength(1);
+  update(3390);
+  const restored=scene.getObjectByName(panels.name)!;
+  expect(restored).not.toBe(panels);expect(restored.visible).toBe(true);
  });
 });
 

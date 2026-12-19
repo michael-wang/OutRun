@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {Kit,onRoad,type Label} from './kit';
 import {berths,railway} from './places';
+import {marketSigns,type MarketSigns} from './market-signs';
+import {marketGate,marketRoof,marketStreet} from './fish-market';
 
 const milk=0xfff5d9,ink=0x182d46,glass=0x144b61,blue=0x127895,foam=0x15c9bd,red=0xf14326,brass=0xffb526;
 const signal=[red,0xffaf13,0x00a3ca,0xf75e2b,milk,0x19c8ba];
@@ -123,9 +125,23 @@ function marlin(k:Kit,skin:Skin){
   skin.tri(0x12365b,k.at(-4.44,2.5,1.29*sign),k.at(-3.8,1.7,1.38*sign),k.at(2.02,-.78,2.22*sign));
  }
  for(const x of [-4,3])k.pole(ink,x,-2.7,0,.26,6.75);
- for(let j=0;j<15;j++){
-  const a=j*2.34;
-  k.orb(j%2?foam:milk,6+Math.cos(a)*4.46,-4.58+Math.sin(a)*1.12,j%3-.81,.9,1.11,1);
+ // Layered cut-steel surf under the leaping fish, seen over the eaves.
+ for(let i=0;i<3;i++){
+  const a=k.child(-8+7.8*i,-5.45,.46+.18*i);
+  const crest=(t:number)=>.39+(i===2?2.43:1.42)*T.MathUtils.smoothstep(t,.19,1);
+  for(let j=0;j<8;j++){
+   const x=(j-4)*1.18,h=crest(j/8),v=crest((j+1)/8);
+   skin.quad(i===1?blue:foam,a.at(x,0,0),a.at(x,h,0),a.at(x+1.18,0,0),a.at(x+1.18,v,0));
+   skin.quad(milk,a.at(x,h,0),a.at(x,h+.212,0),a.at(x+1.18,v,0),a.at(x+1.18,v+.212,0));
+  }
+  const peak=crest(1);
+  skin.quad(foam,a.at(4.72,0,0),a.at(4.72,peak,0),a.at(5.84,0,0),a.at(5.24,peak-.66,0));
+  skin.tri(milk,a.at(4.54,peak+.2,.02),a.at(6.19,peak-.77,.02),a.at(4.67,peak-.52,.02));
+  for(let j=0;j<4;j++)a.orb(milk,4.22+j*.51,peak+.06-.085*j*j,.06,.98-j*.118,.73-j*.09,.42);
+ }
+ for(let j=0;j<5;j++){
+  const x=-4.45+j*1.3,y=3.11-j*.23;
+  skin.tri(0x3fcada,k.at(x,y,1.27),k.at(x+.34,y,1.28),k.at(x+.85,y-.92,1.574));
  }
 }
 
@@ -161,38 +177,23 @@ function stall(a:Kit,skin:Skin,c:number){
 
 // The marque and broad faces point down the approach; the open auction bays
 // remain on the side street. Keep the pedestrian crossing and bus apron clear.
-function auction(k:Kit,skin:Skin){
+function auction(k:Kit,skin:Skin,art:MarketSigns){
  const hall=onRoad(k,3462,33,0,Math.PI/2);
- for(const end of [-1,1]){
-  const face=hall.child(end*33.37,0,0,end>0?-Math.PI/2:Math.PI/2);
-  for(let j=-6;j<=6;j++){
-   face.box(j%4?glass:blue,j*1.88,5.34,.18,1.81,5.8,.13);
-   face.box(milk,j*1.88,5.47,.39,.14,5.76,.27);
-  }
-  face.box(red,0,7.54,.42,25.2,.48,.44);
-  face.box(ink,0,2.33,.42,25.2,.52,.46);
-  face.box(0xe7ccb1,0,1.14,.21,25.4,2.34,.36);
-  for(const x of [-11.4,-3.8,3.8,11.4])face.pole(milk,x,4.65,.61,.42,9.42);
-  if(end>0){
-   const sign=face.child(-1.94,10.87,1.29,.22);
-   sign.box(ink,0,0,0,24.2,4.51,.65);
-   sign.box(foam,0,2.3,0,24.3,.28,.74);
-   sign.sign('白帆漁港',0x0d5468,0,0,.39,23.98,4.22);
-   marlin(sign.child(1,8.18,0),skin);
-  }
+ marketRoof(hall);
+ const rear=hall.child(-33.37,0,0,Math.PI/2);
+ rear.box(blue,0,5,.18,25.2,9.6,.34);
+ for(let j=-6;j<=6;j++){
+  rear.box(glass,j*1.88,5.34,.39,1.81,5.8,.13);
+  rear.box(milk,j*1.88,5.47,.49,.14,5.76,.27);
  }
- for(let i=-3;i<=3;i++){
-  const a=hall.child(i*8.4,.33,10.88);
-  a.box(ink,0,6.01,0,8.45,.25,.25);
-  for(let j=-2;j<=2;j++){
-   a.pole(ink,j*1.35,5.42,0,.043,1.17);
-   a.orb(j%2?red:brass,j*1.35,4.77,0,.94,1.34,.89);
-   a.pole(ink,j*1.35,4.05,0,.43,.12);
-  }
-  if(i%3)stall(a.child(0,0,1.4),skin,i%2?red:blue);
- }
+ rear.box(red,0,7.54,.55,25.2,.48,.44);
+ rear.box(ink,0,2.33,.55,25.2,.52,.46);
+ const face=hall.child(33.37,0,0,-Math.PI/2);
+ const sign=face.child(-1.32,11.45,2.79,.22);
+ marketGate(face,sign,art);
+ marlin(sign.child(.65,7.97,0),skin);
 }
-function quayside(k:Kit,skin:Skin,labels:Label[]){
+function quayside(k:Kit,skin:Skin,labels:Label[],art:MarketSigns){
  const wharf=onRoad(k,3200);wharf.p.y=0;
  // A second line of moving colour below the rigging, parallel to quay traffic.
  for(const [j,f] of [-64,-36,38,65,93,124,174].entries()){
@@ -240,7 +241,7 @@ function quayside(k:Kit,skin:Skin,labels:Label[]){
   }
   j++;
  }
- auction(k,skin);
+ auction(k,skin,art);
  const rail=railway(k,0);
  for(const side of [-1,1]){
   rail.box(0x455e6b,side*5.92,-1.23,0,.29,1.52,774);
@@ -258,26 +259,32 @@ function quayside(k:Kit,skin:Skin,labels:Label[]){
 export function harbourScene(scene:T.Scene,proxies:T.Group,labels:Label[],
  model:(draw:(k:Kit)=>void)=>T.Group,label:(a:Label)=>T.Mesh){
  let town:T.Group|undefined,skin:ReturnType<Skin['build']>|undefined;
+ let stalls:T.Group|undefined,signs:ReturnType<MarketSigns['build']>|undefined;
  return (s:number)=>{
   const visible=s>1700&&s<4680;
   proxies.visible=!visible;
   // Build the near boats and market on the loading screen, before the
   // first approach. The cheap fleet still owns the view until the reveal.
   if(s<4680&&!town){
-   const faces:Label[]=[],shape=new Skin();
+   const faces:Label[]=[],shape=new Skin(),art=marketSigns();
    town=model(root=>{
     const k=new Kit(root.write,undefined,0,a=>faces.push(a));
     const base=onRoad(k,3200);base.p.y=0;
     berths.forEach((f,i)=>trawler(base.child(i<6?-45:-61,0,-f,.064*Math.sin(i*3.9)),shape,i));
-    quayside(k,shape,labels);
+    quayside(k,shape,labels,art);
    });
-   skin=shape.build();town.add(skin);
+   stalls=model(k=>marketStreet(k,art,labels));stalls.name='白帆 · 拍賣場與攤棚';
+   signs=art.build();
+   skin=shape.build();town.add(skin,stalls,signs);
    for(const a of faces)town.add(label(a));
    town.name='白帆 · 早市';scene.add(town);
   }else if(s>=4680&&town){
    town.removeFromParent();town.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
+   signs!.geometry.dispose();signs!.material.map?.dispose();signs!.material.dispose();
+   stalls=undefined;signs=undefined;
    skin!.geometry.dispose();skin!.material.dispose();town=undefined;skin=undefined;
   }
   if(town)town.visible=visible;
+  if(stalls&&signs)stalls.visible=signs.visible=s>2850&&s<3590;
  };
 }
