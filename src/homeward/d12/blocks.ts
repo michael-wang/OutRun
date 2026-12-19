@@ -2,6 +2,7 @@ import {axleSupport} from '../../player-footprint';
 import {MathUtils, type Vector3} from 'three'
 import {point,sample} from '../route'
 import {rim,guard} from '../network'
+import {visible} from './spacing.js'
 
 // The world mesher owns 4 m cells, including both edges of every driveway.
 // Sampling the same cell here also preserves the variable width gravel strips.
@@ -56,11 +57,14 @@ export function contact(u:number,dir:number,heading:number,rotation:number){
  const yaw=dir*(heading+rotation)
  // Project the leading support of the existing Easy hull (+/-1.35 m)
  // onto the rail. Broadside contact is supported along the whole sill.
- const nose=u+axleSupport()*Math.cos(yaw)/forward
- const joint=nose-cell(nose)
- const face=present(nose,dir)
- // At a driveway the bonnet reaches the first unit before the car centre.
- if(!face&&!present(u,dir))return null
+ const support=axleSupport()*Math.cos(yaw)/forward
+ const nose=u+support
+ // Keep the continuous safe rim between blocks, but only give the concrete
+ // response where the actual cast (including its clipped nose) is in reach.
+ const cast=cell(nose-inset)
+ if(!visible(cast)||!present(cast,dir)||u-support>cast+pitch-inset)return null
+ const joint=nose-cast
+ const face=joint<=pitch-inset
  const nearEnd=face?1-smoothstep(Math.abs(joint-(inset+bevel*.5)),.035,bevel+.06):0
  const tangent=Math.atan2(rim(u+.5,dir)-rim(u-.5,dir),forward)
  const entry=Math.max(0,heading*dir-tangent)

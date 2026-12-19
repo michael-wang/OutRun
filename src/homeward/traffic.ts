@@ -1,4 +1,3 @@
-import {playerHalf} from '../player-footprint';
 import * as T from 'three';
 import {Kit,train,vehicle} from './kit';
 import {iron,cruise,shipPosition,cable,ropeway,railway} from './places';
@@ -7,7 +6,8 @@ import {coachwork} from './crossing-cars';
 import type {Afterglow} from './afterglow';
 import {model} from './world';
 import {finish,point,roadGrade,sample} from './route';
-import {hit,type Drive} from './drive';
+import type {Drive} from './drive';
+import {meetVehicle} from './vehicle-contact';
 
 type Kind=Parameters<typeof vehicle>[1];
 // Intended encounter station, lane centre, cruising speed (m/s), body and paint.
@@ -70,7 +70,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
    k.orb(coat,0,1.35,.02,.64,.56,.66);
   }):null;
   if(cape)obj.add(cape);
-  return {at,d,v,type,obj,cape,s:0,x:0,speed:v,...trafficHalf(type),active:false,passed:false};
+  return {at,d,v,type,obj,cape,s:0,x:0,speed:v,...trafficHalf(type),active:false,passed:false,touchingPlayer:false};
  });
  const bikes=[496,523,608,629,645,720,747,773,812,884,912,948,996,1060,1087,1138,1201,1224,1289,1378,1399,1452,1491,1550,1623,1650,1714,1763].map((at,i)=>{
   const local=i%3===1||i%7===0;
@@ -143,7 +143,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
  function reset(showers=true){
   for(const a of pool)if(a.cape)a.cape.visible=showers;
   approach=summit=-1;
-  for(const a of pool){a.active=false;a.passed=false;a.obj.visible=false}
+  for(const a of pool){a.active=false;a.passed=false;a.obj.visible=false;a.touchingPlayer=false}
   for(const a of bikes)a.obj.visible=false;
   for(const a of [...service,...crossingBikes,...locals]){
    a.begin=-1;a.obj.visible=false;
@@ -167,20 +167,11 @@ export function actors(scene:T.Scene,look?:Afterglow){
    }
    a.obj.visible=a.s-d.s<835;
    if(a.s<retireBefore||a.s>finish+70){a.passed=true;a.active=false;a.obj.visible=false;continue}
-   const x=a.x=trafficLine(a,a.s);
+   const previousX=a.x;
+   a.x=trafficLine(a,a.s);
    a.speed=dt>0?(a.s-previous)/dt:a.v;
-   place(a.obj,a.s,x);
-   const clearance=playerHalf.x+a.halfX;
-   const reach=playerHalf.z+a.halfZ;
-   if(Math.abs(a.s-d.s)<reach&&Math.abs(d.m.lateral-x)<clearance){
-    const side=Math.abs(a.d)>5?-Math.sign(a.d):Math.sign(d.m.lateral-x)||1;
-    const kind=a.type==='bus'||a.type==='van'?'heavy':a.type==='scooter'||a.type==='bike'?'light':'car';
-    const glance=Math.min(1,Math.abs(x-d.m.lateral)/clearance);
-    hit(d,.67,{kind,side:(x-d.m.lateral)/clearance,glance,
-     force:Math.min(1,Math.abs(d.m.speed-a.speed)/44*(1-.56*glance)+Math.abs(d.m.sideSpeed)/18)});
-    d.m.heading=side*.11;
-    d.m.lateral=x+side*(clearance+.15);
-   }
+   if(dt>0&&meetVehicle(d,a,a.type,a.halfX,a.halfZ,previous,(a.x-previousX)/dt)==='behind')a.x=trafficLine(a,a.s);
+   place(a.obj,a.s,a.x);
   }
   for(const {obj,at,v,offset} of bikes){
    const s=at+d.elapsed*v;

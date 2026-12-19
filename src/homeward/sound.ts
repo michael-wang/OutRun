@@ -50,9 +50,10 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
  const surf=wash(70,690,.2),foam=wash(650,4400,1.34),rain=wash(470,6100,2.25);
  const spray=wash(2000,7800,.72),rumble=wash(55,510,1.78);
  const intake=wash(260,960,.93);
+ const scrape=wash(135,2500,1.1);
  const left=wash(79,680,.46),right=wash(105,740,1.92);
  left.pan.value=-.84;right.pan.value=.84;
- const textures=[surf,foam,rain,spray,rumble,intake,left,right];
+ const textures=[surf,foam,rain,spray,rumble,scrape,intake,left,right];
  // Speed-dependent tyre pulses at audio rate, independent of display FPS.
  const grooves=ctx.createOscillator(),depth=ctx.createGain();
  depth.gain.value=0;grooves.type='triangle';
@@ -142,6 +143,12 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
   target(rumble.volume,strip*.168,.027);target(depth.gain,strip*.107,.027);
   target(grooves.frequency,Math.max(2,speed/2.25),.025);
   target(rumble.rate,.52+speed*.009,.05);target(rumble.pan,wheels.pan);
+  target(scrape.volume,d.rub*.115,.034);
+  if(d.rub>0){
+   target(scrape.pan,d.edgeSide*.73);
+   target(scrape.cutoff,d.rubKind==='rail'?4350:d.rubKind==='concrete'?1950:930);
+   target(scrape.rate,.55+speed*.011);
+  }
   vehicles(d,rival,traffic);
  }
  function clearRoad(arriving=false){
@@ -179,7 +186,7 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
    lastHit=hit;
    const {kind,force,side,glance}=hit,scrape=glance>.63,variant=hits++%3;
    const pan=side*(.24+.47*glance);
-   const level=(.13+.34*clamp(force))*(kind==='light'?.74:kind==='curb'?.83:1);
+   const level=(.075+.395*clamp(force))*(kind==='light'?.74:kind==='curb'?.83:1);
    target(playerBus.gain,playerLevel*(1-.59*force),.008);
    playerBus.gain.setTargetAtTime(playerLevel,ctx.currentTime+.064,.092);
    shot(kind+Number(scrape)+variant,()=>contactSample(kind,scrape,variant),pan,level,

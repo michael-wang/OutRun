@@ -2,7 +2,7 @@ import {randomSource,sampleRate} from './acoustics';
 import type {Impact} from './drive';
 
 // Relative to the dry contact. The body transmits the first thud, then the
-// struck surface responds. Each tail ends before the next eligible collision.
+// struck surface responds. Sustained rubbing is mixed separately.
 const profiles={
  rail:    {body:128,length:.56,drag:.33,ring:[376,637,1043,1691,2744],decay:.137},
  concrete:{body: 86,length:.39,drag:.22,ring:[127,228,359],decay:.039},

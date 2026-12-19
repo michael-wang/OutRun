@@ -1,10 +1,10 @@
 import {MathUtils} from 'three';
-import {movingVehicleSeverity,trafficVehicleContactResponse} from '../arcade-contact';
+import {meetVehicle} from './vehicle-contact';
 import {easyGradeAcceleration} from '../arcade/flow-driving';
 import {playerHalf,playerProjectedHalfWidth} from '../player-footprint';
 import {advancePowertrain,createPowertrain} from '../powertrain';
 import {worldSpeed} from '../pace';
-import {hit,type Drive} from './drive';
+import type {Drive} from './drive';
 import {lanes} from './network';
 import {finish,sample} from './route';
 import {trafficLine,type actors} from './traffic';
@@ -41,7 +41,9 @@ export class PursuitCar {
  age=0;
  passed=false;
  trafficContacts=0;
- private touchingPlayer=false;
+ touchingPlayer=false;
+ clean=true;
+ private clearTime=0;
  nextPlan=0;
  readonly gear=createPowertrain();
  constructor(readonly index:number,public s:number,public x:number,readonly paint:RivalPaint){
@@ -126,32 +128,41 @@ export class PursuitCar {
  get yaw(){return Math.atan2(this.vx,Math.max(8,this.speed));}
  get width(){return rivalHalf.x+Math.abs(Math.sin(this.yaw))*rivalHalf.z;}
 
- // Physical separation remains active during the shared impact cooldown.
- separate(a:Body,previousX:number,player?:Drive){
+ // A new clean run needs daylight behind the GT. Waiting alongside or
+ // driving on after a shove cannot unlock this pass retroactively.
+ checkRun(gap:number,dt:number){
+  if(this.clean||this.passed)return;
+  this.clearTime=gap>=15?this.clearTime+dt:0;
+  if(this.clearTime>=.8)this.clean=true;
+ }
+ separate(a:Body,previousX:number,player?:Drive,previousS=this.s){
+  if(player){
+   const face=meetVehicle(player,this,'rival',this.width,rivalHalf.z,previousS,this.vx);
+   if(!face)return;
+   this.clean=false;this.clearTime=0;
+   if(face==='behind')this.braking=true;
+   if(face==='side'){
+    const dir=Math.sign(this.x-a.x)||1;
+    if(dir*this.vx<0)this.vx=0;
+    // When the player is pinned to the edge the GT takes the remainder.
+    const limit=bound(this.s);
+    const clear=this.width+playerProjectedHalfWidth(player.m.heading+player.m.rotation)+.01;
+    this.x=dir*Math.min(limit,Math.max(this.x*dir,player.m.lateral*dir+clear));
+   }
+   this.nextPlan=0;
+   return;
+  }
   const dx=this.x-a.x,dz=this.s-a.s;
   const width=this.width+a.halfX,reach=rivalHalf.z+a.halfZ;
-  if(player&&(Math.abs(dx)>width+.45||Math.abs(dz)>reach+.75))this.touchingPlayer=false;
   if(Math.abs(dx)>=width||Math.abs(dz)>=reach)return;
-  if(!player)this.trafficContacts++;
+  this.trafficContacts++;
   const side=Math.sign(previousX-a.x)||Math.sign(dx)||1;
   const kind=width-Math.abs(dx)<reach-Math.abs(dz)?'side':'rear';
-  if(player&&!this.touchingPlayer&&player.cooldown<=0){
-   const severity=movingVehicleSeverity(kind,this.speed-a.speed,this.vx-player.m.sideSpeed);
-   const impulse=trafficVehicleContactResponse(kind,dz>0,severity);
-   hit(player,impulse.playerSpeedMultiplier,{kind:'car',side:dx/width,force:severity,glance:kind==='side'?1:0});
-   player.m.heading-=side*impulse.playerSideSpeed/Math.max(30,a.speed);
-   this.speed*=impulse.targetSpeedMultiplier;
-   this.vx=side*impulse.targetSideSpeed;
-  }
-  if(player)this.touchingPlayer=true;
   if(kind==='side'){
    if(this.vx*side<0)this.vx=0;
    const edge=bound(this.s);
    const outer=a.x+side*(this.width+a.halfX+.02);
    this.x=clamp(outer,-edge,edge);
-   // At the verge the inside car takes the remaining lateral displacement.
-   // Never convert a small sideswipe into a whole car length of travel.
-   if(player)player.m.lateral+=this.x-outer;
   }else{
    this.s=a.s+(dz>=0?1:-1)*(reach+.01);
    if(dz<0){this.speed=Math.min(this.speed,a.speed);this.braking=true;}
@@ -171,9 +182,10 @@ export class HomewardPursuit {
  next=0;
  passes=0;
  passedAt=-Infinity;
+ deniedAt=-Infinity;
  constructor(private readonly traffic:readonly Civilian[],public choice:RivalChoice='auto'){}
  reset(start:number){
-  this.active=undefined;this.passes=0;this.passedAt=-Infinity;this.next=0;
+  this.active=undefined;this.passes=0;this.passedAt=this.deniedAt=-Infinity;this.next=0;
   while(this.next<encounters.length&&encounters[this.next].at<start)this.next++;
  }
  step(d:Drive,dt:number,previousStation=d.s){
@@ -198,15 +210,18 @@ export class HomewardPursuit {
    }
    r.plan(hazards);r.nextPlan=r.age+.10;
   }
-  const previousX=r.x,previousGap=r.s-previousStation;
+  const previousX=r.x,previousS=r.s,previousGap=r.s-previousStation;
   r.advance(dt);
-  r.separate(player,previousX,d);
+  r.separate(player,previousX,d,previousS);
   for(const a of this.traffic)if(a.active)r.separate(a,previousX);
   const gap=r.s-d.s;
+  r.checkRun(gap,dt);
   const passed=!r.passed&&gap< -7;
   if(gap< -180||gap>480||r.s>finish+76)this.active=undefined;
   if(passed){
-   r.passed=true;this.passes++;
+   r.passed=true;
+   if(!r.clean){this.deniedAt=d.elapsed;return;}
+   this.passes++;
    const fraction=previousGap<=-7?0:(previousGap+7)/(previousGap-gap);
    this.passedAt=d.elapsed-dt*(1-fraction);
    return {id:r.index,time:this.passedAt};

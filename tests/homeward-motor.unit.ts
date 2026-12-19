@@ -86,7 +86,9 @@ describe('Homeward contact metadata',()=>{
    a.active=true;a.s=d.s;a.d=2;d.m.lateral=1.5;
    traffic.update(d,dt);
    expect(d.impact?.kind).toBe(kind);expect(d.impact!.side).toBeGreaterThan(0);
-   expect(d.m.speed).toBeCloseTo(65*.67);
+   expect(d.impact).toMatchObject({face:'side',glance:1});
+   expect(d.m.speed).toBeLessThan(65);
+   expect(d.m.speed).toBeGreaterThan(65*.90);
   }
   const d=newDrive(5100),r=new PursuitCar(1,5100,-1.7,'red');
   r.separate({s:5100,x:0,speed:64,halfX:playerHalf.x,halfZ:playerHalf.z},-1.7,d);

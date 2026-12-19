@@ -39,7 +39,7 @@ import {afterglow} from './afterglow';
 import {environment} from './environment';
 import {loadAtlas,world} from './world';
 import {point,road,roadGrade,sample,finish,sections,turns} from './route';
-import {newDrive,tick} from './drive';
+import {newDrive,tick,type Impact} from './drive';
 import {lanes,dirt,guideOffset} from './network';
 import {celebration,finaleDuration} from './celebration';
 import {actors} from './traffic';
@@ -53,6 +53,13 @@ function time(n:number){
  return Math.floor(cs/6000)+':'+(cs%6000/100).toFixed(2).padStart(5,'0');
 }
 const km=(n:number)=>(n/1000).toFixed(2);
+function impactLabel({kind,face,glance}:Impact){
+ if(face==='rear')return '追撞';
+ if(face==='behind')return '遭追撞';
+ if(face==='side')return glance>.63?'擦車':'側撞';
+ const surface=kind==='concrete'?'水泥墩':kind==='rail'?'護欄':'路緣';
+ return (glance>.63?'擦過':'撞上')+surface;
+}
 const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
 export async function main(){
  selectTouring(touringEntry);
@@ -167,7 +174,7 @@ export async function main(){
   for(const {at,name} of homewardPoints.slice(1))pick.add(new Option(name+'　'+km(Math.round(at/10)*10)+' km',String(at)));
  }
  function openSettings(){
-  sheet('回帆線',touring?'小橘觀光　·　不限時間':'過檢查點最多保留 6 秒\n每超越一輛 RIVAL 立即加 '+overtakeSeconds+' 秒');
+  sheet('回帆線',touring?'小橘觀光　·　不限時間':'過檢查點最多保留 6 秒\n乾淨超越 RIVAL 加 '+overtakeSeconds+' 秒');
   (pick.hidden?go:pick).focus();
  }
  function trialAudio(){
@@ -232,7 +239,7 @@ export async function main(){
  function result(){
   phase='finished';
   sound?.pause();
-  const duels='超越 '+clock.won.size+' 輛 RIVAL　+'+clock.awards+' 秒';
+  const duels='乾淨超車 '+clock.won.size+' 次　+'+clock.awards+' 秒';
   if(clock.outcome==='timeout'){
    const target=clock.next===clock.gates.length-1?'終點':'CP '+(clock.next+1);
    sheet('時間到','距離 '+target+' 還有 '+Math.ceil(clock.gates[clock.next].at-drive.s)+' m\n'+time(drive.elapsed)+'　·　'+km(drive.s-drive.start)+' km\n'+duels);
@@ -327,7 +334,8 @@ export async function main(){
   shadow.quaternion.premultiply(lean);
   chase.begin(s,m.lateral);
   const body=chase.step(m.speed,input.arcadeAxis,dt,playing());
-  car.userData.applyChassisMotion(body.bodyY,body.bodyPitch);
+  const pitch=drive.impact?.face==='rear'?drive.impact.force*.034*Math.exp(-11*(elapsed-drive.impactAt)):0;
+  car.userData.applyChassisMotion(body.bodyY,body.bodyPitch+pitch);
   const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation);
   camera.fov=followArcadeFov(camera.fov,rig.fov,dt);camera.updateProjectionMatrix();
   poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);
@@ -374,7 +382,8 @@ export async function main(){
   if(!hudRoot.hidden){
    hud.update(m.speed*3.6,drive.gear);
    const name=places.find(a=>s>=a[0])![1];
-   const message=drive.cooldown>.45?'碰撞':drive.gravel>.04?'砂土減速':'';
+   const message=elapsed-pursuit.deniedAt<1.1?'碰撞超車　不加秒':
+    drive.cooldown>.3&&drive.impact?impactLabel(drive.impact):drive.gravel>.04?'砂土減速':'';
    if(place.textContent!==name)place.textContent=name;
    timer.update(clock,elapsed,drive.s,drive.start);
    if(notice.textContent!==message)notice.textContent=message;
@@ -399,7 +408,11 @@ export async function main(){
     tick(drive,step,input.arcadeAxis,gas,brake);
     traffic.update(drive,step,pursuit.active?.s);
     const pass=pursuit.step(drive,step,station);
-    if(drive.impacts>hits&&drive.impact)sound?.impact(drive.impact);
+    if(drive.impacts>hits&&drive.impact){
+     const {force,side,glance}=drive.impact;
+     chase.kick(force*(.76-.33*glance)*(.48+.52*Math.abs(side)),side);
+     sound?.impact(drive.impact);
+    }
     const event=advanceHomeward(clock,station,drive.s,begin,drive.elapsed,pass,touring);
     const bonus=clock.awards-awards;
     if(event?.kind==='timeout'){
