@@ -2,7 +2,8 @@ import * as T from 'three';
 import type {Afterglow} from './afterglow';
 import {coachFinish} from './crossing-cars';
 import {Press,ink,glass,ivory} from './haiching-body';
-import {tyreContact} from './haiching';
+import {cabinGlass,tyreContact} from './haiching';
+import {busWindows} from './bus-cabin';
 import {reflectionLayer} from './shower';
 import {daySigns,plate} from './day-signs';
 import {localBus,courier,cityScooter} from './day-bodies';
@@ -52,7 +53,7 @@ export function dayFleet(look?:Afterglow){
  const paint=look?coachFinish(look):new T.MeshLambertMaterial({vertexColors:true});
  paint.map=daySigns();
  const fishBox=courier(true),riceBox=courier(false),scooter=cityScooter();
- const shade=tyreContact();
+ const shade=tyreContact(),windows=busWindows(),tint=cabinGlass(.34);
  let vans=0,bikes=0;
  function mesh(g:T.BufferGeometry){
   const m=new T.Mesh(g,paint);
@@ -69,6 +70,11 @@ export function dayFleet(look?:Afterglow){
   obj.name=bus?'潮聲 62 · '+['海風國小','山海車站','白燈港'][route]:
    small?'小滿 125':fish?'海勤 1800 · 白帆鮮魚':'海勤 1800 · 山海便當';
   const body=mesh(g);body.position.y=small?-.042:-.028;near.add(body);
+  if(bus){
+   const panes=new T.Mesh(windows,tint);
+   panes.position.y=body.position.y;
+   near.add(panes);
+  }
   if(!small){
    const patch=shade.clone();patch.position.y=-.028;
    patch.scale.set(bus?1.35:1,1,bus?2.23:1);

@@ -39,6 +39,30 @@ describe('回帆線的一天',()=>{
   expect(a.color).not.toBe(b.color);
   expect(models(2780).near.geometry.index).toBe(models(3860).near.geometry.index);
  });
+ it('has separate glass and recessed occupants behind both the side and rear bus windows',()=>{
+  const {near}=models(1550);
+  const panes=near.parent!.children[1] as T.Mesh;
+  expect(panes.material).toMatchObject({transparent:true,depthWrite:false});
+  for(const s of [1550,15050,15885]){
+   const {near:body}=models(s);
+   const glass=body.parent!.children[1] as T.Mesh;
+   expect(glass.geometry).toBe(panes.geometry);
+   expect(glass.material).toBe(panes.material);
+   expect((body.geometry.index!.count+glass.geometry.index!.count)/3).toBeLessThan(9500);
+   body.parent!.updateMatrixWorld();
+   // Both lines of sight cross a pane, then a seated head inside the cabin.
+   const ray=new T.Raycaster();
+   for(const [origin,dir] of [
+    [new T.Vector3(-2,2.04,4.03),new T.Vector3(1,0,0)],
+    [new T.Vector3(.89,2.09,6),new T.Vector3(0,0,-1)]
+   ]){
+    ray.set(origin.add(body.position),dir);
+    const depth=ray.intersectObject(body)[0].distance-ray.intersectObject(glass)[0].distance;
+    expect(depth).toBeGreaterThan(.12);
+    expect(depth).toBeLessThan(1.08);
+   }
+  }
+ });
  it('retains the scooter jacket and helmet through a fall, and resets rain gear',()=>{
   const scooter=at(225),seated=scooter.rider!.children[0] as T.Mesh;
   const torso=scooter.airborne(true)!.body.children[0] as T.Mesh;

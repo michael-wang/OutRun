@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {type Afterglow} from './afterglow';
 // Bodies, glass, rubber and lamps share one opaque draw per vehicle.
-// Finish ids: 0 matte, 1 painted, 2 tinted glass, 3 self-lit, 4 passenger windows.
+// Finish ids: 0 matte, 1 painted, 2 opaque glass, 3 self-lit, 4 cabin fill.
 export function coachFinish(look:Afterglow){
  const material=new T.MeshLambertMaterial({vertexColors:true});
  material.onBeforeCompile=shader=>{
@@ -16,7 +16,7 @@ export function coachFinish(look:Afterglow){
    if(lit>0.)c=mix(c,chapterSky(D,westSun)*vec3(.65,.73,.84),lit);
    if(harbourLight>0.)c=mix(c,summer(D)*vec3(.71,.84,.89),harbourLight);`:''}
    float edge=pow(1.-max(0.,dot(V,normal)),3.);
-   if(coat>3.5)outgoingLight=diffuseColor.rgb*.56+c*(.054+.155*edge);
+   if(coat>3.5)outgoingLight+=diffuseColor.rgb*vec3(.22,.18,.14);
    else if(coat>2.5)outgoingLight=diffuseColor.rgb*1.6;
    else if(coat>1.5)outgoingLight=outgoingLight*.48+c*(.18+.49*edge);
    else if(coat>.5)outgoingLight+=c*(.052+.29*edge);

@@ -7,12 +7,6 @@ export const destination=(i:number):Tile=>[2,2+i*51,201,45];
 export const line:Tile=[2,155,201,55],stop:Tile=[2,215,201,38];
 export const shop=(fish:boolean):Tile=>[212,fish?2:99,265,91];
 export const service:Tile=[212,196,265,55];
-export const panes=(i:number):Tile=>[487,2+111*(i%2),254,105];
-// A side bay spans two seats. The full strip fits the wide rear window.
-export function sideWindow(i:number):Tile{
- const [x,y]=panes(i);
- return [x+(i%4<2?1:135),y,117,105];
-}
 export const cooler:Tile=[487,224,254,29];
 export const plate=(i:number):Tile=>[751+87*(i%3),31+28*Math.floor(i/3),81,23];
 export function daySigns(){
@@ -66,30 +60,6 @@ export function daySigns(){
  });
  tile(service,blue,()=>{text('低溫配送',132,29,235,45,'white');});
  tile(cooler,red,()=>{text('漁　港　取　貨　口',127,16,236,23,cream);});
- for(let i=0;i<2;i++)tile(panes(i),'#29455d',()=>{
-  // Seat backs, school uniforms, overhead rail and hanging straps seen
-  // through reflective glass, without transparent interior draws.
-  rect(0,30,254,8,'#546f7e');rect(0,9,254,2,'#98aaa7');
-  for(let j=0;j<5;j++){
-   const x=20+j*53;
-   rect(x,11,2,12,'#c4c7ac');rect(x-4,23,10,3,'#d3ccaf');
-   if((i+j)%3!==1){
-    const y=57+6*((i+j)%2);
-    disc(x+2,y,11,'#b18c6f');disc(x-1,y-6,12,'#172534');
-    rect(x-11,y,6,12,'#172534');
-    rect(x-12,y+12,27,29,j%3?'#9fb9c0':'#b68745');
-    rect(x-9,y+12,4,28,'#27445b');
-    if(j===2&&i===1){
-     rect(x-13,y-10,28,4,gold);rect(x-11,y-15,21,6,gold);
-     c.strokeStyle='#cc9974';c.lineWidth=4;c.beginPath();
-     c.moveTo(x+11,y+19);c.lineTo(x+18,y+11);c.lineTo(x+17,y);c.stroke();
-     disc(x+17,y,3.7,'#e3b18c');
-    }else if((j+i)%2)disc(x-10,y,6,'#172534');
-   }
-   rect(x-22,76,21,33,'#152634');rect(x-21,76,19,6,'#658887');
-  }
-  shape('M26 0H54L6 105H-22Z M68 0H75L26 105H20Z','#bcefff14');
- });
  for(let i=0;i<24;i++)tile(plate(i),i<3?'#15755a':'#fffef4',()=>{
   text((i<3?'HF':i<12?'BT':'MU')+'-'+(6231+73*i),40,12,76,20,i<3?'white':'#122238');
  });

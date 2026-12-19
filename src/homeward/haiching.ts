@@ -218,9 +218,8 @@ export function tyreContact(){
  return new T.Mesh(new T.PlaneGeometry(2.37,5.13).rotateX(-pi/2),new T.MeshBasicMaterial({transparent:true,map,depthWrite:false}));
 }
 
-export function haiching(){
- const material=enamel(),{body,windows}=shell(),steel=wheel(),shade=tyreContact();
- const glazing=new T.MeshPhongMaterial({color:0x143756,transparent:true,opacity:.43,depthWrite:false,
+export function cabinGlass(opacity=.43){
+ const glazing=new T.MeshPhongMaterial({color:0x143756,transparent:true,opacity,depthWrite:false,
   side:T.DoubleSide,forceSinglePass:true,specular:0x86a9c2,shininess:29});
  glazing.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
@@ -231,6 +230,12 @@ export function haiching(){
    diffuseColor.a+=.28*edge;
    #include <opaque_fragment>`);
  };
+ return glazing;
+}
+
+export function haiching(){
+ const material=enamel(),{body,windows}=shell(),steel=wheel(),shade=tyreContact();
+ const glazing=cabinGlass();
  function part(g:T.BufferGeometry){
   const mesh=new T.Mesh(g,material);
   mesh.castShadow=mesh.receiveShadow=true;mesh.layers.enable(reflectionLayer);

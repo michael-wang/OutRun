@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {Press,ink,silver,ivory,glass,amber,steel,black,type XYZ} from './haiching-body';
-import {destination,line,shop,plate,panes,sideWindow,service} from './day-signs';
+import {destination,line,shop,plate,service} from './day-signs';
+import {passengerCabin} from './bus-cabin';
 
 const pi=Math.PI,cream=0xfff1c9,sea=0x087f80,deep=0x0a4352,coral=0xf34d2f,sun=0xffb52a;
 const circle=new T.CylinderGeometry(1,1,1,18).rotateZ(pi/2);
@@ -39,10 +40,16 @@ export function localBus(route:number){
  const p=new Press(),box=p.box.bind(p),colour=route===1?0xc35325:sea;
  const skirt=route===1?0x722935:deep;
  box(ink,0,.427,0,2.29,.336,10.24,0,.11);
- box(cream,0,1.717,0,2.462,2.793,10.28,1,.143);
+ box(cream,0,.906,0,2.462,1.171,10.28,1,.073);
  box(colour,0,.774,0,2.477,1.013,10.31,1,.102);
  box(skirt,0,.421,0,2.491,.314,10.346,1,.075);
- box(ink,0,2.16,-.024,2.48,1.388,10.298,0,.118);
+ // The cab remains closed. Leave actual apertures between the window posts.
+ box(ink,0,2.16,-4.337,2.48,1.388,1.672,0,.079);
+ box(ink,0,1.492,0,2.48,.072,10.22);
+ box(ink,0,2.786,0,2.48,.148,10.22);
+ box(ink,0,1.554,4.995,2.08,.126,.23);
+ box(ink,0,2.555,4.995,2.08,.41,.23);
+ passengerCabin(p,route);
  box(cream,0,2.998,0,2.47,.266,10.325,1,.121);
  // Roof condenser and vents, visible in the chase camera on descents.
  box(0xe6e6d6,0,3.17,.16,1.78,.234,4.5,1,.087);
@@ -65,10 +72,11 @@ export function localBus(route:number){
     continue;
    }
    if(i===0)edge(glass,2.12,z,1.203,1.278,1.247,2);
-   else p.mark(sideWindow(i),[t*1.253,2.12,z],1.311,1.184,yaw,4);
-   edge(black,2.506,z,.034,1.321,1.256);
-   edge(black,2.68,z,.32,.04,1.257);
+   else box(ink,t*1.201,2.12,z-.6975,.094,1.192,.084);
+   edge(black,2.506,z,.034,1.321,1.249);
+   edge(black,2.62,z,.2,.04,1.249);
   }
+  box(ink,t*1.133,2.16,4.976,.214,1.388,.292);
   edge(ink,2.848,0,.06,10.078);
   edge(skirt,1.456,0,.053,10.093);
   for(const [z,d] of (t>0?[[-2.11,2.78],[2.82,4.24]]:[[0,10.06]])){
@@ -93,13 +101,17 @@ export function localBus(route:number){
   box(ink,t*.312,1.824,-5.2,.635,.029,.022);
  }
  for(const end of [-1,1]){
-  box(ink,0,1.972,end*5.138,2.203,1.786,.068,0,.034);
+  if(end<0)box(ink,0,1.972,-5.138,2.203,1.786,.068,0,.034);
+  else{
+   box(ink,0,1.35,5.138,2.203,.538,.068);
+   box(ink,0,2.605,5.138,2.203,.51,.068);
+   for(const t of [-1,1])box(ink,t*1.071,1.984,5.138,.085,.733,.068);
+  }
   p.mark(destination(route),[0,2.596,end*5.181],1.864,.422,end<0?pi:0,3);
   box(silver,0,.474,end*5.177,2.27,.034,.028,1);
   p.mark(plate(route),[0,.519,end*5.203],.567,.187,end<0?pi:0);
  }
  box(glass,0,1.834,-5.176,2.13,1.021,.019,2);
- p.mark(panes(1),[0,1.984,5.178],2.074,.733,0,4);
  box(lens,0,2.33,5.19,.527,.04,.02,3);
  p.mark(line,[0,1.337,5.181],1.676,.455);
  for(let i=0;i<6;i++)box(skirt,0,.72+i*.056,5.167,1.591,.031,.026);
