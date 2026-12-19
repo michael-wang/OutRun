@@ -1,16 +1,16 @@
 {
-  "version": "0.12.14",
+  "version": "0.12.30",
   "channel": "open",
-  "sourceDigest": "c8d952739bc66532040eba591f0aef50f1c3690c5f2d30c73998bfc514b9bb1f",
+  "sourceDigest": "ca044ddf98c3df3c53c1d606df5bfe58079a62530e9eb1b101ab34bd8f969f39",
   "ownerApproval": "https://github.com/michael-wang/OutRun/blob/main/docs/releases/beta-evidence.json#L8-L11",
-  "rights": "https://github.com/michael-wang/OutRun/blob/f627e6332e474c3c403acf1ea0a39652b89c3484/content/homeward-d12/README.md",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/d7027457ef11dc5713e1f6c7bd7b725fc44b6123",
+  "rights": "https://github.com/michael-wang/OutRun/blob/8fa504b2561cc9be6400c985c1abfd42139b92de/content/homeward-d12/README.md",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/17b01bdd0a534fbc717d03f9e7708de114cc577a",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "On 2026-12-19 the owner accepted the local controller menu update and requested publication to the existing beta. That preview displayed v0.12.13. All three implementation files and both test files match the reviewed preview by SHA-256. Only the package version changed for the candidate. No separate owner replay of the renumbered build or physical controller verification is claimed."
+    "notes": "On 2026-12-19 the owner confirmed the playtest passed and explicitly requested updating the existing beta to v0.12.30 after the Homeward tunnel hitch fix. This records acceptance of the named local candidate. It does not assert particular phone performance or PWA results."
   },
-  "candidate": "f627e6332e474c3c403acf1ea0a39652b89c3484",
-  "publication": "Existing publicly accessible Pages beta. Left stick and D-pad select a course and then a car. Confirm advances one step, back returns to the selected course. Includes controller prompts and connection-time input handling. Vehicle, driving and unlock rules are unchanged.",
-  "technicalChecks": "Node 22 clean install, version and production build, 867 tests, P0 (47), P1 (52), asset manifest and 36 asset tests passed. Pre-bump browser checks covered first press, reconnect, held confirmation, keyboard and touch, and four starts with simulated gamepads. No physical gamepad, iOS or sustained performance claim.",
-  "rollbackPlan": "Restore v0.12.13 source through the normal release workflow with a new patch version if necessary. Keep existing tags unchanged."
+  "candidate": "8fa504b2561cc9be6400c985c1abfd42139b92de",
+  "publication": "Existing publicly accessible GitHub Pages beta. Includes the Homeward scenery and civilian vehicle updates, contact and traffic responses, route and start selection, local screenshots, sound and cornering refinements, and the v0.12.30 pursuit warmup fix.",
+  "technicalChecks": "Node 22 clean install, version check against v0.12.14, production build, 913 tests, P0 (47), P1 (52) and 36 asset tests passed. Manifest and local Git source checks completed within their existing limited scope. No new licensing or native source restoration claim.",
+  "rollbackPlan": "Restore v0.12.14 source through the normal release workflow with a new patch version if necessary. Preserve existing tags."
 }
