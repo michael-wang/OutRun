@@ -1,3 +1,4 @@
+import {obstacleUse,roadUse} from '../road-object-use';
 import {draggedLeafRibbon} from './leaf-ribbon';
 import {wildRidgeLocalQuery} from './wr-local-query';
 import first from '../../content/stages/mountain/first-three.json' with {type:'json'};
@@ -101,7 +102,7 @@ export function stationAtZ(z:number){
  return mix(a.s,b.s,t);
 }
 export const gates=map.regions.map((r,i)=>({at:i+1<map.regions.length?stationAtZ(map.regions[i+1].entryZ):FINISH,seconds:r.seconds+(r.id==='ford'?20:0)}));
-export const obstacles=map.obstacles.map(o=>({...o,at:stationAtZ(o.z)}));
+export const obstacles=map.obstacles.map(o=>({...o,...obstacleUse(o.kind),at:stationAtZ(o.z)}));
 type RoadObstacle=(typeof obstacles)[number];
 export const isFordBoulder=(o:RoadObstacle)=>o.kind==='boulder'&&o.width>5&&o.z>=map.fordBed[0]&&o.z<=map.fordBed[1];
 export function fordPassCenters(o:RoadObstacle){
@@ -153,12 +154,12 @@ export const r8Art=r8==='1';
 export const h3Beats=h3RoadUse && wildRidgeLocalQuery().get('wrH3Beats')==='1';
 // Downhill/side offsets in the road frame. Both the native pile and its swept contact use this rim.
 export const h3PileRing=[[-1.65,-.42],[-.94,-.95],[.75,-.90],[1.65,-.27],[1.33,.63],[.25,.95],[-1.16,.79]] as const;
-export const h3Pile=h3Beats?{kind:'slide',z:6010,at:stationAtZ(6010),u:-7.58,width:1.9,span:3.3}:undefined;
+export const h3Pile=h3Beats?{...roadUse.slide,kind:'slide',z:6010,at:stationAtZ(6010),u:-7.58,width:1.9,span:3.3}:undefined;
 if(h3Pile)obstacles.push(h3Pile);
 // Separate visible slab in the outer travel lane, not an invisible extension of the shoulder pile.
 export const h3LaneRockRing=[[-1.15,-.67],[-.45,-.96],[.74,-.76],[1.20,-.18],[.82,.66],[-.27,.91],[-1.05,.53]] as const;
 const laneRockAt=stationAtZ(6006.5);
-export const h3LaneRock=h3Pile?{kind:'slide',z:6006.5,at:laneRockAt,u:-sample(laneRockAt).leftHalf+1.45,width:1.96,span:2.42}:undefined;
+export const h3LaneRock=h3Pile?{...roadUse.slide,kind:'slide',z:6006.5,at:laneRockAt,u:-sample(laneRockAt).leftHalf+1.45,width:1.96,span:2.42}:undefined;
 if(h3LaneRock)obstacles.push(h3LaneRock);
 export const cedarCarpet=h3RoadUse && wildRidgeLocalQuery().get('wrH3R10')==='1';
 export const naturalLeafBed=cedarCarpet && wildRidgeLocalQuery().get('wrH3LeafNatural')==='1';

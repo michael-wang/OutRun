@@ -32,7 +32,14 @@ describe('City physical traffic and seeded incident approaches',()=>{
    expect(Math.abs(p.kick)).toBeGreaterThan(1);
    for(let j=0;j<15;j++){p.oldD=p.d;p.oldX=p.x;p.d+=p.speed*dt;t.step(dt,p);}
    expect(t.contacts.filter((e:any)=>e.a==='player')).toHaveLength(1);
-   if(c.stationary)expect(c.incidentMotion.hits).toBe(1);
+   if(other===civilianCount)expect(c.incidentMotion.hits).toBe(1);
+   if(other===0){
+    expect(c.stationary).toBe(true);expect(c.speed).toBe(0);
+    const restored=new CityTraffic(5390);
+    restored.restore(JSON.parse(JSON.stringify(t.snapshot())));
+    expect(restored.actors[0].crashedAt).toBe(c.crashedAt);
+    expect(restored.actors[0].distance).toBe(c.distance);
+   }
    for(let j=0;j<70;j++)t.step(dt,away());
    expect(t.latched.size).toBe(0);
   });
@@ -46,6 +53,28 @@ describe('City physical traffic and seeded incident approaches',()=>{
    expect(c.distance).toBeGreaterThan(stop.distance+150);expect(closest).toBeGreaterThan(1.95);expect(reverse).toBe(0);
   });
  }
+ it('lets a player at rest steer out of a locked bumper without repeated impacts',()=>{
+  const city=fixture([0]),lead=city.actors[0];place(lead,800,0,24);
+  const p={d:797,oldD:794,x:0,oldX:0,speed:55,steer:0,gas:1,vel:0,kick:0};
+  expect(city.step(dt,p)?.kind).toBe('rear');
+  for(let i=0;i<160;i++){
+   p.steer=i<20?0:1;p.oldD=p.d;p.oldX=p.x;p.speed+=12*dt;p.d+=p.speed*dt;city.step(dt,p);
+   if(i===19)expect(p.speed).toBe(0);
+  }
+  expect(p.d).toBeGreaterThan(lead.distance+5);
+  expect(city.contacts).toHaveLength(1);
+ });
+ it('clears a stopped car along its flank without pulling the player back behind it',()=>{
+  const city=new CityTraffic(5390,0,(d:number,x:number)=>[x,d,0]);
+  const actor=city.actors[0];place(actor,800,0,24);
+  Object.assign(city.before[actor.id],{x:0,d:800,speed:24});
+  const p={d:797,oldD:794,x:0,oldX:0,speed:35,vel:0,kick:0};
+  expect(city.resolve(p,actor)?.kind).toBe('rear');
+  Object.assign(p,{oldD:798,d:799,oldX:2.4,x:1.85,speed:6});
+  city.resolve(p,actor);
+  expect(p.d).toBe(799);expect(p.x).toBeGreaterThan(1.85);
+  expect(city.contacts).toHaveLength(1);
+ });
  it('serializes following cars and recovers when a blocked passing lane reopens',()=>{
   const t=fixture([0,1,2,3,4,civilianCount]),stop=t.actors[civilianCount],at=stop.distance;
   place(t.actors[0],at-28,stop.lateral,4);place(t.actors[1],at-52,stop.lateral,8);
@@ -125,6 +154,10 @@ it.each([
   const response=trafficVehicleContactResponse(kind,trailing,hit!.force);
   expect(p.speed).toBeCloseTo(44*response.playerSpeedMultiplier,8);
   expect(Math.abs(p.kick)).toBeCloseTo(response.playerSideSpeed,8);
+  if(other===0){
+   expect(actor.stationary).toBe(true);expect(actor.speed).toBe(0);expect(actor.sideVelocity).toBe(0);
+   continue;
+  }
   expect(actor.speed).toBeCloseTo(24*response.targetSpeedMultiplier,8);
   expect(actor.sideVelocity*Math.sign(p.kick)).toBeCloseTo(-response.targetSideSpeed,8);
  }

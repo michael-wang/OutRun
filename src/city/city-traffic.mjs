@@ -1,3 +1,4 @@
+import {bumperSlide} from '../civilian-driving';
 import {playerHalf} from '../player-footprint';
 import {serviceType,fleetModels} from '../arcade/civilian-fleet';
 import {RaceTrafficWorld} from '../race-traffic-world';
@@ -31,7 +32,7 @@ function entryRecipes(seed,entry){
   speed:serviceType(id)===3?53:serviceType(id)===2?24:27+Math.round(10*jitter(seed^924,id)),group:id>>1,member:id%2}));
  for(const [i,stop] of incidents.entries())cars.push({id:civilianCount+i,type:0,distance:stop.distance,speed:0,group:40+i,
   stationary:true,stopYaw:stop.yaw,stopSide:stop.side,incidentId:i+1});
- for(let i=0;i<2;i++)cars.push({id:rivalStart+i,type:1,distance:entry+(i?164:22),speed:50+i*2,group:50+i});
+ for(let i=0;i<2;i++)cars.push({id:rivalStart+i,racer:true,type:1,distance:entry+(i?164:22),speed:50+i*2,group:50+i});
  return cars;
 }
 // The City's pinching lanes are asymmetric. Supply their real centres to the existing
@@ -43,6 +44,7 @@ export class CityTraffic {
   const recipes=entryRecipes(seed,entry);
   this.world=new RaceTrafficWorld(recipes,seed,finishes,()=>14.4,
    cityVehicleSize,true,false,cityLanesAt);
+  this.world.externalPairContacts=true;
   this.actors=this.world.cars;
   this.before=this.actors.map(()=>({x:0,d:0,speed:0}));
   this.finishedRivals=new Map();
@@ -68,7 +70,7 @@ export class CityTraffic {
   const ids=(rows,min,max)=>Array.isArray(rows)&&rows.length<=max-min&&rows.every(id=>Number.isInteger(id)&&id>=min&&id<max)&&new Set(rows).size===rows.length;
   const times=(rows,valid,max)=>Array.isArray(rows)&&rows.length<=max&&rows.every(row=>Array.isArray(row)&&row.length===2&&valid(row[0])&&Number.isFinite(row[1])&&row[1]>=0&&row[1]<=saved.world.time)&&new Set(rows.map(row=>row[0])).size===rows.length;
   if(!Array.isArray(cars)||cars.length!==this.actors.length||cars.some((c,id)=>!c||c.id!==id||c.type!==this.actors[id].type||
-    c.stationary!==this.actors[id].stationary||!['safe','normal','dangerous'].includes(c.driverStyle)||
+    (c.stationary!==this.actors[id].stationary&&!(id<civilianCount&&c.stationary===true&&Number.isFinite(c.crashedAt)&&c.speed===0))||!['safe','normal','dangerous'].includes(c.driverStyle)||
     !['distance','speed','cruiseSpeed','targetSpeed','lateral','targetLateral','width','length','sideVelocity','blockedFor','reverseLeft','escapeUntil','escapeCooldown','indicateUntil','laneChangeUntil','laneChanges','escapeCount'].every(key=>Number.isFinite(c[key]))||
     c.width<=0||c.length<=0||typeof c.finished!=='boolean'||
     c.incidentMotion&&!['forward','side','spin','hits','lastAt'].every(k=>Number.isFinite(c.incidentMotion[k])))||
@@ -87,7 +89,7 @@ export class CityTraffic {
   this.latched=new Map(saved.latched);
   this.finishedRivals=new Map(saved.finishedRivals);
  }
- step(dt,p){
+ step(dt,p,props){
   if(!(dt>0))return;
   this.time+=dt;this.dt=dt;
   for(const c of this.actors){
@@ -113,7 +115,7 @@ export class CityTraffic {
    }
   }
   const user={id:playerID,distance:p.d,lateral:p.x,speed:p.speed,width:p.width??2*playerHalf.x,length:p.length??2*playerHalf.z};
-  this.world.advance(this.time,[],user);
+  this.world.advance(this.time,[],user,props);
   let impact;
   for(const c of this.actors){
    if(c.finished)continue;
@@ -127,11 +129,11 @@ export class CityTraffic {
   // The director prevents ordinary rear-end pileups. Resolve exceptional swept
   // side contacts (e.g. an impulse into a changing lane) for every AI pair too.
   for(let i=0;i<this.actors.length;i++){
-   const a=this.actors[i];if(a.finished||a.stationary)continue;
+   const a=this.actors[i];if(a.finished||a.incidentId!==undefined)continue;
    for(let j=0;j<i;j++){
-    const b=this.actors[j];if(b.finished||b.stationary)continue;
+    const b=this.actors[j];if(b.finished||b.incidentId!==undefined||a.stationary&&b.stationary)continue;
     if(Math.abs(a.distance-b.distance)>11&&!this.latched.has(i*128+j))continue;
-    this.resolve(a,b);
+    if(a.stationary)this.resolve(b,a);else this.resolve(a,b);
    }
   }
   return impact;
@@ -146,13 +148,29 @@ export class CityTraffic {
    const [a0x,a0z]=this.contactPose(a.oldD,a.oldX),[b0x,b0z]=this.contactPose(was.d,was.x);
    const fromX=a0x-b0x,fromZ=a0z-b0z,toX=ax-bx,toZ=az-bz;
    const solve=(x,z)=>sweptVehicleContact(x,z,toX,toZ,axHalf,azHalf,ah+(a.heading??0),b.width*.5,b.length*.5,bh+(b.stopYaw??0));
-   return {sweep:()=>solve(fromX,fromZ),overlap:()=>solve(toX,toZ)};
+   return {sweep:()=>solve(fromX,fromZ),overlap:()=>solve(toX,toZ),
+    side:face=>face.normalX*Math.cos(ah)-face.normalZ*Math.sin(ah)};
   })():null;
   const held=this.latched.get(key);
   if(held!==undefined){
    if((Math.abs(dx)>halfW+.44||Math.abs(dz)>halfL+1.60)&&this.time-held>.38)this.latched.delete(key);
-   else if(player&&(oriented?oriented.overlap():Math.abs(dx)<halfW&&Math.abs(dz)<halfL)&&a.oldD<=was.d&&a.speed>b.speed){
-    a.d=Math.min(a.d,b.distance-halfL);a.speed=Math.min(a.speed,b.speed);
+   else if(player){
+    const face=oriented?.overlap();
+    if(oriented?!face:Math.abs(dx)>=halfW||Math.abs(dz)>=halfL)return;
+    const lo=-drivableEdge(a.d,-1)+axHalf,hi=drivableEdge(a.d,1)-axHalf;
+    // A fender already alongside a wreck separates across its contact
+    // normal. Rewinding it behind the tail each frame traps the driver.
+    if(b.stationary&&face){
+     const side=oriented.side(face);
+     if(Math.abs(side)>.65){
+      const clear=a.x+(face.remainingInset+.018)/side;
+      if(clear>=lo&&clear<=hi){a.x=clear;return;}
+     }
+    }
+    if(a.oldD<=was.d&&a.speed>b.speed){
+     a.d=Math.min(a.d,b.distance-halfL);a.speed=b.speed;
+     if(b.stationary)a.x=clamp(a.x+bumperSlide(a.steer??0,a.gas??0,0,this.dt),lo,hi);
+    }
    }
    return;
   }
@@ -187,6 +205,8 @@ export class CityTraffic {
   else this.world.forceContact(b.id,response.targetSpeedMultiplier,-sign*response.targetSideSpeed);
   this.latched.set(key,this.time);
   const event={time:this.time,a:player?'player':aid,b:b.id,type:b.stationary?'incident':b.id>=rivalStart?'rival':'civilian',kind:cross.kind,force,before,after:a.speed,d:player?a.d:a.distance,...sparkContact&&{sparkContact}};
+  if(!player)this.world.crash(aid);
+  this.world.crash(b.id);
   if(this.contacts.length===80)this.contacts.shift();this.contacts.push(event);return event;
  }
 }

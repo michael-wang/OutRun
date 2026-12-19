@@ -1,6 +1,7 @@
 import {approachTrafficSpeed,roadLaneCenters,nearestTrafficLane,plannedTrafficLateral,trafficFollowingTarget,trafficStopBeforeLeader} from './traffic-flow';
 import type {TrafficSlot} from './traffic-flow';
 import {worldSpeed} from './pace';
+import {approachRisk,laneConflict,overlaps,protest,stopAfterCrash,type DriverSignals,type RoadProp} from './civilian-driving';
 import {sweptContact} from './traffic-impact';
 import {incidentContactImpulse} from './arcade-contact';
 
@@ -8,7 +9,7 @@ import {incidentContactImpulse} from './arcade-contact';
  * A racer cannot drive into an easier world by leaving the player's camera. */
 export interface TrafficWorldRecipe {
  id:number;type:number;distance:number;speed:number;group:number;member?:number;startLane?:number;
- stationary?:boolean;stopSide?:number;stopLane?:number;stopYaw?:number;stopOffset?:number;incidentId?:'A4'|number;
+ racer?:boolean;stationary?:boolean;stopSide?:number;stopLane?:number;stopYaw?:number;stopOffset?:number;incidentId?:'A4'|number;
 }
 /** Stable road-driver personality, independent of rendering or vehicle model. */
 export type TrafficDriverStyle='safe'|'normal'|'dangerous';
@@ -25,7 +26,8 @@ export const TRAFFIC_DRIVER_PROFILES:Record<TrafficDriverStyle,TrafficDriverProf
  dangerous:{lookAhead:235,minimumGain:6,speedGap:.7,laneCooldown:1.7,
   signalDelay:.25,laneSpeed:5.2,reverseAfter:2.2,rearClearance:7},
 };
-export interface TrafficWorldCar extends TrafficSlot {
+export interface TrafficWorldCar extends TrafficSlot,DriverSignals {
+ racer?:boolean;
  driverStyle:TrafficDriverStyle;
  type:number;cruiseSpeed:number;targetSpeed:number;targetLateral:number;
  width:number;group:number;member:number;finished:boolean;sideVelocity:number;
@@ -34,7 +36,7 @@ export interface TrafficWorldCar extends TrafficSlot {
  blockedFor:number;reverseLeft:number;escapeUntil:number;escapeCooldown:number;indicateUntil:number;laneChangeUntil:number;
  laneChanges:number;escapeCount:number;
 }
-export interface RaceRoadUser extends TrafficSlot {width:number;finished?:boolean}
+export interface RaceRoadUser extends TrafficSlot {width:number;finished?:boolean;prop?:RoadProp}
 /** Road-space sweeps are only collected within the small incident neighborhood. */
 export interface TrafficRoadSweep{
  id:number;previousDistance:number;previousLateral:number;
@@ -65,8 +67,11 @@ export function coastRaceCruise(seed:number,id:number,type:number):number{
   style==='normal'?185+33*factor:220+45*factor)-(type===1?8:0);
  return worldSpeed(indicated/3.6);
 }
+const roadBody=(c:RaceRoadUser)=>c.prop??({s:c.distance,x:c.lateral,speed:c.speed,halfX:c.width/2,halfZ:c.length/2});
 export class RaceTrafficWorld {
  readonly cars:TrafficWorldCar[];
+ /** Set when the host resolves swept pair contacts and calls crash itself. */
+ externalPairContacts=false;
  private readonly byId=new Map<number,TrafficWorldCar>();
  private time=0;
  private decisionAt=0;
@@ -91,7 +96,7 @@ export class RaceTrafficWorld {
    const width=Math.abs(d.width*Math.cos(yaw))+Math.abs(d.length*Math.sin(yaw));
    const length=Math.abs(d.length*Math.cos(yaw))+Math.abs(d.width*Math.sin(yaw));
    const car:TrafficWorldCar={id:row.id,type:row.type,group:row.group,member:row.member??0,
-    driverStyle:trafficDriverStyle(seed,row.id),
+    racer:row.racer,driverStyle:trafficDriverStyle(seed,row.id),
     distance:row.distance,speed:row.stationary?0:row.speed,cruiseSpeed:row.speed,
     targetSpeed:row.stationary?0:row.speed,lateral,targetLateral:lateral,
     width,length,stationary:row.stationary,finished:row.distance>=this.length-15,sideVelocity:0,
@@ -101,6 +106,13 @@ export class RaceTrafficWorld {
   this.incidents.push(...this.cars.filter(c=>c.incidentId!==undefined));
  }
  get(id:number){return this.byId.get(id);}
+ crash(id:number){
+  const c=this.byId.get(id);
+  if(!c||c.stationary||c.racer||c.finished)return;
+  stopAfterCrash(c,this.time);
+  c.stationary=true;c.targetLateral=c.lateral;
+  c.targetSpeed=c.sideVelocity=c.reverseLeft=c.escapeUntil=c.indicateUntil=0;
+ }
  /** Bump the real incident body. A parked car stays a traffic obstacle but
   * may slide/rotate under an arcade impulse; the camera never owns motion. */
  bumpIncident(id:number,sourceSpeed:number,side:number){
@@ -132,7 +144,8 @@ export class RaceTrafficWorld {
  }
  private spawn(){
   if(!this.racing||!this.entryTraffic)return;
-  const lastRacer=this.users.length?Math.min(...this.users.map(r=>r.distance)):this.length;
+  let lastRacer=this.length;
+  for(const r of this.users)if(!r.prop)lastRacer=Math.min(lastRacer,r.distance);
   if(lastRacer>1550){this.spawnAt=Infinity;return;}
   while(this.spawnAt<=this.time&&this.cars.length<240){
    const index=this.spawnIndex++,id=this.nextId++;
@@ -154,12 +167,16 @@ export class RaceTrafficWorld {
   }
  }
  /** Player and rival states are supplied each step; never inferred from visibility. */
- advance(time:number,rivals:readonly RaceRoadUser[]=[],player?:RaceRoadUser){
+ advance(time:number,rivals:readonly RaceRoadUser[]=[],player?:RaceRoadUser,props:readonly RoadProp[]=[]){
   if(time<this.time-.0001)throw Error('RaceTrafficWorld time went backwards; reset required');
   if(time<=this.time)return;
   this.hazardSweeps.length=0;
   this.users.length=0;for(const r of rivals)if(!r.finished)this.users.push(r);
   if(player&&!player.finished)this.users.push(player);
+  for(const prop of props)if(prop.avoid)this.users.push({
+   id:-20000-this.users.length,distance:prop.s,lateral:prop.x,speed:prop.speed,
+   width:prop.halfX*2,length:prop.halfZ*2,stationary:prop.speed===0,prop,
+  });
   let remaining=time-this.time;
   // Bound recovery after tab suspension; long jumps are still simulated, not teleported.
   while(remaining>1e-7){
@@ -202,6 +219,7 @@ export class RaceTrafficWorld {
       car.speed*=.48;car.sideVelocity+=(car.lateral<=wreck.lateral?-1:1)*1.8;
      }
      car.distance=Math.min(car.distance,wreck.distance-length-.05);
+     this.crash(car.id);
      car.targetSpeed=Math.min(car.targetSpeed,car.speed);
      break;
     }
@@ -210,6 +228,7 @@ export class RaceTrafficWorld {
        &&this.hazardSweeps.length<1024)
      this.hazardSweeps.push({id:car.id,previousDistance,previousLateral,
       distance:car.distance,lateral:car.lateral,speed:car.speed,halfWidth:car.width*.5});
+    if(car.stationary)continue;
     if(car.distance>=this.length-15){car.finished=true;continue;}
     if(car.targetSpeed<5&&car.speed<4&&this.time>=car.escapeUntil)car.blockedFor+=dt;
     else if(car.targetSpeed>8||car.speed>8)car.blockedFor=0;
@@ -219,7 +238,8 @@ export class RaceTrafficWorld {
      const lane=nearestTrafficLane(car.lateral,lanes);
      const dir=randomized(this.seed^0x3af,car.id+Math.floor(this.time))<.5?-1:1;
      const target=lanes[lane+dir]??lanes[lane-dir]??lanes[lane];
-     if(target!==car.lateral){
+     if(target!==car.lateral&&![...current,...this.users].some(o=>o!==car&&
+       laneConflict(roadBody(car),roadBody(o),target,2,0))){
       car.targetLateral=target;car.reverseLeft=.75;car.escapeCount++;
       car.escapeUntil=this.time+3.3;car.escapeCooldown=this.time+10;car.laneChangeUntil=this.time+3.3;
      }
@@ -232,14 +252,24 @@ export class RaceTrafficWorld {
     const car=current[i];if(car.stationary||car.finished)continue;
     let nearest:TrafficWorldCar|RaceRoadUser|undefined;
     for(let j=i-1;j>=0;j--){
-     const lead=current[j];if(lead.finished||lead.distance<=car.distance||lead.distance-car.distance>40)continue;
+     const lead=current[j];if(lead.finished)continue;
+     if(lead.distance-car.distance>40)break;
+     if(!this.externalPairContacts&&Math.abs(lead.distance-car.distance)<(lead.length+car.length)*.5&&overlaps(roadBody(car),roadBody(lead))){
+      this.crash(car.id);this.crash(lead.id);
+      if(car.stationary)break;
+     }
+     if(lead.distance<=car.distance)continue;
      if(Math.abs(lead.lateral-car.lateral)>(lead.width+car.width)*.5+.16)continue;
      if(!nearest||lead.distance<nearest.distance)nearest=lead;
     }
+    if(car.stationary)continue;
     for(const lead of this.users)if(lead.distance>car.distance&&lead.distance-car.distance<40
       &&Math.abs(lead.lateral-car.lateral)<(lead.width+car.width)*.5+.16
       &&(!nearest||lead.distance<nearest.distance))nearest=lead;
-    if(nearest&&car.escapeUntil<=this.time) {
+    // Player and rival contacts are resolved by their swept body tests.
+    // Never erase a genuine contact with a last-frame headway correction.
+    for(const other of this.users)if(other.prop&&overlaps(roadBody(car),other.prop))this.crash(car.id);
+    if(!car.stationary&&nearest&&car.escapeUntil<=this.time&&!overlaps(roadBody(car),roadBody(nearest))) {
      const safe=trafficStopBeforeLeader(car,nearest);
      if(safe<car.distance){car.distance=safe;car.speed=Math.min(car.speed,nearest.speed);}
     }
@@ -252,8 +282,11 @@ export class RaceTrafficWorld {
  private laneSpace(car:TrafficWorldCar,ordered:readonly TrafficWorldCar[],
   index:number,lateral:number,lookAhead:number,rearRange:number){
   let front=Infinity,frontSpeed=car.cruiseSpeed,rear=Infinity;
+  const merge=Math.abs(lateral-car.lateral)>.5,style=TRAFFIC_DRIVER_PROFILES[car.driverStyle];
+  const duration=style.signalDelay+Math.abs(lateral-car.lateral)/style.laneSpeed;
   const scan=(other:TrafficWorldCar|RaceRoadUser)=>{
    if(other.id===car.id||'finished'in other&&other.finished)return;
+   if(merge&&!car.racer&&laneConflict(roadBody(car),roadBody(other),lateral,duration))rear=0;
    if(Math.abs(other.lateral-lateral)>(car.width+other.width)*.5+.28)return;
    const delta=other.distance-car.distance;
    const gap=Math.max(0,Math.abs(delta)-(car.length+other.length)*.5);
@@ -265,7 +298,7 @@ export class RaceTrafficWorld {
    scan(other);
   }
   for(let j=index+1;j<ordered.length;j++){
-   const other=ordered[j];if(car.distance-other.distance>rearRange+12)break;
+   const other=ordered[j];if(car.distance-other.distance>Math.max(rearRange+12,merge?150:0))break;
    scan(other);
   }
   for(const user of this.users)if(Math.abs(user.distance-car.distance)<=lookAhead+12
@@ -288,13 +321,19 @@ export class RaceTrafficWorld {
    for(const lead of this.users)if(lead.distance>car.distance&&lead.distance-car.distance<=300
     &&Math.abs(lead.lateral-car.lateral)<(lead.width+car.width)*.5+.15
     &&(!nearest||lead.distance<nearest.distance))nearest=lead;
+   let risk=!car.racer&&nearest?approachRisk(roadBody(car),car.cruiseSpeed,roadBody(nearest)):undefined;
+   if(!car.racer)for(const user of this.users)if(user.prop){
+    const crossing=approachRisk(roadBody(car),car.cruiseSpeed,user.prop);
+    if(crossing&&(!risk||crossing.limit<risk.limit))risk=crossing;
+   }
+   if(risk?.blocked&&risk.room<88&&car.speed-(nearest?.speed??0)>4)protest(car,this.time,car.speed);
    const needPass=!!nearest&&nearest.distance-car.distance<Math.min(190,55+Math.max(0,car.speed-nearest.speed)*4.5)
      &&(nearest.speed<car.cruiseSpeed-3||nearest.stationary);
    if(this.racing){
     const profile=TRAFFIC_DRIVER_PROFILES[car.driverStyle];
     if(car.reverseLeft>0||car.escapeUntil>this.time){
      // A backing/escaping driver owns its maneuver until finished.
-     car.targetSpeed=car.cruiseSpeed;continue;
+     car.targetSpeed=risk?.limit??car.cruiseSpeed;continue;
     }
     if(this.time>car.laneChangeUntil&&Math.abs(car.targetLateral-car.lateral)<.3){
      const lane=nearestTrafficLane(car.lateral,lanes);
@@ -337,12 +376,12 @@ export class RaceTrafficWorld {
     }
    }
    // Follow when no viable bypass exists; same physics near and far.
-   car.targetSpeed=trafficFollowingTarget(car,nearest??null,car.cruiseSpeed);
+   car.targetSpeed=Math.min(risk?.limit??Infinity,trafficFollowingTarget(car,nearest??null,car.cruiseSpeed));
   }
  }
  /** Merge actual visible body changes (including collisions) into the race truth. */
  adopt(id:number,distance:number,speed:number,lateral:number){
-  const car=this.byId.get(id);if(!car||car.finished)return;
+  const car=this.byId.get(id);if(!car||car.finished||car.stationary)return;
   car.distance=Math.max(0,distance);car.speed=Math.max(0,speed);car.lateral=lateral;
   car.targetLateral=lateral; // The next global lane decision may change it.
  }
@@ -352,7 +391,7 @@ export class RaceTrafficWorld {
   c.sideVelocity=clamp(c.sideVelocity+sideSpeed,-12,12);
  }
  impact(id:number,speed:number,lateral:number){
-  const c=this.byId.get(id);if(!c||c.finished)return;
+  const c=this.byId.get(id);if(!c||c.finished||c.stationary)return;
   c.speed=Math.max(0,speed);c.lateral=lateral;c.targetLateral=lateral;
  }
  /** Caller can retire only finished participants or traffic behind the last racer. */

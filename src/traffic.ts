@@ -20,6 +20,7 @@ import {SkidFeedback} from './skid-feedback';
 import {sweptVehicleContact,type TrafficCollision} from './traffic-impact';
 import type {Obstacle,RivalState} from './rival-race';
 import {worldSpeed} from './pace';
+import {bumperSlide,type RoadProp} from './civilian-driving';
 import {RaceTrafficWorld,breakdownLaneLateral,coastRaceCruise,type RaceRoadUser} from './race-traffic-world';
 import {rearImpactResponse,movingVehicleSeverity} from './arcade-contact';
 import {coastPassingTraffic} from './coast-passing-traffic';
@@ -223,8 +224,12 @@ export class Traffic {
    return {...row,speed:this.sharedFleet&&this.modelSlot(row)===9?53:coastRaceCruise(this.trafficSeed,row.id,row.type)};
   }):this.schedule;
   const through=coast&&this.onboarding?coastPassingTraffic(this.trafficSeed,this.length):[];
-  return new RaceTrafficWorld(through.length?[...source,...through]:source,this.trafficSeed,this.length,this.halfAt,
+  const world=new RaceTrafficWorld(through.length?[...source,...through]:source,this.trafficSeed,this.length,this.halfAt,
     (type,id)=>this.spec({type,id}),coast,!this.onboarding);
+  // In free drive TrafficLanes replaces the planned positions below. Only
+  // those final poses can collide, never the unrendered schedule estimates.
+  world.externalPairContacts=!this.racing;
+  return world;
  }
  /** Non-racing contexts keep the existing local traffic behavior. */
  enableRaceMode(){if(this.racing)return;this.racing=true;this.raceWorld=this.makeRaceWorld();}
@@ -233,11 +238,15 @@ export class Traffic {
    speed:worldSpeed(r.speed),width:r.width,length:r.length}));}
  reset(variation?:number){this.mobileCue?.clear();this.previousPlayer=undefined;this.passedIds.clear();this.retiredMotion.clear();if(variation!==undefined){this.trafficSeed=(this.seed^variation)>>>0;this.schedule=[...trafficRecipe(this.trafficSeed,this.length,this.onboarding),...this.stopped];this.lanes=new TrafficLanes(this.trafficSeed,this.dusk);}this.raceWorld=this.makeRaceWorld();this.playerSnapshot=undefined;
   this.highwaySlot=0;this.highwayRecipes=[];this.runningLights?.reset();this.rampDemoStartedAt=undefined;this.rampDemoFinished=false;this.history.clear();this.contactDebug.length=0;this.lanes.reset();this.indicators.count=0;this.shadows.count=0;if(this.sunsetCast)this.sunsetCast.count=0;this.breakdownSmoke.count=0;this.actors=[];this.time=this.impacts=0;for(const r of this.reactions.values())r.effects.dispose();this.reactions.clear();this.lastEvent=undefined;this.meshes.forEach(m=>m.count=0);this.outlineMeshes.forEach(m=>m.count=0);this.crestRims.forEach(m=>m.count=0);this.crestHints.forEach(h=>h.visible=false);this.hintCache.clear();this.nextHintCheck=0;if(this.sign)this.sign.count=0;}
- update(time:number,player:number,playerLateral=Infinity,playerSpeed=0,camera?:THREE.PerspectiveCamera,viewportHeight=412,submitVisuals=true,showMobileCue=false){
+ playHorns(sound:import('./sound').EngineSound,player:number,x:number){
+  for(const c of this.raceWorld.cars)if(c.hornAt!==undefined&&this.time-c.hornAt<.29)
+   sound.warnTraffic(this.time,c.hornAt,c.distance-player,c.lateral-x,c.type===1||c.type===2);
+ }
+ update(time:number,player:number,playerLateral=Infinity,playerSpeed=0,camera?:THREE.PerspectiveCamera,viewportHeight=412,submitVisuals=true,showMobileCue=false,props?:readonly RoadProp[]){
   if(submitVisuals){this.runningLights?.begin();this.mobileCue?.begin();}
   if(time<this.time)this.reset();const dt=time-this.time,previousById=new Map(this.actors.map(actor=>[actor.id,actor]));this.time=time;
   this.playerSnapshot={id:-9999,distance:player,lateral:playerLateral,speed:playerSpeed,width:2*playerHalf.x,length:2*playerHalf.z};
-  this.raceWorld.advance(time,this.rivalBodies(),Number.isFinite(playerLateral)?this.playerSnapshot:undefined);
+  this.raceWorld.advance(time,this.rivalBodies(),Number.isFinite(playerLateral)?this.playerSnapshot:undefined,props);
   this.observerDrawn?.clear();
   const before=this.previousPlayer;this.previousPlayer=player;
   let cleanPass=false;
@@ -273,13 +282,15 @@ export class Traffic {
   const candidates:TrafficActor[]=source.map(recipe=>{
    const old=previousById.get(recipe.id),saved=this.history.get(recipe.id),global=this.raceWorld.get(recipe.id),
     nominalDistance=global?.distance??recipe.distance+recipe.speed*time;
+   if(old&&global?.crashedAt!==undefined)return {...old,nominalDistance,stationary:true,distance:global.distance,lateral:global.lateral,speed:0,
+    previousDistance:dt>0?old.distance:old.previousDistance,previousLateral:dt>0?old.lateral:old.previousLateral,previousVisible:dt>0?old.visible:old.previousVisible};
    if(old)return {...old,nominalDistance,
     distance:this.racing&&global?global.distance:old.distance+old.speed*dt,
     speed:this.racing&&global?global.speed:old.speed+(recipe.speed-old.speed)*(1-Math.exp(-dt*1.8)),
     lateral:this.racing&&global?global.lateral:old.lateral,
     ...(dt>0?{previousDistance:old.distance,previousLateral:old.lateral,previousVisible:old.visible}:{})};
    const distance=global?.distance??(saved?saved.distance+saved.speed*(time-saved.time):nominalDistance);
-   return {...recipe,nominalDistance,distance,speed:global?.speed??saved?.speed??recipe.speed,cruiseSpeed:recipe.speed,
+   return {...recipe,stationary:global?.stationary??recipe.stationary,nominalDistance,distance,speed:global?.speed??saved?.speed??recipe.speed,cruiseSpeed:recipe.speed,
     lane:0,lateral:global?.lateral??0,visible:false,y:0,grade:0,previousDistance:distance,
     previousLateral:global?.lateral??0,previousVisible:false};
   });
@@ -344,7 +355,7 @@ export class Traffic {
   // or intersect a vehicle already occupying its spawn envelope.
   for(const a of entering){
    if(this.actors.length>=TRAFFIC_LIMIT)break;
-   a.lateral=a.stationary?breakdownLaneLateral(a.stopLane,a.stopSide,this.halfAt(a.distance)):
+   a.lateral=a.stationary?this.raceWorld.get(a.id)?.lateral??breakdownLaneLateral(a.stopLane,a.stopSide,this.halfAt(a.distance)):
      this.raceWorld.get(a.id)?.lateral??plannedTrafficLateral(this.trafficSeed,a.group??0,a.member??0,this.halfAt(a.distance));
    // Never materialize an actor inside the player's current view. Accept it
    // far beyond the fog/camera horizon, behind the player, or completely
@@ -370,7 +381,7 @@ export class Traffic {
     const body=this.raceWorld.get(a.id);
     if(!body)continue;
     a.distance=body.distance;a.speed=body.speed;a.lateral=body.lateral;
-    a.stopYaw=body.stopYaw;
+    a.stationary=body.stationary;a.stopYaw=body.stopYaw;
     a.changing=Math.abs(body.targetLateral-body.lateral)>.2;
     a.signal=a.changing&&Math.floor(time/.30)%2===0
       ?Math.sign(body.targetLateral-body.lateral):0;
@@ -382,7 +393,7 @@ export class Traffic {
    const outer=Math.min(5.25+five*1.75,Math.max(1.75,this.halfAt(a.distance)-1.75));
    a.lateral=a.id===INTERCHANGE_DEMO_CAR_ID&&this.junction?
     interchangeDemoCarLateral(this.junction,a.distance,this.halfAt(a.distance)):
-    a.stationary?breakdownLaneLateral(a.stopLane,a.stopSide,this.halfAt(a.distance)):
+    a.stationary?this.raceWorld.get(a.id)?.lateral??breakdownLaneLateral(a.stopLane,a.stopSide,this.halfAt(a.distance)):
     this.junction&&a.type===1?outer:
     plannedTrafficLateral(this.trafficSeed,a.group??0,a.member??0,this.halfAt(a.distance));
   }
@@ -416,7 +427,7 @@ export class Traffic {
     }
    }
    // Follow a narrowing lane taper continuously rather than jumping when the lane count changes.
-   const reaction=this.reactions.get(a.id);if(reaction)a.lateral+=reaction.offset;
+   const reaction=this.reactions.get(a.id);if(reaction&&!a.stationary)a.lateral+=reaction.offset;
    // Being behind the player's camera never changes a vehicle's engine physics.
    a.lane=Math.max(0,Math.min(lanes-1,Math.round(a.lateral/3.5+(lanes-1)/2)));
    // Look ahead up to 300m and *brake before reaching* slower traffic,
@@ -529,7 +540,7 @@ export class Traffic {
      this.breakdownSmoke.setMatrixAt(smokeCount++,this.smokePose.matrix);
     }
    }
-   if(a.emergency&&Math.sin(time*Math.PI*1.7)>.05){
+   if(a.emergency&&!a.stationary&&Math.sin(time*Math.PI*1.7)>.05){
     this.lampPose.position.set(.29,2.58,1.36).applyMatrix4(this.dummy.matrix);this.lampPose.quaternion.copy(this.dummy.quaternion);this.lampPose.scale.set(2.4,1,2.4);this.lampPose.updateMatrix();
     this.indicators.setMatrixAt(lampCount++,this.lampPose.matrix);this.lampPose.scale.set(1,1,1);
    }
@@ -539,6 +550,20 @@ export class Traffic {
     const contacts:TireContact[]=[];
     for(const end of [-1,1])for(const side of [-1,1]){const point=new THREE.Vector3(side*(spec.width/2-.04),0,end*spec.axle).applyMatrix4(this.dummy.matrix),d=a.distance+((point.x-p.position.x)*p.tangent.x+(point.z-p.position.z)*p.tangent.z)/Math.hypot(p.tangent.x,p.tangent.z),road=this.sample(d);const lateral=(point.x-road.position.x)*road.right.x+(point.z-road.position.z)*road.right.z;point.y=road.position.y+road.right.y*lateral+.02;const normal=new THREE.Vector3().crossVectors(road.right,road.tangent).normalize();contacts.push({name:(end<0?'rear':'front')+'-wheel-'+side,surface:point.toArray(),normal:normal.toArray(),gap:0,onRoad:Math.abs(a.lateral)+spec.width/2<this.halfAt(d)});}
     reaction.effects.update(time,a.speed,reaction.skid.intensity,contacts,1);
+   }
+  }
+  if(!this.racing&&dt>0)for(const [i,a] of this.actors.entries()){
+   if(!a.visible)continue;
+   const spec=this.spec(a);
+   for(let j=0;j<i;j++){
+    const b=this.actors[j];if(!b.visible||a.stationary&&b.stationary)continue;
+    const other=this.spec(b);
+    if(Math.abs(a.distance-b.distance)>=(other.length+spec.length)/2||
+       Math.abs(a.lateral-b.lateral)>=(other.width+spec.width)/2)continue;
+    for(const car of [a,b]){
+     this.raceWorld.crash(car.id);
+     if(this.raceWorld.get(car.id)?.stationary){car.speed=0;car.stationary=true;}
+    }
    }
   }
   // The original endless-road feeder retires its recipe once passed.
@@ -566,7 +591,7 @@ export class Traffic {
   this.previousPlayer=undefined;this.playerSnapshot=undefined;
  }
  /** Swept overlap plus persistent separation. Returns a new event only on contact entry. */
- hit(time:number,s:DrivingState,previous:{distance:number;lateral:number},dt:number,halfWidth:number=playerHalf.x,halfLength:number=playerHalf.z,heading=0):TrafficCollision|undefined {
+ hit(time:number,s:DrivingState,previous:{distance:number;lateral:number},dt:number,halfWidth:number=playerHalf.x,halfLength:number=playerHalf.z,heading=0,gas=0):TrafficCollision|undefined {
   let event:TrafficCollision|undefined;
   let playerPlane:{yaw:number;x:number;z:number;oldX:number;oldZ:number}|undefined;
   for(const a of this.actors){
@@ -609,6 +634,10 @@ export class Traffic {
    if(kind==='side'&&Math.abs(s.lateral-a.lateral)<width-.001)s.distance=a.distance+(previous.distance<a.distance?-1:1)*length;
    // Separation can move the player; recompute before testing another actor.
    playerPlane=undefined;
+   if(a.stationary&&r?.touching&&kind==='rear'&&previous.distance<beforeD){
+    s.speed=0;
+    s.lateral=THREE.MathUtils.clamp(s.lateral+bumperSlide(s.steering,gas,0,dt),-edge,rightEdge);
+   }
    if(r?.touching||r&&time-r.lastHit<2.6)continue; // avoid rapid repeat impact from the same AI car while both recover
    const relative=Math.abs(closing),outward=Math.abs(x-(previous.lateral-beforeX))/Math.max(dt,.001);
    const severity=movingVehicleSeverity(kind,relative,outward);
@@ -625,7 +654,11 @@ export class Traffic {
     :response.trailingSpeedMultiplier;
    if(a.incidentId!==undefined&&a.stationary)
     this.raceWorld.bumpIncident(a.id,Math.max(10,relative),-side);
-   else this.raceWorld.impact(a.id,a.speed,a.lateral);
+   else if(!a.stationary){
+    this.raceWorld.impact(a.id,a.speed,a.lateral);
+    this.raceWorld.crash(a.id);
+    if(this.raceWorld.get(a.id)?.stationary){a.stationary=true;a.speed=0;}
+   }
    const leader=this.actors.filter(b=>b.id!==a.id&&b.distance>a.distance&&Math.abs(b.lateral-a.lateral)<2.7).sort((a,b)=>a.distance-b.distance)[0];
    const room=leader?Math.max(0,leader.distance-a.distance-18):120;
    reaction.boost=kind==='rear'&&playerBehind&&!a.stationary?Math.min(3,relative*.12,room/.85):0;reaction.touching=true;reaction.lastHit=time;this.reactions.set(a.id,reaction);
@@ -688,11 +721,14 @@ export class Traffic {
    reaction.velocity+=side*kick.leadingSideSpeed;
    reaction.lastHit=this.time;
    this.raceWorld.impact(id,actor.speed,actor.lateral);
-  }else this.raceWorld.forceContact(id,kick.leadingSpeedMultiplier,side*kick.leadingSideSpeed);
+   actor.stationary=true;actor.speed=0;
+  }
+  this.raceWorld.crash(id);
  }
  yieldBehindRival(row:Obstacle,distance:number,speed:number,time:number){
   if(row.type===undefined)return;
   const id=Number(row.id.slice(1));
+  if(this.raceWorld.get(id)?.stationary)return;
   this.raceWorld.adopt(id,distance,speed,row.lateral);
   const actor=this.actors.find(a=>a.id===id);
   if(actor){actor.distance=Math.min(actor.distance,distance);actor.speed=Math.min(actor.speed,speed);}

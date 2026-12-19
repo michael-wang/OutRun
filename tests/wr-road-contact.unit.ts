@@ -1,9 +1,9 @@
 import {describe,expect,it} from 'vitest';
 import {Scene} from 'three';
-import {createMountainRaceTraffic} from '../src/mountain/wild-ridge-traffic';
+import {createMountainRaceTraffic,createWildRidgeTraffic} from '../src/mountain/wild-ridge-traffic';
 import {wrContactLeavesFace,wrRoadContactCorrection} from '../src/mountain/wr-road-contact';
 import {sweptVehicleContact} from '../src/traffic-impact';
-import {point,worldYaw,sample} from '../src/mountain/canyon-road';
+import {point,worldYaw,sample,stationAtZ,map} from '../src/mountain/canyon-road';
 
 describe('Wild Ridge traffic cooldown and separating face',()=>{
  it('physically holds a trailing player before and during feedback cooldown; fresh-only force',()=>{
@@ -27,7 +27,27 @@ describe('Wild Ridge traffic cooldown and separating face',()=>{
   held!.applyTarget(.8);
   expect(traffic.inspect(actor.s,t+.08).find(a=>a.id===actor.id)!.speed).toBe(originalSpeed);
   hit!.applyTarget(.8);
-  expect(traffic.inspect(actor.s,t+.08).find(a=>a.id===actor.id)!.speed).toBeLessThan(originalSpeed);
+  expect(originalSpeed).toBeGreaterThan(0);
+  expect(traffic.inspect(actor.s,t+.08).find(a=>a.id===actor.id)!.speed).toBe(0);
+  const restored=createMountainRaceTraffic(new Scene());
+  restored.restoreWrecks(JSON.parse(JSON.stringify(traffic.wrecks())));
+  const saved=restored.occupants(t+.08).find(a=>a.id==='mixed:'+actor.id)!;
+  expect(saved.speed).toBe(0);
+  expect(restored.occupants(t+20).find(a=>a.id===saved.id)).toEqual(saved);
+  expect(restored.hitPlayer(hit!.safeS,hit!.safeX,actor.s+6,actor.x,t+.08,t+.12)?.fresh).toBe(false);
+ });
+ it('restores a highway wreck without a new fade-in, contact or movement',()=>{
+  const road=createWildRidgeTraffic(new Scene()),entry=stationAtZ(map.bypass[0][0]-155);
+  road.update(entry,0);road.update(entry,5);
+  const bus=road.occupants(5).find(c=>c.id==='highway:0')!;
+  const hit=road.hitPlayer(bus.station-10,bus.x,bus.station+3,bus.x,4.96,5);
+  expect(hit?.fresh).toBe(true);hit!.applyTarget(.8);
+  const loaded=createWildRidgeTraffic(new Scene());
+  loaded.restoreWrecks(JSON.parse(JSON.stringify(road.wrecks())));
+  loaded.update(entry,5.08);
+  expect(loaded.inspect()[0]).toMatchObject({opacity:1,speed:0,visible:true});
+  expect(loaded.hitPlayer(bus.station-10,bus.x,bus.station+3,bus.x,5.04,5.08)?.fresh).toBe(false);
+  expect(loaded.occupants(8)[0]).toEqual(road.occupants(5.08)[0]);
  });
  it('moves an oriented rear sweep back to the entry face, not through the far face',()=>{
   const at=450,fromS=439,toS=460,x=0;

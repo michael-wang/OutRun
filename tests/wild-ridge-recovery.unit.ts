@@ -24,11 +24,15 @@ it('restores crossed checkpoint, award, rival and momentum without a new crossin
  const {drive,clock,rival,awarded}=example();
  expect(awarded?.kind).toBe('gate');
  expect(clock.awards).toBe(2);
- const packet=JSON.parse(JSON.stringify(recovery.saveWildRidgeSession(drive,clock,rival.snapshot(),310)));
+ const wrecks=[{id:0,at:drive.s+10,x:2.4,time:40,born:4,lastPlayerContact:40.08,highway:false}];
+ const packet=JSON.parse(JSON.stringify(recovery.saveWildRidgeSession(drive,clock,rival.snapshot(),310,wrecks)));
  const saved=recovery.restoreWildRidgeSession(packet,drive.elapsed)!;
  expect(saved.drive).toEqual(drive);
  expect(saved.clock).toEqual(clock);
  expect(saved.trafficSeed).toBe(310);
+ expect(saved.wrecks).toEqual(wrecks);
+ packet.wrecks[0].born=200;
+ expect(recovery.restoreWildRidgeSession(packet,drive.elapsed)).toBeUndefined();
  expect(advanceCheckpoints(saved.clock,drive.s,drive.s+7,40.1,40.2,[])).toBeUndefined();
  expect(saved.clock.events).toHaveLength(1);
  const rebuilt=rivalModule.createWildRidgeRivalMotion();

@@ -855,17 +855,19 @@ trafficSparks.clear();teardown.push(()=>trafficSparks.dispose());
 const fleetTemplates=new Map(),mobileTrafficCue=handset?new MobileTrafficCue(scene):null;
 if(mobileTrafficCue)teardown.push(()=>mobileTrafficCue.dispose());
 const pack=cityTraffic.actors.slice(0,rivalStart).map((actor,i)=>{
- const model=fleetModels[fleetSlot(i,actor.stationary?incidents[i-civilianCount].body:actor.type===2?'bus':actor.type===3?'ambulance':undefined)];
+ const model=fleetModels[fleetSlot(i,i>=civilianCount?incidents[i-civilianCount].body:actor.type===2?'bus':actor.type===3?'ambulance':undefined)];
  const {name:kind,colour}=model;
  const key=kind+'-'+colour;if(!fleetTemplates.has(key))fleetTemplates.set(key,civilianCar(kind,colour));
  const g=fleetTemplates.get(key).clone(true);
  let lamps=null;
- if(actor.stationary){
+ {
   const amber=new T.MeshBasicMaterial({color:0xffae29,toneMapped:false});
   lamps=new T.Group();for(const sign of [-1,1]){
    const light=new T.Mesh(cube,amber);light.scale.set(.30,.16,.075);
-   light.position.set(sign*.73,.88,-2.17);lamps.add(light);
+   light.position.set(sign*.73,.88,i>=civilianCount?-2.17:-model.length*.5-.035);lamps.add(light);
   }g.add(lamps);
+ }
+ if(i>=civilianCount){
   if(kind==='hatch'){
    // A tilted bonnet breaks the parked silhouette; its hinge and prop stay inside the vehicle footprint.
    const bonnet=block(g,1.49,.10,1.08,colour,0,1.36,1.28);bonnet.rotation.x=-1.04;
@@ -898,8 +900,9 @@ for(const [i,stop] of incidents.entries()){
 }
 function advanceRoadUsers(h,oldD,oldX,now){
  const hull=car.userData.collisionHalf;
- const p={d,x,speed,vel,oldD,oldX,kick:0,heading:headingError+slip,width:hull.x*2,length:hull.z*2};
+ const p={d,x,speed,vel,oldD,oldX,steer:flowMotion.steering,gas:flowMotion.previousGas,kick:0,heading:headingError+slip,width:hull.x*2,length:hull.z*2};
  const e=cityTraffic.step(h,p);d=p.d;x=p.x;speed=p.speed;
+ if(raceSound)for(const car of cityTraffic.actors)if(car.hornAt!==undefined)raceSound.warnTraffic(cityTraffic.time,car,d,x);
  if(e){
   passImpactId=e.b;
   trafficKick=p.kick;impact=e.force;chaseFeel.kick(e.force,Math.sign(p.kick)||1);driveRecovery=Math.max(driveRecovery,.15+e.force*.65);
@@ -933,9 +936,9 @@ function renderTraffic(){
     t.g.updateMatrix();mobileTrafficCue.add(gap,t.g.matrix,t.model.width,civilianCueHeight(t.model.name),t.model.length);
    }
    if(t.beacon)t.beacon.material.color.setRGB(1,.29+.28*(1+Math.sin(cityTraffic.time*Math.PI*2*.85)),.12);
-   if(t.lamps)t.lamps.visible=(cityTraffic.time+i*.12)% .85<.43;
+   if(t.lamps)t.lamps.visible=c.stationary&&(cityTraffic.time+i*.12)% .85<.43;
   }
-  if(t.beacon&&!c.finished&&c.distance<L+40){
+  if(t.beacon&&!c.stationary&&!c.finished&&c.distance<L+40){
    listener??=physicalPos(d,x,0);
    const [ax,,az]=physicalPos(c.distance,c.lateral,0),yaw=pose(d)[2]+headingError+slip;
    const source=emergencyRelativePose(ax-listener[0],az-listener[2],Math.sin(yaw),Math.cos(yaw));

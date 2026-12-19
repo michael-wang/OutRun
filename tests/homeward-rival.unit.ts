@@ -91,7 +91,7 @@ describe('Homeward rolling encounters',()=>{
    let seen=false;
    while(d.s<Math.min(finish,leg.at+2450)){
     d.m.speed=speed;d.m.lateral=-.4;d.s+=speed*dt;d.elapsed+=dt;
-    traffic.update(d,dt,ai.active?.s);ai.step(d,dt);
+    traffic.update(d,dt,ai.active);ai.step(d,dt);
     if(seen&&!ai.active)break;
     if(!ai.active)continue;
     const r=ai.active;seen=true;

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {Kit,train,vehicle} from './kit';
 import {iron,cruise,shipPosition,cable,ropeway,railway} from './places';
-import {access,cycleway,frontages,localEdges,laneOffset,bridgeCycle,bridgePath,pathHeight} from './network';
+import {access,cycleway,frontages,localEdges,bridgeCycle,bridgePath,pathHeight} from './network';
 import {haiching} from './haiching';
 import {coachwork} from './crossing-cars';
 import type {Afterglow} from './afterglow';
@@ -9,6 +9,11 @@ import {model} from './world';
 import {finish,point,roadGrade,sample} from './route';
 import type {Drive} from './drive';
 import {meetVehicle} from './vehicle-contact';
+import {playerHalf,playerProjectedHalfWidth} from '../player-footprint';
+import {overlaps,stopAfterCrash,type Obstacle,type RoadProp} from '../civilian-driving';
+import {rivalHalf,type PursuitCar} from './rival';
+import {driveCivilian,driverState,trafficLine} from './road-users';
+export {trafficLine,scooterLine} from './road-users';
 
 type Kind=Parameters<typeof vehicle>[1]|'pickup';
 // Intended encounter station, lane centre, cruising speed (m/s), body and paint.
@@ -45,16 +50,6 @@ export const traffic:[number,number,number,Kind,number][]=[
  [18400,7.2,17,'scooter',0x4779a2],[21145,7.5,16,'scooter',0x236d76],
  [21222,6.25,16,'scooter',0xed8438]
 ];
-// Small, independent line corrections. The encounter station is a stable seed
-// on both full runs and retries. Use the same position for drawing and contact.
-export function scooterLine(s:number,d:number,at:number){
- const bias=.17*Math.sin(s*.019+at)+.09*Math.sin(s*.047+at*.61);
- return laneOffset(s,d)+bias;
-}
-// Keep predicted and actual centre lines identical through splits and tapers.
-export function trafficLine(a:{type:Kind,d:number,at:number},s:number){
- return a.type==='scooter'?scooterLine(s,a.d,a.at):laneOffset(s,a.d);
-}
 function trafficHalf(type:Kind){
  const small=type==='scooter'||type==='bike';
  return {halfX:small ? .40 : type==='bus'?1.26:1,halfZ:small ? .73 : type==='bus'?5.20:2.33};
@@ -77,7 +72,7 @@ export function actors(scene:T.Scene,look?:Afterglow){
    k.orb(coat,0,1.35,.02,.64,.56,.66);
   }):null;
   if(cape)obj.add(cape);
-  return {at,d,v,type,obj,cape,roll,s:0,x:0,speed:v,...trafficHalf(type),active:false,passed:false,touchingPlayer:false};
+  return {at,d,v,type,obj,cape,roll,s:0,x:0,...driverState(v),...trafficHalf(type),active:false,passed:false,touchingPlayer:false};
  });
  const bikes=[496,523,608,629,645,720,747,773,812,884,912,948,996,1060,1087,1138,1201,1224,1289,1378,1399,1452,1491,1550,1623,1650,1714,1763].map((at,i)=>{
   const local=i%3===1||i%7===0;
@@ -147,40 +142,71 @@ export function actors(scene:T.Scene,look?:Afterglow){
  };
  let approach=-1,summit=-1;
  const axis=new T.Vector3(),bank=new T.Quaternion();
+ const active:typeof pool=[],road:Obstacle[]=[];
+ const warning=new T.InstancedMesh(new T.BoxGeometry(.18,.113,.073),
+  new T.MeshBasicMaterial({color:0xffac23}),pool.length*4);
+ warning.name='事故車雙黃燈';warning.frustumCulled=false;warning.count=0;scene.add(warning);
+ const lamp=new T.Matrix4();
+ function signal(a:typeof pool[number],time:number){
+  if(a.crashedAt===undefined||!a.obj.visible||(time-a.crashedAt)%.79>.41)return;
+  const small=a.halfX<.5;
+  a.obj.updateMatrix();
+  for(const end of [-1,1])for(const side of (small?[0]:[-1,1])){
+   lamp.makeTranslation(side*a.halfX*.75,small?.75:.67,end*(a.halfZ+.035));
+   warning.setMatrixAt(warning.count++,lamp.premultiply(a.obj.matrix));
+  }
+ }
  function reset(showers=true){
+  warning.count=0;
   for(const a of pool)if(a.cape)a.cape.visible=showers;
   approach=summit=-1;
-  for(const a of pool){a.active=false;a.passed=false;a.obj.visible=false;a.touchingPlayer=false}
+  for(const a of pool){a.active=false;a.passed=false;a.obj.visible=false;a.touchingPlayer=false;Object.assign(a,driverState(a.v))}
   for(const a of bikes)a.obj.visible=false;
   for(const a of [...service,...crossingBikes,...locals]){
    a.begin=-1;a.obj.visible=false;
   }
  }
- function update(d:Drive,dt:number,rivalStation=d.s){
-  const retireBefore=Math.min(d.s,rivalStation)-70;
-  for(let i=pool.length-1;i>=0;i--){
-   const a=pool[i],gap=a.at-d.s;
+ function update(d:Drive,dt:number,rival?:PursuitCar,props:readonly RoadProp[]=[]){
+  const retireBefore=Math.min(d.s,rival?.s??d.s)-70;
+  active.length=road.length=warning.count=0;
+  for(const a of pool){
+   const gap=a.at-d.s;
    if(!a.active&&!a.passed&&gap<1020&&gap>80){
     a.active=true;a.s=a.at-gap*a.v/79;
+    a.x=trafficLine(a,a.s);
    }
    if(!a.active)continue;
-   const previous=a.s;
-   a.s+=a.v*dt;
-   for(let j=i+1;j<pool.length;j++){
-    const lead=pool[j];
-    if(lead.active&&lead.s>=previous&&(Math.abs(lead.d-a.d)<1.85||(a.s>=18460&&a.s<20996&&Math.abs(laneOffset(18712,lead.d)-laneOffset(18712,a.d))<1.85))){
-     a.s=Math.max(previous,Math.min(a.s,lead.s-16-a.v*.72));break;
+   if(a.s<retireBefore||a.s>finish+70){a.passed=true;a.active=false;a.obj.visible=false;continue}
+   active.push(a);road.push(a);
+  }
+  const m=d.m;
+  road.push({s:d.s,x:m.lateral,speed:m.speed,vx:m.sideSpeed,
+   halfX:playerProjectedHalfWidth(m.heading+m.rotation),halfZ:playerHalf.z});
+  if(rival)road.push({s:rival.s,x:rival.x,speed:rival.speed,vx:rival.vx,halfX:rival.width,halfZ:rivalHalf.z});
+  for(const b of props)if(b.avoid)road.push(b);
+  for(const a of active)driveCivilian(a,road,d.elapsed,dt);
+  for(let i=0;i<active.length&&dt>0;i++){
+   const a=active[i];
+   if(meetVehicle(d,a,a.type,a.halfX,a.halfZ,a.previousS,a.vx))stopAfterCrash(a,d.elapsed);
+   if(a.crashedAt===undefined)for(const b of props)if(overlaps(a,b)){
+    a.s=a.previousS;a.x=a.previousX;stopAfterCrash(a,d.elapsed);break;
+   }
+   for(let j=0;j<i;j++){
+    const b=active[j];
+    if(!overlaps(a,b)||a.crashedAt!==undefined&&b.crashedAt!==undefined)continue;
+    for(const c of [a,b])if(c.crashedAt===undefined){
+     c.s=c.previousS;c.x=c.previousX;stopAfterCrash(c,d.elapsed);
     }
    }
+  }
+  for(const a of active){
    a.obj.visible=a.s-d.s<835;
-   if(a.s<retireBefore||a.s>finish+70){a.passed=true;a.active=false;a.obj.visible=false;continue}
-   const previousX=a.x;
-   a.x=trafficLine(a,a.s);
-   a.speed=dt>0?(a.s-previous)/dt:a.v;
-   if(dt>0&&meetVehicle(d,a,a.type,a.halfX,a.halfZ,previous,(a.x-previousX)/dt)==='behind')a.x=trafficLine(a,a.s);
    if(a.roll&&Math.abs(a.s-d.s)<110)a.roll(a.s);
    place(a.obj,a.s,a.x);
+   if(a.steer)a.obj.rotateY(-Math.atan2(a.steer,Math.max(12,a.speed)));
+   signal(a,d.elapsed);
   }
+  if(warning.count)warning.instanceMatrix.needsUpdate=true;
   for(const {obj,at,v,offset} of bikes){
    const s=at+d.elapsed*v;
    obj.visible=s<2008&&Math.abs(d.s-s)<720;

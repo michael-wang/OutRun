@@ -7,7 +7,9 @@ import {worldSpeed} from '../pace';
 import type {Drive} from './drive';
 import {lanes} from './network';
 import {finish,sample} from './route';
-import {trafficLine,type actors} from './traffic';
+import type {actors} from './traffic';
+import {trafficLine} from './road-users';
+import {stopAfterCrash} from '../civilian-driving';
 
 const {clamp}=MathUtils;
 export const rivalHalf={x:1.04,z:2.28};
@@ -168,6 +170,7 @@ export class PursuitCar {
    if(dz<0){this.speed=Math.min(this.speed,a.speed);this.braking=true;}
   }
   this.nextPlan=0;
+  return true;
  }
 }
 
@@ -206,14 +209,14 @@ export class HomewardPursuit {
   if(r.age>=r.nextPlan){
    const hazards:Hazard[]=[{...player,line:t=>m.lateral+m.sideSpeed*Math.min(t,.48)}];
    for(const a of this.traffic)if(a.active&&Math.abs(a.s-r.s)<310){
-    hazards.push({s:a.s,x:a.x,speed:a.speed,halfX:a.halfX,halfZ:a.halfZ,line:t=>trafficLine(a,a.s+t*a.speed)});
+    hazards.push({s:a.s,x:a.x,speed:a.speed,halfX:a.halfX,halfZ:a.halfZ,line:t=>trafficLine(a,a.s+t*a.speed,t)});
    }
    r.plan(hazards);r.nextPlan=r.age+.10;
   }
   const previousX=r.x,previousS=r.s,previousGap=r.s-previousStation;
   r.advance(dt);
   r.separate(player,previousX,d,previousS);
-  for(const a of this.traffic)if(a.active)r.separate(a,previousX);
+  for(const a of this.traffic)if(a.active&&r.separate(a,previousX))stopAfterCrash(a,d.elapsed);
   const gap=r.s-d.s;
   r.checkRun(gap,dt);
   const passed=!r.passed&&gap< -7;

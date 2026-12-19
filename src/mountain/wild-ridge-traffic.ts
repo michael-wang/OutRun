@@ -6,16 +6,34 @@ import {civilianCueHeight,showsMobileTrafficCue,type MobileTrafficCue} from '../
 import {civilianCar} from '../city/civilian-cars.mjs';
 import {sweptVehicleContact} from '../traffic-impact';
 import {wrContactLeavesFace,wrRoadContactCorrection} from './wr-road-contact';
-import {RouteTrafficContact} from './vehicle-contact-motion';
+import {overlaps,protest,stopAfterCrash,type DriverSignals,type RoadProp} from '../civilian-driving';
 import {createCyclistRig,cyclistCrashFlight} from './wild-ridge-cyclist';
 import {h3Beats,integration,bypassAt,curvatureAt,END,map,obstacles,point,RUN_IN,sample,smooth,stationAtZ,worldYaw} from './canyon-road';
 
 import {approachTrafficSpeed} from '../traffic-flow';
 import type {WildRidgeIncident} from './wild-ridge-incidents';
-import {incidentOccupancy,chooseMountainLine,newPassingState,trafficSurface,type PassingState,type RoadOccupant} from './road-occupancy';
+import {body,propOccupancy,incidentOccupancy,chooseMountainLine,newPassingState,trafficSurface,type PassingState,type RoadOccupant} from './road-occupancy';
 
-type Delay={time:number;dt:number;lag:number;before:number;speed:number;line:PassingState};
+type Warning=(time:number,at:number|undefined,dz:number,dx:number,heavy:boolean)=>void;
+export type TrafficWreck={highway:boolean,id:number,at:number,x:number,time:number,born:number,lastPlayerContact?:number};
+type Delay=DriverSignals & {wreck?:{at:number,x:number};time:number;dt:number;lag:number;before:number;speed:number;line:PassingState};
 const delay=(speed:number):Delay=>({time:-Infinity,dt:0,lag:0,before:0,speed,line:newPassingState()});
+function wreck(d:Delay,time:number,at:number,x:number){
+ if(d.wreck)return;
+ stopAfterCrash(d,time);d.wreck={at,x};
+}
+// Player impacts use the oriented sweep in hitPlayer, including the actual
+// world height at bridges. All other bodies share this road-space snapshot.
+function struck(me:RoadOccupant,world:readonly RoadOccupant[]){
+ return world.some(o=>o!==me&&o.id!==me.id&&o.id!=='player'&&o.surface===me.surface&&
+  Math.abs(o.station-me.station)<(o.length+me.length)*.5&&overlaps(body(me),body(o)));
+}
+function follow(d:Delay,dt:number,time:number,cruise:number,scale:number,next:ReturnType<typeof chooseMountainLine>){
+ if(next.warning)protest(d,time,d.speed);
+ d.speed=approachTrafficSpeed(d.speed,next.speed/scale,dt);
+ if(dt>0)d.speed=Math.min(d.speed,next.limit/scale/dt);
+ d.before=d.lag;d.lag+=Math.max(0,(cruise-d.speed)*dt);d.time=time;d.dt=dt;
+}
 const lagAt=(d:Delay|undefined,time:number)=>!d?0:d.dt>0&&time<d.time?d.before+(d.lag-d.before)*Math.max(0,1+(time-d.time)/d.dt):d.lag;
 type Kind='bus'|'car'|'bicycle'|'motorcycle';
 type TrafficWindow={lo:number;trigger:number};
@@ -37,7 +55,7 @@ const windows:TrafficWindow[]=ARRIVALS_Z.map(a=>{
 const ROAD_START=sample(RUN_IN).z,ROAD_END=integration?integration.duel.start-100:sample(END).z;
 const FORK=map.bypass[0][0],RETURN=map.bypass.at(-1)![0];
 // Traffic should choose an open lane, not dissolve before the next blockage.
-const sharedObstacles=obstacles.filter(o=>o.kind!=='raceMarker'&&(o.z<FORK||o.z>RETURN));
+const sharedObstacles=obstacles.filter(o=>o.avoid&&(o.z<FORK||o.z>RETURN));
 function openLane(s:number,x:number,width:number,length:number,live?:readonly RoadOccupant[]){
  let turn=0;
  for(const obstacle of sharedObstacles){
@@ -158,6 +176,17 @@ function setTrafficOpacity(model:Group,opacity:number){
   if(object instanceof Mesh)object.material.opacity=opacity;
  });
 }
+const amber=new MeshStandardMaterial({color:0xffad21,emissive:0xff9100,emissiveIntensity:1.6});
+const flashers=new WeakMap<Group,Group>();
+function blink(model:Group,kind:Kind,stopped:boolean,time:number,opacity:number){
+ let lamps=flashers.get(model);
+ if(stopped&&!lamps){
+  const spec=VEHICLE[kind];
+  lamps=new Group();model.add(lamps);flashers.set(model,lamps);
+  for(const side of [-1,1])part(lamps,amber,side*spec.width*.38,.85,-spec.length*.5-.02,.25,.14,.08);
+ }
+ if(lamps)lamps.visible=stopped&&opacity>.48&&time%.82<.41;
+}
 function trafficModel(kind:Kind,index:number){
  const group=new Group(),root=new Group();root.name='Mountain mixed traffic | '+kind;root.add(group);
  const paint=dress[index%dress.length],jacket=dress[(index+3)%dress.length];
@@ -241,56 +270,58 @@ export function createWildRidgeTraffic(scene:Object3D){
  const cars=entries.map(({kind},i)=>{
   const model=trafficModel(kind,4+i);model.name='Civilian | open hillside road '+i;scene.add(model);return model;
  });
- const impacts=new RouteTrafficContact(),hitAt=new Map<number,number>();
+ const hitAt=new Map<number,number>();
  let born=Infinity,previous=-Infinity;
  let state: {id:number;kind:'bus'|'car';z:number;x:number;y:number;speed:number;visible:boolean;opacity:number}[]=[];
  const waits=entries.map(e=>delay(e.v));let live:readonly RoadOccupant[]|undefined;
- const at=(i:number,time:number)=>entries[i].z+(entries[i].lane<0?1:-1)*(entries[i].v*Math.max(0,time-born)-impacts.offset(i,time).lag-lagAt(waits[i],time));
- const poseAt=(i:number,z:number,time:number)=>{
+ const at=(i:number,time:number)=>waits[i].wreck?.at??entries[i].z+(entries[i].lane<0?1:-1)*(entries[i].v*Math.max(0,time-born)-lagAt(waits[i],time));
+ const laneX=(i:number,z:number)=>{
   const entry=entries[i],spec=VEHICLE[entry.kind];
-  const lane=z<FORK||z>RETURN?-openLane(stationAtZ(z),-entry.lane,spec.width,spec.length,live):entry.lane;
-  return bypassAt(z,lane-Math.max(-.65,Math.min(.65,impacts.offset(i,time).across)));
+  return waits[i].wreck?.x??(z<FORK||z>RETURN?openLane(stationAtZ(z),-entry.lane,spec.width,spec.length,live):-entry.lane);
  };
+ const poseAt=(i:number,z:number)=>bypassAt(z,-laneX(i,z));
  const valid=(z:number)=>z>ROAD_START&&z<ROAD_END;
- const reset=()=>{born=Infinity;previous=-Infinity;hitAt.clear();impacts.clear();entries.forEach((e,i)=>{waits[i]=delay(e.v);});live=undefined;state=[];for(const car of cars)car.visible=false;};
+ const reset=()=>{born=Infinity;previous=-Infinity;hitAt.clear();entries.forEach((e,i)=>{waits[i]=delay(e.v);});live=undefined;state=[];for(const car of cars)car.visible=false;};
  const update=(s:number,time:number,cue?:MobileTrafficCue)=>{
   const player=sample(s);
   if(s+30<previous)reset();previous=s;
   if(!Number.isFinite(born)&&player.z>=start-490&&player.z<finish+490)born=time;
   state=entries.map((entry,i)=>{
-   const z=at(i,time),model=cars[i],pose=valid(z)?poseAt(i,z,time):null;
+   const z=at(i,time),model=cars[i],pose=valid(z)?poseAt(i,z):null;
    const range=pose?Math.hypot(pose.x-player.x,pose.y-player.y,pose.z-player.z):Infinity;
    model.visible=Number.isFinite(born)&&range<785;
    const opacity=model.visible?(1-smooth((range-570)/215))*smooth((time-born)/.8):0;
    if(model.visible&&pose){
     setTrafficOpacity(model,opacity);
+    blink(model,entry.kind,!!waits[i].wreck,time,opacity);
     model.position.set(pose.x,pose.y+.035,pose.z);
     model.rotation.set(-Math.atan(pose.grade)*(entry.lane<0?1:-1),pose.heading+(entry.lane<0?0:Math.PI),0,'YXZ');
     if(entry.lane<0&&!(player.z>FORK&&player.z<RETURN))cueTraffic(cue,model,entry.kind,stationAtZ(z)-s,opacity);
    }
-   return {id:i,kind:entry.kind,z,x:pose?.x??0,y:pose?.y??0,speed:Math.max(0,waits[i].speed-impacts.offset(i,time).lostSpeed),visible:model.visible,opacity};
+   return {id:i,kind:entry.kind,z,x:pose?.x??0,y:pose?.y??0,speed:waits[i].speed,crashed:!!waits[i].wreck,visible:model.visible,opacity};
   });
  };
  const occupants=(time:number):RoadOccupant[]=>!Number.isFinite(born)?[]:entries.flatMap((e,i)=>{
   const z=at(i,time);if(!valid(z))return [];
   const station=stationAtZ(z),spec=VEHICLE[e.kind],forward=e.lane<0?1:-1;
   const scale=Math.max(.5,stationAtZ(z+.5)-stationAtZ(z-.5));
-  const x=z<FORK||z>RETURN?openLane(station,-e.lane,spec.width,spec.length,live):-e.lane;
-  return [{id:'highway:'+i,station,x:x+Math.max(-.65,Math.min(.65,impacts.offset(i,time).across)),speed:forward*(Math.max(0,waits[i].speed-impacts.offset(i,time).lostSpeed))*scale,width:spec.width,length:spec.length,surface:trafficSurface(station,true),publicRoad:true}];
+  const x=laneX(i,z);
+  return [{id:'highway:'+i,station,x,speed:forward*waits[i].speed*scale,width:spec.width,length:spec.length,surface:trafficSurface(station,true),publicRoad:true}];
  });
- const stepDecision=(dt:number,time:number,world:readonly RoadOccupant[])=>{
+ const stepDecision=(dt:number,time:number,world:readonly RoadOccupant[],warn?:Warning)=>{
   live=world;
   for(const actor of occupants(time-dt)){
    const i=Number(actor.id.slice(8)),e=entries[i],d=waits[i],dir=e.lane<0?1:-1,z=at(i,time-dt);
    const scale=Math.max(.5,stationAtZ(z+.5)-stationAtZ(z-.5));
+   if(d.wreck)continue;
+   if(struck(actor,world)){wreck(d,time,z,actor.x);continue;}
    // The public road has one legal lane each way. Reverse the longitudinal
    // axis for oncoming traffic when applying the same following rule.
    const along=(o:RoadOccupant)=>({...o,station:o.station*dir,speed:o.speed*dir});
    const me=along(actor),rows=dir>0?world:world.map(along);
    const next=chooseMountainLine(me,me.x,e.v*scale,dt,d.line,rows,false,false);
-   d.speed=approachTrafficSpeed(d.speed,next.speed/scale,dt);
-   const impactLag=impacts.offset(i,time).lag-impacts.offset(i,time-dt).lag;
-   d.before=d.lag;d.lag+=Math.max(0,e.v*dt-impactLag-Math.min(Math.max(0,d.speed*dt-impactLag),next.limit/scale));d.time=time;d.dt=dt;
+   follow(d,dt,time,e.v,scale,next);
+   if(d.hornAt===time)warn?.(time,d.hornAt,actor.station,actor.x,e.kind==='bus');
   }
  };
  const inspect=()=>state;
@@ -305,9 +336,9 @@ export function createWildRidgeTraffic(scene:Object3D){
   for(let i=0;i<entries.length;i++){
    const entry=entries[i],z0=at(i,t0),z1=at(i,t1),z=(z0+z1)*.5;
    if(!valid(z)||Math.abs(z-sample(s1).z)>13)continue;
-   const a=poseAt(i,z0,t0),b=poseAt(i,z1,t1),spec=VEHICLE[entry.kind];
+   const a=poseAt(i,z0),b=poseAt(i,z1),spec=VEHICLE[entry.kind];
    const touch=sweptVehicleContact(p0[0]-a.x,p0[2]-a.z,p1[0]-b.x,p1[2]-b.z,
-    playerHalf.x,playerHalf.z,playerYaw,spec.width*.5,spec.length*.5,poseAt(i,z,(t0+t1)*.5).heading);
+    playerHalf.x,playerHalf.z,playerYaw,spec.width*.5,spec.length*.5,poseAt(i,z).heading);
    if(!touch||wrContactLeavesFace(touch)||touch.time>=first)continue;
    const t=touch.time;
    if(Math.abs((p0[1]-a.y)*(1-t)+(p1[1]-b.y)*t)>1.2)continue;
@@ -317,12 +348,23 @@ export function createWildRidgeTraffic(scene:Object3D){
   }
   if(pick<0||!face)return null;
   const fresh=t1-(hitAt.get(pick)??-Infinity)>=1;
-  if(fresh)hitAt.set(pick,t1);
+  hitAt.set(pick,t1);
   const target=pick,entry=entries[target];
-  const contact={kind:entry.kind,side,speed:Math.max(0,waits[target].speed-impacts.offset(target,t1).lostSpeed),id:target,contactKind,playerIsTrailing,oncoming:entry.lane>0};
-  return {...contact,...wrRoadContactCorrection(s1,u1,p1,face),fresh,applyTarget(force:number){if(fresh)impacts.kick(target,t1,entry.v,contact,force);}};
+  const contact={kind:entry.kind,side,speed:waits[target].speed,id:target,contactKind,playerIsTrailing,oncoming:entry.lane>0};
+  return {...contact,...wrRoadContactCorrection(s1,u1,p1,face),fresh,applyTarget(_force:number){
+   if(fresh)wreck(waits[target],t1,at(target,t1),laneX(target,at(target,t1)));
+  }};
  };
- return {update,inspect,reset,hitPlayer,occupants,stepDecision};
+ const wrecks=():TrafficWreck[]=>waits.flatMap((d,id)=>d.wreck?
+  [{highway:true,id,...d.wreck,time:d.crashedAt!,born,lastPlayerContact:hitAt.get(id)}]:[]);
+ function restoreWrecks(rows:TrafficWreck[]){
+  for(const r of rows)if(r.highway&&waits[r.id]&&valid(r.at)){
+   born=r.born;
+   if(r.lastPlayerContact!==undefined)hitAt.set(r.id,r.lastPlayerContact);
+   wreck(waits[r.id],r.time,r.at,r.x);
+  }
+ }
+ return {update,inspect,reset,hitPlayer,occupants,stepDecision,wrecks,restoreWrecks};
 }
 
 function seedDrivers(seed:number):Driver[]{
@@ -358,15 +400,14 @@ export function createMountainRaceTraffic(scene:Object3D){
  // Fixed model pool: three encounters per type, bicycles may ride in threes.
  const models=Object.fromEntries(KINDS.map((kind,i)=>[kind,Array.from({length:kind==='bicycle'?9:3},(_,j)=>trafficModel(kind,i*2+j))])) as Record<Kind,Group[]>;
  for(const kind of KINDS)for(const group of models[kind])root.add(group);
- const impacts=new RouteTrafficContact();
  const waits=new Map<number,Delay>();let live:readonly RoadOccupant[]|undefined;
  let drivers:Driver[], assignments:Group[], oldS=-Infinity, replaySeed=DEFAULT_SEED;
  const reset=(seed=DEFAULT_SEED)=>{
-  impacts.clear();waits.clear();live=undefined;replaySeed=seed;drivers=seedDrivers(seed);const used={bus:0,car:0,bicycle:0,motorcycle:0};
+  waits.clear();live=undefined;replaySeed=seed;drivers=seedDrivers(seed);const used={bus:0,car:0,bicycle:0,motorcycle:0};
   assignments=drivers.map(({kind})=>models[kind][used[kind]++]);oldS=-Infinity;
   for(const child of root.children){child.visible=false;restoreBike(child as Group);}
  };
- const actorS=(driver:Driver,t:number)=>driver.s0+Math.max(0,t-driver.born)*driver.v-impacts.offset(driver.id,t).lag-lagAt(waits.get(driver.id),t);
+ const actorS=(driver:Driver,t:number)=>waits.get(driver.id)?.wreck?.at??driver.s0+Math.max(0,t-driver.born)*driver.v-lagAt(waits.get(driver.id),t);
  const active=(driver:Driver,at:number)=>!driver.retired&&at>=driver.window.lo&&at<END;
  const fade=(driver:Driver,at:number,playerS:number,t:number)=>
   smooth((t-driver.born)/.64)*(1-smooth((Math.abs(at-playerS)-250)/65));
@@ -383,31 +424,29 @@ export function createMountainRaceTraffic(scene:Object3D){
   }
   return x;
  };
- const contactLane=(driver:Driver,at:number,time:number)=>{
+ const contactLane=(driver:Driver,at:number,_time:number)=>{
   const road=sample(at),lane=laneAt(driver,at),margin=VEHICLE[driver.kind].width*.5+1.0;
-  const offset=Math.max(-1.08,Math.min(1.08,impacts.offset(driver.id,time).across));
-  return offset===0&&!waits.get(driver.id)?.line.x?lane:Math.max(-road.leftHalf+margin,Math.min(road.rightHalf-margin,lane+offset+(waits.get(driver.id)?.line.x??0)));
+  const d=waits.get(driver.id);
+  if(d?.wreck)return d.wreck.x;
+  return !d?.line.x?lane:Math.max(-road.leftHalf+margin,Math.min(road.rightHalf-margin,lane+d.line.x));
  };
  const occupants=(time:number):RoadOccupant[]=>drivers.flatMap(driver=>{
   if(!Number.isFinite(driver.born)||driver.crash)return [];
   const station=actorS(driver,time);if(!active(driver,station))return [];
   const spec=VEHICLE[driver.kind];
-  return [{id:'mixed:'+driver.id,station,x:contactLane(driver,station,time),speed:Math.max(0,(waits.get(driver.id)?.speed??driver.v)-impacts.offset(driver.id,time).lostSpeed),width:spec.width,length:spec.length,surface:trafficSurface(station,true),publicRoad:true}];
+  return [{id:'mixed:'+driver.id,station,x:contactLane(driver,station,time),speed:waits.get(driver.id)?.speed??driver.v,width:spec.width,length:spec.length,surface:trafficSurface(station,true),publicRoad:true}];
  });
- const stepDecision=(dt:number,time:number,world:readonly RoadOccupant[])=>{
+ const stepDecision=(dt:number,time:number,world:readonly RoadOccupant[],warn?:Warning)=>{
   live=world;
   for(const me of occupants(time-dt)){
    const id=Number(me.id.slice(6)),driver=drivers.find(d=>d.id===id)!;
    let d=waits.get(id);if(!d){d=delay(driver.v);waits.set(id,d);}
-   // Two-wheel packs retain their authored riding line and group animation;
-   // they remain real moving obstructions for the motor vehicles around them.
-   if(driver.kind==='bicycle'||driver.kind==='motorcycle')continue;
+   if(d.wreck)continue;
+   if(struck(me,world)){wreck(d,time,me.station,me.x);continue;}
    const home=laneAt(driver,me.station);
    const next=chooseMountainLine(me,home,driver.v,dt,d.line,world);
-   d.line.x-=Math.max(-1.08,Math.min(1.08,impacts.offset(id,time-dt).across));
-   d.speed=approachTrafficSpeed(d.speed,next.speed,dt);
-   const impactLag=impacts.offset(id,time).lag-impacts.offset(id,time-dt).lag;
-   d.before=d.lag;d.lag+=Math.max(0,driver.v*dt-impactLag-Math.min(Math.max(0,d.speed*dt-impactLag),next.limit));d.time=time;d.dt=dt;
+   follow(d,dt,time,driver.v,1,next);
+   if(d.hornAt===time&&driver.kind!=='bicycle')warn?.(time,d.hornAt,me.station,me.x,driver.kind==='bus');
   }
  };
  const forkInterior=(z:number)=>z>FORK&&z<RETURN;
@@ -444,12 +483,13 @@ export function createMountainRaceTraffic(scene:Object3D){
    model.visible=Number.isFinite(driver.born)&&active(driver,at)&&Math.abs(at-s)<315;
    if(!model.visible)return;
    const opacity=fade(driver,at,s,time);
+   blink(model,driver.kind,!!waits.get(driver.id)?.wreck,time,opacity);
    const pose=travelPose(driver,at,contactLane(driver,at,time));
    const rig=cyclingRigs.get(model);
    if(rig){
     const laneChange=(laneAt(driver,at+1.6)-laneAt(driver,at-1.6))/3.2;
     const turn=forkInterior(sample(at).z)?0:-curvatureAt(at);
-    rig.apply(at-driver.s0,driver.v,turn-laneChange*.085,pose.grade,opacity);
+    rig.apply(at-driver.s0,waits.get(driver.id)?.speed??driver.v,turn-laneChange*.085,pose.grade,opacity);
    }else setTrafficOpacity(model,opacity);
    model.position.set(...pose.p);
    model.rotation.set(-Math.atan(pose.grade),pose.heading,pose.bank,'YXZ');
@@ -491,7 +531,7 @@ export function createMountainRaceTraffic(scene:Object3D){
   }
   if(!pick||!face)return null;
   const fresh=toTime-pick.hitAt>=1;
-  if(fresh)pick.hitAt=toTime;
+  pick.hitAt=toTime;
   const time=fromTime+(toTime-fromTime)*best;
   const side=(-Math.sign((fromX+(toX-fromX)*best)-contactLane(pick,actorS(pick,time),time))||Math.sign(pick.x)||1) as -1|1;
   if(fresh&&(pick.kind==='bicycle'||pick.kind==='motorcycle')){
@@ -499,9 +539,12 @@ export function createMountainRaceTraffic(scene:Object3D){
    const approach=Math.max(0,(toS-fromS)/Math.max(.001,toTime-fromTime)-pick.v);
    pick.crash={time,at,lane:laneAt(pick,at),push:-side as -1|1,closingSpeed:approach};
   }
-  const target=pick,contact={side,distance:fromS+(toS-fromS)*best,speed:Math.max(0,(waits.get(target.id)?.speed??target.v)-impacts.offset(target.id,toTime).lostSpeed),kind:target.kind,id:target.id,contactKind,playerIsTrailing,oncoming:false};
-  return {...contact,...wrRoadContactCorrection(toS,toX,p1,face),fresh,applyTarget(force:number){
-   if(fresh&&(target.kind==='car'||target.kind==='bus'))impacts.kick(target.id,toTime,target.v,contact,force);
+  const target=pick,contact={side,distance:fromS+(toS-fromS)*best,speed:waits.get(target.id)?.speed??target.v,kind:target.kind,id:target.id,contactKind,playerIsTrailing,oncoming:false};
+  return {...contact,...wrRoadContactCorrection(toS,toX,p1,face),fresh,applyTarget(_force:number){
+   if(fresh&&!target.crash){
+    const d=waits.get(target.id)??delay(target.v),at=actorS(target,time);
+    wreck(d,toTime,at,contactLane(target,at,time));waits.set(target.id,d);
+   }
   }};
  };
  reset();
@@ -515,10 +558,25 @@ export function createMountainRaceTraffic(scene:Object3D){
   }
  };
  const inspect=(s:number,time:number)=>drivers.flatMap((driver,i)=>assignments[i].visible?[{id:driver.id,kind:driver.kind,s:driver.crash?.at??actorS(driver,time),
-  x:driver.crash?.lane??contactLane(driver,actorS(driver,time),time),speed:driver.crash?0:Math.max(0,(waits.get(driver.id)?.speed??driver.v)-impacts.offset(driver.id,time).lostSpeed),
+  x:driver.crash?.lane??contactLane(driver,actorS(driver,time),time),speed:driver.crash?0:waits.get(driver.id)?.speed??driver.v,
   gap:(driver.crash?.at??actorS(driver,time))-s,opacity:driver.crash?1:fade(driver,actorS(driver,time),s,time),
-  pack:driver.pack,jacket:assignments[i].userData.jacket as number|undefined,crashed:!!driver.crash,launchPosition:driver.crash?bikeRigs.get(assignments[i])?.rider.getWorldPosition(new Vector3()).toArray():undefined}]:[]);
- return {root,reset,update,hitPlayer,inspect,occupants,stepDecision,visitCollisionCyclists,visitPassActors};
+  pack:driver.pack,jacket:assignments[i].userData.jacket as number|undefined,crashed:!!driver.crash||!!waits.get(driver.id)?.wreck,launchPosition:driver.crash?bikeRigs.get(assignments[i])?.rider.getWorldPosition(new Vector3()).toArray():undefined}]:[]);
+ const wrecks=():TrafficWreck[]=>drivers.flatMap(driver=>{
+  const d=waits.get(driver.id);
+  if(!d?.wreck)return [];
+  return [{highway:false,id:driver.id,...d.wreck,time:d.crashedAt!,born:driver.born,
+   lastPlayerContact:Number.isFinite(driver.hitAt)?driver.hitAt:undefined}];
+ });
+ function restoreWrecks(rows:TrafficWreck[]){
+  for(const r of rows)if(!r.highway){
+   const driver=drivers.find(a=>a.id===r.id);
+   if(!driver||!active(driver,r.at))continue;
+   const d=delay(0);
+   driver.born=r.born;driver.hitAt=r.lastPlayerContact??-Infinity;
+   wreck(d,r.time,r.at,r.x);waits.set(r.id,d);
+  }
+ }
+ return {root,reset,update,hitPlayer,inspect,occupants,stepDecision,visitCollisionCyclists,visitPassActors,wrecks,restoreWrecks};
 }
 
 // Snapshot once before advancing any AI. All three owners see the same poses,
@@ -527,8 +585,14 @@ export function stepWildRidgeTrafficFrame(
  dt:number,time:number,playerStation:number,playerSpeed:number,incidents:readonly WildRidgeIncident[],
  mixed:ReturnType<typeof createMountainRaceTraffic>,highway:ReturnType<typeof createWildRidgeTraffic>,
  rival:ReturnType<typeof import('./wild-ridge-rival').createWildRidgeRivalMotion>,
+ playerX?:number,props:readonly RoadProp[]=[],warn?:Warning,
 ){
  const world=[...incidentOccupancy(incidents),...mixed.occupants(time-dt),...highway.occupants(time-dt),...rival.occupants()];
- mixed.stepDecision(dt,time,world);highway.stepDecision(dt,time,world);
+ const traffic=world.slice();
+ if(playerX!==undefined)traffic.push({id:'player',station:playerStation,x:playerX,speed:playerSpeed,
+  width:2*playerHalf.x,length:2*playerHalf.z,surface:'race'});
+ for(let i=0;i<props.length;i++)if(props[i].avoid)traffic.push(propOccupancy(props[i],'prop:'+i));
+ const horn:Warning=(t,at,s,x,heavy)=>warn?.(t,at,s-playerStation,x-(playerX??0),heavy);
+ mixed.stepDecision(dt,time,traffic,horn);highway.stepDecision(dt,time,traffic,horn);
  return rival.step(dt,playerStation,playerSpeed,world);
 }

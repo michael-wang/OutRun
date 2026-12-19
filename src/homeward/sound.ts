@@ -1,3 +1,4 @@
+import {CivilianHorn} from '../civilian-horn';
 import {homewardMotor,type prepareMotor} from './motor';
 import {contactSample} from './contact-sound';
 import {finishApplause} from '../arcade/finish-applause';
@@ -17,6 +18,7 @@ const clamp=(n:number)=>Math.min(1,Math.max(0,n));
 
 // One graph per embedded stage. Only the short calls and bursts use one-shot sources.
 export function homewardSound(ctx:AudioContext,level:number,touring:boolean,motor?:ReturnType<typeof prepareMotor>){
+ const horn=new CivilianHorn();
  const master=ctx.createGain();
  master.gain.value=0;master.connect(ctx.destination);
  const {bus,setLevel}=createStageSfxBus(ctx,master,level);
@@ -68,7 +70,9 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
   nearby.length=0;
   for(let i=0;i<traffic.length;i++){
    const a=traffic[i];
-   if(!a.active||Math.abs(a.s-s)>52)continue;
+   if(!a.active)continue;
+   horn.play(ctx,bus,elapsed,a.hornAt,a.s-s,a.x-m.lateral,a.type==='bus'||a.type==='van'||a.type==='pickup');
+   if(Math.abs(a.s-s)>52)continue;
    nearby.push({id:i,type:a.type==='bus'?1:a.type==='van'?2:0,width:a.halfX*2,distance:a.s,lateral:a.x,visible:true});
   }
   if(r){
@@ -166,6 +170,7 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
   target(reflections.gain,0);
  }
  function pause(){
+  horn.silence();
   active=false;target(master.gain,0,.012);clearRoad();
   stopCheer?.();stopCheer=undefined;
   cues?.disconnect();cues=undefined;
@@ -180,7 +185,7 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
    if(active)cues??=gain(bus,.58);
   },
   pause,
-  reset(){pause();passes.reset();lastFlight=lastLift=lastRustle=-1;calls=burst=nextShell=hits=rustles=0;lastHit=undefined;},
+  reset(){pause();horn.reset();passes.reset();lastFlight=lastLift=lastRustle=-1;calls=burst=nextShell=hits=rustles=0;lastHit=undefined;},
   impact(hit:Impact){
    if(!active||ctx.state!=='running')return;
    lastHit=hit;
@@ -216,7 +221,7 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
   },
   inspect:()=>({active,level:bus.gain.value,master:master.gain.value,player:player.state(),gtLevel,
    rumble:rumble.volume.value,surf:surf.volume.value,rain:rain.volume.value,spray:spray.volume.value,
-   calls,burst,hits,lastHit,rustles,shots:shots.size,passes:passes.inspect()}),
+   calls,burst,hits,lastHit,rustles,horns:horn.count,shots:shots.size,passes:passes.inspect()}),
   dispose(){
    pause();player.dispose();whoosh.dispose();
    for(const source of loops){source.stop();source.disconnect();}

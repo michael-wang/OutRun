@@ -1,3 +1,4 @@
+import {bumperSlide} from '../civilian-driving';
 import {playerEdgeReach,playerHalf,playerProjectedHalfWidth} from '../player-footprint';
 import {followAt,hit,type Drive} from './drive';
 import {rim} from './network';
@@ -55,10 +56,10 @@ export function meetVehicle(d:Drive,a:Body,type:Vehicle,halfX:number,halfZ:numbe
    followAt(d,a.s-reach-.01);
    // At a crawl the normal turn radius would trap a square nose. Let the
    // driven wheels slide along the bumper, only under throttle and steering.
-   const slide=m.steering*m.previousGas*4*unit(1-a.speed/14);
+   const slide=bumperSlide(m.steering,m.previousGas,a.speed,d.previous.dt);
    if(slide){
     const sign=Math.sign(slide),limit=rim(d.s,sign)-playerEdgeReach(m.heading+m.rotation);
-    m.lateral=sign*Math.min(limit,sign*m.lateral+Math.abs(slide)*d.previous.dt);
+    m.lateral=sign*Math.min(limit,sign*m.lateral+Math.abs(slide));
    }
   }
   m.sideSpeed=m.speed*Math.sin(m.heading);

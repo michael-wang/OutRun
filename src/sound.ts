@@ -23,7 +23,12 @@ import type {Cheer} from './passenger-cheer';
 const passengerClips={applause:nicePassUrl,wave:yesUrl,clap:clapUrl} as const;
 type PassengerCue=Cheer|'clap';
 /** Audio is unlocked by a user gesture. */
+import {CivilianHorn} from './civilian-horn';
 export class EngineSound {
+  private civilianHorn=new CivilianHorn();
+  warnTraffic(time:number,at:number|undefined,dz:number,dx:number,heavy:boolean){
+    if(!this.muted)this.civilianHorn.play(this.context,this.effects?.bus,time,at,dz,dx,heavy);
+  }
   private listenerSpeed=0;
 
  private alpineNoise?:GainNode[];private alpineCallAt=-Infinity;private alpineLast=-1;
@@ -310,7 +315,7 @@ export class EngineSound {
     this.worksite??=new WorksiteAudio(this.context,this.effects.bus,this.soundNoise);
     this.worksite.update(mix.gain,mix.pan,time,mix.phase,mix.compactor);
   }
-  pause() { this.fordWater?.silence(); this.bicycleVoice?.silence(); this.worksite?.silence(); this.aid?.responseVehicle(Infinity,0,0);this.musicWanted=false;this.score?.pause();for(const voice of this.raceSignalVoices){try{voice.stop();}catch{/* already stopped */}}
+  pause() { this.civilianHorn.silence();this.fordWater?.silence(); this.bicycleVoice?.silence(); this.worksite?.silence(); this.aid?.responseVehicle(Infinity,0,0);this.musicWanted=false;this.score?.pause();for(const voice of this.raceSignalVoices){try{voice.stop();}catch{/* already stopped */}}
     this.raceSignalVoices.clear();this.stopPassenger();this.silencePasses();this.rivalAudio?.silence();this.active = false;this.skidFeedback.reset();this.skidLevel = 0;this.windLevel=0;this.gravelLevel=0;this.leafLevel=0;this.grassLevel=0; if (this.context) { for(const gain of [this.crashGain,this.crunchGain,this.gravelGain,this.leafGain,this.grassGain]){gain?.gain.cancelScheduledValues(this.context.currentTime);gain?.gain.setTargetAtTime(0,this.context.currentTime,.02);}this.roadsideImpact?.silence();this.playerVoice?.silence(); } }
   dispose() {
     this.pause();

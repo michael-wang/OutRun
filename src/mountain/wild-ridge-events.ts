@@ -1,6 +1,8 @@
 import {playerHalf} from '../player-footprint';
 type WorkSlice=()=>Promise<void>|undefined;
 import * as T from 'three';
+import {roadUse} from '../road-object-use';
+import type {RoadProp} from '../civilian-driving';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {inExtraLitter} from './wr-r11-forest-litter';
 import {cedarCarpet,carpetStart,carpetEnd,integration,r8Art,leafCoverAt,point,roadSurface,sample,stationAtZ} from './canyon-road';
@@ -420,6 +422,18 @@ export class WildRidgeEvents{
    this.birds.count=9;this.birds.visible=true;this.birds.instanceMatrix.needsUpdate=true;waves.needsUpdate=true;break;
   }
   this.leafSpray.draw(time,false);this.fordSpray.draw(time,true);
+ }
+ trafficAnimals(time:number,out:RoadProp[]){
+  for(const e of this.animals){
+   if(!e.triggered||time<e.born||time-e.born>PREP+CROSS+STAGGER)continue;
+   const half=sample(e.at).half+2.8;
+   for(let i=0;i<this.deer.length;i++){
+    const p=progressAt(time-e.born,i);
+    if(p<=0||p>=1||e.reactions[i])continue;
+    out.push({...roadUse.animal,s:deerD(e.at,i,p),x:deerX(p,e.direction,half),
+     speed:2.4/CROSS,vx:2*half*e.direction/CROSS,halfX:.446,halfZ:.048});
+   }
+  }
  }
  visitCollisionAnimals(add:(x:number,y:number,z:number)=>void){
   const live=this.animals.find(e=>e.triggered&&this.encounterTime-e.born>=0&&this.encounterTime-e.born<PREP+CROSS*1.23+STAGGER);

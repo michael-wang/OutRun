@@ -1,3 +1,4 @@
+import type {TrafficWreck} from './wild-ridge-traffic';
 import {touring} from '../touring';
 import type {Clock} from '../arcade/race-rules.mjs';
 import {createMountainDrive} from './canyon-driver';
@@ -5,7 +6,7 @@ import {FINISH,gates} from './canyon-road';
 type Drive=ReturnType<typeof createMountainDrive>;
 type DriveSave=Omit<Drive,'rockfallHit'|'incidents'>&{incidents:(Omit<Drive['incidents'][number],'lastHit'>&{lastHit:number|null})[]};
 type ClockSave=Pick<Clock,'next'|'deadline'|'awards'|'events'|'rank'>&{won:(string|number)[]};
-type StageSave={v:1;drive:DriveSave;clock:ClockSave;rival:unknown;trafficSeed:number};
+type StageSave={v:1;drive:DriveSave;clock:ClockSave;rival:unknown;trafficSeed:number;wrecks?:TrafficWreck[]};
 const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
 const between=(v:unknown,lo:number,hi:number)=>finite(v)&&v>=lo&&v<=hi;
 const scalarShape=(sample:object,value:unknown)=>
@@ -13,10 +14,10 @@ const scalarShape=(sample:object,value:unknown)=>
   const n=(value as Record<string,unknown>)[k];
   return typeof v==='number'?finite(n):typeof v===typeof n;
  }));
-export function saveWildRidgeSession(drive:Drive,clock:Clock,rival:unknown,trafficSeed:number):StageSave{
+export function saveWildRidgeSession(drive:Drive,clock:Clock,rival:unknown,trafficSeed:number,wrecks?:TrafficWreck[]):StageSave{
  const {rockfallHit,...d}=drive;
  return {v:1,drive:{...d,incidents:d.incidents.map(w=>({...w,lastHit:finite(w.lastHit)?w.lastHit:null}))},
-  clock:{next:clock.next,deadline:clock.deadline,awards:clock.awards,events:clock.events,rank:clock.rank,won:[...clock.won]},rival,trafficSeed};
+  clock:{next:clock.next,deadline:clock.deadline,awards:clock.awards,events:clock.events,rank:clock.rank,won:[...clock.won]},rival,trafficSeed,wrecks};
 }
 export function restoreWildRidgeSession(value:unknown,elapsed:number){
  if(!value||typeof value!=='object')return;
@@ -35,6 +36,9 @@ export function restoreWildRidgeSession(value:unknown,elapsed:number){
   !scalarShape(base.cedarRock.offset,d.cedarRock.offset)||
   !Array.isArray(d.incidents)||d.incidents.length!==base.incidents.length||
   !d.incidents.every((w,i)=>w&&w.id===base.incidents[i].id&&(w.lastHit===null||finite(w.lastHit))&&scalarShape(base.incidents[i],{...w,lastHit:0}))||
+  s.wrecks!==undefined&&(!Array.isArray(s.wrecks)||s.wrecks.length>40||s.wrecks.some(w=>!w||typeof w.highway!=='boolean'||
+   !Number.isInteger(w.id)||!between(w.id,0,250)||!between(w.time,0,elapsed)||!between(w.born,0,w.time)||
+   (w.lastPlayerContact!==undefined&&!between(w.lastPlayerContact,0,elapsed))||!between(w.at,-500,20000)||!between(w.x,-30,30)))||
   !between(s.trafficSeed,0,0xffffffff)||!Number.isInteger(s.trafficSeed)||
   !Number.isInteger(c.next)||c.next<0||c.next>=gates.length||d.s>=gates[c.next].at||
   (c.next>0&&d.s<gates[c.next-1].at-1e-6)||
@@ -46,5 +50,5 @@ export function restoreWildRidgeSession(value:unknown,elapsed:number){
   c.events.reduce((total,e)=>total+e.bonus,0)!==c.awards)return;
  const drive:Drive={...base,...d,rockfallHit:null,incidents:d.incidents.map(w=>({...w,lastHit:w.lastHit??-Infinity}))};
  const clock:Clock={...c,gates,outcome:'racing',won:new Set(c.won)};
- return {drive,clock,rival:s.rival,trafficSeed:s.trafficSeed};
+ return {drive,clock,rival:s.rival,trafficSeed:s.trafficSeed,wrecks:s.wrecks??[]};
 }

@@ -1,3 +1,4 @@
+import {roadUse} from '../road-object-use';
 import * as T from 'three'
 import {point,sample,roadGrade} from './route'
 import type {Drive} from './drive'
@@ -283,5 +284,5 @@ export function camphorWake(scene:T.Scene,shadeFoliage:(m:T.Material)=>void,sign
   geo.dispose();banks.m.geometry.dispose();mat.dispose();lastDrive=undefined
  }
  signal.addEventListener('abort',dispose,{once:true})
- return {step,reset,mesh,get pan(){return pan},stats:()=>({...state}),dispose}
+ return {...roadUse.leaves,step,reset,mesh,get pan(){return pan},stats:()=>({...state}),dispose}
 }

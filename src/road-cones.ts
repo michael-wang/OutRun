@@ -1,3 +1,4 @@
+import {roadUse} from './road-object-use';
 import {playerHalf} from './player-footprint';
 import {warningLeaders,warningTriangleGeometry,type Breakdown} from './breakdowns';
 import {breakdownLaneLateral,type TrafficRoadSweep} from './race-traffic-world';
@@ -38,6 +39,7 @@ function geometry(){
 /** One bounded draw pool. Each recipe can be struck once per race; its landing persists. */
 export class RoadCones {
  readonly recipe:ConeRecipe[];
+ readonly avoid:boolean;
  private throws=new Map<number,PropThrow>();
  private settled=new Map<number,THREE.Matrix4>();
  private mesh:THREE.InstancedMesh;
@@ -51,6 +53,7 @@ export class RoadCones {
   seed:number,private length:number,private ready:(d:number)=>boolean=()=>true,
   private triangles?:readonly Breakdown[],private sunsetShadows=false,private geometryShadows=false,private coastalBends=false,
  ){
+  this.avoid=triangles?roadUse.triangle.avoid:roadUse.raceMarker.avoid;
   this.recipe=triangles
    ?warningLeaders(triangles).flatMap(h=>{
       // A multiple-vehicle accident gets ONE warning approach, not nine

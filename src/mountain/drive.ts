@@ -9,7 +9,8 @@ import {cedarWildlifeZ} from './wild-ridge-habitat';
 import {createWrHazardRims,overlapsTravelLane} from './wr-collision-hazard-rims';
 import {wildRidgeLocalQuery} from './wr-local-query';
 import {updateIntegratedWorld} from './integrated-world';
-import {ranchRockfallPose} from './wr-r13-ranch-rockfall';
+import {bumperSlide,type RoadProp} from '../civilian-driving';
+import {ranchRockfallPose,trafficRockfall} from './wr-r13-ranch-rockfall';
 import {CoastFarmSpray} from '../coast-farm-spray';
 import type {PassActor,PassId} from '../pass-by';
 import {fordWaterAt} from './canyon-road';
@@ -127,6 +128,9 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  const raceResult=bindRaceResult(host);
  const input=new InputController(host,()=>phase==='playing',signal,integration!==null);
  let passImpactId:PassId|undefined;const passActors:PassActor[]=[];
+ const roadProps:RoadProp[]=[];
+ const solids=obstacles.filter(o=>o.avoid&&o.kind!=='breakdown').map(o=>({o,
+  prop:{s:o.at,x:o.u,halfX:o.width*.5,halfZ:o.span*.5,speed:0,avoid:o.avoid}}));
  const sound=new EngineSound(),checkpointCue=(bonus:boolean)=>sound.checkpointCue(bonus);
  const musicLevel=readStageMusicLevel('outrun.coast.musicLevel',.59),sfxLevel=readStageSfxLevel();
  sound.configureMusic(musicLevel);sound.configureSfx(sfxLevel);
@@ -198,6 +202,10 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   drive=recovered.drive;clock=recovered.clock;
  }else if(recovery?.stage==='canyon'&&!practice){clearRaceCheckpoint();}
  rollTraffic(resumeSaved?recovered?.trafficSeed:undefined);
+ if(resumeSaved&&recovered){
+  raceTraffic.restoreWrecks(recovered.wrecks);
+  traffic.restoreWrecks(recovered.wrecks);
+ }
  let exhaust:ExhaustEffects|undefined;
  const contacts:TireContact[]=['rear-wheel--1','rear-wheel-1','front-wheel--1','front-wheel-1']
   .map(name=>({name,surface:[0,0,0],gap:0,onRoad:true}));
@@ -213,7 +221,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  window.addEventListener('keydown',()=>selectDevice('keyboard'),{signal,capture:true});
  host.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')selectDevice('touch');},{signal,capture:true});
  const fordHintStart=stationAtZ(map.detour[0])-195,fordHintEnd=stationAtZ(map.detour[0])+19;
- let rawSteering=0;
+ let rawSteering=0,bumperUntil=-1;
  const dispose=()=>{
   if(closed)return;
   closed=true;hazardRims?.dispose();controller.abort();cancelAnimationFrame(raf);pad.dispose();sound.dispose();exhaust?.dispose();car.userData.motion.dispose();
@@ -226,7 +234,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  function persistRace(){
   if(practice||closed||!readyToDrive||clock.outcome!=='racing'||drive.elapsed<=.01||
    phase!=='playing'&&(phase!=='paused'||pauseFrom!=='playing'))return;
-  saveStageRaceCheckpoint('canyon',drive.elapsed,saveWildRidgeSession(drive,clock,rival.snapshot(),trafficSeed),GAME_VERSION);
+  saveStageRaceCheckpoint('canyon',drive.elapsed,saveWildRidgeSession(drive,clock,rival.snapshot(),trafficSeed,[...raceTraffic.wrecks(),...traffic.wrecks()]),GAME_VERSION);
   lastPersist=drive.elapsed;
  }
  function exit(){confirmExit(()=>{if(!practice)clearRaceCheckpoint();dispose();onExit();});}
@@ -334,6 +342,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  const reflectFullscreen=()=>{fullRun.setAttribute('aria-pressed',String(immersive.active));fullRun.setAttribute('aria-label',immersive.active?'離開全螢幕':'全螢幕');};
  fullRun.onclick=()=>{fullRun.blur();void immersive.toggle();};reflectFullscreen();
  document.addEventListener('fullscreenchange',()=>{dock.refreshFullscreen();reflectFullscreen();},{signal});
+ const warnTraffic=sound.warnTraffic.bind(sound);
  const showGrid=mountThrottleStart(go,{signal,launch:start,audio:()=>sound.cueContext,muted:()=>muted,enabled:()=>!overview&&!portraitReady.matches});
  function setPhase(p:Phase){
   phase=p;host.dataset.phase=host.dataset.racePhase=p;document.documentElement.dataset.driveMode=p;
@@ -363,7 +372,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   if(!practice)clearRaceCheckpoint();
   lastPersist=-Infinity;
   sound.resetBicycleImpactCues();sound.resetPassBy();
-  arrival=null;crowdTime=0;crowdCheerAt=Infinity;drive=newDrive();clock=newClock();timer.reset();timer.update(clock,0,startStation,startStation);
+  bumperUntil=-1;arrival=null;crowdTime=0;crowdCheerAt=Infinity;drive=newDrive();clock=newClock();timer.reset();timer.update(clock,0,startStation,startStation);
   car.userData.motion.reset();tireFx.clear();dust.clear();fordSpray.clear();vehicleSparks.clear();nextScrapeSpark=nextRailSpark=0;grassClippings?.reset();wildlife.reset();traffic.reset();rival.reset(startStation);rollTraffic();exhaust?.reset();chase.reset();cameraOrbit.reset();rawSteering=0;deerWarning=false;setPhase('ready');
   if(practice&&!menuPractice)start();
  }
@@ -788,7 +797,19 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
      easySlideContact(m,.8);drive.hit++;drive.lastHit='撞到鹿群　減速';
      chase.kick(force,-contact.side);sound.impact(force,'wildlife');
     }
-    const rivalSegments=stepWildRidgeTrafficFrame(drive.elapsed-start,drive.elapsed,drive.s,drive.motion.speed,drive.incidents,raceTraffic,traffic,rival);
+    roadProps.length=0;
+    for(const {o,prop} of solids){
+     if(o===h3LaneRock){
+      const shift=cedarRockOffset(drive.cedarRock),heading=sample(o.at).heading;
+      prop.x=o.u-shift.x*Math.cos(heading)-shift.z*Math.sin(heading);
+      prop.s=o.at-shift.x*Math.sin(heading)+shift.z*Math.cos(heading);
+     }
+     roadProps.push(prop);
+    }
+    wildlife.trafficAnimals(drive.elapsed,roadProps);
+    if(ranchRockfall)trafficRockfall(ranchRockfall.track,drive.ranchRockfall,roadProps);
+    const rivalSegments=stepWildRidgeTrafficFrame(drive.elapsed-start,drive.elapsed,drive.s,drive.motion.speed,drive.incidents,
+     raceTraffic,traffic,rival,drive.motion.lateral,roadProps,warnTraffic);
     const contactYaw=(headingBefore+drive.motion.heading+drive.motion.rotation)*.5;
     const rivalContact=rival.hitPlayer(old,oldX,drive.s,drive.motion.lateral,contactYaw);
     if(rivalContact){
@@ -800,8 +821,15 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
     const roadContact=rivalContact?null:mixedContact??traffic.hitPlayer(old,oldX,drive.s,drive.motion.lateral,start,drive.elapsed,contactYaw);
     if(roadContact){
      ds+=roadContact.safeS-drive.s;drive.s=roadContact.safeS;drive.motion.lateral=roadContact.safeX;
-     if(!roadContact.fresh&&!roadContact.oncoming&&roadContact.contactKind==='rear'&&roadContact.playerIsTrailing)
-      drive.motion.speed=Math.min(drive.motion.speed,roadContact.speed);
+     if(!roadContact.fresh&&roadContact.contactKind==='rear'&&roadContact.playerIsTrailing){
+      if(!roadContact.oncoming)drive.motion.speed=Math.min(drive.motion.speed,roadContact.speed);
+      if(roadContact.speed===0)bumperUntil=drive.elapsed+.14;
+     }
+    }
+    // Bridge the 4.5 cm gap left by the contact solver while crawling.
+    if(drive.elapsed<=bumperUntil&&drive.motion.speed<3&&!rivalContact){
+     const edge=sample(drive.s),slide=bumperSlide(drive.motion.steering,gas,0,h);
+     drive.motion.lateral=Math.max(-edge.leftHalf,Math.min(edge.rightHalf,drive.motion.lateral+slide));
     }
     const vehicle=rivalContact?rivalContact.fresh?{...rivalContact.strike,applyTarget:rivalContact.applyTarget}:null:
      roadContact?.fresh?roadContact:null;

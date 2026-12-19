@@ -406,7 +406,7 @@ export async function main(){
     remain-=step;
     const hits=drive.impacts;
     tick(drive,step,input.arcadeAxis,gas,brake);
-    traffic.update(drive,step,pursuit.active?.s);
+    traffic.update(drive,step,pursuit.active);
     const pass=pursuit.step(drive,step,station);
     if(drive.impacts>hits&&drive.impact){
      const {force,side,glance}=drive.impact;
@@ -463,6 +463,7 @@ export async function main(){
  if(import.meta.env.DEV){
   Object.assign(window,{homewardReview:{
    audio:()=>({context:audio?.state,...sound?.inspect()}),
+   traffic:()=>traffic.pool.filter(a=>a.active).map(({at,type,s,x,speed,hornAt,crashedAt})=>({at,type,s,x,speed,hornAt,crashedAt})),
    cameraOrbit:()=>({angle:orbit.angle,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),car:car.position.toArray()}),
    state:()=>({phase,...drive,selectedStart,rival:pursuit.active,passes:pursuit.passes,leaves:leaves.stats(),
     clock:{...clock,won:[...clock.won],remaining:touring?null:Math.max(0,clock.deadline-drive.elapsed)},

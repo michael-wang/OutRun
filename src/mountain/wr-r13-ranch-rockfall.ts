@@ -1,3 +1,5 @@
+import {roadUse} from '../road-object-use';
+import type {RoadProp} from '../civilian-driving';
 import {playerHalf} from '../player-footprint';
 import {sweptVehicleContact} from '../traffic-impact';
 import {integration,point,r8Art,sample,smooth,stationAtZ,worldYaw} from './canyon-road';
@@ -13,6 +15,14 @@ export const RANCH_ROCKFALL_DURATION=2.68;
 export const RANCH_ROCKFALL_RETENTION=.76;
 const STEPS=48;
 const RADIUS=.57;
+export function trafficRockfall(track:RanchRockfallTrack,state:RanchRockfallState,out:RoadProp[]){
+ if(state.contact||state.age===null)return;
+ const p=ranchRockfallPose(track,state.age);
+ if(p.u>=sample(p.station).rightHalf+RADIUS)return;
+ const next=ranchRockfallPose(track,state.age+.1);
+ out.push({...roadUse.rockfall,s:p.station,x:p.u,halfX:RADIUS,halfZ:RADIUS,
+  speed:(next.station-p.station)*10,vx:(next.u-p.u)*10});
+}
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 type Point={x:number;y:number;z:number;station:number;u:number};
