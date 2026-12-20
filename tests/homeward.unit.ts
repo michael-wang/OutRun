@@ -1,5 +1,6 @@
 import {describe,it,expect,vi} from 'vitest';
 import {point,sample,turns,finish,under,crossing,tower,half,laneWidth,checkpoints,banks,crossfall,opening} from '../src/homeward/route';
+import {preset} from '../src/homeward/shoulder-settings';
 import {tick,newDrive} from '../src/homeward/drive';
 import {IcosahedronGeometry,MathUtils,Object3D,InstancedMesh,Quaternion,Scene,Vector3} from 'three';
 import {present as concreteContact} from '../src/homeward/d12/blocks';
@@ -788,9 +789,10 @@ describe('Homeward greybox',()=>{
    expect(rim(s,-side)).toBe(paved);
    expect(point(s,side*(paved+width)).y-point(s,side*paved).y).toBeCloseTo(side*width*sample(s).bank);
   }
-  const probe=(x:number)=>{
+  const probe=(x:number,legacy=false)=>{
+   const tuning=preset(legacy);
    const d=newDrive(8450);d.m.speed=300/3.6;d.m.lateral=x;
-   for(let i=0;i<42;i++)tick(d,1/120,0,1,0);
+   for(let i=0;i<42;i++)tick(d,1/120,0,1,0,tuning);
    expect(d.impacts).toBe(0);
    return d;
   };
@@ -799,7 +801,10 @@ describe('Homeward greybox',()=>{
   expect(paved.m.speed).toBeCloseTo(clean.m.speed,2);
   expect(paved.dirtTime).toBe(0);
   expect(soil.dirtTime).toBeGreaterThan(.3);
-  expect(soil.m.speed).toBeLessThan(paved.m.speed-7);
+  const original=probe(13,true);
+  expect(original.m.speed).toBeLessThan(paved.m.speed-7);
+  expect(soil.m.speed).toBeLessThan(paved.m.speed-5);
+  expect(soil.m.speed).toBeGreaterThan(original.m.speed);
  });
  it('keeps market bikes visible on the route, the gondolas overhead and the liner offshore',()=>{
   const locals=traffic.filter(([,,v,t])=>t==='bike'&&v<5);
@@ -959,7 +964,7 @@ describe('Homeward greybox',()=>{
   'keeps a clean braking line at T%i where full throttle runs wide',(turn,target)=>{
   const [center,len]=turns[turn-1],entry=center-len/2;
   // Both runs have the same starting speed, steering feedback and initial position.
-  function corner(late:boolean){
+  function corner(late:boolean,tuning=preset()){
    const d=newDrive(entry-196);d.m.speed=300/3.6;
    let slide=0,lat=0;
    while(d.s<center+len/2+20&&d.elapsed<10){
@@ -967,7 +972,7 @@ describe('Homeward greybox',()=>{
     const brake=!late&&m.speed*3.6>target&&d.s<center+50;
     const u=m.speed**2*k/(17+m.slideBlend*37)-1.9*m.heading-.023*m.lateral;
     const raw=Math.sign(u)*(.055+.945*Math.min(1,Math.abs(u))**(1/1.28));
-    tick(d,1/120,raw,brake?0:1,brake?1:0);
+    tick(d,1/120,raw,brake?0:1,brake?1:0,tuning);
     slide=Math.max(slide,Math.abs(m.rotation));lat=Math.max(lat,Math.abs(m.lateral));
    }
    expect(d.s).toBeGreaterThan(center+len/2);
@@ -976,7 +981,11 @@ describe('Homeward greybox',()=>{
   const good=corner(false),miss=corner(true);
   expect(good.slide).toBeGreaterThan(.21);expect(good.hits).toBe(0);
   expect(good.shoulder).toBe(0);
-  expect(miss.lat).toBeGreaterThan(10);
+  // At T39 the 6.5 m paved edge is followed by a 5 m runoff.
+  // The stronger correction can start while still sliding over it.
+  expect(corner(true,preset(true)).lat).toBeGreaterThan(10);
+  if(turn===39)expect(miss.lat).toBeGreaterThan(lanes(center).edge+3);
+  else expect(miss.lat).toBeGreaterThan(10);
   expect(miss.shoulder).toBeGreaterThan(0);
   if([15,25,41].includes(turn))expect(miss.hits).toBeGreaterThan(0);
   if(turn===39||turn===41)expect(miss.dirt).toBeGreaterThan(.1);

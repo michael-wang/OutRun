@@ -26,7 +26,10 @@ export function easySlideContact(s:FlowMotion,strength:number){
 }
 
 /** Shared Easy handling for both race stages. No automatic corner steering. */
-export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:number,brake:number,dt:number,curvature:number,aheadCurvature:number,slope:number,gravel:number,looseRoad=0,correctionYaw=0){
+export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:number,brake:number,dt:number,curvature:number,aheadCurvature:number,slope:number,gravel:number,looseRoad=0,correctionYaw=0,
+ surface?:{authority:number;edge:number}){
+ // A separately tuned shoulder supplies rolling drag and steering independently.
+ const looseGrip=surface?0:gravel;
  const speed=s.speed;
  // A maintained loose road isn't the deep off-track material: reduce
  // lateral authority, not engine torque. Paved and City defaults are exact.
@@ -41,14 +44,14 @@ export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:
  const hint=Math.abs(aheadCurvature)>Math.abs(curvature)?aheadCurvature:curvature;
  const signed=Math.sign(s.steering)*hint;
  const deliberate=Math.abs(raw)>(s.slideBlend>.22?.25:.49);
- const load=sm(signed,.0024,.0060)*sm(speed,24,39)*(1-gravel);
+ const load=sm(signed,.0024,.0060)*sm(speed,24,39)*(1-looseGrip);
  const held=deliberate&&load>.06;
  s.slideIntent=clamp(s.slideIntent+dt*(held?9:-10),0,1);
  s.slideBlend=ease(s.slideBlend,held?sm(s.slideIntent,.28,.85)*load:0,dt,held?.095:.18);
  const rotateTarget=Math.sign(s.steering)*s.slideBlend*(.27+.12*gas)*sm(turn,.16,.60);
  s.rotation=ease(s.rotation,rotateTarget,dt,Math.abs(rotateTarget)>Math.abs(s.rotation)?.18:.25);
 
- const front=(23.6+3.4*s.load-6.7*gas-11.2*brake*brake)*(1-.38*gravel)*grip;
+ const front=(23.6+3.4*s.load-6.7*gas-11.2*brake*brake)*(1-.38*looseGrip)*grip;
  s.gripUse=sm(curvature*curvature*speed**4/(front*front),.45,1.55);
  // Easy spends lateral grip on steering, never engine power just for turning.
  s.powerCut=0;
@@ -70,10 +73,12 @@ export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:
  const overspeedDrag=.21*Math.max(0,speed-top);
  const drag=flatDrag+overspeedDrag+gravel*(2.2+.57*Math.max(0,speed-21));
  s.speed=clamp(speed+dt*(torque-brake*(touring?16:24.4)-drag+gradeForce),0,OVERSPEED_SAFETY_LIMIT);
- const advance=s.speed*Math.cos(s.heading)/Math.sqrt(1+slope*slope)/Math.max(.85,1-curvature*s.lateral);
+ // No distance advantage from cutting inside a bend on an added verge.
+ const path=surface&&curvature*s.lateral>0?clamp(s.lateral,-surface.edge,surface.edge):s.lateral;
+ const advance=s.speed*Math.cos(s.heading)/Math.sqrt(1+slope*slope)/Math.max(.85,1-curvature*path);
  const straight=1-sm(Math.abs(curvature),.0010,.005);
  const slideSteer=s.slideBlend*(43-6*gas)*grip*grip;
- const turnRate=s.steering*(front+(7.4*straight*grip)+slideSteer)/Math.max(9,s.speed)*sm(s.speed,0,7);
+ const turnRate=(surface?.authority??1)*s.steering*(front+(7.4*straight*grip)+slideSteer)/Math.max(9,s.speed)*sm(s.speed,0,7);
  const align=1.5+straight*(1.8+2.1*(1-sm(turn,.035,.25)));
  s.heading=clamp(s.heading+dt*(turnRate+correctionYaw-curvature*advance-align*s.heading),-.55,.55);
  s.sideSpeed=s.speed*Math.sin(s.heading);

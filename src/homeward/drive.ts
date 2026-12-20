@@ -1,3 +1,5 @@
+import {rolling,shoulderState} from './shoulder';
+import {setup} from './shoulder-settings';
 import {playerEdgeReach} from '../player-footprint';
 import {cell,contact,start as barrierStart,end as barrierEnd} from './d12/blocks'
 import {shoulder} from './d12/island.js'
@@ -9,7 +11,7 @@ import {finish,sample,checkpoints} from './route';
 export type Impact={kind:'rail'|'concrete'|'curb'|'car'|'heavy'|'light',side:number,force:number,glance:number,
  face?:'rear'|'side'|'behind',civilian?:boolean};
 export function newDrive(s=0){
- return {s,start:s,m:createFlowMotion(),gear:createPowertrain(),elapsed:0,impacts:0,cooldown:0,
+ return {verge:shoulderState(),s,start:s,m:createFlowMotion(),gear:createPowertrain(),elapsed:0,impacts:0,cooldown:0,
   previous:{s,checkpoint:s,split:0,dt:0},impactAt:-Infinity,edgeSide:0,rub:0,rubKind:'curb' as Impact['kind'],
   impact:undefined as Impact|undefined,max:0,split:0,checkpoint:s,offTime:0,shoulder:0,slide:0,gravel:0,dirtTime:0};
 }
@@ -28,18 +30,18 @@ export function followAt(d:Drive,limit:number){
  d.s=Math.max(d.previous.s,Math.min(d.s,limit));
  if(d.checkpoint>d.s){d.checkpoint=d.previous.checkpoint;d.split=d.previous.split;}
 }
-export function tick(d:Drive,dt:number,axis:number,gas:number,brake:number){
+export function tick(d:Drive,dt:number,axis:number,gas:number,brake:number,tuning=setup){
  if(d.s>=finish)return;
  const m=d.m,p=sample(d.s),s=d.s;
  d.previous.s=s;d.previous.checkpoint=d.checkpoint;d.previous.split=d.split;d.previous.dt=dt;
  d.cooldown=Math.max(0,d.cooldown-dt);
  d.rub=Math.max(0,d.rub-dt*6);
  // Only the loose strip outside the paved shoulder adds rolling resistance.
- const penetration=Math.abs(m.lateral)+.84-lanes(s).edge;
- d.gravel=penetration>0&&dirt(s,Math.sign(m.lateral))>0?.78*Math.min(1,penetration/1.68):0;
+ d.gravel=rolling(d.verge,s,m.lateral,m.heading+m.rotation,p.k,m.speed,axis,dt,tuning);
  if(d.gravel>0)d.dirtTime+=dt;
  const lastX=m.lateral,lastYaw=m.heading+m.rotation;
- const {advance}=stepEasyArcade(m,d.gear,axis,gas,brake,dt,p.k,sample(s+m.speed*.22).k,p.g,d.gravel);
+ const {advance}=stepEasyArcade(m,d.gear,axis,gas,brake,dt,p.k,sample(s+m.speed*.22).k,p.g,d.gravel,0,0,
+  !tuning.legacy&&(d.verge.contact||d.verge.loss)?d.verge:undefined);
  d.s=Math.min(finish,s+Math.max(0,advance*dt));
  d.elapsed+=dt;
  d.max=Math.max(d.max,m.speed);

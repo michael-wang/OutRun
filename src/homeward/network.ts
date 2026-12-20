@@ -1,3 +1,4 @@
+import {extraWidth} from './shoulder-zones';
 import {edge,taper} from './d12/island.js'
 import {MathUtils} from 'three';
 import {half,laneWidth,turns} from './route';
@@ -31,7 +32,7 @@ export const runoffs=[[7230,5],[8450,6],[9540,7],[10910,7],[18830,5],[19350,6],[
 export function dirt(s:number,side:number){
  for(const b of runoffs)if(b.side===side&&s>b.s-112&&s<b.s+212)
   return b.width*(MathUtils.smoothstep(s,b.s-112,b.s-16)-MathUtils.smoothstep(s,b.s+100,b.s+212));
- return 0;
+ return extraWidth(s,side);
 }
 export const rim=(s:number,side=0)=>lanes(s).edge+(side?dirt(s,side):0);
 export const bridgePath={start:15316,end:17664};

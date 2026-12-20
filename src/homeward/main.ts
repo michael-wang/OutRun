@@ -27,6 +27,9 @@ import '../touch-pedals.css';
 import '../driving-control-ink.css';
 import {levelChaseCamera} from '../arcade/tilt-camera';
 import {arcadeChase,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
+import {contactAt} from './shoulder';
+import {shoulderFX} from './shoulder-fx';
+import {setup} from './shoulder-settings';
 import {roadStance} from './stance';
 import {tireWake} from './tire-wake';
 import {brakeSkid} from '../arcade/motion';
@@ -146,17 +149,21 @@ export async function main(){
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(touring?1.03:1.25,touring?2.14:2.63,1);scene.add(shadow);
  const stance=roadStance(car,shadow);
+ const debris=shoulderFX(scene,compact,heroSession.signal);
+ let wasLegacy=false;
+ const axles=stance.wheels.map(({rest})=>({x:-rest.x,z:rest.z}));
  const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});
  const places=[...sections].reverse();
  const hudRoot=el('hud'),place=el('place'),watch=el('watch'),notice=el('notice');
  const timerRoot=el('homeward-timer'),timer=mountCheckpointHud(timerRoot);
  let clock=homewardRace(initialStation);
  let drive=newDrive(initialStation),lastFrame=performance.now(),selectedStart=initialStation;
+ drive.verge.axles=axles;
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,heroSession.signal,true);
  let pausedAtGrid=false;
  const music=homewardMusic(touring,heroSession.signal);
- const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint,input.tilt,music?.setting);
+ const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint,input.tilt,()=>drive.s,music?.setting);
  const paintTraffic=compact?trafficSight(traffic.pool,rival?.body,sight):undefined;
  if(paintTraffic)scene.add(paintTraffic.lamps);
  if(paintTraffic&&compareSight)mountSight(el('trip-pause-dock'),sight);
@@ -288,7 +295,7 @@ export async function main(){
   stance.reset();sparks.clear();nextScrape=0;
   music?.reset();
   sound?.reset();
-  drive=newDrive(s);clock=homewardRace(s);rewardMessage='';
+  drive=newDrive(s);drive.verge.axles=axles;debris.clear();clock=homewardRace(s);rewardMessage='';
   leaves.reset(drive);
   timer.reset();timerRoot.removeAttribute('data-frozen');
   pursuit.reset(s);orbit.reset();
@@ -364,7 +371,8 @@ export async function main(){
   chase.begin(s,m.lateral);
   const body=chase.step(m.speed,input.arcadeAxis,dt,playing());
   const pitch=drive.impact?.face==='rear'?drive.impact.force*.034*Math.exp(-11*(elapsed-drive.impactAt)):0;
-  car.userData.applyChassisMotion(body.bodyY,body.bodyPitch+pitch);
+  const tremor=setup.legacy?0:drive.verge.contact*Math.min(1,m.speed/30)*.009*(Math.sin(elapsed*63)+.6*Math.sin(elapsed*91));
+  car.userData.applyChassisMotion(body.bodyY+tremor,body.bodyPitch+pitch);
   stance.settle(s,p);
   const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation,sight.camera);
   camera.fov=phoneChase===sight.camera?followArcadeFov(camera.fov,rig.fov,dt):rig.fov;
@@ -393,18 +401,23 @@ export async function main(){
   rival?.update(pursuit.active,s,camera,finale);
   paintTraffic?.update(drive,pursuit.active,dt,camera.position,finale>=0);
   const trail=driftTrailIntensity(m.rotation);
-  const contacts=stance.wheels.map(({rest,foot:v})=>{
+  const contacts=stance.wheels.map(({rest,foot:v,at,offset})=>{
    const x=(v.x-p.x)*Math.cos(p.h)+(v.z-p.z)*Math.sin(p.h);
-   const onRoad=Math.abs(x)<=lanes(s).edge||!dirt(s,Math.sign(x));
+   const patch=contactAt(at,offset);
+   const onRoad=setup.legacy?Math.abs(x)<=lanes(s).edge||!dirt(s,Math.sign(x)):patch.depth===0;
    const rear=rest.z<0;
-   return {x,rear,side:rest.x<0?-1:1,name:(rear?'rear':'front')+'-wheel-'+(rest.x<0?'-1':'1'),gap:0,surface:[v.x,v.y+.032,v.z] as [number,number,number],onRoad};
+   return {...patch,at,offset,x,rear,side:rest.x<0?-1:1,name:(rear?'rear':'front')+'-wheel-'+(rest.x<0?'-1':'1'),gap:0,surface:[v.x,v.y+.032,v.z] as [number,number,number],onRoad};
   });
+  pauseMenu.lab?.update(drive,contacts,playing());
   const lifted=leaves.step(drive,contacts,camera,dt,playing());
   if(playing())sound?.drive(drive,m.previousGas,lock,contacts,pursuit.active,traffic.pool,rain,lifted,leaves.pan);
   else if(finale>=0)sound?.finale(finale);
   const sky=liveSky(s,rain);
   tires.update(elapsed+t,m.speed,lock,trail*Math.sign(m.rotation),contacts,stance.normal,sky.wet);
-  dust.update(elapsed,m.speed,0,contacts,1);
+  if(setup.legacy)dust.update(elapsed,m.speed,0,contacts,1);
+  else if(wasLegacy)dust.clear();
+  wasLegacy=setup.legacy;
+  if(playing())debris.update(dt,m.speed,m.rotation,brake,sky.wet,contacts);
   panels.update(s);map.update(s,elapsed+t,rain);
   const {sun,horizon}=ocean(camera,dt,s,rain);
   weather.update(camera,s,elapsed+t,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59),rain,contacts,sun,horizon);
@@ -415,7 +428,7 @@ export async function main(){
    hud.update(m.speed*3.6,drive.gear);
    const name=places.find(a=>s>=a[0])![1];
    const message=elapsed-pursuit.deniedAt<1.1?'碰撞超車　不加秒':
-    drive.cooldown>.3&&drive.impact?impactLabel(drive.impact):drive.gravel>.04?'砂土減速':'';
+    drive.cooldown>.3&&drive.impact?impactLabel(drive.impact):drive.gravel>.04?'路肩減速':'';
    if(place.textContent!==name)place.textContent=name;
    timer.update(clock,elapsed,drive.s,drive.start);
    if(notice.textContent!==message)notice.textContent=message;
@@ -469,7 +482,7 @@ export async function main(){
      playStats.end('finish');
      music?.finish();
      rewardMessage=awardMandarin(drive.start,true);
-     phase='celebrating';finale=0;orbit.reset();el('hud').hidden=true;
+     debris.clear();phase='celebrating';finale=0;orbit.reset();el('hud').hidden=true;
      sound?.arrive(true);
      break;
     }
@@ -519,7 +532,7 @@ export async function main(){
    sparks:()=>sparks.inspect(),
    traffic:()=>traffic.pool.filter(a=>a.active).map(({at,type,s,x,speed,hornAt,crashedAt})=>({at,type,s,x,speed,hornAt,crashedAt})),
    cameraOrbit:()=>({angle:orbit.angle,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),car:car.position.toArray()}),
-   state:()=>({phase,...drive,selectedStart,rival:pursuit.active,passes:pursuit.passes,leaves:leaves.stats(),
+   state:()=>({phase,particles:debris.stats(),tuning:setup,...drive,selectedStart,rival:pursuit.active,passes:pursuit.passes,leaves:leaves.stats(),
     clock:{...clock,won:[...clock.won],remaining:touring?null:Math.max(0,clock.deadline-drive.elapsed)},
     stream:map.inspect(),weather:weather.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
    async view(s:number){

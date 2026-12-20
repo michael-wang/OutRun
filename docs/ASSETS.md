@@ -1,5 +1,9 @@
 # 素材來源與使用範圍
 
+## 回帆線路肩 · v0.12.55
+
+路肩為專案原創的程序地表、粒子及 Web Audio 合成，無外來素材。母檔為 `src/homeward/shoulder-*.ts`、`network.ts`、`world.ts`、`sound.ts`。沿用 `node scripts/homeward/bake.mjs` 從同一份道路邊界烘焙，更新 `content/homeward-d12/` 內的 atlas.json、journey.bin.gz、journey-land.bin.gz，SHA-256 見該目錄 sha256.json。far.bin.gz 與行駛模型、音樂維持原檔。舊套件可從 `bab193dd9f3175538ef4f5c478f0656eec28306a` 還原。驗證保留於本機 `test-results/evidence/shoulder055/`。
+
 ## 回帆線離島與白燈港 · v0.12.53
 
 專案原創程序模型與水面著色，沿用既有 Kit、山林材質與海面法線。可編輯母檔為 `scripts/homeward/island-life.ts`、`island.ts`、`land.ts`、`world.ts` 以及 `src/homeward/environment.ts`、`world.ts`。無新增外部素材或授權。靜態果菜貨車從本專案 `a2bddc1147545accff7bf25a52a6dadb1cfc8fff` 的 `src/homeward/kit.ts` 恢復至 `scripts/homeward/parked-pickup.ts`，避免新版車流生成器將舊的停放貨車烘成轎車。補回後可重現 v0.12.52 的四份場景檔。

@@ -1,3 +1,4 @@
+import {dressGround} from './shoulder-ground';
 import {visible as showBlock} from './d12/spacing.js'
 import {present,castBlock} from './d12/blocks'
 import {shoulder as margin,taper} from './d12/island.js'
@@ -256,15 +257,12 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
     const shoulder=r-margin(s),target=q-margin(e);
     const limit=rim(s,side),endLimit=rim(e,side);
     if(from.extra>.1&&s%12===0)line(2*laneWidth*side,2*laneWidth*side,.087,0xfff8db);
+    if(tree>0)dressGround(surface,s,side,true);
     if(limit>r||endLimit>q){
-     const bands=(u:number)=>[0,.08+.028*Math.sin(u*.46),.17,.43,.82,1];
-     const near=bands(s),far=bands(e);
-     const colors=[0x99734f,0xb88a59,0xc29a68,0xbc9362,0xb38c60];
-     for(let j=0;j<colors.length;j++){
-      const soil=T.MathUtils.lerp;
-      strip(side*soil(r,limit,near[j]),side*soil(r,limit,near[j+1]),side*soil(q,endLimit,far[j]),
-       side*soil(q,endLimit,far[j+1]),0,colors[j],.98+.032*Math.sin(j*16.9+s*5.23));
-     }
+     dressGround(surface,s,side);
+     // A continuous low lip makes the sand's edge legible between bollards.
+     if(present(s,side)&&s>=20272&&s<20496)
+      v(limit,limit+.18,endLimit,endLimit+.18,.046,0xab9876,.076);
      v(limit,limit,endLimit,endLimit,-1.2,0x90704a,0);
     }
     if(side===1&&s>=bridgePath.start&&s<bridgePath.end){

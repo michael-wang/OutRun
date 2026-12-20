@@ -1,3 +1,6 @@
+import {rollingSample,mixRoad,level as roadLevel} from './shoulder-sound';
+import {setup,soundKeys} from './shoulder-settings';
+import type {Contact} from './shoulder';
 import {CivilianHorn} from '../civilian-horn';
 import {homewardMotor,type prepareMotor} from './motor';
 import {contactSample} from './contact-sound';
@@ -56,6 +59,12 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
  const scrape=wash(135,2500,1.1);
  const left=wash(79,680,.46),right=wash(105,740,1.92);
  left.pan.value=-.84;right.pan.value=.84;
+ const roads=soundKeys.map(key=>{
+  const source=ctx.createBufferSource(),pan=ctx.createStereoPanner(),volume=gain(bus);
+  source.buffer=buffer(rollingSample(key));source.loop=true;
+  source.connect(pan).connect(volume);source.start();loops.push(source);
+  return {key,volume:volume.gain,pan:pan.pan,rate:source.playbackRate,current:0};
+ });
  const textures=[surf,foam,rain,spray,rumble,scrape,intake,left,right];
  // Speed-dependent tyre pulses at audio rate, independent of display FPS.
  const grooves=ctx.createOscillator(),depth=ctx.createGain();
@@ -118,11 +127,18 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
   }
   return env;
  }
- function drive(d:Drive,gas:number,lock:number,contacts:readonly {x:number}[],rival:PursuitCar|undefined,traffic:Traffic,showers:boolean,lifted=0,pan=0){
+ function drive(d:Drive,gas:number,lock:number,contacts:readonly Contact[],rival:PursuitCar|undefined,traffic:Traffic,showers:boolean,lifted=0,pan=0){
   if(!active||ctx.state!=='running')return;
   const {s,m,gear,elapsed}=d,{speed}=m;
   const wheels=wheelMix(s,contacts);
   const env=coast(s,elapsed,speed,showers);
+  for(const layer of roads){
+   const mix=mixRoad(layer.key,speed,contacts);
+   const value=setup.legacy?0:mix.volume;
+   if(!value&&!layer.current)continue;
+   target(layer.volume,layer.current=value,.038);
+   target(layer.pan,mix.pan);target(layer.rate,.69+speed*.009,.09);
+  }
   if(lifted){
    if(elapsed-lastLift>.19)pendingLeaves=leafPan=0;
    leafPan+=pan*lifted;
@@ -130,11 +146,11 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
    if(pendingLeaves>=4&&elapsed-lastRustle>.066){
     const variant=rustles++%3;
     shot('leaves'+variant,()=>rustleSample(variant),leafPan/pendingLeaves,
-     (.04+.029*clamp(pendingLeaves/9))*clamp(speed/64),.77+speed*.003+variant*.047);
+     (.04+.029*clamp(pendingLeaves/9))*clamp(speed/64)*(setup.legacy?1:roadLevel('leaf')),.77+speed*.003+variant*.047);
     pendingLeaves=leafPan=0;lastRustle=elapsed;
    }
   }
-  const {load,pressure,wind}=player.update(d,gas,lock,wheels.stones,env.spray);
+  const {load,pressure,wind}=player.update(d,gas,lock,setup.legacy?wheels.stones:0,env.spray);
   target(intake.volume,(touring?.043:.054)*load+pressure*.009);
   target(intake.cutoff,380+gear.rpm*.149+pressure*80);
   // The air on each side of the cockpit carries on after the throttle closes.
@@ -164,6 +180,7 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
   passes.suspend();whoosh.silence();
   gtLevel=0;target(gtGain.gain,0,.035);
   target(depth.gain,0,.023);
+  for(const layer of roads)target(layer.volume,layer.current=0,.016);
   for(const layer of textures){
    if(arriving&&(layer===surf||layer===foam))continue;
    target(layer.volume,0,.06);
@@ -222,7 +239,7 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
     shot('flare'+variant,()=>fireworkSample(variant),x/128,.208-(along-140)*.00095,1.29-height*.0076);
    }
   },
-  inspect:()=>({active,level:bus.gain.value,master:master.gain.value,player:player.state(),gtLevel,
+  inspect:()=>({road:roads.map(r=>[r.key,r.current]),active,level:bus.gain.value,master:master.gain.value,player:player.state(),gtLevel,
    rumble:rumble.volume.value,surf:surf.volume.value,rain:rain.volume.value,spray:spray.volume.value,
    calls,burst,hits,lastHit,rustles,horns:horn.count,shots:shots.size,passes:passes.inspect()}),
   dispose(){
