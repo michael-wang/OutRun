@@ -3,6 +3,7 @@ import {test,expect} from '@playwright/test';
 test('the old pace selectors cannot change normal start, travel or chase framing',async({page})=>{
  await page.setViewportSize({width:960,height:540});
  await page.goto('/?pace=2&paceTest=A&paceFov=0');
+ await page.locator('[data-stage=coast]').click();
  await page.locator('#start-race').click();
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready');
  await page.locator('#race-start').click();

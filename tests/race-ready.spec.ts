@@ -6,6 +6,7 @@ async function enterReady(page:Page){
  await page.goto('/');
  await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').tap();
+ await page.locator('[data-stage=coast]').tap();
  await page.locator('#start-race').tap();
  await expect(page.locator('#game-loading')).toBeHidden({timeout:120000});
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready');

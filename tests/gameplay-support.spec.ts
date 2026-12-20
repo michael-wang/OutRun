@@ -1,7 +1,7 @@
 import {test,expect,type Page} from '@playwright/test';
 async function open(page:Page,at?:number){
  await page.addInitScript(()=>{const w=window as any;w.__pad={id:'QA standard',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{value:()=>w.__pad.connected?[w.__pad]:[]});});
- await page.goto(at===undefined?'/':'/?at='+at);if(at!==undefined){await running(page);return;}if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();await page.locator('#start-race').click();await ready(page);
+ await page.goto(at===undefined?'/':'/?at='+at);if(at!==undefined){await running(page);return;}if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();await page.locator('[data-stage=coast]').click();await page.locator('#start-race').click();await ready(page);
  await expect(page.locator('html')).toHaveAttribute('data-player-car',/^(Swallow62-R7|riviera62-rear-arch-r6)$/);
  expect(await page.evaluate(()=>(window as any).__drive.macroInspect().beach2)).toBe(true);
 }

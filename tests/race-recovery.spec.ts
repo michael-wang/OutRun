@@ -5,6 +5,7 @@ test.use({viewport:{width:915,height:412},isMobile:true,hasTouch:true,serviceWor
 async function raceMenu(page:Page){
  await page.goto('/');
  await page.locator('#boot-enter').tap();
+ await page.locator('[data-stage=coast]').tap();
  await page.locator('#start-race').tap();
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready',{timeout:120000});
  await page.locator('#race-start').tap();

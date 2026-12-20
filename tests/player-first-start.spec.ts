@@ -6,6 +6,7 @@ test('the public coast waits for START then begins at zero speed with its approv
   const page=await context.newPage();
   await page.goto('/?at=850&trafficSeed=1234');
   await page.locator('#boot-enter').tap();
+  await page.locator('[data-stage=coast]').click();
   await page.locator('#start-race').click();
   await expect(page.locator('#game-loading')).toBeHidden({timeout:90000});
   await expect(page.locator('#view canvas')).toBeVisible();
@@ -31,6 +32,7 @@ test('portrait waits for landscape and an intentional START tap',async({browser}
   const page=await context.newPage();
   await page.goto('/');
   await page.locator('#boot-enter').tap();
+  await page.locator('[data-stage=coast]').click();
   await page.locator('#start-race').click();
   await expect(page.locator('#game-loading')).toBeHidden({timeout:90000});
   await expect(page.locator('#rotate')).toBeVisible();
@@ -51,6 +53,7 @@ test('portrait waits for landscape and an intentional START tap',async({browser}
 
 test('diagnostic at= coordinate starts stationary with the public driving HUD',async({page})=>{
  await page.goto('/?at=1360&trafficSeed=2026');
+  await page.locator('[data-stage=coast]').click();
   await page.locator('#start-race').click();
   await expect(page.locator('#game-loading')).toBeHidden({timeout:90000});
  await expect(page.locator('#player-start')).toBeHidden({timeout:60000});
@@ -76,6 +79,7 @@ test('iPhone landscape also requires START, with no inert fullscreen button',asy
   const page=await context.newPage();
   await page.goto('/');
   await page.locator('#boot-enter').tap();
+  await page.locator('[data-stage=coast]').click();
   await page.locator('#start-race').click();
   await expect(page.locator('#game-loading')).toBeHidden({timeout:90000});
   await expect(page.locator('#player-start')).toBeHidden({timeout:60000});

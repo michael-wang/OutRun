@@ -4,6 +4,7 @@ test.use({viewport:{width:915,height:412},isMobile:true,hasTouch:true,serviceWor
 async function enter(page:Page,query:string){
  await page.goto('/?'+query);
  await page.locator('#boot-enter').tap();
+ await page.locator('[data-stage=coast]').tap();
  await page.locator('#start-race').tap();
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready',{timeout:90000});
  await page.locator('#race-start').tap();

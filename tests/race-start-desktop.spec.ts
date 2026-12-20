@@ -6,6 +6,7 @@ async function openCoast(page:Page){
  await page.goto('/');
  await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
+ await page.locator('[data-stage=coast]').click();
  await page.locator('#start-race').click();
  await expect(page.locator('#game-loading')).toBeHidden({timeout:120000});
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready');
@@ -48,6 +49,7 @@ test('a deliberately delayed road build also waits for throttle after loading',a
  await page.goto('/');
  await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
+ await page.locator('[data-stage=coast]').click();
  await page.locator('#start-race').click();
  await expect(page.locator('#game-loading')).toBeVisible();
  await page.waitForFunction(()=>!!(window as any).__releaseRoad,null,{timeout:60000});
@@ -78,6 +80,7 @@ test('a held controller Cross from stage selection leaves the race waiting for R
  await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
  await expect(page.locator('#racing-menu')).toBeVisible();
+ await page.locator('[data-stage=coast]').click();
  // Allow the menu pad to sample neutral Cross once.
  await page.waitForTimeout(160);
  await page.evaluate(()=>{

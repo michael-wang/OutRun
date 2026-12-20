@@ -11,6 +11,7 @@ for(const mode of ['option-b','fallback','malformed'])test(`${mode}: actual coas
  if(mode==='malformed')await page.route('**/runtime/option-b-*',r=>r.fulfill({status:200,body:'invalid GLB'}));
  await page.goto('/');
  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
+ await page.locator('[data-stage=coast]').click();
  await page.locator('#start-race').click();
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready',{timeout:120000});
  const status=await page.evaluate(()=>(window as any).__drive.optionB());

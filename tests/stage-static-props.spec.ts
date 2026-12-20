@@ -3,6 +3,7 @@ import {test,expect} from '@playwright/test';
 test('R1 coast prefab loads from its stage/prefab JSON at the authored site',async({page})=>{
  test.setTimeout(180000);
  await page.goto('/?at=850');
+ await page.locator('[data-stage=coast]').click();
  await page.locator('#start-race').click();
  await expect(page.locator('#game-loading')).toBeHidden({timeout:120000});
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready');
@@ -23,6 +24,7 @@ test('R1 coast prefab loads from its stage/prefab JSON at the authored site',asy
 test('dev prefab QA identifies the actual loaded GLB with road metres',async({page})=>{
  test.setTimeout(180000);
  await page.goto('/?at=985&prefabdebug=1');
+ await page.locator('[data-stage=coast]').click();
  await page.locator('#start-race').click();
  await expect(page.locator('#game-loading')).toBeHidden({timeout:120000});
  await expect(page.locator('#prefab-qa')).toContainText('GLB 已載入');

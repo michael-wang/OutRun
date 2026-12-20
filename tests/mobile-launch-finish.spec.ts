@@ -86,6 +86,7 @@ for(const device of ['Android','iPhone']){
     },device);
     await page.goto(site.href);
     await page.locator('#boot-enter').tap();
+    await page.locator('[data-stage=coast]').tap();
     await page.locator('#start-race').tap();
     await expect(page.locator('#game-loading')).toBeHidden({timeout:90000});
     await expect(page.locator('#rotate-launch-status')).toBeVisible();

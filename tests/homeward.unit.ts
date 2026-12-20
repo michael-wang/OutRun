@@ -541,11 +541,9 @@ describe('Homeward bridge art sample',()=>{
 
 describe('Homeward greybox',()=>{
  it('lists Homeward as a race, requiring baked data in development',()=>{
-  expect(stages.map(v=>v.id)).toEqual(['coast','city','canyon','homeward']);
+  expect(stages.map(v=>v.id)).toEqual(['homeward','coast','city','canyon']);
   expect(stages.filter(v=>v.enter).map(v=>v.id)).toEqual(['coast','city','canyon']);
-  const home=stages.find(v=>v.id==='homeward')!;
-  expect(home.underConstruction||home.trial).toBeFalsy();
-  expect(stages.find(v=>v.id==='canyon')?.trial).toBe(true);
+  expect(stages.filter(v=>!v.underConstruction).map(v=>v.id)).toEqual(['homeward']);
   expect(finish*.85/OVERSPEED_SAFETY_LIMIT).toBeGreaterThan(180);
   expect(turns.length).toBe(44);
   let end=0;

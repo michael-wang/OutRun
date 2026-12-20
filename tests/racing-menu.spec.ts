@@ -67,14 +67,19 @@ test('boot, four previews and input ownership before the coast module',async({pa
   await shot(page,'boot');
   release();
   const stage=(id:string)=>page.locator('.mini-stage[data-stage='+id+']');
-  await expect(stage('coast')).toHaveAttribute('aria-pressed','true');
-  await shot(page,'menu-coast');
+  await expect(stage('homeward')).toHaveAttribute('aria-pressed','true');
+  await shot(page,'menu-homeward');
   await page.evaluate(()=>{(window as any).menuPad.buttons[0].pressed=false;});
   await page.keyboard.press('ArrowRight');
+  await expect(stage('coast')).toBeFocused();
+  await expect(stage('coast')).toHaveAccessibleName('暮潮線 待施工');
+  await expect(page.locator('#start-race')).toHaveText(/開始試駕/);
+  await page.keyboard.press('ArrowRight');
   await expect(stage('city')).toBeFocused();
+  await expect(stage('city')).toHaveAccessibleName('城際線 待施工');
   await expect(page.locator('#start-race')).toHaveAttribute('aria-disabled','false');
   await page.keyboard.press('ArrowRight');
-  await expect(stage('canyon')).toHaveAccessibleName('野脊線');
+  await expect(stage('canyon')).toHaveAccessibleName('野脊線 待施工');
   await expect(stage('canyon')).not.toContainText(/new/i);
   await expect(page.locator('#start-race')).toHaveText(/開始試駕/);
   await page.keyboard.press('ArrowRight');
@@ -140,6 +145,7 @@ test('a failed stage module can be retried with a clean stage document',async({p
   let fail=true;
   await page.route('**/main-*.js',route=>fail?route.abort():route.continue());
   await page.goto(site.href);
+  await page.locator('[data-stage=coast]').click();
   await page.locator('#start-race').click();
   await expect(page.locator('#stage-retry')).toBeVisible();
   fail=false;
@@ -156,13 +162,13 @@ test('boot retry recovers when the entry script is unavailable',async({page})=>{
   await expect(page.locator('#boot-error')).toBeVisible();
   await page.unroute('**/assets/menu-*.js');
   await page.locator('#boot-error button').click();
-  await expect(page.locator('[data-stage=coast]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('[data-stage=homeward]')).toHaveAttribute('aria-pressed','true');
 });
 
-test('city enters through stage two, releases input and can re-enter',async({page})=>{
+test('city enters through stage three, releases input and can re-enter',async({page})=>{
   await page.goto(site.href);
   for(let visit=0;visit<2;visit++){
-    await page.getByRole('button',{name:'城際快線',exact:true}).click();
+    await page.getByRole('button',{name:'城際線 待施工',exact:true}).click();
     await page.locator('#start-race').click();
     const city=page.locator('#city-stage');
     await expect(city).toHaveAccessibleName('城際快線');
@@ -174,7 +180,7 @@ test('city enters through stage two, releases input and can re-enter',async({pag
     await city.locator('#tp-exit').click();
     await page.locator('#exit-accept').click();
     await expect(city).toHaveCount(0);
-    await expect(page.locator('[data-stage=coast]')).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('[data-stage=city]')).toHaveAttribute('aria-pressed','true');
   }
 });
 
@@ -188,7 +194,9 @@ test('stage selector discovers a standard pad beside an idle device and consumes
     Object.defineProperty(navigator,'getGamepads',{value:()=>pads});
   });
   await page.goto(site.href);
-  await expect(page.locator('[data-stage=coast]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('[data-stage=homeward]')).toHaveAttribute('aria-pressed','true');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-stage=coast]')).toBeFocused();
   await page.evaluate(()=>{(window as any).selectorPad.axes[1]=.9;});
   await expect(page.locator('[data-stage=city]')).toBeFocused();
   await page.evaluate(()=>{const pad=(window as any).selectorPad;pad.axes[1]=0;pad.buttons[0].pressed=true;});
@@ -206,7 +214,7 @@ test('stage selector discovers a standard pad beside an idle device and consumes
   await page.evaluate(()=>{const pad=(window as any).selectorPad;pad.buttons[0].pressed=false;pad.buttons[1].pressed=true;});
   await expect(page.locator('#exit-cancel')).toBeFocused({timeout:30000});
   await page.locator('#exit-accept').click();
-  await expect(page.locator('.mini-stage[data-stage=coast]')).toHaveAttribute('aria-pressed','true',{timeout:30000});
+  await expect(page.locator('.mini-stage[data-stage=city]')).toHaveAttribute('aria-pressed','true',{timeout:30000});
 });
 
 test('first connection tap enters car selection, stick switches cars and back keeps the route',async({page})=>{

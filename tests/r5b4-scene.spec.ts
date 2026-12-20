@@ -6,6 +6,7 @@ async function openCoast(page:Page){
  await page.goto('/?at=2500&r5qa=1&trafficSeed=42');
  const boot=page.locator('#boot-enter');
  if(await page.evaluate(()=>matchMedia('(pointer:coarse)').matches))await boot.tap();
+ await page.locator('[data-stage=coast]').click();
  await page.locator('#start-race').click();
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready',{timeout:120000});
  await expect(page.locator('#game-loading')).toBeHidden({timeout:120000});

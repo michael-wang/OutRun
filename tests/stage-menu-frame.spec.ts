@@ -6,6 +6,11 @@ for(const [label,width,height] of [['desktop',1440,810],['handset portrait',393,
   await page.goto('/');
   const cards=page.locator('.mini-stage');
   await expect(cards).toHaveCount(4);
+  await expect(cards.first()).toHaveAttribute('aria-pressed','true');
+  await expect(cards.locator('strong')).toHaveText(['回帆線','暮潮線','城際線','野脊線']);
+  await expect(cards.locator('.stage-number')).toHaveText(['01','02','03','04']);
+  await expect(cards.first().locator('.stage-badge')).toHaveCount(0);
+  await expect(cards.locator('.stage-badge')).toHaveText(['待施工','待施工','待施工']);
   const checkFrame=async(selector:string)=>{
     const button=page.locator(selector);
     await expect(button).toBeFocused();
@@ -19,10 +24,18 @@ for(const [label,width,height] of [['desktop',1440,810],['handset portrait',393,
     expect(frame).toBe('solid');
     expect(fits).toBe(true);
   };
-  for(const route of ['city','canyon','homeward','coast']){
+  for(const route of ['coast','city','canyon','homeward']){
     await page.keyboard.press('ArrowRight');
     const selector='[data-stage='+route+']';
     await expect(page.locator(selector)).toHaveAttribute('aria-pressed','true');
+    if(route!=='homeward'){
+      const badge=page.locator(selector+' .stage-badge');
+      await expect(badge).toBeVisible();
+      expect(await badge.evaluate(el=>{
+        const box=el.getBoundingClientRect(),card=el.parentElement!.getBoundingClientRect();
+        return box.left>=card.left&&box.right<=card.right&&box.top>=card.top&&box.bottom<=card.bottom;
+      })).toBe(true);
+    }
     await checkFrame(selector);
   }
   for(const selector of ['#start-tour','#start-race']){

@@ -27,6 +27,7 @@ for(const viewport of [{width:1366,height:768},{width:732,height:329}]){
   const button=(await start.boundingBox())!;
   expect(button.y+button.height).toBeLessThanOrEqual(anchor!.y);
   await page.route('**/assets/main-*.js',route=>route.abort());
+  await page.locator('[data-stage=coast]').click();
   await start.click();
   await expect(page.locator('#game-loading')).toBeVisible();
   expect(await readout.boundingBox()).toEqual(anchor);
@@ -62,6 +63,7 @@ test('road worker failure stays off road and offers retry',async({page})=>{
  await page.goto(base.href);
  await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
+ await page.locator('[data-stage=coast]').click();
  await page.locator('#start-race').click();
  await expect(page.locator('#stage-retry')).toBeVisible({timeout:50000});
  await expect(page.locator('[data-gas-ready]')).not.toBeVisible();

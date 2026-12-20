@@ -41,7 +41,7 @@ for(const stage of ['coast','city'] as const){
    window.OscillatorNode.prototype.start=function(...args){if([523.25,659.25,783.99,1046.5,987.77,1318.51].some(f=>Math.abs(f-this.frequency.value)<.03))w.cpPitches.push(this.frequency.value);return wave.apply(this,args);};
   });
   await page.goto(city?'/?cityView=990':'/');
-  if(!city){await page.locator('#start-race').click();}
+  if(!city){await page.locator('[data-stage=coast]').click();await page.locator('#start-race').click();}
   await page.locator(city?'#go':'#race-start').click({timeout:50000});
   if(!city)await page.evaluate(()=>{const d=(window as any).__drive;d.manual(true);d.reset({distance:2780,speed:49});d.advance(.95,{gas:true,brake:false,steer:0});});
   else await page.keyboard.down('ArrowUp');

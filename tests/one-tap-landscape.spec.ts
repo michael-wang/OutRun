@@ -52,6 +52,7 @@ test('one confirm requests landscape, then waits for Worker readiness',async({br
     await expect(page.locator('#racing-menu')).toHaveCount(0);
     await page.locator('#boot-enter').tap();
     await expect.poll(()=>page.evaluate(()=>(window as any).__fullscreenRequests)).toBe(1);
+    await page.locator('[data-stage=coast]').tap();
     await page.locator('#start-race').tap();
     await expect(page.locator('#game-loading')).toBeVisible();
     const requests=await page.evaluate(()=>({
@@ -75,6 +76,7 @@ test('iPhone selection waits for manual rotation without requesting fullscreen',
   const {page,context}=await mobile(browser,iphoneUA);
   try{
     await page.locator('#boot-enter').tap();
+    await page.locator('[data-stage=coast]').tap();
     await page.locator('#start-race').tap();
     await expect(page.locator('#game-loading')).toBeHidden({timeout:90000});
     await expect(page.locator('#rotate-launch-status')).toContainText('橫放手機');
@@ -150,6 +152,7 @@ test('system fullscreen exit can be recovered in the selector and a paused drive
     await page.locator('#racing-menu').getByRole('button',{name:'切換橫向'}).tap();
     await expect.poll(calls).toBe(2);
     await page.setViewportSize(landscape);
+    await page.locator('[data-stage=coast]').tap();
     await page.locator('#start-race').tap();
     await expect(page.locator('#game-loading')).toBeHidden({timeout:90000});
     await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready',{timeout:90000});

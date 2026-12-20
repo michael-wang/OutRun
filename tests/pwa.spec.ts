@@ -59,6 +59,7 @@ test('installed coast launches online and offline within its publishing scope',a
   const box=await preview.boundingBox();
   expect(box!.y+box!.height).toBeLessThanOrEqual(footer!.y);
  }
+ await page.locator('[data-stage=coast]').click();
  await startButton.click();
  await waitForCoast(page);
  // The course must never auto-start after loading, including installed PWAs.
@@ -104,6 +105,7 @@ test('installed coast launches online and offline within its publishing scope',a
  const reopened=await context.newPage();
  await reopened.setViewportSize(viewport);
  await reopened.goto(playUrl);
+ await reopened.locator('[data-stage=coast]').click();
  await reopened.locator('#start-race').click();
  await waitForCoast(reopened);
  await expect(reopened.locator('html')).toHaveAttribute('data-drive-mode','ready');

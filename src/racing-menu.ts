@@ -31,6 +31,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
         <button class="mini-stage" type="button" data-stage="${s.id}" data-playable="${Boolean(s.enter)}">
           <span class="stage-number" aria-hidden="true">${String(i+1).padStart(2,'0')}</span>
           <strong>${s.name}</strong>
+          ${s.underConstruction?'<span class="stage-badge">待施工</span>':''}
           <span class="model-view"><canvas aria-hidden="true"></canvas></span>
         </button>`).join('')}
     </div>
@@ -95,16 +96,16 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     touringTime.textContent='觀光約 '+stage.minutes.tour+' 分';
     race.setAttribute('aria-disabled',String(!stage.enter));
     tour.setAttribute('aria-disabled',String(!stage.enter||!available));
-    race.querySelector('b')!.textContent=!stage.enter?'尚未開放':stage.underConstruction?'開始預覽':stage.trial?'開始試駕':'開始競速';
+    race.querySelector('b')!.textContent=!stage.enter?'尚未開放':stage.underConstruction?'開始試駕':'開始競速';
     if(available)tour.querySelector('b')!.textContent=stage.enter?'開始觀光':'尚未開放';
-    status.textContent=stage.name+(stage.underConstruction?'，施工中':'');
+    status.textContent=stage.name+(stage.underConstruction?'，待施工':'');
     if(focus)buttons[selected].focus({preventScroll:true});
   }
   function confirm(asTour:boolean) {
     if(closed||asTour&&!available)return;
     const stage=stages[selected];
     if(!stage.enter){
-      status.textContent=stage.name+'施工中，尚未開放';
+      status.textContent=stage.name+'，尚未開放';
       return;
     }
     closed=true;
