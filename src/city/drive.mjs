@@ -1366,7 +1366,7 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
  if(phase==='paused'||wasPaused){if(!closed)raf=requestAnimationFrame(frame);return;}
  const {gas,brake,axis,padLeft,padRight}=readCityDrivingInput(touchPedal,hasRaceKey('gas'),hasRaceKey('brake'),touchWheelId===null?null:touchAxis,pad,touchStrength);
  const digital=(hasRaceKey('left')||padLeft?1:0)-(hasRaceKey('right')||padRight?1:0);
- const demand=phase==='drive'?tilt.drive(strip,touchWheelId!==null||!!axis||!!digital,dt,speed,x):null;
+ const demand=phase==='drive'?tilt.drive(touchWheelId!==null||!!axis||!!digital,dt,speed,x):null;
  // City track space is left-positive. Keep the HUD in player space, like the other routes.
  const raw=-(demand===null?arcadeAxis(digital>0,digital<0,axis):easyAxisForDemand(demand));
  const target=stepSteerBar(wheelBar,phase==='drive'?raw:0);

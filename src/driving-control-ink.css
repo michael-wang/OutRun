@@ -16,10 +16,6 @@
  pointer-events:none;visibility:hidden;
 }
 #steering-strip.pressed .steer-cursor{visibility:visible}
-#touch #steering-strip[data-tilt-fallback]:not([data-touch-steer])::after{
- content:attr(data-tilt-fallback);position:absolute;inset:0;display:grid;place-items:center;
- color:#ffdf6a;background:#08182eef;font:800 14px system-ui;pointer-events:none
-}
 #touch .pedals button{position:relative;display:grid;place-items:center}
 #touch .pedal-symbol{width:38px;height:30px;pointer-events:none;fill:#fff1d9;stroke:#302b2a;stroke-width:1.4;paint-order:stroke fill}
 #touch [data-control="brake"] .pedal-symbol{transform:rotate(180deg)}

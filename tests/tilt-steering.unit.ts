@@ -51,6 +51,17 @@ describe('tilt subscription lifecycle',()=>{
   window.dispatchEvent(Object.assign(new Event('devicemotion'),{accelerationIncludingGravity:{x:9.8,y:.17}}));
   expect(silent.active).toBe(true);
  });
+ it('rejects an inverted sample during a landscape flip, then resumes off center with the pedal held',async()=>{
+  const {sample}=browser(),tilt=new TiltSteering();
+  await tilt.select(true);sample(2);
+  const sync=vi.fn();
+  tilt.guide={held:()=>true,sync,grid:vi.fn(),drive:vi.fn()};
+  Object.assign(screen.orientation,{angle:270});
+  sample(2);expect(tilt.active).toBe(true);expect(tilt.drive(false)).toBe(0);expect(tilt.cameraRoll).toBe(0);
+  window.dispatchEvent(Object.assign(new Event('deviceorientation'),{beta:-12,gamma:90}));
+  vi.advanceTimersByTime(300);expect(tilt.drive(false)).toBeCloseTo(.5);
+  expect(tilt.settings.center).toBe(2);
+ });
  it('teaches once at departure and repeats for two seconds only on sustained uncorrected departure from centre',()=>{
   const lesson=new TiltLesson();
   const advance=(speed:number,x:number,steer=0)=>lesson.step(.1,speed,x,false,steer);
@@ -67,29 +78,32 @@ describe('tilt subscription lifecycle',()=>{
   for(let i=0;i<45;i++)advance(50,0);
   for(let i=0;i<40;i++)expect(advance(50,-6)).toBe(false);
  });
- it('does not collect by default on desktop, confirms a steady grip, drops a stale lock and gates foreground or route changes',async()=>{
+ it('does not collect by default on desktop, confirms a steady grip, resumes after signal loss, foreground or route changes without recentering',async()=>{
   const {sample}=browser(),life=new AbortController();
   const tilt=new TiltSteering(life.signal);
   sample(7);expect(tilt.angle).toBeNull();
   await tilt.select(true);sample(2);expect(tilt.settings.center).toBe(2);
-  sample(12);vi.advanceTimersByTime(350);expect(tilt.drive(null,false)).toBeCloseTo(.5);
-  expect(tilt.drive(null,true)).toBeNull();
+  sample(12);vi.advanceTimersByTime(350);expect(tilt.drive(false)).toBeCloseTo(.5);
+  expect(tilt.drive(true)).toBeNull();
   const gravity={x:9.81*Math.cos(12*Math.PI/180),y:9.81*Math.sin(12*Math.PI/180)};
   for(let i=0;i<4;i++){
    window.dispatchEvent(Object.assign(new Event('devicemotion'),{accelerationIncludingGravity:gravity}));
-   vi.advanceTimersByTime(400);expect(tilt.drive(null,false)).toBeCloseTo(.5);
+   vi.advanceTimersByTime(400);expect(tilt.drive(false)).toBeCloseTo(.5);
   }
-  vi.advanceTimersByTime(800);expect(tilt.drive(null,false)).toBeNull();
-  sample(35);sample(35);expect(tilt.status).toBe('center');sample(2);expect(tilt.demand).toBe(0);
-  sample(null);expect(tilt.drive(null,false)).toBeNull();
+  vi.advanceTimersByTime(800);expect(tilt.drive(false)).toBe(0);
+  expect(tilt.status).toBe('lost');expect(tilt.active).toBe(true);expect(tilt.cameraRoll).toBe(0);
+  sample(35);expect(tilt.status).toBe('ready');vi.advanceTimersByTime(300);expect(tilt.drive(false)).toBe(1);
+  sample(2);expect(tilt.demand).toBe(0);
+  sample(null);expect(tilt.drive(false)).toBe(0);
   sample(2);Object.assign(document,{hidden:true});document.dispatchEvent(new Event('visibilitychange'));
   sample(32);expect(tilt.angle).toBeNull();
   Object.assign(document,{hidden:false});document.dispatchEvent(new Event('visibilitychange'));
-  sample(20);expect(tilt.drive(null,false)).toBeNull();sample(2);expect(tilt.status).toBe('ready');
+  sample(20);vi.advanceTimersByTime(300);expect(tilt.drive(false)).toBeGreaterThan(.75);sample(2);expect(tilt.status).toBe('ready');
   for(let i=0;i<5;i++)tilt.adjust(i,i*.5);
   life.abort();sample(30);expect(tilt.status).toBe('touch');
-  const next=new TiltSteering();sample(4);expect(next.drive(null,false)).toBeNull();
-  sample(2);expect(next.drive(null,false)).toBe(0);
+  const next=new TiltSteering();expect(next.active).toBe(true);
+  sample(4);vi.advanceTimersByTime(250);expect(next.drive(false)).toBeCloseTo(1);
+  sample(2);expect(next.drive(false)).toBe(0);
   expect(next.settings.angles).toEqual([0,.5,1,1.5,2]);
   await next.select(false);sample(12);expect(next.status).toBe('touch');
  });
@@ -106,7 +120,7 @@ describe('tilt subscription lifecycle',()=>{
   const axis=camera.getWorldDirection(new Vector3());
   const screenAngle=(manual=false)=>{
    basePose();
-   levelChaseCamera(camera,car,tilt.drive(null,manual)===null?0:tilt.cameraRoll);
+   levelChaseCamera(camera,car,tilt.drive(manual)===null?0:tilt.cameraRoll);
    camera.updateMatrixWorld();
    const p=reference.clone().project(camera);
    return Math.atan2(-p.y,p.x*camera.aspect)*180/Math.PI; // display Y increases downwards

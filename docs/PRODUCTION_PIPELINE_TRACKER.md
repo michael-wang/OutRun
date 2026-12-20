@@ -4,6 +4,7 @@
 
 | 查詢 | 紀錄與適用範圍 |
 | --- | --- |
+| [v0.12.40 傾斜操控復訊](core-race-mechanics.md#手機傾斜調校) | 本機 dev 試玩。換線沿用傾斜與校正值，油門按住時可恢復轉向。依 Michael 指示先驗回帆線，未發布。見 `test-results/evidence/tilt040/README.md`。 |
 | [v0.12.39 傾斜轉向與雙手踏板](core-race-mechanics.md#手機傾斜調校) | 本機 dev 試玩，保留 T1 與 75% 補償。四線加入自動感測、左右分踩與雙手橫握提示，待 Michael 試駕，未發布。驗證見 `test-results/evidence/dual039/README.md`。 |
 | [v0.12.38 畫面水平補償](core-race-mechanics.md#手機傾斜調校) | 本機 dev 試玩，沿用 T1，四線共用 0–100% 補償與截圖總覽。初值 100%，待 Michael 真機試駕決定，未發布。驗證見 `test-results/evidence/level038/README.md`。 |
 | [v0.12.37 手機傾斜調校](core-race-mechanics.md#手機傾斜調校) | 本機 dev 試玩，四線共用 T1 曲線、正中校正與單頁截圖總覽。節點與平滑初值待 Michael 試駕，尚未定案或發布。驗證範圍見 `test-results/evidence/tilt037/README.md`。 |

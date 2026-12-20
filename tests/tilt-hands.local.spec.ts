@@ -2,6 +2,51 @@ import {test,expect} from '@playwright/test';
 
 test.use({isMobile:true,hasTouch:true,viewport:{width:732,height:329},serviceWorkers:'block'});
 
+test('Homeward keeps held throttle and saved center across a signal gap and a new grip',async({page,context})=>{
+ const profile={enabled:true,angles:[3,6,10,16,25],smoothing:25,center:8.4,leveling:75};
+ await page.addInitScript(()=>{
+  Object.defineProperty(screen.orientation,'angle',{get:()=>90});
+  Object.assign(window,{grip:18.4});
+  setInterval(()=>{
+   const angle=(window as any).grip;
+   if(angle!==null)window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta:angle,gamma:-90}));
+  },16);
+ });
+ await page.goto('/');
+ await page.evaluate(p=>localStorage.setItem('outrun.tilt.T1',JSON.stringify(p)),profile);
+ await page.locator('#boot-enter').tap();
+ const doc=page.frameLocator('#homeward-stage'),q=(s:string)=>doc.locator(s);
+ const gas=q('#touch [data-control=gas]'),bar=q('#steering-strip'),notice=q('.tilt-signal');
+ const cdp=await context.newCDPSession(page);
+ const grip=(value:number|null)=>bar.evaluate((el,angle)=>{(el.ownerDocument.defaultView as any).grip=angle;},value);
+ const check=async(demand:number)=>{
+  await expect.poll(()=>bar.evaluate(el=>Number(el.style.getPropertyValue('--effective-steer')))).toBeCloseTo(demand,3);
+  await expect(gas).toHaveAttribute('data-pedal-level','3');
+  await expect(bar).toBeHidden();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('outrun.tilt.T1')!))).toEqual(profile);
+ };
+ for(const late of [false,true]){
+  await page.locator('button[data-stage=homeward]').tap();
+  await page.locator('#start-race').tap();
+  await q('[data-gas-ready]').waitFor({timeout:95000});
+  await page.locator('#game-loading').waitFor({state:'hidden'});
+  await expect(bar).toBeHidden();
+  if(late){await grip(null);await expect(notice).toBeVisible();}
+  const g=(await gas.boundingBox())!;
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:g.x+g.width/2,y:g.y+g.height*.4}]});
+  if(late)await grip(18.4);
+  await check(.5);
+  await grip(null);await expect(notice).toBeVisible();await check(0);
+  if(process.env.UI_EVIDENCE)await page.screenshot({path:process.env.UI_EVIDENCE+'/homeward-interruption.png'});
+  await grip(-1.6);await check(-.5);await expect(notice).toBeHidden();
+  await grip(8.4);await check(0);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await expect(gas).toHaveAttribute('data-pedal-level','0');
+  await q('#pause').tap();await q('#tp-exit').tap();await q('#exit-accept').tap();
+  await page.locator('#start-race').waitFor();
+ }
+});
+
 for(const stage of ['coast','city','canyon','homeward']){
  test('auto tilt, two hands and touch fallback on '+stage,async({page,context})=>{
   test.setTimeout(145000);

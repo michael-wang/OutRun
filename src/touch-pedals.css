@@ -75,14 +75,15 @@
 }
 #touch[data-tilt]:not([inert]) [data-touch-pedals] button[data-control]{pointer-events:auto}
 
-#touch .tilt-guide{display:none}
-#touch[data-tilt]:not([inert],[data-frozen]) .tilt-guide:not([hidden]){
+#touch :is(.tilt-guide,.tilt-signal){display:none}
+#touch[data-tilt]:not([inert],[data-frozen]) :is(.tilt-signal[hidden]+.tilt-guide:not([hidden]),.tilt-signal:not([hidden])){
  position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
  display:flex;align-items:center;gap:.35em;padding:.2em 1em .2em .5em;pointer-events:none;
  font:750 clamp(11px,3.5dvh,16px)/1.25 system-ui;letter-spacing:.05em;white-space:nowrap;
  color:#a0f8df;background:linear-gradient(105deg,#071d34f2,#102940e8);
  border:1px solid #bff9ed88;border-radius:12px;box-shadow:0 3px 10px #07203855
 }
+#touch .tilt-signal{color:#ffdf6a;max-width:45vw;white-space:normal;text-align:center}
 #touch .tilt-guide strong{display:block;color:#fff9e3;font-size:1.18em;letter-spacing:.025em;margin-top:2px}
 #touch .tilt-guide svg{display:block;width:7.2em;height:auto;overflow:visible}
 #touch .tilt-grip{transform-origin:70px 37px;animation:tilt-wheel 1.9s ease-in-out infinite}

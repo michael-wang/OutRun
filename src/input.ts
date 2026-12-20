@@ -187,7 +187,7 @@ export class InputController extends InputLatch {
       if(this.pedalMouse!==null){this.pedalMouse=null;this.touchPedals?.clear();}
     }
     super.update(dt);
-    this.tiltDemand=this.tilt.drive(this.strip,this.tilt.settings.enabled&&this.manualSteering,speed===undefined?0:dt,speed,lateral);
+    this.tiltDemand=this.tilt.drive(this.tilt.active&&this.manualSteering,speed===undefined?0:dt,speed,lateral);
     this.paintSteering();
   }
   override clear() {

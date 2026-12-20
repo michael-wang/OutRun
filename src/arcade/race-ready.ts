@@ -33,7 +33,6 @@ interface GridOptions{
 /** Capture the first accelerator event before the normal driving listeners.
  * Starting is synchronous so the original press reaches the normal input latch. */
 export function mountThrottleStart(gas:HTMLElement,{tilt,launch,audio,enabled,muted,volume=readStageSfxLevel,signal}:GridOptions){
- const strip=gas.closest('#touch')?.querySelector<HTMLElement>('#steering-strip')??null;
  let ready=false,prompted=false,frame=0,since:number|undefined,stopSound:(()=>void)|undefined;
  const allowed=()=>!exitPending()&&!document.hidden&&document.hasFocus()&&
   !document.documentElement.dataset.loading&&document.getElementById('game-loading')?.hidden!==false&&
@@ -46,7 +45,7 @@ export function mountThrottleStart(gas:HTMLElement,{tilt,launch,audio,enabled,mu
   if(!ready)return;
   frame=requestAnimationFrame(onFrame);
   if(!allowed()){if(since!==undefined)reset();return;}
-  tilt.drive(strip,false);
+  tilt.refresh();
   const pad=connectedPad(),trigger=pad?.buttons[7];
   if(pad?.mapping==='standard'&&trigger&&(trigger.pressed||trigger.value>.12)){
    launch();return;

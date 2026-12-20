@@ -97,8 +97,8 @@ type Status='touch'|'permission'|'waiting'|'ready'|'lost'|'flat'|'horizontal'|'c
 export const tiltMessages:Record<Status,string>={
  touch:'橫握手機，按「傾斜轉向」啟用',permission:'請允許動作與方向感測器',
  waiting:'保持自然握姿，等候感測器',ready:'左右轉動手機即可試舵',
- lost:'訊號中斷，暫用觸控。請檢查感測器權限',
- flat:'請稍微立起手機，暫用觸控',horizontal:'請橫握手機，暫用觸控',
+ lost:'傾斜訊號中斷，等待恢復',
+ flat:'請稍微立起手機',horizontal:'請橫握手機',
  center:'請回正或按「設為正中」',secure:'請使用 HTTPS 或本機安全網址',
  unsupported:'裝置未支援方向感測器，使用觸控',denied:'未取得權限，請在網站設定允許動作感測器',
 };
@@ -110,16 +110,17 @@ export class TiltSteering{
  private probing=false;
  guide?:{
   held:()=>boolean;
-  activate:(active:boolean)=>void;
+  sync:()=>void;
   grid:(ready:boolean)=>void;
   drive:(dt:number,speed:number,lateral:number,manual:boolean,demand:number)=>void;
  };
- get active(){return this.state==='ready';}
+ // The two-pedal layout follows the selected mode, not sensor freshness.
+ get active(){return this.listening&&!this.probing;}
  get status(){return this.state;}
  private set status(next:Status){
-  const wasActive=this.active;
+  if(this.state===next)return;
   this.state=next;
-  if(wasActive!==this.active)this.guide?.activate(this.active);
+  this.guide?.sync();
  }
  saved=true;
  angle:number|null=null;
@@ -129,7 +130,6 @@ export class TiltSteering{
  private last=0;
  private filterTime=0;
  private orientation=0;
- private requireCenter=false;
  private generation=0;
  private listening=false;
  private readonly signal?:AbortSignal;
@@ -153,29 +153,31 @@ export class TiltSteering{
   }
   const roll=screenRoll(beta,gamma,rotation);
   if(roll===null){this.invalidate('flat');return;}
+  // Screen rotation can arrive ahead of the sensor when changing landscape
+  // sides. Ignore a sample still aligned with the opposite landscape.
+  if(Math.abs(roll)>135){this.invalidate('horizontal');return;}
   if(now-this.last>staleMs&&this.roll!==null)this.invalidate('lost');
   // A single orientation event is insufficient for automatic selection.
   // A second event or matching live gravity also works on a stationary phone.
   const first=this.roll===null;
   this.last=now;this.roll=roll;
-  if(first&&(this.probing||this.status==='lost')){this.status='waiting';return;}
+  if(first&&this.probing){this.status='waiting';return;}
   this.accept(roll,now);
  };
  private accept(roll:number,now:number){
-  // During detection/recovery let the driver finish any touch input first.
-  if(!this.active&&this.guide?.held()){this.status='waiting';return;}
   if(this.probing){
-   if(Math.abs(roll)>45)return;
+   // Only a first-time automatic switch could move controls under a finger.
+   if(Math.abs(roll)>45||this.guide?.held())return;
    this.probing=false;this.settings.enabled=true;
   }
   if(this.settings.center===null&&Math.abs(roll)<=45){this.center();return;}
   const relative=roll-(this.settings.center??0);
   this.angle=Math.abs(relative)<1e-9?0:relative;
-  if(this.settings.center===null||this.requireCenter&&Math.abs(this.angle)>Math.max(.1,this.settings.angles[0])){
-   this.status='center';return;
-  }
-  if(this.requireCenter){this.viewAngle=this.angle;this.filtered=0;this.filterTime=now;this.requireCenter=false;}
-  else this.advanceFilter(now);
+  if(this.settings.center===null){this.status='center';return;}
+  // Start from neutral after a gap. Keep the saved centre and apply the same
+  // steering filter even when the first new reading is outside the dead zone.
+  if(this.status!=='ready'){this.viewAngle=this.angle;this.filtered=0;this.filterTime=now;}
+  this.advanceFilter(now);
   this.status='ready';
  }
  constructor(signal?:AbortSignal){
@@ -199,7 +201,6 @@ export class TiltSteering{
   catch{this.saved=false;}
  }
  private invalidate(status:Status){
-  this.requireCenter=true;
   this.roll=this.angle=null;this.filtered=this.viewAngle=0;this.status=status;
  }
  private readonly resetSample=()=>{
@@ -222,8 +223,7 @@ export class TiltSteering{
  private start(){
   if(!window.isSecureContext){this.status='secure';return;}
   if(!window.DeviceOrientationEvent){this.status='unsupported';return;}
-  this.resetSample();this.orientation=orientationAngle();this.listening=true;
-  window.addEventListener('deviceorientation',this.onOrientation);
+  this.orientation=orientationAngle();this.listening=true;this.resetSample();
   window.addEventListener('devicemotion',this.onMotion);
   window.addEventListener('orientationchange',this.resetSample);
   screen.orientation?.addEventListener?.('change',this.resetSample);
@@ -250,7 +250,7 @@ export class TiltSteering{
   if(this.roll===null||!this.canCenter)return;
   this.settings.center=Math.round(this.roll*10)/10;
   this.angle=this.filtered=this.viewAngle=0;this.filterTime=performance.now();
-  this.requireCenter=false;this.status='ready';this.store();
+  this.status='ready';this.store();
  }
  adjust(i:number,value:number){
   if(!Number.isFinite(value))return;
@@ -288,16 +288,10 @@ export class TiltSteering{
   else if(this.status==='ready')this.advanceFilter(now);
  }
  // Manual steering wins even while the phone is tilted. A missing sample never holds lock.
- drive(strip:HTMLElement|null,manual:boolean,dt=0,speed=0,lateral=0){
+ drive(manual:boolean,dt=0,speed=0,lateral=0){
   this.refresh();
-  const fallback=this.settings.enabled&&this.status!=='ready';
-  if(strip&&strip.dataset.frozen===undefined){
-   const message=fallback?(this.status==='center'?'請先回正':'暫用觸控'):undefined;
-   if(strip.dataset.tiltFallback!==message){
-    if(message)strip.dataset.tiltFallback=message;else delete strip.dataset.tiltFallback;
-   }
-  }
   if(!this.active)return null;
+  if(this.status!=='ready')return manual?null:0;
   const demand=this.demand;
   this.guide?.drive(dt,speed,lateral,manual,demand);
   return manual?null:demand;

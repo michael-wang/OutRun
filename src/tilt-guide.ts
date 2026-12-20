@@ -1,4 +1,4 @@
-import type {TiltSteering} from './tilt-steering';
+import {tiltMessages,type TiltSteering} from './tilt-steering';
 
 // Show one reminder only when a driver who has never steered starts drifting
 // away from the road centre. Waiting at the grid and long straights do not count.
@@ -45,17 +45,26 @@ export function mountTiltGuide(group:HTMLElement,tilt:TiltSteering,release:()=>v
    ${grip}<g transform="translate(140 0) scale(-1 1)">${grip}</g>
   </g>
  </svg><div>雙手橫握<strong>左右傾斜轉向</strong></div>`;
- controls.append(hint);
+ const notice=document.createElement('div');
+ notice.className='tilt-signal';notice.hidden=true;
+ notice.setAttribute('role','status');
+ controls.append(notice,hint);
  const lesson=new TiltLesson();
  let ready=false;
  const show=(visible:boolean)=>{if(hint.hidden===visible)hint.hidden=!visible;};
  const guide={
   held,
-  activate(active:boolean){
-   release();
-   controls.toggleAttribute('data-tilt',active);
-   bar.inert=active;
-   show(active);
+  sync(){
+   const active=tilt.active;
+   if(controls.hasAttribute('data-tilt')!==active){
+    release();
+    controls.toggleAttribute('data-tilt',active);
+    bar.inert=active;
+    show(active);
+   }
+   const unavailable=active&&tilt.status!=='ready'&&tilt.status!=='waiting';
+   notice.hidden=!unavailable;
+   notice.textContent=unavailable?tiltMessages[tilt.status]:'';
   },
   grid(value:boolean){
    ready=value;
@@ -66,5 +75,5 @@ export function mountTiltGuide(group:HTMLElement,tilt:TiltSteering,release:()=>v
   },
  };
  tilt.guide=guide;
- if(tilt.active)guide.activate(true);
+ guide.sync();
 }
