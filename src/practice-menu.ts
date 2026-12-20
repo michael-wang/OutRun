@@ -24,9 +24,9 @@ export function stationLabel(route:Route,point:Point){
  return (km===0?'全程　':'')+point.name+'　'+km.toFixed(2)+' km';
 }
 
-export function mountJump(dock:TripPauseDock,practice:NonNullable<TripPauseActions['practice']>,open:()=>void){
+export function mountJump(dock:TripPauseDock,practice:NonNullable<TripPauseActions['practice']>,open:()=>void,retry?:HTMLElement){
  const trigger=document.createElement('button');
- trigger.id='tp-jump';trigger.type='button';trigger.textContent='切換起跑點';
+ trigger.id='tp-jump';trigger.type='button';trigger.textContent='換起點';
  dock.element.querySelector('#tp-restart')!.after(trigger);
 
  // City renders inside a shadow root, so keep the list styles with the dock.
@@ -36,6 +36,7 @@ export function mountJump(dock:TripPauseDock,practice:NonNullable<TripPauseActio
  dock.element.append(panel);
  panel.querySelector('button')!.onclick=()=>dock.back();
  const list=panel.querySelector('.tp-list')!;
+ if(retry)list.append(retry);
  const points=starts[practice.route];
  const rows=points.map((point,i)=>{
   const row=document.createElement('button'),name=stationLabel(practice.route,point);

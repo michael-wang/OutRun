@@ -27,6 +27,10 @@ for(const stage of ['coast','city','canyon','homeward']){
   await page.keyboard.up('ArrowUp');
   await root.locator('.race-hud-actions button').last().click();
   const frozen=await distance();
+  await root.locator('#tp-end').click();
+  await root.locator('#tp-jump').click();
+  await root.locator('#tp-stations>button').click();
+  await expect(root.locator('#tp-jump')).toBeFocused();
   await root.locator('#tp-jump').click();
   const rows=root.locator('#tp-stations button[data-at]');
   await expect(rows).toHaveCount({coast:9,city:6,canyon:5,homeward:16}[stage]!);

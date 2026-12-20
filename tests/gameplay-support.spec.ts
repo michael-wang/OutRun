@@ -31,7 +31,7 @@ for(const at of [undefined,4000])test('restart preserves original station and la
   expect(new URL(page.url()).searchParams.get('at')).toBe(at===undefined?null:String(at));
   if(at!==undefined)await page.evaluate(()=>(window as any).__drive.manual(false));
  };
- await launch();await page.keyboard.down('Space');await expect.poll(()=>page.evaluate(()=>(window as any).__drive.snapshot().speed)).toBeGreaterThan(3);await page.keyboard.up('Space');await page.locator('#pause').click();await page.locator('#tp-restart').click();await replay('#tp-accept');
+ await launch();await page.keyboard.down('Space');await expect.poll(()=>page.evaluate(()=>(window as any).__drive.snapshot().speed)).toBeGreaterThan(3);await page.keyboard.up('Space');await page.locator('#pause').click();await page.locator('#tp-end').click();await page.locator('#tp-restart').click();await replay('#tp-accept');
  await launch();await page.locator('#pause').click();await page.keyboard.press('r');await replay('#tp-accept');
  await launch();
  await page.evaluate(()=>{const g=(window as any).__drive;g.manual(true);g.reset({distance:10138,speed:72});});
@@ -41,15 +41,16 @@ for(const at of [undefined,4000])test('restart preserves original station and la
 });
 test('pause navigation works across stick/D-pad/mouse, held confirm and reconnect',async({page},info)=>{
  test.setTimeout(180000);await open(page);await play(page);await page.evaluate(()=>(window as any).__pad.axes[0]=.72);await pulse(page,9);await expect(page.locator('#tp-resume')).toBeFocused();
- await page.evaluate(()=>(window as any).__pad.axes[1]=1);await expect(page.locator('#tp-restart')).toBeFocused();await page.evaluate(()=>(window as any).__pad.axes.fill(0));await page.waitForTimeout(80);
+ await page.evaluate(()=>(window as any).__pad.axes[1]=1);await expect(page.locator('#tp-end')).toBeFocused();await page.evaluate(()=>(window as any).__pad.axes.fill(0));await page.waitForTimeout(80);
+ await pulse(page,0);await expect(page.locator('#tp-restart')).toBeFocused();
  await pulse(page,0);await expect(page.locator('#tp-cancel')).toBeFocused();
  await pulse(page,13);await expect(page.locator('#tp-accept')).toBeFocused();
  // Hold confirm through replay loading. Confirm must not launch the race on return.
  await page.evaluate(()=>(window as any).__pad.buttons[0].pressed=true);await ready(page);await page.waitForTimeout(1000);await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready');expect(await page.evaluate(()=>(window as any).__drive.snapshot().distance)).toBe(350);await page.evaluate(()=>(window as any).__pad.buttons[0].pressed=false);await page.waitForTimeout(100);
  await pulse(page,0);await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready');
  await pulse(page,7);await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing');
- await pulse(page,9);await pulse(page,13);await expect(page.locator('#tp-restart')).toBeFocused();await pulse(page,13);await pulse(page,13);await expect(page.locator('#tp-more')).toBeFocused();await pulse(page,0);await expect(page.locator('#tp-settings')).toBeFocused();await pulse(page,1);await expect(page.locator('#tp-more')).toBeFocused();
- await page.locator('#tp-resume').click();await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing');await page.locator('#pause').click();await expect(page.locator('#tp-resume')).toBeFocused();await pulse(page,13);await expect(page.locator('#tp-restart')).toBeFocused();await expect(page.locator('#tp-restart')).toHaveCSS('outline-style','solid');
+ await pulse(page,9);await pulse(page,13);await expect(page.locator('#tp-end')).toBeFocused();await pulse(page,13);await expect(page.locator('#tp-help')).toBeFocused();await pulse(page,0);await expect(page.locator('#tp-help-back')).toBeFocused();await pulse(page,1);await expect(page.locator('#tp-help')).toBeFocused();
+ await page.locator('#tp-resume').click();await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing');await page.locator('#pause').click();await expect(page.locator('#tp-resume')).toBeFocused();await pulse(page,13);await expect(page.locator('#tp-end')).toBeFocused();await expect(page.locator('#tp-end')).toHaveCSS('outline-style','solid');
  // Simulated blur lifecycle: headless Chrome keeps both QA tabs focused (see probe evidence).
  await page.evaluate(()=>{window.dispatchEvent(new Event('blur'));(window as any).__pad.buttons[0].pressed=true;});await page.waitForTimeout(200);await expect(page.locator('html')).toHaveAttribute('data-drive-mode','paused');await page.evaluate(()=>(window as any).__pad.buttons[0].pressed=false);await page.waitForTimeout(80); await page.evaluate(()=>(window as any).__pad.connected=false);await page.waitForTimeout(100);await page.evaluate(()=>{(window as any).__pad.buttons[0].pressed=true;(window as any).__pad.connected=true;});await page.waitForTimeout(200);await expect(page.locator('html')).toHaveAttribute('data-drive-mode','paused');await page.evaluate(()=>(window as any).__pad.buttons[0].pressed=false);await page.waitForTimeout(80);await pulse(page,12);await expect(page.locator('#tp-resume')).toBeFocused();
  await page.screenshot({path:info.outputPath('pause-gamepad-recovered.png')});await pulse(page,0);await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing');

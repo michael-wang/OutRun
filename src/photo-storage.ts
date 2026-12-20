@@ -58,7 +58,7 @@ export function photoFolderSettings(panel:HTMLElement){
   }
  };
  clear.onclick=()=>{select.focus();void set();};
- panel.querySelector('#tp-back')!.before(select,clear);
+ panel.querySelector('#tp-help-back')!.before(select,clear);
  refresh();void restore().then(refresh);
 }
 

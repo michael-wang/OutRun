@@ -27,7 +27,7 @@ test('Wild Ridge can reopen in the same tab without recompiling duplicate fog de
   await expect.poll(async()=>Number(await page.locator('#mountain-speed strong').textContent()),{timeout:15000}).toBeGreaterThan(25);
   await page.keyboard.up('ArrowUp');
   await page.keyboard.press('p');
-  await page.locator('#tp-exit').click();
+  await page.locator('#tp-end').click();await page.locator('#tp-exit').click();
   await page.locator('#exit-accept').click();
   await expect(page.locator('#start-race')).toBeVisible();
  }
@@ -73,9 +73,8 @@ test('Homeward production settings cannot silently change the starting gate',asy
   await atStart();
  }
  await input(15);await input(13);
- await expect(home.locator('#rain')).toBeFocused();
- await input(0);
- await expect(home.locator('#rain')).not.toBeChecked();
+ await expect(home.locator('#go')).toBeFocused();
+ await expect(home.locator('#rain,#cheers,#rival-color')).toHaveCount(0);
  await input(1);
  await atStart();
  await page.keyboard.down('ArrowUp');
@@ -150,7 +149,7 @@ test.describe('mobile artwork',()=>{
   const home=page.frameLocator('#homeward-stage');
   await home.locator('[data-gas-ready]').waitFor({timeout:90000});
   await home.locator('#pause').click();
-  await home.locator('#tp-exit').click();
+  await home.locator('#tp-end').click();await home.locator('#tp-exit').click();
   await home.locator('#exit-accept').click();
   await checkMenu();
  });

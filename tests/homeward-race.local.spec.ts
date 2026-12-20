@@ -16,7 +16,7 @@ for(const touring of [false,true]){
   await expect(timer).toHaveText(touring?'--':'70.0');
   await frame.locator('[data-gas-ready]').tap();
   await frame.locator('#pause').tap();
-  await frame.locator('#tp-jump').tap();
+  await frame.locator('#tp-end').tap();await frame.locator('#tp-jump').tap();
   await frame.locator('#tp-stations [data-at="4370"]').tap();
   await frame.locator('#tp-accept').tap();
   await expect(frame.locator('[data-gas-ready]')).toBeVisible({timeout:30000});

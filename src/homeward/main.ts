@@ -51,7 +51,7 @@ import {newDrive,tick,type Impact} from './drive';
 import {lanes,dirt,guideOffset} from './network';
 import {celebration,finaleDuration} from './celebration';
 import {actors} from './traffic';
-import {HomewardPursuit,type RivalChoice} from './rival';
+import {HomewardPursuit} from './rival';
 import {pursuitView} from './rival-view';
 
 const el=(id:string)=>document.getElementById(id)!;
@@ -107,7 +107,6 @@ export async function main(){
  await progress(23,'正在讀取路線與天空');
  const [look,atlas]=await Promise.all([afterglow(),loadAtlas()]);
  const ocean=environment(scene,renderer,look),celebrate=celebration(scene,true);
- const cheers=el('cheers') as HTMLInputElement;
  let audio:AudioContext|undefined,finale=-1;
  let sound:ReturnType<typeof homewardSound>|undefined;
  let motor:ReturnType<typeof prepareMotor>|undefined=prepareMotor(touring);
@@ -116,7 +115,7 @@ export async function main(){
   void audio?.close().catch(()=>{});
   renderer.dispose();renderer.forceContextLoss();
  },{once:true});
- const weather=shower(scene,renderer,look),rain=el('rain') as HTMLInputElement;
+ const weather=shower(scene,renderer,look),rain=true;
  const lamps=headlamps();
  const skyLife=flocks(scene);
  const flags=arcadeGates(scene);
@@ -137,8 +136,6 @@ export async function main(){
  look.enamel(car);map.shadeCar(car);weather.attachCar(car);
  const leaves=camphorWake(scene,map.shadeFoliage,heroSession.signal);
  const traffic=actors(scene,look),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
- const color=el('rival-color') as HTMLSelectElement;
- el('rival-setting').hidden=color.disabled=touring;
  const pursuit=new HomewardPursuit(traffic.pool,touring?'off':'auto');
  pursuit.reset(initialStation);
  const rival=touring?undefined:pursuitView(scene);
@@ -153,7 +150,6 @@ export async function main(){
  const hudRoot=el('hud'),place=el('place'),watch=el('watch'),notice=el('notice');
  const timerRoot=el('homeward-timer'),timer=mountCheckpointHud(timerRoot);
  let clock=homewardRace(initialStation);
- if(!touring)el('trial-toggle').textContent='競速設定';
  let drive=newDrive(initialStation),lastFrame=performance.now(),selectedStart=initialStation;
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,heroSession.signal,true);
@@ -238,7 +234,7 @@ export async function main(){
   el('sheet').classList.toggle('result',phase==='finished');
   input.clear();pad.neutralize();
   el('title').textContent=title;summary.textContent=info;
-  go.textContent=phase==='finished'?'再跑一次':'套用設定';
+  go.textContent=phase==='finished'?'再跑一次':'確認起點';
   pauseMenu.show(false);
  }
  function run(){
@@ -300,9 +296,8 @@ export async function main(){
   try{
    await map.ready(s);
    if(!fromCheckpoint)selectedStart=s;
-   pursuit.choice=touring?'off':color.value as RivalChoice;
    resetRace(s);
-   weather.reset();tires.clear();dust.clear();traffic.reset(rain.checked);chase.reset();car.userData.motion.reset();camera.fov=gridFov();camera.updateProjectionMatrix();
+   weather.reset();tires.clear();dust.clear();traffic.reset(rain);chase.reset();car.userData.motion.reset();camera.fov=gridFov();camera.updateProjectionMatrix();
    phase='ready';menu.hidden=false;showGrid(true);
   }catch(e){playStats.fault('load');phase='ready';menu.hidden=false;bootError(e)}
  }
@@ -316,7 +311,7 @@ export async function main(){
   else if(phase==='finished')el('home-return').click();
   else if(phase==='ready'&&grid.hidden)showGrid(true);
   else pause();
- },pauseMenu.refresh);
+ });
  go.onclick=restart;el('pause').onclick=pause;
  el('home-full').onclick=el('full').onclick=fullscreen;
  window.addEventListener('keydown',e=>{
@@ -356,7 +351,7 @@ export async function main(){
   const lock=brakeSkid(m.speed,brake);
   const grade=stance.set(s,m.lateral,m.heading+m.rotation,m.steering,m.speed,brake,dt,p);
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
-  const beam=lamps.update(car,s,rain.checked,true);car.userData.beam=beam;
+  const beam=lamps.update(car,s,rain,true);car.userData.beam=beam;
   car.userData.brakeLights?.set(brake>.22);
   if(brake<=.22)car.userData.optionBLights.rear.emissiveIntensity=.035+.39*beam;
   chase.begin(s,m.lateral);
@@ -398,14 +393,14 @@ export async function main(){
    return {x,rear,side:rest.x<0?-1:1,name:(rear?'rear':'front')+'-wheel-'+(rest.x<0?'-1':'1'),gap:0,surface:[v.x,v.y+.032,v.z] as [number,number,number],onRoad};
   });
   const lifted=leaves.step(drive,contacts,camera,dt,playing());
-  if(playing())sound?.drive(drive,m.previousGas,lock,contacts,pursuit.active,traffic.pool,rain.checked,lifted,leaves.pan);
+  if(playing())sound?.drive(drive,m.previousGas,lock,contacts,pursuit.active,traffic.pool,rain,lifted,leaves.pan);
   else if(finale>=0)sound?.finale(finale);
-  const sky=liveSky(s,rain.checked);
+  const sky=liveSky(s,rain);
   tires.update(elapsed+t,m.speed,lock,trail*Math.sign(m.rotation),contacts,stance.normal,sky.wet);
   dust.update(elapsed,m.speed,0,contacts,1);
-  panels.update(s);map.update(s,elapsed+t,rain.checked);
-  const {sun,horizon}=ocean(camera,dt,s,rain.checked);
-  weather.update(camera,s,elapsed+t,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59),rain.checked,contacts,sun,horizon);
+  panels.update(s);map.update(s,elapsed+t,rain);
+  const {sun,horizon}=ocean(camera,dt,s,rain);
+  weather.update(camera,s,elapsed+t,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59),rain,contacts,sun,horizon);
   skyLife(s,elapsed);
   flags.update(camera,s,elapsed,drive.checkpoint,touring?split:0,time(split));
   celebrate(camera,elapsed+t,finale,s,look.uniforms.dusk.value);
@@ -467,7 +462,7 @@ export async function main(){
      playStats.end('finish');
      rewardMessage=awardMandarin(drive.start,true);
      phase='celebrating';finale=0;orbit.reset();el('hud').hidden=true;
-     sound?.arrive(cheers.checked);
+     sound?.arrive(true);
      break;
     }
    }
@@ -521,7 +516,7 @@ export async function main(){
     stream:map.inspect(),weather:weather.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
    async view(s:number){
     phase='loading';finale=-1;await map.ready(s);resetRace(s);
-    weather.reset();traffic.reset(rain.checked);traffic.update(drive,0);chase.reset();tires.clear();dust.clear();
+    weather.reset();traffic.reset(rain);traffic.update(drive,0);chase.reset();tires.clear();dust.clear();
     showGrid(false);phase='paused';el('hud').hidden=false;el('sheet').hidden=true;
     render(.017,0);
    },

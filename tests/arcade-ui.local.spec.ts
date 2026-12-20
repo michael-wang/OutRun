@@ -25,7 +25,7 @@ test('Homeward checkpoint retry preserves the explicitly selected development ga
  await page.keyboard.up('ArrowUp');
  await page.keyboard.press('p');
  await expect(home.locator('[data-cp-cleared]')).toHaveText('CP 01');
- await home.locator('#tp-more').click();
+ await home.locator('#tp-end').click();await home.locator('#tp-jump').click();
  await home.locator('#retry').click();
  await expect(home.locator('#tp-cancel')).toBeFocused();
  await home.locator('#tp-accept').click();
@@ -126,8 +126,8 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   const values=()=>Promise.all([timer,distance,dial].map(el=>el.textContent()));
   const paused=await values();
   if(!mobile)await expect(root.locator('#touch [data-control="gas"]')).toHaveAttribute('data-pedal-level','3');
-  await dock.locator('#tp-more').click();
-  await expect(dock.locator(stage==='homeward'?'#rain':'#tp-settings')).toBeVisible();
+  await expect(dock.locator('#tp-swap')).toBeVisible();
+  await expect(dock.locator('#tp-more,#rain,#cheers')).toHaveCount(0);
   const effects=dock.locator('#tp-sfx');
   await expect(effects).toHaveAttribute('step','25');
   await expect(effects).toHaveValue(mobile?'0':'100');
@@ -156,18 +156,25 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
    await page.keyboard.press('ArrowRight');
    await expect(effects).toHaveValue('100');
   }
-  await dock.locator('#tp-back').click();
-  if(mobile)await dock.locator('#tp-help').tap();else await dock.locator('#tp-help').click();
-  const guide=dock.locator('#tp-guide');
-  await expect(guide).toContainText(mobile?'方向條':'空白鍵');
-  await shot('help');
-  await scene.evaluate(()=>Object.assign((window as any).pad.buttons[13],{pressed:true,value:1}));
-  await expect(guide).toContainText('RT');
-  await shot('pad');
-  await scene.evaluate(()=>Object.assign((window as any).pad.buttons[13],{pressed:false,value:0}));
-  await page.keyboard.press('ArrowUp');
-  await expect(guide).toContainText('空白鍵');
-  await page.keyboard.press('Escape');
+  if(mobile){
+   await expect(dock.locator('#tp-steering .steer-directions')).toBeVisible();
+   await dock.locator('#tp-tilt').tap();
+   await expect(dock.locator('#tilt-resume')).toBeVisible();
+   await dock.locator('#tilt-back').tap();
+  }else{
+   await dock.locator('#tp-help').click();
+   const guide=dock.locator('#tp-guide');
+   await expect(guide).toContainText('空白鍵');
+   await shot('help');
+   await scene.evaluate(()=>Object.assign((window as any).pad.buttons[13],{pressed:true,value:1}));
+   await expect(guide).toContainText('RT');
+   await shot('pad');
+   await scene.evaluate(()=>Object.assign((window as any).pad.buttons[13],{pressed:false,value:0}));
+   await page.keyboard.press('ArrowUp');
+   await expect(guide).toContainText('空白鍵');
+   await page.keyboard.press('Escape');
+  }
+  await dock.locator('#tp-end').click();
   await expect(dock.locator('#tp-restart')).toBeVisible();
   await dock.locator('#tp-restart').click();
   await expect(dock.locator('#tp-cancel')).toBeFocused();
@@ -175,6 +182,7 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await shot('confirm');
   await dock.locator('#tp-cancel').click({timeout:4000});
   expect(await values()).toEqual(paused);
+  await dock.locator('#tp-end-back').click();
   await dock.locator('#tp-resume').click();
   await expect(dock).toBeHidden();
   if(!mobile){

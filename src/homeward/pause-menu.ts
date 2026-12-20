@@ -1,4 +1,4 @@
-import {display,requestLeave} from './boot';
+import {requestLeave} from './boot';
 import {pedalIcon,steeringFace} from '../driving-control-faces';
 import {raceHudFullscreenIcon,raceHudPauseIcon} from '../arcade/race-hud-actions';
 import type {PadAction} from '../gamepad';
@@ -11,7 +11,7 @@ import {readStageSfxLevel,saveStageSfxLevel} from '../stage-sfx-setting';
 
 export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()=>void,retryAt:(s:number)=>void,checkpoint:()=>number|null,tilt:TiltSteering){
  const el=(id:string)=>document.getElementById(id)!;
- const options=el('trial-options'),slot=options.parentElement!,retry=el('retry');
+ const retry=el('retry');
  const swap=el('swap') as HTMLInputElement;
  const touch=el('touch'),bar=el('steering-strip');
  bar.innerHTML=steeringFace+'<i class="steer-cursor"></i>';
@@ -28,10 +28,9 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
   practice:{route:'homeward',current:()=>Number(pick.value),jump:at=>{
    pick.value=String(at);restart();
   }},
-  resume,restart,exitToMenu:requestLeave,display,input:()=>device,
-  settings:()=>{},
+  resume,restart,exitToMenu:requestLeave,swap,input:()=>device,
   sfx:{level:volume,change:value=>{volume=value;saveStageSfxLevel(value);}},
-  trial:{holdReset:false,options,retry,checkpoint:()=>checkpoint()!==null,
+  trial:{holdReset:false,retry,checkpoint:()=>checkpoint()!==null,
    restartLabel:()=>'本次進度將會清除，從「'+(pick.selectedOptions[0]?.text.trim()??'潮汐街口')+'」重新出發。',
    retryFromCheckpoint:()=>{const s=checkpoint();if(s!==null)retryAt(s);}},
  });
@@ -43,8 +42,6 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
  window.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')use('touch');},{capture:true});
  function show(paused:boolean){
   dock.collapse();
-  if(paused)dock.element.querySelector('#tp-actions')!.prepend(options);
-  else slot.prepend(options);
   dock.update(paused,false);
   freezeControls(touch,paused);
   touch.inert=paused;
@@ -70,5 +67,5 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
    else current?.click();
   }
  }
- return {show,handle,volume:()=>volume,refresh:()=>dock.refreshFullscreen(),restart:()=>dock.requestRestart(),pad:()=>use('gamepad'),disconnect:()=>{if(device==='gamepad')use(fallback);}};
+ return {show,handle,volume:()=>volume,restart:()=>dock.requestRestart(),pad:()=>use('gamepad'),disconnect:()=>{if(device==='gamepad')use(fallback);}};
 }

@@ -25,12 +25,15 @@ test('a late sensor reading updates the open pause switch and still allows manua
  await expect(toggle).toBeChecked();
  await toggle.tap();
  await sample();
- await expect(toggle).toHaveText('方向 BAR');
+ await expect(toggle.locator('.steer-directions')).toBeVisible();
  await expect(page.locator('#steering-strip')).toBeVisible();
  for(const [width,height] of [[568,320],[691,262],[844,390],[915,412]]){
   await page.setViewportSize({width,height});
   await expect(toggle).toBeInViewport({ratio:1});
   await expect(page.locator('#tp-tilt')).toBeInViewport({ratio:1});
+  await page.locator('#tp-end').tap();
+  await expect(page.locator('#tp-end-back')).toBeInViewport({ratio:1});
+  await page.locator('#tp-end-back').tap();
   expect(await page.locator('#trip-pause-dock').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight)).toBe(true);
  }
 });
@@ -92,8 +95,8 @@ test('one tilt curve follows the driver through all four normal entries',async({
     await expect(q('#tp-steering')).toHaveAttribute('aria-checked','false');
     await tap('tp-steering');
     await expect(q('.tp-steering [role=status]')).toContainText('未取得權限');
-    await expect(q('#tp-steering')).toHaveText('方向 BAR');
-    await tap('tp-more');await tap('tp-mode');
+    await expect(q('#tp-steering .steer-directions')).toBeVisible();
+    await tap('tp-tilt');
     await expect(q('#tilt-touch')).toHaveAttribute('aria-pressed','true');
     await tap('tilt-enable');await expect(q('#tilt-status')).toContainText('未取得權限');
     await sensor(2);await tap('tilt-enable');
@@ -170,9 +173,11 @@ test('one tilt curve follows the driver through all four normal entries',async({
    const profile=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('outrun.tilt.T1')!));
    const tuned=await profile();
    await expect(toggle).toHaveAttribute('aria-checked','true');
-   await expect(toggle).toHaveText('傾斜轉向');
+   await expect(toggle.locator('.tilt-grip')).toBeVisible();
+   await expect(toggle.locator('.steer-directions')).toBeHidden();
+   expect(await toggle.locator('.tilt-grip').evaluate(el=>el.getAnimations().length)).toBe(1);
    await tap('tp-steering');
-   await expect(toggle).toHaveText('方向 BAR');
+   await expect(toggle.locator('.steer-directions')).toBeVisible();
    await expect(toggle).toHaveAttribute('aria-checked','false');
    await expect(q('#trip-pause-dock')).toHaveAttribute('data-page','primary');
    expect(await timer.textContent()).toBe(pausedClock);
@@ -219,11 +224,17 @@ test('one tilt curve follows the driver through all four normal entries',async({
    await expect(gas).toHaveAttribute('data-pedal-level','3');await expect(brake).toHaveAttribute('data-pedal-level','0');
    await fingers('touchMove',right,left);await expect(brake).toHaveAttribute('data-pedal-level','3');
    await fingers('touchCancel');await expect(brake).toHaveAttribute('data-pedal-level','0');await expect(gas).toHaveAttribute('data-pedal-level','0');
-   await pause();await tap('tp-restart');await tap('tp-accept');
+   await pause();await tap('tp-end');
+   await expect(q('#tp-finish button')).toHaveText(['重頭開始','換起點','回主選單','返回']);
+   await photo('finish');
+   await tap('tp-restart');await tap('tp-cancel');
+   await expect(q('#tp-restart')).toBeFocused();
+   await tap('tp-end-back');await expect(q('#tp-end')).toBeFocused();
+   await tap('tp-end');await tap('tp-restart');await tap('tp-accept');
    await expect(q('[data-gas-ready]')).toBeVisible({timeout:40000});
    await expect(q('.tilt-guide')).toBeVisible();
    await gas.tap();await sensor(12);await steer(.5);await sensor(4);await steer(0);
-   await pause();await tap('tp-exit');await doc.locator('#exit-accept').tap();
+   await pause();await tap('tp-end');await tap('tp-exit');await doc.locator('#exit-accept').tap();
    await expect(page.locator('#start-race')).toBeVisible();
    if(stage==='city')await open();
   });

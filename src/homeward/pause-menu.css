@@ -7,16 +7,9 @@
  #hud .stage-segment-hud{max-width:55vw}
  #app #hud :is(#touch,#dial){--foot:max(48px,env(safe-area-inset-bottom))}
 }
-#trial-options .sound{display:flex;align-items:center;gap:4px;cursor:pointer}
 #trial-options select{padding:8px;min-width:0;font-size:14px}
-#trial-options .options{gap:8px 15px;margin-top:8px}
 #trial-options label{font-size:13px}
-#trial-options input{margin:0}
-#trial-options #switch-side{margin-top:6px}
-#trip-pause-dock #trial-options .options{display:grid;gap:2px}
-#trip-pause-dock #trial-options label{color:#fff7e9}
 #trip-pause-dock #retry{margin:0}
-#menu #switch-side{display:none}
 #trip-pause-dock .sight-trial{display:none}
 #app:has(#trip-pause-dock[data-page=primary]:not([hidden]) .sight-trial) #homeward-timer{visibility:hidden}
 #trip-pause-dock[data-page=primary] .sight-trial{
@@ -35,11 +28,7 @@
  #trip-pause-dock[data-page=primary]:has(.sight-trial){
   width:min(380px,82vw);padding:3px 22px 6px;--row:clamp(27px,10dvh,40px);
  }
- #trip-pause-dock:has(.sight-trial) #tp-primary{grid-template-columns:repeat(2,minmax(0,1fr))}
- #trip-pause-dock:has(.sight-trial) #tp-resume{grid-column:1/-1}
  #trip-pause-dock:has(.sight-trial) #tp-primary button{font-size:15px;padding:2px 0}
- #trip-pause-dock:has(.sight-trial) #tp-primary button:before,
- #trip-pause-dock:has(.sight-trial) #tp-primary button:after{display:none}
 }
 @media(orientation:landscape) and (max-height:300px){
  #trip-pause-dock[data-page=primary]:has(.sight-trial) .tp-heading{margin-bottom:6px}

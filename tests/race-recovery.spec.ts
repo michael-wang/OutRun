@@ -50,7 +50,7 @@ test('a deliberate return to stage select clears the checkpoint',async({page})=>
  await expect.poll(()=>page.evaluate(()=>(window as any).__drive.race().time),{timeout:15000}).toBeGreaterThan(.5);
  await page.keyboard.up('Space');
  await page.locator('#pause').tap();
- await page.locator('#tp-exit').tap();
+ await page.locator('#tp-end').tap();await page.locator('#tp-exit').tap();
   await page.locator('#exit-accept').click();
  await expect(page.locator('#racing-menu')).toBeVisible();
  expect(await page.evaluate(key=>localStorage.getItem(key),RACE_CHECKPOINT_KEY)).toBeNull();
@@ -68,7 +68,7 @@ test('a legacy beach link recovers the ordinary race after an independent develo
  const checkpoint=()=>page.evaluate(key=>localStorage.getItem(key),RACE_CHECKPOINT_KEY);
  const saved=await checkpoint();expect(saved).not.toBeNull();
  expect(await page.evaluate(()=>(window as any).__drive.snapshot().distance)).toBe(4600);
- await page.locator('#pause').tap();await page.locator('#tp-restart').tap();await page.locator('#tp-accept').tap();
+ await page.locator('#pause').tap();await page.locator('#tp-end').tap();await page.locator('#tp-restart').tap();await page.locator('#tp-accept').tap();
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing');
  expect(await checkpoint()).toBe(saved);
  await page.goto('/?beach2=1');

@@ -42,7 +42,7 @@ test('Homeward keeps held throttle and saved center across a signal gap and a ne
   await grip(8.4);await check(0);
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await expect(gas).toHaveAttribute('data-pedal-level','0');
-  await q('#pause').tap();await q('#tp-exit').tap();await q('#exit-accept').tap();
+  await q('#pause').tap();await q('#tp-end').tap();await q('#tp-exit').tap();await q('#exit-accept').tap();
   await page.locator('#start-race').waitFor();
  }
 });
@@ -94,11 +94,14 @@ for(const stage of ['coast','city','canyon','homeward']){
    await photo('reminder');
    await expect(hint).toBeHidden({timeout:3500});
   }
-  await pause();await tap('tp-more');
-  if(!home)await tap('tp-settings');
-  await tap(city?'city-swap':stage==='canyon'?'mountain-swap':'swap');
-  if(!home)await tap('close-settings');
-  await tap('tp-back');await tap('tp-tilt');
+  await pause();
+  await expect(q('#tp-primary button:visible')).toHaveText(['繼續','結束','','對調','調校']);
+  await expect(q('#tp-primary input[type=range]')).toHaveCount(home?1:2);
+  await expect(q('#tp-swap')).toHaveAttribute('aria-pressed','false');
+  await tap('tp-swap');
+  await expect(q('#tp-swap')).toHaveAttribute('aria-pressed','true');
+  await photo('settings');
+  await tap('tp-tilt');
   await expect(q('#tilt-leveling')).toHaveValue('75');
   await tap('tilt-resume');
   const left=(await gas.boundingBox())!,right=(await brake.boundingBox())!;
@@ -121,7 +124,7 @@ for(const stage of ['coast','city','canyon','homeward']){
   await tap('tp-resume');
   await expect(q('#steering-strip')).toBeVisible();await expect(hint).toBeHidden();
   expect((await brake.boundingBox())!.y).toBeGreaterThan((await gas.boundingBox())!.y);
-  await pause();await tap('tp-restart');await tap('tp-accept');
+  await pause();await tap('tp-end');await tap('tp-restart');await tap('tp-accept');
   await q('[data-gas-ready]').waitFor({timeout:50000});
   await expect(q('#steering-strip')).toBeVisible();expect((await config()).enabled).toBe(false);
   expect(errors).toEqual([]);

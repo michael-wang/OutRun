@@ -1189,7 +1189,7 @@ const dock=new TripPauseDock(ui,{
  resume:()=>resumeRace(performance.now()),
  restart:()=>{closePause();start(false);},
  exitToMenu:leave,
- settings:()=>{dock.update(false,muted);pauseOptions.hidden=false;$('close-settings').focus();},
+ swap,
  sound:()=>{muted=!muted;dock.update(true,muted);if(!muted)raceSound?.unlock();},
  music:{level:musicLevel,change:value=>{musicLevel=value;saveStageMusicLevel(value);raceSound?.setLevel(value);}},
  sfx:{level:sfxLevel,change:value=>{sfxLevel=value;saveStageSfxLevel(value);raceSound?.setSfxLevel(value);}},
@@ -1244,7 +1244,8 @@ window.addEventListener("keydown",e=>{
   if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();moveMenu(e.key==='ArrowUp'?-1:1);}
   if(e.key==='Enter'||e.key===' '){e.preventDefault();confirmMenu();return;}
   if(pauseOptions.hidden&&!nativeControl){
-   const shortcut={KeyC:'#tp-settings',KeyM:'#tp-sound'}[e.code];if(shortcut)dock.element.querySelector(shortcut)?.click();
+   if(e.code==='KeyC')dock.focusControls();
+   if(e.code==='KeyM')dock.toggleSound();
   }
   return;
  }
@@ -1348,7 +1349,7 @@ async function toggleFull(){
   fullToast(immersive.message||'Use the on-screen fullscreen button.');
 }
 phoneFullRun.onclick=()=>{phoneFullRun.blur();void toggleFull();};
-document.addEventListener('fullscreenchange',()=>{reflectFull();dock.refreshFullscreen();resize();},scope);reflectFull();
+document.addEventListener('fullscreenchange',()=>{reflectFull();resize();},scope);reflectFull();
 let preferredPad=null,menuPadIdentity=inherited?.id??null;
 if(inherited)menuNav.capture(inherited.x,inherited.y,inherited.buttons);
 function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false);

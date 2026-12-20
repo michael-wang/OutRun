@@ -30,10 +30,9 @@ export async function ready(){
  if(host)await host.ready();
  delete document.documentElement.dataset.loading;
 }
-export function bindShell(back:()=>void,refresh:()=>void){
+export function bindShell(back:()=>void){
  const changed=()=>{
   document.documentElement.toggleAttribute('data-manual-landscape',!!display.message);
-  refresh();
  };
  if(host){host.back=back;host.displayChanged=changed;}
  else display.changed=changed;

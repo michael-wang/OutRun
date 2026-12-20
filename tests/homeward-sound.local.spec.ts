@@ -35,11 +35,10 @@ test('Homeward restores muted audio from the pause dock and silences it on resta
  const frame=page.frame({url:/\/src\/homeward\/$/})!;
  const audio=()=>frame.evaluate(()=>(window as any).homewardReview.audio());
  const change=async(level:number)=>{
-  await home.locator('#tp-more').tap();
   await home.locator('#tp-sfx').evaluate((el:HTMLInputElement,value)=>{
    el.value=String(value);el.dispatchEvent(new Event('input',{bubbles:true}));
   },level);
-  await home.locator('#tp-back').tap();await home.locator('#tp-resume').tap();
+  await home.locator('#tp-resume').tap();
  };
  await gas.tap();
  expect((await audio()).context).toBeUndefined();
@@ -56,11 +55,11 @@ test('Homeward restores muted audio from the pause dock and silences it on resta
  expect((await audio()).active).toBe(false);
  await home.locator('#pause').tap();await change(100);
  await expect.poll(async()=>(await audio()).master).toBeGreaterThan(.95);
- await home.locator('#pause').tap();await home.locator('#tp-restart').tap();await home.locator('#tp-accept').tap();
+ await home.locator('#pause').tap();await home.locator('#tp-end').tap();await home.locator('#tp-restart').tap();await home.locator('#tp-accept').tap();
  await expect(gas).toBeVisible();
  await expect.poll(async()=>(await audio()).master).toBeLessThan(.001);
  expect(await audio()).toMatchObject({active:false,gtLevel:0,shots:0,calls:0,burst:0,hits:0});
- await home.locator('#pause').tap();await home.locator('#tp-exit').tap();await home.locator('#exit-accept').tap();
+ await home.locator('#pause').tap();await home.locator('#tp-end').tap();await home.locator('#tp-exit').tap();await home.locator('#exit-accept').tap();
  await expect(page.locator('#homeward-stage')).toHaveCount(0);
  await expect(page.locator('html')).toHaveAttribute('data-audio-closed','yes');
  expect(errors).toEqual([]);

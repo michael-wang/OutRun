@@ -64,7 +64,7 @@ test('Homeward keeps the fullscreen owner, supports rotation, retry, pause and r
  await gas.tap();
  await expect(gas).not.toHaveAttribute('data-gas-ready','');
  await pause.tap();
- await frame.locator('#tp-exit').tap();
+ await frame.locator('#tp-end').tap();await frame.locator('#tp-exit').tap();
  await frame.locator('#exit-accept').tap();
  await expect(page.locator('#homeward-stage')).toHaveCount(0);
  await expect(page.locator('button[data-stage=homeward]')).toHaveAttribute('aria-pressed','true');
@@ -92,15 +92,15 @@ for(const stage of ['homeward','coast','city','canyon']){
   await page.keyboard.up('ArrowUp');
   const saved=await speed.innerText();
   const exit=root.locator('#tp-exit');
-  await exit.tap();
+  await root.locator('#tp-end').tap();await exit.tap();
   await expect(root.locator('#exit-cancel')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(root.locator('#trip-pause-dock')).toBeVisible();
   await expect(speed).toHaveText(saved);
-  await root.locator('#tp-resume').tap();
+  await root.locator('#tp-end-back').tap();await root.locator('#tp-resume').tap();
   await expect(root.locator('#trip-pause-dock')).toBeHidden();
   await root.locator('.race-hud-actions button').last().tap();
-  await exit.tap();
+  await root.locator('#tp-end').tap();await exit.tap();
   await root.locator('#exit-accept').tap();
   await expect(page.locator('#start-race')).toBeVisible();
  });

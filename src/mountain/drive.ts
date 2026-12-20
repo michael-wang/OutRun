@@ -318,7 +318,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   practice:{route:'canyon',current:()=>startStation,jump},
   input:()=>device,
   resume,restart,exitToMenu:exit,
-  settings:()=>{dock.update(false,muted);options.hidden=false;closeSettings.focus();},
+  swap,
   sound:()=>{muted=!muted;sound.setMuted(muted);dock.update(true,muted);if(!muted)void sound.unlock(false).catch(()=>{});},
   music:{level:musicLevel,change:value=>{saveStageMusicLevel(value);sound.configureMusic(value);}},
   sfx:{level:sfxLevel,change:value=>{saveStageSfxLevel(value);sound.configureSfx(value);}},
@@ -346,7 +346,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  const fullRun=get<HTMLButtonElement>('#mountain-full-run');
  const reflectFullscreen=()=>{fullRun.setAttribute('aria-pressed',String(immersive.active));fullRun.setAttribute('aria-label',immersive.active?'離開全螢幕':'全螢幕');};
  fullRun.onclick=()=>{fullRun.blur();void immersive.toggle();};reflectFullscreen();
- document.addEventListener('fullscreenchange',()=>{dock.refreshFullscreen();reflectFullscreen();},{signal});
+ document.addEventListener('fullscreenchange',()=>{reflectFullscreen();},{signal});
  const warnTraffic=sound.warnTraffic.bind(sound);
  const showGrid=mountThrottleStart(go,{tilt:input.tilt,signal,launch:start,audio:()=>sound.cueContext,muted:()=>muted,enabled:()=>!overview&&!portraitReady.matches});
  function setPhase(p:Phase){

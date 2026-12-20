@@ -23,14 +23,13 @@ for(const stage of ['homeward','city','coast','canyon']){
   await page.waitForFunction(()=>(window as any).outrunLocalStats.some((e:any)=>e.event==='drive_started'),null,{timeout:28000});
   await page.keyboard.up('ArrowUp');
   await page.keyboard.press('p');
-  await track.locator('#tp-more').click({timeout:12000});
   await expect(track.locator('#tp-share-stats')).toHaveText('本機統計測試　開');
-  await track.locator('#tp-back').click();
   await track.locator('#tp-resume').click();
   await page.keyboard.down('ArrowUp');
   await page.waitForTimeout(750);
   await page.keyboard.up('ArrowUp');
   await page.keyboard.press('p');
+  await track.locator('#tp-end').click();
   await track.locator('#tp-exit').click({timeout:7000});
   await track.locator('#exit-accept').click({timeout:7000});
   await page.locator('#start-race').waitFor({timeout:15000});
@@ -60,7 +59,6 @@ test.describe('mobile statistics setting',()=>{
    await page.locator('#stage-retry').tap();
    await expect(page.locator('#game-loading')).toBeHidden({timeout:100000});
    await frame.locator('#pause').tap();
-   await frame.locator('#tp-more').tap();
    await expect(share).toHaveAttribute('aria-pressed',String(enabled));
    if(enabled){
     await share.tap();

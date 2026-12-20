@@ -32,19 +32,21 @@ export class TiltLesson{
 const grip=`<path d="M23 60l5-6-6-10-2-13q0-5 5-4l4 8 6-5q5-3 7 1 2 3-3 8l-4 5 3 7-5 12"/>
  <path fill="none" d="M22 41l5 1m-4 4 5 1m-2 4 4 1"/>`;
 
-export function mountTiltGuide(group:HTMLElement,tilt:TiltSteering,release:()=>void,held:()=>boolean){
- const controls=group.closest<HTMLElement>('#touch')!;
- const bar=controls.querySelector<HTMLElement>('#phoneSteer,.steering')!;
- const hint=document.createElement('div');
- hint.className='tilt-guide';hint.hidden=true;
- hint.innerHTML=`<svg viewBox="0 0 140 76" aria-hidden="true" fill="none" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+export const tiltGripIcon=`<svg viewBox="0 0 140 76" aria-hidden="true" fill="none" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
   <path stroke="#ffdc64" d="M46 12Q29 10 14 23l2-9m-2 9 10-1m70-10q17-2 32 11l-2-9m2 9-10-1"/>
   <g class="tilt-grip" fill="#10283e" stroke="#fff6dc">
    <rect x="28" y="19" width="84" height="36" rx="6" stroke="#89ffde"/>
    <path stroke="#89ffde" fill="none" d="M65 28l-10 18m20-18 10 18M70 30v3m0 6v5"/>
    ${grip}<g transform="translate(140 0) scale(-1 1)">${grip}</g>
   </g>
- </svg><div>雙手橫握<strong>左右傾斜轉向</strong></div>`;
+ </svg>`;
+
+export function mountTiltGuide(group:HTMLElement,tilt:TiltSteering,release:()=>void,held:()=>boolean){
+ const controls=group.closest<HTMLElement>('#touch')!;
+ const bar=controls.querySelector<HTMLElement>('#phoneSteer,.steering')!;
+ const hint=document.createElement('div');
+ hint.className='tilt-guide';hint.hidden=true;
+ hint.innerHTML=`${tiltGripIcon}<div>雙手橫握<strong>左右傾斜轉向</strong></div>`;
  const notice=document.createElement('div');
  notice.className='tilt-signal';notice.hidden=true;
  notice.setAttribute('role','status');

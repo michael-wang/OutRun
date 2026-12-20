@@ -60,7 +60,7 @@ test('picked folder receives a PNG and losing write access falls back to a local
  await page.locator('#pause').waitFor();
  await page.keyboard.up('ArrowUp');
  await page.locator('#pause').click();
- await page.locator('#tp-more').click();
+ await page.locator('#tp-help').click();
  await page.locator('#tp-photo-folder').click();
  await expect(page.locator('#tp-photo-default')).toBeVisible();
  await page.locator('#race-photo').click();

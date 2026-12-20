@@ -204,6 +204,7 @@ test('city enters through stage three, releases input and can re-enter',async({p
     await expect(city).toHaveAttribute('data-race-phase','playing');
     await expect(city.locator('#info')).toContainText('km/h');
     await page.keyboard.press('Escape');
+    await city.locator('#tp-end').click();
     await city.locator('#tp-exit').click();
     await page.locator('#exit-accept').click();
     await expect(city).toHaveCount(0);
@@ -332,7 +333,8 @@ test('race opens the complete Homeward production entry', async({page})=>{
   await page.keyboard.press('p');
   await expect(home.locator('#tp-resume')).toBeVisible();
   await expect(home.locator('#tp-steering')).toHaveCount(0);
-  await expect(home.locator('#tp-tilt')).toHaveText('傾斜調校');
+  await expect(home.locator('#tp-primary button')).toHaveText(['繼續','結束','操控','對調']);
+  await home.locator('#tp-end').click();
   await home.locator('#tp-exit').click();
   await home.locator('#exit-accept').click();
   await expect(page.locator('button[data-stage=homeward]')).toBeVisible();

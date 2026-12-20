@@ -29,11 +29,10 @@ test('both race stages share the pause dock, stored music volume and visible sec
   const dock=root.locator('#trip-pause-dock');
   await expect(dock).toBeVisible();
   await expect(dock.locator('#tp-resume')).toBeVisible();
-  await expect(dock.locator('#tp-restart')).toBeVisible();
-  await expect(dock.locator('#tp-exit')).toBeVisible();
+  await expect(dock.locator('#tp-end')).toBeVisible();
+  await expect(dock.locator('#tp-exit')).toBeHidden();
   const timer=root.locator(city?'#raceTimer':'#coast-timer');
   await expect(timer).toBeVisible();await expect(segment).toBeVisible();await expect(readout).toBeVisible();
-  await dock.locator('#tp-more').click();
   const volume=dock.locator('#tp-music');await expect(volume).toBeVisible();
   await expect(volume).toHaveAttribute('step','25');
   if(city){
@@ -45,13 +44,15 @@ test('both race stages share the pause dock, stored music volume and visible sec
    }
    await volume.press('ArrowLeft');
   }else await expect(volume).toHaveValue('75');
-  await dock.locator('#tp-settings').click();
-  await expect(root.locator('#preferences')).toBeVisible();
-  await root.locator('#close-settings').click();
+  await dock.locator('#tp-swap').click();
+  await expect(dock.locator('#tp-swap')).toHaveAttribute('aria-pressed',String(city));
   await expect(volume).toBeVisible();
+  await dock.locator('#tp-end').click();
+  await expect(dock.locator('#tp-restart')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(dock.locator('#tp-exit')).toBeVisible();
+  await expect(dock.locator('#tp-end')).toBeFocused();
   if(city){
+   await dock.locator('#tp-end').click();
    await dock.locator('#tp-exit').click();
    await page.locator('#exit-accept').click();
    await expect(page.locator('#start-race')).toBeVisible();

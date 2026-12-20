@@ -62,15 +62,12 @@ test('both courses use the same uncluttered race HUD and working touch buttons',
   await page.screenshot({path:test.info().outputPath(stage+'-hud.png')});
   await pause.evaluate((button:HTMLButtonElement)=>button.click());
   await expect(root.locator('#trip-pause-dock')).toBeVisible();
-  await expect(root.locator('#tp-exit')).toBeVisible();
-  const fullscreen=await page.evaluate(()=>!!document.fullscreenElement);
-  await root.locator('#tp-more').tap();
-  const exitFull=root.locator('#tp-exit-fullscreen');
-  if(fullscreen){await expect(exitFull).toBeVisible();await exitFull.tap();await expect(exitFull).toBeHidden();}
-  else await expect(exitFull).toBeHidden();
+  await expect(root.locator('#tp-end')).toBeVisible();
+  await expect(root.locator('#tp-swap')).toBeVisible();
+  await expect(root.locator('#tp-sfx')).toBeVisible();
   await expect(root.locator(city?'#raceTimer':'#coast-timer')).toBeVisible();
   // End this run explicitly so the next page does not restore the paused race.
-  await root.locator('#tp-back').tap();
+  await root.locator('#tp-end').tap();
   await root.locator('#tp-exit').tap();
   await page.locator('#exit-accept').click();
   await expect(page.locator('#start-race')).toBeVisible();

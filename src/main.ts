@@ -954,7 +954,7 @@ const coastFullRun=document.getElementById('coast-full-run');
 if(coastFullRun)coastFullRun.onclick=()=>{coastFullRun.blur();$('fullscreen').click();};
 $('fullscreen').onclick=()=>{if(immersive.needsIPhoneHelp){const hint=$('iphone-fullscreen-hint'),labHint=document.getElementById('l2-iphone-fullscreen-hint'),show=hint.hidden&&(!labHint||labHint.hidden);hint.hidden=!show;if(labHint)labHint.hidden=!show;return;}void immersive.toggle();};
 $('sound').onclick=()=>{muted=!muted;sound.setMuted(muted);if(!muted)void sound.unlock().catch(()=>{});$('sound').textContent=playerUi?(muted?'音效關':'音效開'):(muted?'Sound off':'Sound on');$('sound').setAttribute('aria-pressed',String(!muted));ui();};
-$('settings').onclick=()=>{if(mode==='playing'||mode==='countdown'){rememberRacePhase();mode='paused';}l2UI?.setReviewExpanded(false);if(mode==='paused'&&!brickCompleted)tripPauseDock?.openSettings();settingsOpen=true;input.clear();sound.pause();ui();if(!mobile())$('close-settings').focus();};
+$('settings').onclick=()=>{if(mode==='playing'||mode==='countdown'){rememberRacePhase();mode='paused';}l2UI?.setReviewExpanded(false);settingsOpen=true;input.clear();sound.pause();ui();if(!mobile())$('close-settings').focus();};
 $('close-settings').onclick=()=>{carPaintPicker.close();settingsOpen=false;ui();if(!mobile())(trip&&mode==='paused'&&!brickCompleted?tripPauseDock?.controlsButton:document.getElementById(playerUi?'player-options':'l2-settings'))?.focus();};
 const stageMusicLevel=readStageMusicLevel('outrun.coast.musicLevel',.59);
 sound.configureMusic(stageMusicLevel);
@@ -990,7 +990,7 @@ addEventListener('keydown',e=>{
   }
   if(mode==='playing'){if(e.code==='KeyP'){e.preventDefault();pause();}else if(e.code==='KeyR'){e.preventDefault();requestRestart();}return;}
   if(trip&&mode==='paused'){
-   const direct:Record<string,()=>void>={KeyP:brickCompleted?restart:start,KeyR:requestRestart,KeyN:()=>{if(!playerUi)$('l2-next').click();},KeyC:()=>{$('settings').click();},KeyM:()=>{$('sound').click();},KeyF:()=>{$('fullscreen').click();},KeyE:()=>{telemetry?.save();}};
+   const direct:Record<string,()=>void>={KeyP:brickCompleted?restart:start,KeyR:requestRestart,KeyN:()=>{if(!playerUi)$('l2-next').click();},KeyC:()=>tripPauseDock?.focusControls(),KeyM:()=>{$('sound').click();},KeyF:()=>{$('fullscreen').click();},KeyE:()=>{telemetry?.save();}};
    if(direct[e.code]){e.preventDefault();direct[e.code]();return;}
   }
   const prefix='l2';
@@ -1021,7 +1021,7 @@ function resize(){
 }
 addEventListener('resize',resize,{signal});addEventListener('orientationchange',resize,{signal});
 visualViewport?.addEventListener('resize',resize,{signal});
-document.addEventListener('fullscreenchange',()=>{tripPauseDock?.refreshFullscreen();resize();},{signal});
+document.addEventListener('fullscreenchange',()=>{resize();},{signal});
 let physicsTrafficMs=0;
 let sceneDrawCalls=0,sceneTriangles=0;
 const cabinInput={airX:0,airZ:0,velocityX:0,velocityZ:0,yaw:0,time:0,preset:hairWindPreset(import.meta.env.DEV?(params.get('hairWind')??'wild'):null)};
@@ -1656,7 +1656,7 @@ if(trip)tripPauseDock=new TripPauseDock($('app'),{
   restartFromGrid();
  }},
  input:()=>inputMode,resume:start,restart:restartFromGrid,exitToMenu:returnToMainMenu,
- settings:()=>{$('settings').click();},sound:()=>{$('sound').click();},
+ swap:$('swap') as HTMLInputElement,sound:()=>{$('sound').click();},
  music:{level:stageMusicLevel,change:level=>{saveStageMusicLevel(level);sound.configureMusic(level);}},
  sfx:{level:stageSfxLevel,change:level=>{saveStageSfxLevel(level);sound.configureSfx(level);}},
 },coastUltraMode&&coastGeometryShadows()&&params.get('fpsdiag')==='1'?{onChange:applyShadowTechnique}:undefined);

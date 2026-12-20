@@ -57,7 +57,7 @@ test('grid holds all cars and accepts throttle; pause, replay and return reset t
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','countdown');
  expect((await race(page)).time).toBe(0);
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing',{timeout:10000});
- await page.locator('#pause').tap();await page.locator('#tp-exit').tap();
+ await page.locator('#pause').tap();await page.locator('#tp-end').tap();await page.locator('#tp-exit').tap();
   await page.locator('#exit-accept').click();
  await expect(page.locator('#racing-menu')).toBeVisible();expect(page.workers()).toHaveLength(0);
  await page.locator('#start-race').tap();
