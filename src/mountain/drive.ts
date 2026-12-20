@@ -677,8 +677,17 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   const fov=phase==='ready'?rig.fov:followArcadeFov(camera.fov,rig.fov,dt);
   if(Math.abs(fov-camera.fov)>.012){camera.fov=fov;camera.updateProjectionMatrix();}
   rival.present(s,dt,camera.projectionMatrix.elements[5],innerHeight);
-  // Allow space for the low plate and exhaust during the slow uphill launch.
-  poseArcadeChase(rig,s,cameraRoad,camera.position,focus,car.position,camera.fov,camera.aspect,touring ? .59 : undefined);
+  // In the tight switchbacks a full phone look-ahead can aim across the
+  // hairpin, pushing the tail below the near edge. Ease the target back
+  // with the road's heading change, leaving the focal length unchanged.
+  let verticalLimit=touring ? .59 : .78;
+  if(handset){
+   const turn=Math.abs(sample(s+rig.ahead*.5).heading-sample(s-rig.behind).heading);
+   const tight=T.MathUtils.smoothstep(turn,.28,.65);
+   rig.ahead-=14*tight;
+   verticalLimit=T.MathUtils.lerp(verticalLimit,.59,tight);
+  }
+  poseArcadeChase(rig,s,cameraRoad,camera.position,focus,car.position,camera.fov,camera.aspect,verticalLimit);
   cameraOrbit.apply(orbitTargets,car.position);
   camera.lookAt(focus);
   if(chaseActive&&Math.abs(cameraOrbit.angle)<.025){
