@@ -203,7 +203,14 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     else if(e.key==='Escape')select(0,true);
     else select(selected+(e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1),true);
   },{signal:events.signal});
-  buttons.forEach((button,i)=>button.onclick=()=>select(i));
+  buttons.forEach((button,i)=>button.onclick=event=>{
+    select(i);
+    // An explicit tap also counts when Homeward was already preselected.
+    const stage=stages[i];
+    if(stage.id==='homeward'&&stage.enter&&event.detail>0&&matchMedia('(pointer:coarse)').matches){
+      race.focus({preventScroll:true});
+    }
+  });
   race.onclick=()=>confirm(false);
   tour.onclick=()=>confirm(true);
   const initial=stages.findIndex(s=>selectedStage?s.id===selectedStage:location.hash==='#'+s.id);
