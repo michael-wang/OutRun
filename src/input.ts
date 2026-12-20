@@ -88,7 +88,7 @@ export class InputController extends InputLatch {
         &&(Math.abs(p.axes[0]??0)>.08 || [6,7,14,15].some(i=>!!p.buttons[i]?.pressed||(p.buttons[i]?.value??0)>.05)));
     }catch{return false;}
   }
-  private releaseSteeringMouse(){
+  private releaseSteeringPointer(){
     const id=this.steeringPointer;
     if(id===null||!this.steeringMouse)return;
     this.steeringPointer=null;this.steeringMouse=false;
@@ -98,7 +98,7 @@ export class InputController extends InputLatch {
   }
   override setAnalog(source:string,value:number){
     this.tiltDemand=null;
-    if(this.guardRacePointer&&source==='pad:axis'&&Math.abs(value)>.08)this.releaseSteeringMouse();
+    if(this.guardRacePointer&&source==='pad:axis'&&Math.abs(value)>.08)this.releaseSteeringPointer();
     super.setAnalog(source,value);
   }
   constructor(root: Document | HTMLElement = document, isDriving:()=>boolean=()=>true, signal?:AbortSignal, private readonly guardRacePointer=false) {
@@ -134,7 +134,7 @@ export class InputController extends InputLatch {
       if(pedal)this.press('touch:pedal',pedal,strength);else this.release('touch:pedal');
       for(const c of ['gas','brake'] as const)this.pedal(c,0);
       paint();
-    },isDriving,signal);
+    },isDriving,signal,this.tilt,()=>this.steeringPointer!==null);
     const strip=this.strip;
     if(strip){
       let origin=0,travel=54;
@@ -144,7 +144,7 @@ export class InputController extends InputLatch {
         this.setAnalog(`steering:${event.pointerId}`,raw);this.paintSteering();
       };
       strip.addEventListener('pointerdown',event=>{
-        if(!isDriving()||this.steeringPointer!==null||(this.guardRacePointer&&event.button!==0))return;
+        if(this.tilt.active||!isDriving()||this.steeringPointer!==null||(this.guardRacePointer&&event.button!==0))return;
         event.preventDefault();const box=strip.getBoundingClientRect();origin=steeringPressOrigin(event.pointerType,event.clientX,box);travel=touchTravel(box.width);
         this.steeringPointer=event.pointerId;this.steeringMouse=event.pointerType==='mouse';strip.setPointerCapture(event.pointerId);move(event);paint();
       });
@@ -181,13 +181,13 @@ export class InputController extends InputLatch {
     if(changed)this.paintPedals();
     return changed;
   }
-  override update(dt:number){
+  override update(dt:number,speed?:number,lateral=0){
     if(this.guardRacePointer&&(this.steeringMouse||this.pedalMouse!==null)&&this.hasDrivingGamepad()){
-      this.releaseSteeringMouse();
+      this.releaseSteeringPointer();
       if(this.pedalMouse!==null){this.pedalMouse=null;this.touchPedals?.clear();}
     }
     super.update(dt);
-    this.tiltDemand=this.tilt.drive(this.strip,this.tilt.settings.enabled&&this.manualSteering);
+    this.tiltDemand=this.tilt.drive(this.strip,this.tilt.settings.enabled&&this.manualSteering,speed===undefined?0:dt,speed,lateral);
     this.paintSteering();
   }
   override clear() {

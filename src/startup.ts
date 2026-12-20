@@ -3,6 +3,7 @@ import { stages, type RacingStage } from './racing-stages';
 import {prepareMenuHandoff} from './pad-menu-navigation';
 import { armStageAudio } from './stage-audio';
 import { immersive, landscapeControl } from './immersive';
+import {prepareTiltPermission} from './tilt-steering';
 import {mountRuntimeReadout} from './runtime-readout';
 import {GAME_VERSION} from './build-info';
 import {readAnyRaceCheckpoint,type AnyRaceCheckpoint} from './race-recovery';
@@ -136,9 +137,10 @@ async function bootMenu(firstEntry: boolean,selectedStage?:string) {
     });
     button.onclick=null;
   }
-  await mountMenu(stage => {
+  await mountMenu(async stage => {
     if(stage.id==='city')prepareMenuHandoff();
     if(stage.id!=='homeward')armStageAudio();
+    await prepareTiltPermission();
     void enter(stage);
   }, waitForEntry,selectedStage);
   boot.hidden = true;

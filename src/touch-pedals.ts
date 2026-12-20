@@ -1,3 +1,6 @@
+import {mountTiltGuide} from './tilt-guide';
+import type {TiltSteering} from './tilt-steering';
+
 export type TouchPedal = 'gas'|'brake';
 
 export function touchPedalAt(x:number,y:number,box:Pick<DOMRect,'left'|'right'|'top'|'bottom'>,seam:number,previous:TouchPedal|null):TouchPedal|null{
@@ -13,9 +16,13 @@ export function touchPedalDemand(
 ):{pedal:TouchPedal|null;strength:number}{
  if(y>=gas.bottom&&y<=brake.top)return {pedal:null,strength:0};
  const pedal=y<gas.bottom?'gas':'brake';
- const b=pedal==='gas'?gas:brake,depth=(pedal==='gas'?b.bottom-y:y-b.top)/Math.max(1,b.bottom-b.top);
+ return {pedal,strength:pedalForce(pedal,y,pedal==='gas'?gas:brake)};
+}
+
+function pedalForce(pedal:TouchPedal,y:number,b:Pick<DOMRect,'top'|'bottom'>){
+ const depth=(pedal==='gas'?b.bottom-y:y-b.top)/Math.max(1,b.bottom-b.top);
  // Keep gentle and partial control near the coast band, with a wider full-power target.
- return {pedal,strength:depth>=.40?1:depth>=.18?.68:.35};
+ return depth>=.40?1:depth>=.18?.68:.35;
 }
 
 /** Paint the actual throttle/brake demand. Gamepad values stay continuous. */
@@ -25,8 +32,8 @@ export function paintPedalDemand(control:HTMLElement|null|undefined,value:number
  if(control.dataset.pedalLevel!==level)control.dataset.pedalLevel=level;
 }
 
-/** One thumb owns the rocker, with an explicit coast band between pedals. */
-export function bindTouchPedals(group:HTMLElement,change:(value:TouchPedal|null,strength:number)=>void,enabled:()=>boolean,signal?:AbortSignal){
+/** One thumb slides on the rocker. In tilt mode each pedal owns a separate contact. */
+export function bindTouchPedals(group:HTMLElement,change:(value:TouchPedal|null,strength:number)=>void,enabled:()=>boolean,signal:AbortSignal|undefined,tilt:TiltSteering,barHeld:()=>boolean){
  const gas=group.querySelector<HTMLElement>('[data-control="gas"]')!;
  const brake=group.querySelector<HTMLElement>('[data-control="brake"]')!;
  const neutral=document.createElement('span');
@@ -37,7 +44,27 @@ export function bindTouchPedals(group:HTMLElement,change:(value:TouchPedal|null,
  const select=(next:TouchPedal|null,force:number)=>{
   if(next!==value||force!==strength){value=next;strength=force;change(next,force);}
  };
+ const contacts=new Map<number,{pedal:TouchPedal;box:DOMRect;strength:number}>();
+ function splitMove(event:PointerEvent){
+  const finger=contacts.get(event.pointerId);
+  if(!finger)return;
+  const {box,pedal}=finger,{clientX:x,clientY:y}=event;
+  const inside=x>=box.left-12&&x<=box.right+12&&y>=box.top-12&&y<=box.bottom+12;
+  finger.strength=!inside?0:event.pointerType==='touch'?pedalForce(pedal,y,box):1;
+  resolveSplit();
+ }
+ function resolveSplit(){
+  let throttle=0,stop=0;
+  for(const finger of contacts.values()){
+   if(finger.pedal==='gas')throttle=finger.strength;
+   else stop=finger.strength;
+  }
+  // Brake wins while held. The throttle finger stays latched independently.
+  select(stop?'brake':throttle?'gas':null,stop||throttle);
+ }
  const clear=()=>{
+  for(const pointer of contacts.keys())if(group.hasPointerCapture(pointer))group.releasePointerCapture(pointer);
+  contacts.clear();
   const held=id;id=null;delete group.dataset.coasting;select(null,0);
   if(held!==null&&group.hasPointerCapture(held))group.releasePointerCapture(held);
  };
@@ -55,19 +82,32 @@ export function bindTouchPedals(group:HTMLElement,change:(value:TouchPedal|null,
  };
  group.addEventListener('pointerdown',event=>{
   if(!enabled()||id!==null||event.button!==0)return;
+  if(tilt.active){
+   const button=event.target instanceof Element?event.target.closest('button'):null;
+   if(button!==gas&&button!==brake)return;
+   const pedal=button===gas?'gas':'brake';
+   for(const finger of contacts.values())if(finger.pedal===pedal)return;
+   event.preventDefault();
+   contacts.set(event.pointerId,{pedal,box:button.getBoundingClientRect(),strength:0});
+   group.setPointerCapture(event.pointerId);splitMove(event);return;
+  }
   event.preventDefault();id=event.pointerId;touch=event.pointerType==='touch';
   box=group.getBoundingClientRect();gasBox=gas.getBoundingClientRect();brakeBox=brake.getBoundingClientRect();
   group.setPointerCapture(id);move(event);
  },{signal});
  group.addEventListener('pointermove',event=>{
-  if(event.pointerId!==id)return;
   if(!enabled()){clear();return;}
-  move(event);
+  if(tilt.active)splitMove(event);
+  else if(event.pointerId===id)move(event);
  },{signal});
  for(const type of ['pointerup','pointercancel','lostpointercapture'] as const)
-  group.addEventListener(type,event=>{if(event.pointerId===id)clear();},{signal});
+  group.addEventListener(type,event=>{
+   if(contacts.delete(event.pointerId))resolveSplit();
+   else if(event.pointerId===id)clear();
+  },{signal});
  for(const type of ['contextmenu','selectstart','dragstart','touchstart'])
   group.addEventListener(type,event=>event.preventDefault(),{signal,passive:false});
+ mountTiltGuide(group,tilt,clear,()=>id!==null||barHeld());
  signal?.addEventListener('abort',clear,{once:true});
  return {clear};
 }

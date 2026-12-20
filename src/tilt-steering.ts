@@ -6,7 +6,7 @@ export const initialAngles=[3,6,10,16,25] as const;
 export const initialSmoothing=25;
 export const staleMs=700;
 export const projectionLimit=.18;
-export const initialLeveling=100;
+export const initialLeveling=75;
 export const viewSmoothingMs=30;
 const radians=Math.PI/180;
 type Settings={enabled:boolean;angles:number[];smoothing:number;center:number|null;leveling:number};
@@ -76,6 +76,22 @@ function filterView(previous:number,angle:number,dtMs:number){
 }
 
 type OrientationAPI=typeof DeviceOrientationEvent & {requestPermission?:()=>Promise<string>};
+const permissionKey='outrun.tilt.permission';
+function mobileSensor(){
+ return window.isSecureContext&&!!window.DeviceOrientationEvent&&window.matchMedia?.('(pointer: coarse)').matches;
+}
+// Ask on the menu gesture, before loading a route. A grant allows a probe,
+// never a mode switch by itself. The same-origin Homeward frame shares it.
+export async function prepareTiltPermission(){
+ const api=window.DeviceOrientationEvent as OrientationAPI|undefined;
+ if(!mobileSensor()||!api?.requestPermission)return;
+ try{
+  const saved=localStorage.getItem(storageKey);
+  if(saved&&!parseTiltSettings(saved).enabled||sessionStorage.getItem(permissionKey))return;
+  const result=await api.requestPermission();
+  sessionStorage.setItem(permissionKey,result==='granted'?'granted':'denied');
+ }catch{/* Touch stays available, including when permission needs a new gesture. */}
+}
 const orientationAngle=()=>screen.orientation?.angle??Number(window.orientation??0);
 type Status='touch'|'permission'|'waiting'|'ready'|'lost'|'flat'|'horizontal'|'center'|'secure'|'unsupported'|'denied';
 export const tiltMessages:Record<Status,string>={
@@ -90,7 +106,21 @@ export const tiltMessages:Record<Status,string>={
 /** One sensor subscription per active race document, including the Homeward frame. */
 export class TiltSteering{
  readonly settings:Settings;
- status:Status='touch';
+ private state:Status='touch';
+ private probing=false;
+ guide?:{
+  held:()=>boolean;
+  activate:(active:boolean)=>void;
+  grid:(ready:boolean)=>void;
+  drive:(dt:number,speed:number,lateral:number,manual:boolean,demand:number)=>void;
+ };
+ get active(){return this.state==='ready';}
+ get status(){return this.state;}
+ private set status(next:Status){
+  const wasActive=this.active;
+  this.state=next;
+  if(wasActive!==this.active)this.guide?.activate(this.active);
+ }
  saved=true;
  angle:number|null=null;
  filtered=0;
@@ -108,7 +138,10 @@ export class TiltSteering{
   const g=event.accelerationIncludingGravity;
   if(!g||g.x===null||g.y===null)return;
   const now=performance.now();
-  if(now-this.last<=staleMs&&gravityConfirms(this.roll,this.orientation,g.x,g.y))this.last=now;
+  if(now-this.last<=staleMs&&gravityConfirms(this.roll,this.orientation,g.x,g.y)){
+   this.last=now;
+   if(this.status==='waiting')this.accept(this.roll,now);
+  }
  };
  private readonly onOrientation=(event:DeviceOrientationEvent)=>{
   if(document.hidden||!this.listening)return;
@@ -121,7 +154,20 @@ export class TiltSteering{
   const roll=screenRoll(beta,gamma,rotation);
   if(roll===null){this.invalidate('flat');return;}
   if(now-this.last>staleMs&&this.roll!==null)this.invalidate('lost');
+  // A single orientation event is insufficient for automatic selection.
+  // A second event or matching live gravity also works on a stationary phone.
+  const first=this.roll===null;
   this.last=now;this.roll=roll;
+  if(first&&(this.probing||this.status==='lost')){this.status='waiting';return;}
+  this.accept(roll,now);
+ };
+ private accept(roll:number,now:number){
+  // During detection/recovery let the driver finish any touch input first.
+  if(!this.active&&this.guide?.held()){this.status='waiting';return;}
+  if(this.probing){
+   if(Math.abs(roll)>45)return;
+   this.probing=false;this.settings.enabled=true;
+  }
   if(this.settings.center===null&&Math.abs(roll)<=45){this.center();return;}
   const relative=roll-(this.settings.center??0);
   this.angle=Math.abs(relative)<1e-9?0:relative;
@@ -131,13 +177,22 @@ export class TiltSteering{
   if(this.requireCenter){this.viewAngle=this.angle;this.filtered=0;this.filterTime=now;this.requireCenter=false;}
   else this.advanceFilter(now);
   this.status='ready';
- };
+ }
  constructor(signal?:AbortSignal){
   this.signal=signal;
-  try{this.settings=parseTiltSettings(localStorage.getItem(storageKey));}
+  try{
+   const saved=localStorage.getItem(storageKey);
+   this.settings=parseTiltSettings(saved);
+   if(mobileSensor()){
+    const api=window.DeviceOrientationEvent as OrientationAPI;
+    const granted=!api.requestPermission||sessionStorage.getItem(permissionKey)==='granted';
+    this.probing=!saved&&granted;
+    if(!granted&&this.settings.enabled){this.settings.enabled=false;this.status='denied';}
+   }
+  }
   catch{this.settings=defaults();this.saved=false;}
   signal?.addEventListener('abort',()=>this.stop(),{once:true});
-  if(this.settings.enabled)this.start();
+  if(this.settings.enabled||this.probing)this.start();
  }
  private store(){
   try{localStorage.setItem(storageKey,JSON.stringify(this.settings));this.saved=true;}
@@ -156,7 +211,7 @@ export class TiltSteering{
   }
  };
  private stop(){
-  this.generation++;this.listening=false;
+  this.generation++;this.listening=this.probing=false;
   window.removeEventListener('deviceorientation',this.onOrientation);
   window.removeEventListener('devicemotion',this.onMotion);
   window.removeEventListener('orientationchange',this.resetSample);
@@ -185,11 +240,12 @@ export class TiltSteering{
    let granted=false;
    try{granted=await api.requestPermission()==='granted';}catch{/* Settings may block the prompt. */}
    if(generation!==this.generation||this.signal?.aborted)return;
+   try{sessionStorage.setItem(permissionKey,granted?'granted':'denied');}catch{/* Session storage is optional. */}
    if(!granted){this.status='denied';this.store();return;}
   }
   this.start();this.settings.enabled=this.listening;this.store();
  }
- get canCenter(){return this.roll!==null&&Math.abs(this.roll)<=45;}
+ get canCenter(){return !this.probing&&this.roll!==null&&Math.abs(this.roll)<=45;}
  center(){
   if(this.roll===null||!this.canCenter)return;
   this.settings.center=Math.round(this.roll*10)/10;
@@ -232,7 +288,7 @@ export class TiltSteering{
   else if(this.status==='ready')this.advanceFilter(now);
  }
  // Manual steering wins even while the phone is tilted. A missing sample never holds lock.
- drive(strip:HTMLElement|null,manual:boolean){
+ drive(strip:HTMLElement|null,manual:boolean,dt=0,speed=0,lateral=0){
   this.refresh();
   const fallback=this.settings.enabled&&this.status!=='ready';
   if(strip&&strip.dataset.frozen===undefined){
@@ -241,6 +297,9 @@ export class TiltSteering{
     if(message)strip.dataset.tiltFallback=message;else delete strip.dataset.tiltFallback;
    }
   }
-  return !manual&&this.status==='ready'?this.demand:null;
+  if(!this.active)return null;
+  const demand=this.demand;
+  this.guide?.drive(dt,speed,lateral,manual,demand);
+  return manual?null:demand;
  }
 }

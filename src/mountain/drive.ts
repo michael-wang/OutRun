@@ -119,9 +119,9 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  <div id="mountain-ready-rotate" class="race-ready-rotate" hidden><hgroup><h1>極速漫遊</h1><p>野脊線</p></hgroup></div>
  ${raceResultMarkup}
  <section id="preferences" class="trip-settings-drawer" hidden>
-  <h2>操作設定</h2><label class="setting"><input id="mountain-swap" type="checkbox"> 方向盤置於右側</label>
+  <h2>操作設定</h2><label class="setting"><input id="mountain-swap" type="checkbox"> 左右操作對調</label>
   <label class="setting" for="mountain-paint">車身顏色 <select id="mountain-paint" aria-label="車身顏色"></select></label>
-  <p>油門與煞車維持上下排列，左右手可互換。</p><button id="close-settings" type="button">完成</button>
+  <p>傾斜時對調油門與煞車，觸控時對調方向條與踏板。</p><button id="close-settings" type="button">完成</button>
  </section>
  `;
  document.getElementById('app')!.append(host);
@@ -346,7 +346,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  fullRun.onclick=()=>{fullRun.blur();void immersive.toggle();};reflectFullscreen();
  document.addEventListener('fullscreenchange',()=>{dock.refreshFullscreen();reflectFullscreen();},{signal});
  const warnTraffic=sound.warnTraffic.bind(sound);
- const showGrid=mountThrottleStart(go,{signal,launch:start,audio:()=>sound.cueContext,muted:()=>muted,enabled:()=>!overview&&!portraitReady.matches});
+ const showGrid=mountThrottleStart(go,{tilt:input.tilt,signal,launch:start,audio:()=>sound.cueContext,muted:()=>muted,enabled:()=>!overview&&!portraitReady.matches});
  function setPhase(p:Phase){
   phase=p;host.dataset.phase=host.dataset.racePhase=p;document.documentElement.dataset.driveMode=p;
   const view=racePhasePresentation(p,pauseFrom==='arrival'?'arrival':'playing');
@@ -759,7 +759,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    if(hold){draw(0,0);notice.textContent=followingFailed?'下一段載入失敗，請返回重試':'正在準備下一段道路';notice.hidden=false;paintStream();raf=requestAnimationFrame(frame);return;}
   }
   if(phase==='playing'){
-   input.update(dt);
+   input.update(dt,drive.motion.speed,drive.motion.lateral);
    // Easy takes the same raw, continuous axis as Coast; legacy detents are display-only.
    rawSteering=input.arcadeAxis;
    const gas=input.pedal('gas',pad.throttle),brake=input.pedal('brake',pad.braking);

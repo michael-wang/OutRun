@@ -11,8 +11,11 @@ export type DrivingDevice='keyboard'|'gamepad'|'touch';
 type Page='primary'|'actions'|'guide'|'confirm'|'stations'|'tilt'|'overview';
 
 function instructions(device:DrivingDevice,holdReset:boolean,tilt:boolean){
+ if(device==='touch'&&tilt)return [
+  ['轉向','雙手橫握，左右傾斜手機'],['加速','按住上箭頭'],['煞車','按住下箭頭，煞車優先'],['滑行','放開兩側踏板'],['對調','設定中可交換左右踏板'],['暫停','點右上角暫停鍵'],['截圖','點右上角相機圖示'],
+ ];
  if(device==='touch')return [
-  ['轉向',tilt?'橫握左右轉動，方向條可接手':'按住方向條左右滑動'],['加速','按住上方踏板'],['煞車','按住下方踏板'],['滑行','移到兩個踏板之間'],['暫停','點右上角暫停鍵'],['截圖','點右上角相機圖示'],
+  ['轉向','按住方向條左右滑動'],['加速','按住上方踏板'],['煞車','按住下方踏板'],['滑行','移到兩個踏板之間'],['暫停','點右上角暫停鍵'],['截圖','點右上角相機圖示'],
  ];
  if(device==='gamepad'){
   const pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected&&p.mapping==='standard');
@@ -176,7 +179,7 @@ export class TripPauseDock {
   if(this.page!=='guide'||device===this.device)return;
   this.device=device;
   this.element.querySelector('.tp-status')!.textContent={keyboard:'鍵盤',touch:'觸控',gamepad:'控制器'}[device];
-  this.element.querySelector('dl')!.innerHTML=instructions(device,!!this.actions.trial?.holdReset,this.actions.tilt.settings.enabled).map(([label,key])=>'<dt>'+label+'</dt><dd>'+key+'</dd>').join('');
+  this.element.querySelector('dl')!.innerHTML=instructions(device,!!this.actions.trial?.holdReset,this.actions.tilt.active).map(([label,key])=>'<dt>'+label+'</dt><dd>'+key+'</dd>').join('');
  }
  requestRestart(run=this.actions.restart,origin=this.node('restart'),message=this.actions.trial?.restartLabel()??'本次進度將會清除，並回到起跑線。'){
   if(this.element.hidden||this.page==='confirm')return;

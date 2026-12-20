@@ -1,6 +1,7 @@
 import {exitPending} from './exit-confirm';
 import {readStageSfxLevel} from '../stage-sfx-setting';
 import {connectedPad} from '../gamepad';
+import type {TiltSteering} from '../tilt-steering';
 import {raceKeyControl} from '../input';
 
 // Use the same unlocked context as the race. Never queue a delayed cue
@@ -20,6 +21,7 @@ function playPrompt(ctx:AudioContext|undefined,level:number){
 }
 
 interface GridOptions{
+ tilt:TiltSteering;
  launch():void;
  audio():AudioContext|undefined;
  enabled?():boolean;
@@ -30,7 +32,8 @@ interface GridOptions{
 
 /** Capture the first accelerator event before the normal driving listeners.
  * Starting is synchronous so the original press reaches the normal input latch. */
-export function mountThrottleStart(gas:HTMLElement,{launch,audio,enabled,muted,volume=readStageSfxLevel,signal}:GridOptions){
+export function mountThrottleStart(gas:HTMLElement,{tilt,launch,audio,enabled,muted,volume=readStageSfxLevel,signal}:GridOptions){
+ const strip=gas.closest('#touch')?.querySelector<HTMLElement>('#steering-strip')??null;
  let ready=false,prompted=false,frame=0,since:number|undefined,stopSound:(()=>void)|undefined;
  const allowed=()=>!exitPending()&&!document.hidden&&document.hasFocus()&&
   !document.documentElement.dataset.loading&&document.getElementById('game-loading')?.hidden!==false&&
@@ -43,6 +46,7 @@ export function mountThrottleStart(gas:HTMLElement,{launch,audio,enabled,muted,v
   if(!ready)return;
   frame=requestAnimationFrame(onFrame);
   if(!allowed()){if(since!==undefined)reset();return;}
+  tilt.drive(strip,false);
   const pad=connectedPad(),trigger=pad?.buttons[7];
   if(pad?.mapping==='standard'&&trigger&&(trigger.pressed||trigger.value>.12)){
    launch();return;
@@ -59,6 +63,7 @@ export function mountThrottleStart(gas:HTMLElement,{launch,audio,enabled,muted,v
   if(ready===value)return;
   ready=value;prompted=false;gas.toggleAttribute('data-gas-ready',ready);
   cancelAnimationFrame(frame);reset();
+  tilt.guide?.grid(ready);
   if(ready)frame=requestAnimationFrame(onFrame);
  }
  const press=()=>{if(ready&&allowed())launch();};

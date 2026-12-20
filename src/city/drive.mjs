@@ -1301,7 +1301,7 @@ function controls(pad,now){
 }
 let touchAxis=0,touchWheelId=null,touchOrigin=0,touchTravel=54,phoneToastTimer;
 const phoneControls=$('phoneControls'),touchWheel=$('phoneSteer'),raceActions=phoneControls.querySelector('.race-hud-actions');
-const showGrid=mountThrottleStart(gasFace,{signal:events.signal,audio:()=>ac??primedAudio,launch:()=>start(true),muted:()=>muted,enabled:()=>!portraitReady.matches});
+const showGrid=mountThrottleStart(gasFace,{tilt,signal:events.signal,audio:()=>ac??primedAudio,launch:()=>start(true),muted:()=>muted,enabled:()=>!portraitReady.matches});
 function syncRacePresentation(){
  const current=readyToDrive?(phase==='drive'?'playing':phase):'loading';
  const view=racePhasePresentation(current,pausedFrom==='arrival'?'arrival':'playing');
@@ -1317,7 +1317,7 @@ function syncRacePresentation(){
 }
 syncRacePresentation();
 let touchPedal=null,touchStrength=0;
-const phonePedal=bindTouchPedals($('phonePedals'),(next,strength)=>{touchPedal=next;touchStrength=strength;paintPedalDemand(gasFace,next==='gas'?strength:0);paintPedalDemand(brakeFace,next==='brake'?strength:0);gasFace.classList.toggle('pressed',next==='gas');brakeFace.classList.toggle('pressed',next==='brake');},()=>phase==='drive',events.signal);
+const phonePedal=bindTouchPedals($('phonePedals'),(next,strength)=>{touchPedal=next;touchStrength=strength;paintPedalDemand(gasFace,next==='gas'?strength:0);paintPedalDemand(brakeFace,next==='brake'?strength:0);gasFace.classList.toggle('pressed',next==='gas');brakeFace.classList.toggle('pressed',next==='brake');},()=>phase==='drive',events.signal,tilt,()=>touchWheelId!==null);
 
 function clearPhoneWheel(){const id=touchWheelId;touchWheelId=null;touchAxis=0;paintTouchSteer(strip,0);if(id!==null&&touchWheel.hasPointerCapture(id))touchWheel.releasePointerCapture(id);}
 function phoneAxis(e){
@@ -1325,7 +1325,7 @@ function phoneAxis(e){
  paintTouchSteer(strip,touchAxis);
 
 }
-touchWheel.onpointerdown=e=>{if(phase!=='drive'||touchWheelId!==null)return;e.preventDefault();touchWheelId=e.pointerId;const hit=touchWheel.getBoundingClientRect(),face=strip.getBoundingClientRect();touchOrigin=steeringPressOrigin(e.pointerType,e.clientX,face);touchTravel=travelForWheel(e.pointerType==='touch'?face.width:hit.width);touchWheel.setPointerCapture(e.pointerId);phoneAxis(e);};
+touchWheel.onpointerdown=e=>{if(tilt.active||phase!=='drive'||touchWheelId!==null)return;e.preventDefault();touchWheelId=e.pointerId;const hit=touchWheel.getBoundingClientRect(),face=strip.getBoundingClientRect();touchOrigin=steeringPressOrigin(e.pointerType,e.clientX,face);touchTravel=travelForWheel(e.pointerType==='touch'?face.width:hit.width);touchWheel.setPointerCapture(e.pointerId);phoneAxis(e);};
 touchWheel.onpointermove=e=>{if(e.pointerId===touchWheelId)phoneAxis(e);};
 touchWheel.onpointerup=touchWheel.onpointercancel=touchWheel.onlostpointercapture=e=>{if(e.pointerId===touchWheelId)clearPhoneWheel();};
 function clearPhoneInput(){phonePedal.clear();clearPhoneWheel();keys.clear();}
@@ -1366,7 +1366,7 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
  if(phase==='paused'||wasPaused){if(!closed)raf=requestAnimationFrame(frame);return;}
  const {gas,brake,axis,padLeft,padRight}=readCityDrivingInput(touchPedal,hasRaceKey('gas'),hasRaceKey('brake'),touchWheelId===null?null:touchAxis,pad,touchStrength);
  const digital=(hasRaceKey('left')||padLeft?1:0)-(hasRaceKey('right')||padRight?1:0);
- const demand=phase==='drive'?tilt.drive(strip,touchWheelId!==null||!!axis||!!digital):null;
+ const demand=phase==='drive'?tilt.drive(strip,touchWheelId!==null||!!axis||!!digital,dt,speed,x):null;
  // City track space is left-positive. Keep the HUD in player space, like the other routes.
  const raw=-(demand===null?arcadeAxis(digital>0,digital<0,axis):easyAxisForDemand(demand));
  const target=stepSteerBar(wheelBar,phase==='drive'?raw:0);

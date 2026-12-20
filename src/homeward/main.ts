@@ -213,7 +213,7 @@ export async function main(){
   if(audio&&audio.state!=='running'&&pauseMenu.volume())void resumeStageAudio(audio).catch(()=>{});
  }
  for(const event of ['pointerdown','pointerup','keydown','touchend'])document.addEventListener(event,unlock,{capture:true,passive:true,signal:heroSession.signal});
- const showLaunch=mountThrottleStart(touch.querySelector<HTMLElement>('[data-control=gas]')!,{launch:run,audio:trialAudio,volume:pauseMenu.volume,signal:heroSession.signal});
+ const showLaunch=mountThrottleStart(touch.querySelector<HTMLElement>('[data-control=gas]')!,{tilt:input.tilt,launch:run,audio:trialAudio,volume:pauseMenu.volume,signal:heroSession.signal});
  function showGrid(visible:boolean){
   grid.hidden=!visible;
   el('sheet').hidden=visible;hudRoot.hidden=!visible;
@@ -415,7 +415,7 @@ export async function main(){
   const from=drive.s;
   if(playing()){
    orbit.update(pad.orbitAxis,pad.cameraResetHeld,dt);
-   input.update(dt);
+   input.update(dt,drive.m.speed,drive.m.lateral);
    const gas=input.pedal('gas',pad.throttle),brake=input.pedal('brake',pad.braking);
    for(let remain=dt;remain>.000001;){
     const station=drive.s,begin=drive.elapsed,deadline=clock.deadline,awards=clock.awards;
