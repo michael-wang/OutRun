@@ -116,7 +116,9 @@ for(const stage of ['coast','city','canyon','homeward']){
   await touches('touchEnd');
   await expect(gas).toHaveAttribute('data-pedal-level','0');
   await expect(brake).toHaveAttribute('data-pedal-level','0');
-  await pause();await tap('tp-tilt');await tap('tilt-touch');await tap('tilt-resume');
+  await pause();await tap('tp-tilt');await tap('tilt-touch');await tap('tilt-back');
+  await expect(q('#tp-steering')).toHaveAttribute('aria-checked','false');
+  await tap('tp-resume');
   await expect(q('#steering-strip')).toBeVisible();await expect(hint).toBeHidden();
   expect((await brake.boundingBox())!.y).toBeGreaterThan((await gas.boundingBox())!.y);
   await pause();await tap('tp-restart');await tap('tp-accept');

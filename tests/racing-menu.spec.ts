@@ -331,6 +331,8 @@ test('race opens the complete Homeward production entry', async({page})=>{
   await expect(home.locator('#hud')).toBeVisible();
   await page.keyboard.press('p');
   await expect(home.locator('#tp-resume')).toBeVisible();
+  await expect(home.locator('#tp-steering')).toHaveCount(0);
+  await expect(home.locator('#tp-tilt')).toHaveText('傾斜調校');
   await home.locator('#tp-exit').click();
   await home.locator('#exit-accept').click();
   await expect(page.locator('button[data-stage=homeward]')).toBeVisible();

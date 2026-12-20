@@ -4,6 +4,37 @@ const {version}=JSON.parse(readFileSync('package.json','utf8'));
 
 test.use({isMobile:true,hasTouch:true,viewport:{width:732,height:329},serviceWorkers:'block'});
 
+test('a late sensor reading updates the open pause switch and still allows manual override',async({page})=>{
+ await page.addInitScript(()=>{
+  Object.defineProperty(screen.orientation,'angle',{get:()=>90});
+ });
+ await page.goto('/');
+ await page.locator('#boot-enter').tap();
+ await page.locator('button[data-stage=coast]').tap();
+ await page.locator('#start-race').tap();
+ await page.locator('[data-gas-ready]').waitFor({timeout:95000});
+ await page.locator('#game-loading').waitFor({state:'hidden'});
+ await page.locator('#touch [data-control=gas]').tap();
+ await page.locator('.race-hud-actions [aria-label="暫停"]').tap();
+ const toggle=page.getByRole('switch',{name:'傾斜轉向'});
+ await expect(toggle).not.toBeChecked();
+ const sample=()=>page.evaluate(()=>{
+  for(let i=0;i<2;i++)window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta:4,gamma:-90}));
+ });
+ await sample();
+ await expect(toggle).toBeChecked();
+ await toggle.tap();
+ await sample();
+ await expect(toggle).toHaveText('方向 BAR');
+ await expect(page.locator('#steering-strip')).toBeVisible();
+ for(const [width,height] of [[568,320],[691,262],[844,390],[915,412]]){
+  await page.setViewportSize({width,height});
+  await expect(toggle).toBeInViewport({ratio:1});
+  await expect(page.locator('#tp-tilt')).toBeInViewport({ratio:1});
+  expect(await page.locator('#trip-pause-dock').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight)).toBe(true);
+ }
+});
+
 test('one tilt curve follows the driver through all four normal entries',async({page,context})=>{
  test.setTimeout(360000);
  const errors:string[]=[];
@@ -58,6 +89,10 @@ test('one tilt curve follows the driver through all four normal entries',async({
    const timer=q('[data-cp-time]'),frozen=await timer.textContent();
    const before=process.env.TILT_PROD?undefined:await state();
    if(first){
+    await expect(q('#tp-steering')).toHaveAttribute('aria-checked','false');
+    await tap('tp-steering');
+    await expect(q('.tp-steering [role=status]')).toContainText('未取得權限');
+    await expect(q('#tp-steering')).toHaveText('方向 BAR');
     await tap('tp-more');await tap('tp-mode');
     await expect(q('#tilt-touch')).toHaveAttribute('aria-pressed','true');
     await tap('tilt-enable');await expect(q('#tilt-status')).toContainText('未取得權限');
@@ -130,11 +165,27 @@ test('one tilt curve follows the driver through all four normal entries',async({
     await steer(a===4?0:a===7.3?.025:Math.sign(a));
    }
    await sensor(12,-1);await steer(.5);
-   await pause();await tap('tp-tilt');await tap('tilt-touch');
-   await tap('tilt-resume');await steer(0);
+   await pause();
+   const toggle=q('#tp-steering'),pausedClock=await timer.textContent();
+   const profile=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('outrun.tilt.T1')!));
+   const tuned=await profile();
+   await expect(toggle).toHaveAttribute('aria-checked','true');
+   await expect(toggle).toHaveText('傾斜轉向');
+   await tap('tp-steering');
+   await expect(toggle).toHaveText('方向 BAR');
+   await expect(toggle).toHaveAttribute('aria-checked','false');
+   await expect(q('#trip-pause-dock')).toHaveAttribute('data-page','primary');
+   expect(await timer.textContent()).toBe(pausedClock);
+   expect(await profile()).toEqual({...tuned,enabled:false});
+   await photo('bar-switch');
+   await tap('tp-resume');await steer(0);
    await expect(q('#steering-strip')).toBeVisible();
    await expect(q('.touch-pedal-neutral')).toBeVisible();
-   await pause();await tap('tp-tilt');await sensor(4,-1);await tap('tilt-enable');
+   await pause();await sensor(4,-1);await tap('tp-steering');
+   await expect(toggle).toHaveAttribute('aria-checked','true');
+   expect(await profile()).toEqual(tuned);
+   await photo('tilt-switch');
+   await tap('tp-tilt');
    await expect(q('#tilt-angle')).toHaveText('0.0°');
    await expect(strength).toHaveValue('63');
    await tap('tilt-resume');await sensor(12,-1);await steer(.5);

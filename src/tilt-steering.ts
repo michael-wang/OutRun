@@ -116,11 +116,13 @@ export class TiltSteering{
  };
  // The two-pedal layout follows the selected mode, not sensor freshness.
  get active(){return this.listening&&!this.probing;}
+ onStatusChange?:()=>void;
  get status(){return this.state;}
  private set status(next:Status){
   if(this.state===next)return;
   this.state=next;
   this.guide?.sync();
+  this.onStatusChange?.();
  }
  saved=true;
  angle:number|null=null;

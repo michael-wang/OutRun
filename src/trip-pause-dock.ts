@@ -1,6 +1,6 @@
 import './trip-pause-dock.css';
 import {mountTiltPanel} from './tilt-panel';
-import type {TiltSteering} from './tilt-steering';
+import {tiltMessages,type TiltSteering} from './tilt-steering';
 import {photoFolderSettings} from './photo-storage';
 import {playStats} from './play-stats';
 import {photoButtonIndex} from './pad-menu-navigation';
@@ -54,6 +54,7 @@ export class TripPauseDock {
  private refreshStats?:()=>void;
  private page:Page='primary';
  private readonly showTilt:(page:Page)=>void;
+ private refreshSteering?:()=>void;
  private tiltFrom:'primary'|'actions'='primary';
  private device?:DrivingDevice;
  private pending?:()=>void;
@@ -121,6 +122,41 @@ export class TripPauseDock {
   this.controlsButton=button('tp-settings');
   this.resumeButton.onclick=actions.resume;
   this.showTilt=mountTiltPanel(element,actions.tilt,()=>this.back(),()=>this.show('overview'),actions.resume);
+  if(matchMedia('(pointer:coarse)').matches){
+   const tilt=actions.tilt,tune=button('tp-tilt');
+   const row=document.createElement('div');
+   row.className='tp-steering';
+   row.innerHTML=`<button id="tp-steering" type="button" role="switch" aria-label="傾斜轉向">
+     <span></span><i aria-hidden="true"></i>
+    </button>
+    <small role="status" hidden></small>`;
+   tune.before(row);
+   tune.setAttribute('aria-label','傾斜調校');
+   tune.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">
+     <path d="M3 5h5m4 0h9M3 12h11m4 0h3M3 19h2m4 0h12"/>
+     <circle cx="10" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="19" r="2"/>
+    </svg>調校`;
+   const notice=row.querySelector('small')!;
+   notice.before(tune);
+   const toggle=button('tp-steering'),label=toggle.querySelector('span')!;
+   this.refreshSteering=()=>{
+    toggle.setAttribute('aria-checked',String(tilt.active));
+    label.textContent=tilt.active?'傾斜轉向':'方向 BAR';
+    const {status}=tilt;
+    notice.textContent=status==='secure'||status==='unsupported'||status==='denied'||status==='permission'
+     ?tiltMessages[status]:tilt.saved?'':'僅本局有效';
+    notice.hidden=!notice.textContent;
+   };
+   // The first valid reading may arrive while the pause menu is already open.
+   tilt.onStatusChange=()=>{
+    if(!element.hidden&&this.page==='primary')this.refreshSteering?.();
+   };
+   toggle.onclick=async()=>{
+    if(tilt.status==='permission')return;
+    await tilt.select(!tilt.active);
+    this.refreshSteering?.();
+   };
+  }
   button('tp-tilt').onclick=()=>{this.tiltFrom='primary';this.show('tilt');};
   button('tp-mode').onclick=()=>{this.tiltFrom='actions';this.show('tilt');};
   button('tp-help').onclick=()=>{this.show('guide');button('tp-help-back').focus();};
@@ -187,6 +223,7 @@ export class TripPauseDock {
   this.element.querySelector('.tp-status')!.textContent={primary:'PAUSE',actions:'SETTINGS',guide:'HELP',confirm:'RESTART',stations:'START',tilt:'TILT',overview:'TILT'}[page];
   this.showTilt(page);
   this.element.scrollTop=0;
+  if(page==='primary')this.refreshSteering?.();
   if(page==='guide'){this.device=undefined;this.setInput(this.actions.input());}
   if(page==='actions')this.node('mode').textContent='轉向方式　'+(this.actions.tilt.settings.enabled?'傾斜':'觸控')+' ›';
   if(page==='actions')this.refreshStats?.();

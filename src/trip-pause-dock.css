@@ -153,3 +153,24 @@
  #trip-pause-dock #tp-primary button:not(#tp-resume)::before,#trip-pause-dock #tp-primary button::after{display:none}
  #trip-pause-dock .tp-list{gap:4px}
 }
+
+/* Two separate touch targets on the first pause page. */
+#tp-primary .tp-steering{
+ grid-column:1/-1;display:grid;grid-template-columns:1.3fr 1fr;gap:5px 0;min-width:0
+}
+#tp-primary .tp-steering + #tp-help{grid-column:1/-1}
+#trip-pause-dock #tp-primary .tp-steering button{
+ display:flex;align-items:center;justify-content:center;gap:.55em;white-space:nowrap;
+ padding-inline:0;letter-spacing:.02em;min-height:max(36px,var(--row));font-size:clamp(14px,4.2dvh,18px)
+}
+#trip-pause-dock #tp-primary .tp-steering button:after{display:none}
+#tp-steering i{
+ box-sizing:border-box;width:2.35em;height:1.32em;padding:.16em;border-radius:1em;
+ background:#51647a;transform:skewX(10deg)
+}
+#tp-steering i:before{content:"";display:block;width:1em;height:1em;border-radius:50%;background:white}
+#tp-steering[aria-checked=true] i{background:#72efcf}
+#tp-steering[aria-checked=true] i:before{transform:translateX(1em);background:#082239}
+@media(prefers-reduced-motion:no-preference){#tp-steering i:before{transition:transform .16s ease-out}}
+#tp-tilt svg{width:1.32em;height:1.32em;transform:skewX(10deg);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#tp-primary .tp-steering small{grid-column:1/-1;text-align:center;padding:4px;background:#07182ef5;color:#ffdf95;font-size:12px}
