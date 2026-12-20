@@ -1,6 +1,7 @@
 import {playerEdgeReach,playerProjectedHalfWidth} from '../player-footprint';
 import {confirmExit,exitAction,exitPending} from '../arcade/exit-confirm';
 import {bendGuides} from '../arcade/bend-guides';
+import {levelChaseCamera} from '../arcade/tilt-camera';
 import {arcadeChase,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
 import {touring} from '../touring';
@@ -1444,6 +1445,7 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
   if(focus.active)chaseAnchor.fromArray(physicalPos(focus.distance,focus.lateral,grade(focus.distance)+.77));
   chaseFeel.apply(camera,orbitLook,focus.active?chaseAnchor:null,chaseRight);
  }
+ levelChaseCamera(camera,car,phase==='drive'&&demand!==null?tilt.cameraRoll:0);
  const aim=new T.Vector3(...pos(d+38,0,grade(d)));sun.target.position.copy(aim);sun.position.copy(aim).add(sunOffset);sky.position.copy(camera.position);visibleCity(d);metro.update(d,elapsed,entry);terminalLine.update(d,elapsed);$('beat').textContent=district(d)[1];
  speedHud.update(speed*3.6,gearbox);
  checkpointHud.update(clockRace,elapsed,d,entry);

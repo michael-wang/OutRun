@@ -6,9 +6,11 @@ export const initialAngles=[3,6,10,16,25] as const;
 export const initialSmoothing=25;
 export const staleMs=700;
 export const projectionLimit=.18;
+export const initialLeveling=100;
+export const viewSmoothingMs=30;
 const radians=Math.PI/180;
-type Settings={enabled:boolean;angles:number[];smoothing:number;center:number|null};
-const defaults=():Settings=>({enabled:false,angles:[...initialAngles],smoothing:initialSmoothing,center:null});
+type Settings={enabled:boolean;angles:number[];smoothing:number;center:number|null;leveling:number};
+const defaults=():Settings=>({enabled:false,angles:[...initialAngles],smoothing:initialSmoothing,center:null,leveling:initialLeveling});
 
 export function parseTiltSettings(json:string|null):Settings{
  try{
@@ -17,7 +19,9 @@ export function parseTiltSettings(json:string|null):Settings{
    s.angles.every((n:number,i:number)=>Number.isInteger(n*2)&&Number.isFinite(n)&&n>=0&&n<=45&&(!i||n>s.angles[i-1]))&&
    Number.isInteger(s.smoothing)&&s.smoothing>=0&&s.smoothing<=100&&s.smoothing%5===0&&
    (s.center===null||Number.isFinite(s.center)&&Math.abs(s.center)<=45)){
-    return {enabled:s.enabled,angles:s.angles,smoothing:s.smoothing,center:s.center};
+    // First-generation T1 profiles have no camera setting.
+    const leveling=Number.isInteger(s.leveling)&&s.leveling>=0&&s.leveling<=100?s.leveling:initialLeveling;
+    return {enabled:s.enabled,angles:s.angles,smoothing:s.smoothing,center:s.center,leveling};
   }
  }catch{/* Fall back to touch for corrupt data. */}
  return defaults();
@@ -62,6 +66,15 @@ export function filterTilt(previous:number,angle:number,dtMs:number,smoothing:nu
  return Math.abs(angle-value)<.001?angle:value;
 }
 
+// Smooth sub-degree noise only. Never hold the view behind a fast wheel
+// movement, or apply a steering dead zone to the horizon.
+function filterView(previous:number,angle:number,dtMs:number){
+ const delta=previous-angle;
+ if(Math.abs(delta)>=1)return angle;
+ const residual=delta*Math.exp(-dtMs/viewSmoothingMs);
+ return Math.abs(residual)<.001?angle:angle+residual;
+}
+
 type OrientationAPI=typeof DeviceOrientationEvent & {requestPermission?:()=>Promise<string>};
 const orientationAngle=()=>screen.orientation?.angle??Number(window.orientation??0);
 type Status='touch'|'permission'|'waiting'|'ready'|'lost'|'flat'|'horizontal'|'center'|'secure'|'unsupported'|'denied';
@@ -81,6 +94,7 @@ export class TiltSteering{
  saved=true;
  angle:number|null=null;
  filtered=0;
+ private viewAngle=0;
  private roll:number|null=null;
  private last=0;
  private filterTime=0;
@@ -114,7 +128,7 @@ export class TiltSteering{
   if(this.settings.center===null||this.requireCenter&&Math.abs(this.angle)>Math.max(.1,this.settings.angles[0])){
    this.status='center';return;
   }
-  if(this.requireCenter){this.filtered=0;this.filterTime=now;this.requireCenter=false;}
+  if(this.requireCenter){this.viewAngle=this.angle;this.filtered=0;this.filterTime=now;this.requireCenter=false;}
   else this.advanceFilter(now);
   this.status='ready';
  };
@@ -131,7 +145,7 @@ export class TiltSteering{
  }
  private invalidate(status:Status){
   this.requireCenter=true;
-  this.roll=this.angle=null;this.filtered=0;this.status=status;
+  this.roll=this.angle=null;this.filtered=this.viewAngle=0;this.status=status;
  }
  private readonly resetSample=()=>{
   this.invalidate('waiting');this.last=performance.now();
@@ -179,7 +193,7 @@ export class TiltSteering{
  center(){
   if(this.roll===null||!this.canCenter)return;
   this.settings.center=Math.round(this.roll*10)/10;
-  this.angle=this.filtered=0;this.filterTime=performance.now();
+  this.angle=this.filtered=this.viewAngle=0;this.filterTime=performance.now();
   this.requireCenter=false;this.status='ready';this.store();
  }
  adjust(i:number,value:number){
@@ -188,13 +202,24 @@ export class TiltSteering{
   else setAngle(this.settings.angles,i,value);
   this.filtered=this.angle??0;this.store();
  }
+ setLeveling(value:number){
+  if(!Number.isFinite(value))return;
+  this.settings.leveling=Math.max(0,Math.min(100,Math.round(value)));this.store();
+ }
+ get cameraRoll(){
+  // Rendering can continue during a streaming hold without another drive().
+  if(this.status!=='ready'||!this.settings.leveling||performance.now()-this.last>staleMs)return 0;
+  return -this.viewAngle*radians*this.settings.leveling/100;
+ }
  reset(){
+  this.settings.leveling=initialLeveling;
   this.settings.angles=[...initialAngles];this.settings.smoothing=initialSmoothing;
   this.filtered=this.angle??0;this.store();
  }
  get demand(){return this.status==='ready'?tiltDemand(this.filtered,this.settings.angles):0;}
  private advanceFilter(now:number){
   if(this.angle===null)return;
+  this.viewAngle=filterView(this.viewAngle,this.angle,now-this.filterTime);
   this.filtered=filterTilt(this.filtered,this.angle,now-this.filterTime,this.settings.smoothing,this.settings.angles[0]);
   this.filterTime=now;
  }

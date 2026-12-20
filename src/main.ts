@@ -20,6 +20,7 @@ import './arcade/driver-dial.css';
 import './arcade/race-hud-actions.css';
 import {raceHudFullscreenIcon,raceHudPauseIcon} from './arcade/race-hud-actions';
 import {brakeSkid,rivieraWheelInput} from './arcade/motion';
+import {levelChaseCamera} from './arcade/tilt-camera';
 import {arcadeChase,followArcadeFov,poseArcadeChase,type ChaseRoadPoint} from './arcade/chase-rig';
 import {ArcadeChaseFeel} from './arcade/chase-feel';
 import {steeringFace,pedalIcon} from './driving-control-faces';
@@ -1240,6 +1241,7 @@ function render(dt:number,draw=true){
   const followed=race.rivals[observed];
   const cameraOnRival=!!followed&&(!world.streamer||world.streamer.spectatorReady(followed.distance));
   if(cameraOnRival){playerCamera.copy(camera);rivalView.chase(observed,camera);}
+  levelChaseCamera(camera,world.car,mode==='playing'&&observed<0&&!arrival&&!brickCompleted?input.cameraRoll:0);
   const worldStart=perfEnabled||fpsProfiling?performance.now():0;
   if(fpsProfiling)driveFpsDiagnostics.cpu('otherRender',worldStart-prepStart);
   world.update(elapsed,state.speed,state.slip,state.distance,

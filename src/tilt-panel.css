@@ -9,7 +9,7 @@
  font-size:var(--size);font-variant-numeric:tabular-nums;line-height:1.18;letter-spacing:0;
 }
 #trip-pause-dock:is([data-page=tilt],[data-page=overview]) .tp-heading{display:none}
-#tp-tilt-panel{display:grid;grid-template-rows:var(--key) minmax(0,1fr) var(--key);height:100%;gap:clamp(4px,1.8dvh,13px)}
+#tp-tilt-panel{display:grid;grid-template-rows:var(--key) minmax(0,1fr) var(--key) var(--key);height:100%;gap:clamp(3px,1.3dvh,10px)}
 #tp-tilt-panel *{box-sizing:border-box}
 #trip-pause-dock #tp-tilt-panel button{
  transform:none;min-height:0;height:100%;padding:0 .7em;margin:0;white-space:nowrap;letter-spacing:0;
@@ -44,23 +44,34 @@
 #tp-tilt-panel .tilt-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #tp-tilt-panel .tilt-plot :is(i,b){position:absolute;width:.75em;aspect-ratio:1;transform:translate(-50%,50%);border-radius:50%;background:var(--foam)}
 #tp-tilt-panel .tilt-plot b{width:1.25em;background:#ffbf36;border:2px solid white;box-shadow:0 0 0 3px #fa794c70}
-#tp-tilt-panel .tilt-rows{display:grid;grid-template-rows:repeat(6,minmax(0,1fr))}
+#tp-tilt-panel .tilt-rows{display:grid;min-height:0;grid-template-rows:repeat(6,minmax(0,1fr))}
 #tp-tilt-panel .tilt-row{
- display:grid;grid-template-columns:3em var(--key) minmax(0,1fr) var(--key) 4.4em;align-items:center;gap:.35em;
- border-bottom:1px solid #c9e4ee25;padding:2px 0
+ display:grid;min-height:0;grid-template-rows:minmax(0,1fr);grid-template-columns:3em var(--key) minmax(0,1fr) var(--key) 4.4em;align-items:center;gap:.35em;
+ border-bottom:1px solid #c9e4ee25;padding:1px 0
 }
 #tp-tilt-panel .tilt-row:last-child{border:0}
 #tp-tilt-panel .tilt-row label{margin:0;font:900 1em/1 system-ui;white-space:nowrap;color:#e6f3ff}
 #tp-tilt-panel .tilt-row small{display:block;font-size:.7em;font-weight:700;color:#a9cfeb}
 #trip-pause-dock #tp-tilt-panel .tilt-row button{padding:0;color:var(--foam);font-size:1.34em;max-height:var(--key)}
 #trip-pause-dock #tp-tilt-panel input{
- width:100%;height:100%;min-width:0;padding:0;margin:0;appearance:none;border:none;box-shadow:none;
+ width:100%;height:100%;min-width:0;min-height:0;padding:0;margin:0;appearance:none;border:none;box-shadow:none;
  background:linear-gradient(to right,var(--foam) var(--fill),#42607c var(--fill)) center/100% 5px no-repeat;
  accent-color:var(--foam);cursor:pointer;touch-action:none;
 }
 #tp-tilt-panel input::-webkit-slider-thumb{appearance:none;width:1.15em;height:1.6em;border-radius:4px;background:#f3fff8;border:2px solid #081b31}
 #tp-tilt-panel input::-moz-range-thumb{width:1.1em;height:1.45em;border-radius:4px;background:#f3fff8;border:2px solid #081b31}
 #tp-tilt-panel output{font:850 1.1em/1 Arial;color:var(--gold);white-space:nowrap;text-align:right}
+#tp-tilt-panel .tilt-level{
+ display:grid;grid-template-columns:auto minmax(0,1fr) 3.6em 46%;gap:.7em;align-items:center;
+ background:#193652;border-radius:5px;padding-left:.7em
+}
+#tp-tilt-panel .tilt-level label{color:white;font:850 1em/1 system-ui;white-space:nowrap;margin:0}
+#tp-tilt-panel .tilt-presets{display:grid;grid-template-columns:repeat(5,1fr);height:100%;gap:3px}
+#trip-pause-dock #tp-tilt-panel .tilt-presets button{padding:0}
+#trip-pause-dock[data-page=tilt] .tilt-level span,
+#trip-pause-dock[data-page=overview] .tilt-level :is(input,.tilt-presets){display:none}
+#trip-pause-dock[data-page=overview] .tilt-level{grid-template-columns:auto auto auto;justify-content:center}
+#trip-pause-dock[data-page=overview] .tilt-level span{font-size:.92em;color:#c3e7f6;margin-left:1em}
 #tp-tilt-panel .tilt-footer button{flex:1}
 #trip-pause-dock #tp-tilt-panel #tilt-resume{background:linear-gradient(#ffed72,#ffbe30);color:#07172b;box-shadow:0 3px #f56738}
 #trip-pause-dock #tp-tilt-panel #tilt-center{color:var(--foam);outline:1px solid #6fddcb;outline-offset:-1px}
@@ -76,9 +87,16 @@
  #trip-pause-dock:is([data-page=tilt],[data-page=overview]){--size:clamp(10px,2.05vw,13px);--key:clamp(24px,10.2dvh,33px);padding:5px 9px}
  #tp-tilt-panel .tilt-body{gap:11px;grid-template-columns:39% 1fr}
  #trip-pause-dock #tp-tilt-panel button{padding-inline:.5em}
- #tp-tilt-panel .tilt-row{padding:1px 0}
+}
+@media(max-height:295px) and (orientation:landscape){
+ #tp-tilt-panel .tilt-row input::-webkit-slider-thumb{height:16px}
+ #tp-tilt-panel .tilt-live strong{font-size:1.4em}
+ #tp-tilt-panel .tilt-monitor{gap:0}
 }
 @media(orientation:portrait){
+ #trip-pause-dock #tp-tilt-panel{grid-template-rows:var(--key) minmax(0,1fr) calc(var(--key)*2) var(--key)}
+ #tp-tilt-panel .tilt-level{grid-template-columns:auto 1fr auto;padding:3px}
+ #tp-tilt-panel .tilt-presets,#tp-tilt-panel .tilt-level span{grid-column:1/-1}
  #tp-tilt-panel .tilt-body,#trip-pause-dock[data-page=overview] .tilt-body{grid-template-columns:1fr;grid-template-rows:40% 60%}
  #tp-tilt-panel .tilt-heading strong{display:none}
 }

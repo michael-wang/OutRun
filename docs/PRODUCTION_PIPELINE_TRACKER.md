@@ -4,6 +4,7 @@
 
 | 查詢 | 紀錄與適用範圍 |
 | --- | --- |
+| [v0.12.38 畫面水平補償](core-race-mechanics.md#手機傾斜調校) | 本機 dev 試玩，沿用 T1，四線共用 0–100% 補償與截圖總覽。初值 100%，待 Michael 真機試駕決定，未發布。驗證見 `test-results/evidence/level038/README.md`。 |
 | [v0.12.37 手機傾斜調校](core-race-mechanics.md#手機傾斜調校) | 本機 dev 試玩，四線共用 T1 曲線、正中校正與單頁截圖總覽。節點與平滑初值待 Michael 試駕，尚未定案或發布。驗證範圍見 `test-results/evidence/tilt037/README.md`。 |
 | 賽道 | [回帆線](route/homeward.md)本機灰模與全線美術 07 已通過。其他路線見[賽道索引](route/README.md)。 |
 | 發布 | [v0.12.0 候選證據](releases/beta-evidence.json)只適用該版本。另見[交付與發布](BETA_RELEASE_RUNBOOK.md)。 |

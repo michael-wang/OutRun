@@ -1,5 +1,5 @@
 import {GAME_VERSION} from './build-info';
-import {CURVE_VERSION,tiltMessages,tiltPercent,staleMs,projectionLimit,type TiltSteering} from './tilt-steering';
+import {CURVE_VERSION,tiltMessages,tiltPercent,staleMs,viewSmoothingMs,projectionLimit,type TiltSteering} from './tilt-steering';
 import style from './tilt-panel.css?inline';
 
 const degrees=(n:number)=>n.toFixed(1)+'°';
@@ -51,6 +51,13 @@ export function mountTiltPanel(dock:HTMLElement,tilt:TiltSteering,back:()=>void,
   </div>
   <div class="tilt-rows">${rows}</div>
  </div>
+ <div class="tilt-level">
+  <label for="tilt-leveling">畫面水平補償</label>
+  <input type="range" id="tilt-leveling" min="0" max="100" step="1">
+  <output for="tilt-leveling" id="tilt-strength"></output>
+  <div class="tilt-presets">${[0,25,50,75,100].map(v=>`<button type="button" data-level="${v}">${v}%</button>`).join('')}</div>
+  <span>以正中為基準反向旋轉　·　微震平滑 ${viewSmoothingMs} ms</span>
+ </div>
  <div class="tilt-footer">
   <button type="button" id="tilt-center">設為正中</button>
   <button type="button" id="tilt-reset">還原預設值</button>
@@ -64,9 +71,21 @@ export function mountTiltPanel(dock:HTMLElement,tilt:TiltSteering,back:()=>void,
  const plot=panel.querySelector<HTMLElement>('.tilt-plot')!,marker=plot.querySelector('b')!;
  const spec=panel.querySelector<HTMLElement>('.tilt-spec')!;
  const {settings}=tilt;
- const inputs=Array.from(panel.querySelectorAll<HTMLInputElement>('input'));
+ const inputs=Array.from(panel.querySelectorAll<HTMLInputElement>('.tilt-row input'));
+ const leveling=node('leveling') as HTMLInputElement,strength=node('strength');
+ const presets=panel.querySelectorAll<HTMLButtonElement>('[data-level]');
+ function updateLeveling(){
+  const v=settings.leveling+'%';
+  leveling.value=String(settings.leveling);leveling.setAttribute('aria-valuetext',v);
+  leveling.style.setProperty('--fill',v);
+  strength.textContent=v;
+  presets.forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.level)===settings.leveling)));
+ }
+ leveling.oninput=()=>{tilt.setLeveling(leveling.valueAsNumber);updateLeveling();};
+ presets.forEach(b=>b.onclick=()=>{tilt.setLeveling(Number(b.dataset.level));updateLeveling();});
  let frame=0;
  function updateValues(){
+  updateLeveling();
   const points=['0,100'];
   inputs.forEach((input,i)=>{
    const v=i===5?settings.smoothing:settings.angles[i];

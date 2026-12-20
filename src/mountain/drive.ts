@@ -32,6 +32,7 @@ import {freezeControls,racePhasePresentation} from '../arcade/race-phase';
 import '../arcade/race-hud-actions.css';
 import {EASY_HANDLING_PROFILE,easySlideContact} from '../arcade/flow-driving';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
+import {levelChaseCamera} from '../arcade/tilt-camera';
 import {arcadeChase,followArcadeFov,poseArcadeChase,arcadeSurfaceRide,type ChaseRoadPoint} from '../arcade/chase-rig';
 import {mountSpeedHud} from '../arcade/speed-hud';
 import {createArcadePlayerCar} from '../car';
@@ -684,6 +685,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    if(target.active)chaseAnchor.fromArray(point(target.distance,target.lateral,.77));
    chase.apply(camera,focus,target.active?chaseAnchor:null,chaseRight.set(-Math.cos(atEye.heading),0,-Math.sin(atEye.heading)));
   }
+  levelChaseCamera(camera,car,phase==='playing'&&!overview?input.cameraRoll:0);
   speedHud.update(m.speed*3.6,drive.gear);
   if(zone.textContent!==road.name)zone.textContent=road.name;
   if(integration)updateIntegratedWorld(blenderWorld,drive.elapsed,road.z);

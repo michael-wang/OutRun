@@ -24,6 +24,7 @@ import '../arcade/race-hud-actions.css';
 import '../stage-segment-hud.css';
 import '../touch-pedals.css';
 import '../driving-control-ink.css';
+import {levelChaseCamera} from '../arcade/tilt-camera';
 import {arcadeChase,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
 import {roadStance} from './stance';
 import {tireWake} from './tire-wake';
@@ -374,6 +375,7 @@ export async function main(){
    chase.apply(camera,aim,null,new T.Vector3(Math.cos(h),0,Math.sin(h)));
    camera.rotateZ(.20*Math.atan(p.bank)*Math.cos(orbit.angle));
   }
+  levelChaseCamera(camera,car,playing()?input.cameraRoll:0);
   rival?.update(pursuit.active,s,camera,finale);
   const trail=driftTrailIntensity(m.rotation);
   const contacts=stance.wheels.map(({rest,foot:v})=>{

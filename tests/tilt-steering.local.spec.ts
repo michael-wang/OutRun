@@ -70,10 +70,20 @@ test('one tilt curve follows the driver through all four normal entries',async({
     await tap('tp-tilt');
     await expect(q('#tilt-enable')).toHaveAttribute('aria-pressed','true');
     await expect(q('#tilt-point-2')).toHaveValue('8');
+    await expect(q('#tilt-leveling')).toHaveValue('63');
    }
    await sensor(4);
    await expect(q('#tilt-angle')).toHaveText('0.0°');
    await tap('tilt-reset');
+   const strength=q('#tilt-leveling');
+   await expect(strength).toHaveValue('100');
+   for(const percent of [0,25,50,75,100]){
+    const preset=q('[data-level="'+percent+'"]');
+    await preset.tap();
+    await expect(preset).toHaveAttribute('aria-pressed','true');
+    await expect(strength).toHaveValue(String(percent));
+   }
+   expect(await q('#trip-pause-dock').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight)).toBe(true);
    await sensor(12);await expect(q('#tilt-demand')).toHaveText('右 37.5%');
    await tap('tilt-resume');await steer(.375);
    await pause();await tap('tp-tilt');
@@ -82,10 +92,19 @@ test('one tilt curve follows the driver through all four normal entries',async({
    await minus.tap();await expect(q('#tilt-point-2')).toHaveValue('9.5');
    await q('#tilt-point-2').fill('8');
    await expect(q('#tilt-demand')).toHaveText('右 50.0%');
+   await strength.fill('63');
+   await expect(q('#tilt-strength')).toHaveText('63%');
+   await expect(q('#tilt-demand')).toHaveText('右 50.0%');
+   expect(await q('#tp-tilt-panel').evaluate(panel=>{
+    const top=panel.querySelector('.tilt-level')!.getBoundingClientRect().top;
+    return Array.from(panel.querySelectorAll('.tilt-row *,#tilt-status')).every(el=>el.getBoundingClientRect().bottom<=top);
+   })).toBe(true);
    await photo('live');
    await tap('tilt-overview');
    await expect(q('.tilt-version')).toContainText('v'+version);
    await expect(q('.tilt-version')).toContainText('曲線 T1');
+   await expect(q('#tilt-strength')).toBeVisible();
+   await expect(q('#tilt-strength')).toHaveText('63%');
    await expect(q('.tilt-spec')).toContainText('正中 右 4.0°');
    await expect(q('.tilt-row output')).toHaveText(['3.0°','6.0°','8.0°','16.0°','25.0°','25 ms']);
    await expect(q('#trip-pause-dock')).toHaveJSProperty('scrollTop',0);
@@ -109,6 +128,12 @@ test('one tilt curve follows the driver through all four normal entries',async({
     await steer(a===4?0:a===7.3?.025:Math.sign(a));
    }
    await sensor(12,-1);await steer(.5);
+   await pause();await tap('tp-tilt');await tap('tilt-touch');
+   await tap('tilt-resume');await steer(0);
+   await pause();await tap('tp-tilt');await sensor(4,-1);await tap('tilt-enable');
+   await expect(q('#tilt-angle')).toHaveText('0.0°');
+   await expect(strength).toHaveValue('63');
+   await tap('tilt-resume');await sensor(12,-1);await steer(.5);
    await sensor(12,-1,false);await steer(0);
    await expect(q('#steering-strip')).toHaveAttribute('data-tilt-fallback','暫用觸控');
    await sensor(34,-1);await expect(q('#steering-strip')).toHaveAttribute('data-tilt-fallback','請先回正');
