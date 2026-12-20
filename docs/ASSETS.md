@@ -1,5 +1,9 @@
 # 素材來源與使用範圍
 
+## 回帆線彎外路肩 · v0.12.56
+
+更新原創程序地表 `src/homeward/shoulder-zones.ts`、`world.ts` 與 `scripts/homeward/settlement.ts`，梯田石牆依碰撞邊緣退讓。用 `node scripts/homeward/bake.mjs` 重建 `content/homeward-d12/` 中 atlas.json、journey.bin.gz、journey-land.bin.gz，校驗值見 sha256.json。far.bin.gz 維持原檔，無新外部來源。舊套件見 `d9a6416556f87500d5effd2ede94ee99bb549e1d`。地形、包圍盒與試駕證據見本機 `test-results/evidence/shoulder056/`。
+
 ## 回帆線路肩 · v0.12.55
 
 路肩為專案原創的程序地表、粒子及 Web Audio 合成，無外來素材。母檔為 `src/homeward/shoulder-*.ts`、`network.ts`、`world.ts`、`sound.ts`。沿用 `node scripts/homeward/bake.mjs` 從同一份道路邊界烘焙，更新 `content/homeward-d12/` 內的 atlas.json、journey.bin.gz、journey-land.bin.gz，SHA-256 見該目錄 sha256.json。far.bin.gz 與行駛模型、音樂維持原檔。舊套件可從 `bab193dd9f3175538ef4f5c478f0656eec28306a` 還原。驗證保留於本機 `test-results/evidence/shoulder055/`。

@@ -6,8 +6,7 @@ import {runoffs} from './network';
 
 export const shoulderPoints=[
  {at:4460,name:'樟林',target:4920,side:0,kind:'leaf' as const},
- ...strips.map((z,i)=>({at:[5700,8760,9760,13220,17800,19980][i],name:z.name,
-  target:[6140,9220,10220,13700,18280,20380][i],side:z.side,kind:z.kind})),
+ ...strips.map(({start:at,name,target,side,kind})=>({at,name,target,side,kind})),
  ...runoffs.map(({s,side,width},i)=>({at:s-390,target:s,side,kind:'soil' as const,
   name:['梯田','水塔','大迴轉','茶山','石門灣','浪切','大髮夾','港灣'][i]+' '+width+'m'}))
 ].sort((a,b)=>a.at-b.at).map(p=>({...p,

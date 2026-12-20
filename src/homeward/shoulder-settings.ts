@@ -1,7 +1,8 @@
 import type {Ground} from './shoulder-zones';
 
-export const shoulderLab=typeof location!=='undefined'&&
- (import.meta.env.DEV||['localhost','127.0.0.1','[::1]'].includes(location.hostname));
+// A normal game, including a local preview, never exposes the tuning
+// panel or applies a leftover experimental preset from the same origin.
+export const shoulderLab=import.meta.env?.DEV===true&&import.meta.env?.VITE_HOMEWARD_SHOULDER_LAB==='1';
 
 type Control=[string,number,number,number,number,string,string?];
 const drag=(label:string,value:number):Control=>[label+'阻力',value,0,150,1,'%','相對舊黃土，越高掉速越快'];

@@ -145,8 +145,11 @@ export function settlements(far:Kit,local:Kit,art?:Kit){
   for(let u=0;u<163;u+=3.4+rand()*4.3){
    if((u>32&&u<47)||(u>107&&u<122))continue;
    const s=start+u;
-   for(let layer=0;layer<5;layer++)for(let m=0;m<5;m++)
-    onRoad(local,s+m*.75+layer%2*.32,-13.45).box([0x786957,0x95846f,0xa08d78,0x9a826a][(m+layer)%4],0,.12+layer*.35,0,.78,.33,.69+rand()*.13,rand()*.16);
+   for(let layer=0;layer<5;layer++)for(let m=0;m<5;m++){
+    // Keep the retaining wall outside the same swept rim as the guardrail.
+    const at=s+m*.75+layer%2*.32;
+    onRoad(local,at,-Math.max(13.45,rim(at,-1)+1.45)).box([0x786957,0x95846f,0xa08d78,0x9a826a][(m+layer)%4],0,.12+layer*.35,0,.78,.33,.69+rand()*.13,rand()*.16);
+   }
   }
  }
  let previous:Kit|undefined,lastLamp=-Infinity;

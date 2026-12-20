@@ -24,6 +24,21 @@ describe('Homeward shoulder trial',()=>{
    }
   }
  });
+ it('catches run-wide lines on the outside and keeps both exploration meadows',()=>{
+  const outside=strips.filter(z=>z.use==='runoff');
+  expect(outside.map(z=>z.target)).toEqual([7560,13850,18380,20220]);
+  for(const {target,side,kind,start} of outside){
+   expect(sample(target).k*side).toBeLessThan(0);
+   expect(contactAt(target,side*(lanes(target).edge+1)).kind).toBe(kind);
+   expect(dirt(target,-side)).toBe(0);
+   expect(target-start).toBeGreaterThanOrEqual(350);
+  }
+  for(const s of [20184,20206,20274])expect(dirt(s,-1)).toBeGreaterThan(3);
+  expect(dirt(13866,1)).toBeGreaterThan(3);
+  expect(dirt(13936,1)).toBe(0);
+  expect(dirt(6140,-1)).toBe(5.5);expect(dirt(10220,1)).toBe(3.7);
+  expect(dirt(9220,1)).toBe(0);
+ });
  it('keeps the widened rim, ground, barriers and tapered entrances together',()=>{
   for(const z of strips){
    expect(dirt(z.from,z.side)+dirt(z.to,z.side)).toBe(0);
@@ -62,9 +77,10 @@ describe('Homeward shoulder trial',()=>{
   expect(v.authority).toBe(1);
   for(let i=0;i<55;i++)measure(14,-1);
   expect(v.authority).toBeGreaterThan(.999);
-  const d=newDrive(9210);d.m.lateral=14;d.m.speed=12;
+  // Straight section on the windward verge before the left bend.
+  const d=newDrive(18244);d.m.lateral=14;d.m.speed=12;
   for(let i=0;i<60;i++)tick(d,1/120,0,1,0);
-  expect(d.m.lateral).toBe(14);
+  expect(d.verge.contact).toBe(1);expect(d.m.lateral).toBe(14);
  });
  it('recovers on actual wheel footprints at equal speed, yaw, throttle and starting point',()=>{
   for(const [s,speed] of [[8450,60],[8450,140],[8450,260],[8450,300],[9540,200],[19800,140]]){

@@ -1,3 +1,4 @@
+import {stripAt} from './shoulder-zones';
 import {dressGround} from './shoulder-ground';
 import {visible as showBlock} from './d12/spacing.js'
 import {present,castBlock} from './d12/blocks'
@@ -261,7 +262,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
     if(limit>r||endLimit>q){
      dressGround(surface,s,side);
      // A continuous low lip makes the sand's edge legible between bollards.
-     if(present(s,side)&&s>=20272&&s<20496)
+     if(present(s,side)&&stripAt(s+2,side)?.kind==='sand')
       v(limit,limit+.18,endLimit,endLimit+.18,.046,0xab9876,.076);
      v(limit,limit,endLimit,endLimit,-1.2,0x90704a,0);
     }
