@@ -33,6 +33,8 @@ import {TireEffects,driftTrailIntensity} from '../tire-effects';
 import {bendGuides} from '../arcade/bend-guides';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
 import {HomewardOrbit} from './orbit';
+import {readSight,sightTrial,mountSight} from './sight-trial';
+import {trafficSight} from './traffic-sight';
 import {mountPauseMenu} from './pause-menu';
 import {flocks} from './flocks';
 import {camphorWake} from './camphor-wake';
@@ -154,6 +156,10 @@ export async function main(){
  const input=new InputController(document.body,playing,heroSession.signal,true);
  let pausedAtGrid=false;
  const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint,input.tilt);
+ const sight=readSight();
+ const paintTraffic=sightTrial?trafficSight(traffic.pool,rival?.body,sight):undefined;
+ if(sightTrial)mountSight(el('trip-pause-dock'),sight);
+ let phoneChase=sight.camera;
  const photograph=mountRacePhoto({stage:'回帆線',signal:heroSession.signal,distance:()=>drive.s,
   render:()=>{renderer.render(scene,camera);return renderer.domElement;}});
  const pad=new GamepadInput(input,a=>{
@@ -291,7 +297,7 @@ export async function main(){
    if(!fromCheckpoint)selectedStart=s;
    pursuit.choice=touring?'off':color.value as RivalChoice;
    resetRace(s);
-   weather.reset();tires.clear();dust.clear();traffic.reset(rain.checked);chase.reset();car.userData.motion.reset();camera.fov=53;camera.updateProjectionMatrix();
+   weather.reset();tires.clear();dust.clear();traffic.reset(rain.checked);chase.reset();car.userData.motion.reset();camera.fov=sight.camera?45:53;camera.updateProjectionMatrix();
    phase='ready';menu.hidden=false;showGrid(true);
   }catch(e){phase='ready';menu.hidden=false;bootError(e)}
  }
@@ -354,8 +360,16 @@ export async function main(){
   car.userData.applyChassisMotion(body.bodyY,body.bodyPitch+pitch);
   stance.settle(s,p);
   const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation);
-  camera.fov=followArcadeFov(camera.fov,rig.fov,dt);camera.updateProjectionMatrix();
+  if(sight.camera){
+   // More focal length for distant riders. Move the eye back along the
+   // road so the car still fits, retaining the original drift offsets.
+   rig.behind+=1.62;rig.eyeHeight+=.62;rig.ahead+=4;
+   rig.fov-=8;
+  }
+  camera.fov=phoneChase===sight.camera?followArcadeFov(camera.fov,rig.fov,dt):rig.fov;
+  phoneChase=sight.camera;camera.updateProjectionMatrix();
   poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);
+  if(sight.camera)aim.y-=.04*Math.hypot(aim.x-camera.position.x,aim.z-camera.position.z);
   if(playing())orbit.frame(camera.position,aim,car.position,camera.fov,camera.aspect);
   if(finale>=0){
    const lift=T.MathUtils.smoothstep(t,0,2.3);
@@ -377,6 +391,7 @@ export async function main(){
   }
   levelChaseCamera(camera,car,playing()?input.cameraRoll:0);
   rival?.update(pursuit.active,s,camera,finale);
+  paintTraffic?.(drive,pursuit.active,dt);
   const trail=driftTrailIntensity(m.rotation);
   const contacts=stance.wheels.map(({rest,foot:v})=>{
    const x=(v.x-p.x)*Math.cos(p.h)+(v.z-p.z)*Math.sin(p.h);
@@ -472,6 +487,11 @@ export async function main(){
  await progress(80,'正在準備起跑區');
  await Promise.all([map.ready(selectedStart),paving&&renderer.compileAsync(paving,camera,scene),
   map.warmTimber(renderer,camera),
+  // Shader variants are shared by kind, including both scooter LODs.
+  ...(sightTrial?['scooter','car','bike'].flatMap(kind=>{
+   const vehicle=traffic.pool.find(a=>a.type===kind);
+   return vehicle?[renderer.compileAsync(vehicle.obj,camera,scene)]:[];
+  }):[]),
   rival&&renderer.compileAsync(rival.body,camera,scene),
   renderer.compileAsync(flags.group,camera,scene),
   renderer.compileAsync(leaves.mesh,camera,scene),
