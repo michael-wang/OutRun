@@ -16,24 +16,25 @@ test('selected course shows its driven distance and separate pace estimates',asy
 
 test.describe('phone mode selection',()=>{
   test.use({viewport:{width:732,height:329},isMobile:true,hasTouch:true});
-  for(const [mode,car] of [['race','Swallow62-R7'],['tour','Mandarin-SUN-062-R7']]){
-    test('tapping Homeward highlights the 62 and waits for '+mode,async({page})=>{
+  for(const stage of ['homeward','coast','city','canyon'])for(const [mode,car] of [['race','Swallow62-R7'],['tour','Mandarin-SUN-062-R7']]){
+    test('tapping '+stage+' highlights the 62 and waits for '+mode,async({page})=>{
       await page.goto(site.href);
       await page.locator('#boot-enter').tap();
-      const home=page.locator('.mini-stage[data-stage=homeward]'),race=page.locator('#start-race');
-      await expect(home).toHaveAttribute('aria-pressed','true');
+      const card=page.locator('.mini-stage[data-stage='+stage+']'),race=page.locator('#start-race');
+      await expect(page.locator('.mini-stage[data-stage=homeward]')).toHaveAttribute('aria-pressed','true');
       await expect(race).not.toBeFocused();
       if(mode==='tour'){
-        await page.locator('.mini-stage[data-stage=city]').tap();
-        await expect(race).not.toBeFocused();
+        await page.locator('.mini-stage[data-stage='+(stage==='city'?'coast':'city')+']').tap();
+        await expect(race).toBeFocused();
       }
-      await home.tap();
-      await expect(home).toHaveAttribute('aria-pressed','true');
+      await card.tap();
+      await expect(card).toHaveAttribute('aria-pressed','true');
       await expect(race).toBeFocused();
-      await expect(page.locator('#homeward-stage')).toHaveCount(0);
+      await expect(page.locator('#game-loading')).toBeHidden();
       await page.locator('#start-'+mode).tap();
-      const frame=page.frameLocator('#homeward-stage');
-      await expect(frame.locator('[data-gas-ready]')).toBeVisible({timeout:90000});
+      await expect(page.locator('#game-loading')).toHaveAttribute('data-stage',stage);
+      const frame=stage==='homeward'?page.frameLocator('#homeward-stage'):page;
+      await expect(frame.locator('[data-gas-ready]').first()).toBeVisible({timeout:90000});
       await expect(frame.locator('html')).toHaveAttribute('data-player-car',car);
     });
   }

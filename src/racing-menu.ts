@@ -205,9 +205,8 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
   },{signal:events.signal});
   buttons.forEach((button,i)=>button.onclick=event=>{
     select(i);
-    // An explicit tap also counts when Homeward was already preselected.
-    const stage=stages[i];
-    if(stage.id==='homeward'&&stage.enter&&event.detail>0&&matchMedia('(pointer:coarse)').matches){
+    // Hand off only on a tap, including a tap on the already selected route.
+    if(stages[i].enter&&event.detail>0&&matchMedia('(pointer:coarse)').matches){
       race.focus({preventScroll:true});
     }
   });
