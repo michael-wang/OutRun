@@ -180,7 +180,7 @@ test('city enters through stage three, releases input and can re-enter',async({p
     await city.locator('#tp-exit').click();
     await page.locator('#exit-accept').click();
     await expect(city).toHaveCount(0);
-    await expect(page.locator('[data-stage=city]')).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('.mini-stage[data-stage=city]')).toHaveAttribute('aria-pressed','true');
   }
 });
 
