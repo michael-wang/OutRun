@@ -1,5 +1,6 @@
 import {gzipSync} from 'node:zlib';
 import {countryside} from './countryside';
+import {islandLife} from './island-life';
 import {isletArt} from './islet-art';
 import {postcards} from './postcards';
 import {Kit,type Label} from '../../src/homeward/kit';
@@ -48,7 +49,7 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
  waterfront(main,detail,new Kit(v=>boats07.push(...v)));hills(detail);links(main,detail);district(main,detail);fair(main,detail,art,new Kit(v=>ride.push(...v)));uplands(main,detail);
  const {rotors,anchors}=island(main,detail);
  teaStreet(detail,art);
- postcards(art);isletArt(art);countryside(art);portLanes(art);
+ postcards(art);isletArt(art);countryside(art);portLanes(art);islandLife(art);
  for(const key of accents.keys())if(!blocks.has(key))blocks.set(key,[]);
  // One checked survey for a whole run. Only the neighbouring tiles are
  // instantiated. Keep separate tile files for the earlier review modes.
@@ -84,11 +85,14 @@ export function bake(save:(name:string,data:string|Uint8Array)=>void){
   for(let i=0;i<vertices.length;i+=5)ground.push(...vertices.slice(i,i+4));
   for(const t of triangles)ground.push(t);
  }
+ // Tideline cuts apply to the shore mesh only. The arch is an independent
+ // section above the water even where it overlaps the inlet in plan view.
+ const shoreEnd=ground.length;
  seaGate(ground);
  const river=[];
  for(let x=-220;x<4460;x+=6)river.push([x,waterLevel(x)+.15,-creek(x),waterWidth(x)+1]);
  save('land.bin',new Uint8Array(new Float32Array(ground).buffer));
- for(let i=0;i<ground.length;){
+ for(let i=0;i<shoreEnd;){
   const count=ground[i++],indices=ground[i++];
   for(let j=0;j<count;j++,i+=4){
    const x=ground[i],n=-ground[i+2];

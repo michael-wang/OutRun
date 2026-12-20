@@ -2,6 +2,7 @@ import {sample} from '../../src/homeward/route';
 import {rim} from '../../src/homeward/network';
 import {Vector3} from 'three';
 import {link} from './links';
+import {parkedPickup} from './parked-pickup';
 import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
 import {street} from './street';
 import {pale,iron} from '../../src/homeward/places';
@@ -90,7 +91,7 @@ export function portLanes(k:Kit){
   a.orb(0x4a7e4c,0,5.4,0,6.9,6.25,6.8);
   const row=a.child(-4,.06,0,.31);
   row.box(0x96866f,0,-.28,0,6.4,1.23,10);
-  vehicle(row.child(0,.33,-1,.18),'pickup',0x4283a9);
+  parkedPickup(row.child(0,.33,-1,.18),0x4283a9);
  }
  const turn=site(3013,lane(3013));
  link(k,onRoad(k,3013,14,.04).p,turn.p,7.5,0x848282,1.5);

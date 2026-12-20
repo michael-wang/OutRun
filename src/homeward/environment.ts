@@ -140,6 +140,17 @@ export function environment(scene:T.Scene,renderer:T.WebGLRenderer,look?:Aftergl
      float foam=smoothstep(.52,1.05,crest+.79*chop+.81*slope.x+.27*sin(uv.y*.91+surfTime));
      c=mix(c,mix(vec3(.022,.58,.56),vec3(.92,1.,1.),foam),wash*(.29+.65*foam));
     }
+    // Broken whitewater over the four submerged shelves. Use the ocean's
+    // existing clock and normals, with no extra pass or alpha geometry.
+    if(dist<610.&&uv.x< -2320.&&uv.x> -2980.&&uv.y< -2850.&&uv.y> -3540.){
+     float edge=uv.y< -3150.
+      ?min(length(uv-vec2(-2536.,-3367.))-44.,length(uv-vec2(-2415.,-3442.))-33.)
+      :min(length(uv-vec2(-2891.,-2959.))-46.,length(uv-vec2(-2825.,-2943.))-36.);
+     float wet=(1.-smoothstep(4.,21.,abs(edge)))*(1.-smoothstep(420.,610.,dist));
+     float crest=sin(edge*.86+surfTime*1.63+3.*slope.x+sin(uv.x*.4));
+     float lace=smoothstep(.13,1.,crest+1.4*slope.y);
+     c=mix(c,mix(vec3(.07,.39,.43),vec3(.91,.97,.94),lace),wet*(.36+.57*lace));
+    }
     if(journey.w>.001){
      vec2 b=normalize(-view.xz);
      float pillar=pow(clamp(dot(b,normalize(beacon))+.006*slope.x,0.,1.),354.);

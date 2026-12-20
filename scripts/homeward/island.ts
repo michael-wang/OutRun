@@ -172,7 +172,7 @@ function headlands(far:Kit,k:Kit){
    const r=3+rand()*7,h=(1.35-rand()*.4)*(1-Math.abs(along)/83)*(16-offset);
    if(closest(a.p.x,-a.p.z).dist<18||islandHomes.some(([home])=>Math.abs(s+along-home)<14))continue;
    a.shape(2,[0x7c7365,0x695d58,0x8a7864][i%3],0,h*.19,0,r,h*1.56,r*1.21,.2,.16,-.16);
-   if(i%3===1)a.orb(0x80843c,0,h*.89,0,r*.91,1.37,r);
+   if(i%3===1)a.shape(6,0x76843e,.06*h,h*.81,0,r*.78,2.4,r*.93,.2,.16,-.16);
   }
  }
  for(const s of [19193,19594,20044]){
@@ -183,12 +183,14 @@ function headlands(far:Kit,k:Kit){
     a.pole(iron,t*7.7,-1.88,z,.44,10.6);
     if(t===1&&z%3===0)person(a.child(6.2,2.21,z,.82),'stand');
    }
-   a.box(iron,t*7.68,3.22,0,.18,.15,36.4);
+   if(t===1)a.box(iron,7.68,3.22,0,.18,.15,36.4);
+   else for(const [lo,hi] of [[-18,3.5],[8.5,18]])a.box(iron,-7.68,3.22,(lo+hi)/2,.18,.15,hi-lo);
   }
   for(const t of [-1,1])for(const z of [1,11])a.pole(0x774832,t*5,4.63,z,.42,4.92);
   a.box(0x357377,0,7,6,12,.81,13);
   a.cone(0x347779,0,8.5,6,15,3);
-  for(let j=0;j<8;j++)a.box(0x9c8064,-8.41-j*.61,2-j*.33,6,.7,.43,5);
+  const foot=a.at(-12.9,0,6),rise=2.21+a.p.y-land(foot.x,-foot.z);
+  for(let j=0;j<8;j++)a.box(0x9c8064,-8.31-j*.61,1.99-j*rise/8,6,.66,.45,5);
  }
 }
 function kiteBeach(k:Kit){
@@ -233,7 +235,7 @@ export function island(far:Kit,k:Kit){
 // below the tide line. Keep the opening clear from the northbound approach.
 export function seaGate(data:number[]){
  const slices=98,rings=30;
- const colour=new Color(),light=new Color(0xa18a72),green=new Color(0x79864b);
+ const colour=new Color(),light=new Color(0xa18a72),green=new Color(0x79864b),wet=new Color(0x433f49);
  const start=data.length;
  data.push((slices+1)*rings,6*slices*rings);
  for(let i=0;i<=slices;i++){
@@ -248,7 +250,11 @@ export function seaGate(data:number[]){
    const y=cy+Math.cos(tangent)*Math.cos(b)*r;
    const z=Math.sin(b)*(r+6)+7*Math.sin(3*a);
    colour.set(0x595454).lerp(light,.43+.24*noise(x/10,y/5)+.16*Math.cos(y*1.04+x*.12));
-   if(Math.cos(tangent)*Math.cos(b)>.53&&y>54)colour.lerp(green,.74);
+   const strata=y+.15*x+noise(x*.037,z*.055)*3;
+   colour.lerp(light,.22+.2*Math.cos(strata*.41));
+   if(Math.sin(strata*.41)<-.68)colour.lerp(wet,.48);
+   if(y<10)colour.lerp(wet,.74);
+   if(Math.cos(tangent)*Math.cos(b)>.42&&y>54)colour.lerp(green,.78);
    data.push(-2478+x*.848+z*.53,y,-3408-x*.53+z*.848,colour.getHex());
   }
  }

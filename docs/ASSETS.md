@@ -1,5 +1,11 @@
 # 素材來源與使用範圍
 
+## 回帆線離島與白燈港 · v0.12.53
+
+專案原創程序模型與水面著色，沿用既有 Kit、山林材質與海面法線。可編輯母檔為 `scripts/homeward/island-life.ts`、`island.ts`、`land.ts`、`world.ts` 以及 `src/homeward/environment.ts`、`world.ts`。無新增外部素材或授權。靜態果菜貨車從本專案 `a2bddc1147545accff7bf25a52a6dadb1cfc8fff` 的 `src/homeward/kit.ts` 恢復至 `scripts/homeward/parked-pickup.ts`，避免新版車流生成器將舊的停放貨車烘成轎車。補回後可重現 v0.12.52 的四份場景檔。
+
+以 `node scripts/homeward/bake.mjs` 產出到 `test-results/evidence/homeward-greybox/data/`。本次只更新 `content/homeward-d12/` 的 `atlas.json`、`journey.bin.gz` 和 `journey-land.bin.gz`，SHA-256 見同目錄 `sha256.json`。遠景 `far.bin.gz` 與原有行駛模型不變。可從 `d65d8a82c2c838acdf078fc51efa551574ad3a7c` 取回整套舊版。對照與驗證保存在本機 `test-results/evidence/island053/`。
+
 取得或製作資產時，記下作者、來源、授權範圍、必要署名、可編輯母檔、匯出關係及雜湊。尊重第三方與私人權利。只有已明確獲准的素材可放進公開 repo 或發布成品。使用範圍或素材有實質改變時才重查相關限制。新素材需有穩定的執行路徑與合理的幾何、材質及記憶體成本，不依賴私人編輯器網址。
 
 | 需要確認 | 查閱位置 |

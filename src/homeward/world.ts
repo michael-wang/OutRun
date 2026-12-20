@@ -31,6 +31,9 @@ flag.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3)
 // Thousands of crowd and street instances share this smooth shape. Index
 // matching vertices once, preserving the normals and UV seams of every face.
 const orb=mergeVertices(new T.IcosahedronGeometry(.52,1));
+// At the pier the distant heads and coats subtend only a few pixels.
+// Keep every spectator and the same cell bounds in all three detail levels.
+const distantSpectator=mergeVertices(new T.OctahedronGeometry(.52));
 const solids=[box,new T.CylinderGeometry(.5,.5,1,9),orb,new T.ConeGeometry(.5,1,9),flag,box,new T.IcosahedronGeometry(.56,0),box];
 // Small light boxes share one unlit instance batch per tile.
 const lit=new T.MeshBasicMaterial(),evening=new T.MeshBasicMaterial();
@@ -622,12 +625,13 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
      // corner of a 400 m tile must still be more than 600 m away.
      if(trees)g.visible=s<4680||s>5410||d<910;
      const table=d>(compact?490:755)?proxies:originals;
+     const pierCrowd=compact&&(t.key==='-4_5'||t.key==='-3_5');
      for(const m of g.children)if(m instanceof T.InstancedMesh){
       if(m.name==='camphor-verge')m.visible=d<(compact?430:535);
       if(m.name==='small-crowd'){
        if(!m.boundingSphere)m.computeBoundingSphere();
        const gap=m.boundingSphere!.distanceToPoint(p);
-       m.geometry=gap>65?proxies.get(orb)!:orb;
+       m.geometry=pierCrowd&&gap>125?distantSpectator:gap>65?proxies.get(orb)!:orb;
       }else m.geometry=table.get(m.geometry)??m.geometry;
      }
     }

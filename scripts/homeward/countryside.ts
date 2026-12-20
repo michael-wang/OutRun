@@ -1,7 +1,8 @@
 import {Vector3} from 'three';
 import {person} from './street';
 import {point,sample} from '../../src/homeward/route';
-import {Kit,onRoad,vehicle} from '../../src/homeward/kit';
+import {parkedPickup} from './parked-pickup';
+import {Kit,onRoad} from '../../src/homeward/kit';
 import {driveway,rim} from '../../src/homeward/network';
 import {link} from './links';
 import {footing,land,grazingLand,smooth} from './land';
@@ -212,7 +213,7 @@ function eastFields(k:Kit){
    for(const x of [-7,-2.56,2.56,7])lot.pole(cream,x,2,8.74,.22,4.05);
    lot.pole(0xbcc9c6,10,3.13,0,4.29,6.38);
    lot.cone(0xba5732,10,7.18,0,4.65,1.83);
-   vehicle(lot.child(-2,.04,11,.22),'pickup',0x216097);
+   parkedPickup(lot.child(-2,.04,11,.22),0x216097);
    person(lot.child(2,.04,10),'work',0xe5934c);
    for(let j=0;j<6;j++)lot.box(0xe6952b,3.4+j%3,.37+.68*Math.floor(j/3),10,1,.69,1.2);
    if(!tier)link(k,point(s,17.75,.025),lot.at(0,.04,12),4.8,0x988559,2.59);

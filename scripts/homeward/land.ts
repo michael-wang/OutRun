@@ -237,7 +237,8 @@ export function grazingLand(x:number,n:number,y:number){
 // channel and the 2.60 km side road intact, including a full 5 m mesh cell
 // outside the driving surface. On the island preserve the lookout abutment.
 export function tideline(x:number,n:number,y:number){
- if(n<2200||n>3250||x>220||x< -2980||x<0&&x> -1510)return y;
+ // The northern fade of the arch inlet extends past the mainland survey.
+ if(n<2200||n>(x< -1510?3380:3250)||x>220||x< -2980||x<0&&x> -1510)return y;
  const {s,side,dist}=closest(x,n);
  // The survey distance includes the distance along the road at the tightest
  // bends. Only the lateral component measures clearance past the runoff.
@@ -249,6 +250,10 @@ export function tideline(x:number,n:number,y:number){
   const town=smooth((x-154)/17);
   cut=smooth((s-2378)/33)*smooth((3050-s)/36)*smooth((abs(s-2600)-21)/31)
       *max(town,smooth((s-2487)/32));
+ }else if(side>0&&s>19238&&s<19478){
+  // Open the view below the arch, outside the full runoff and a mesh cell.
+  // Taper to the original bed before the lookout and below the offshore stacks.
+  cut=smooth((s-19238)/55)*smooth((19478-s)/58)*smooth((170-dist)/61);
  }else if(side>0&&s>19637&&s<21099){
   cut=smooth((s-19637)/67)*smooth((21099-s)/72)*smooth((abs(s-20044)-23)/30)
      *smooth((248-dist)/53);
