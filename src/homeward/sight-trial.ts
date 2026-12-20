@@ -10,7 +10,7 @@ export const sightStarts=[
 export function sightStart(){
  if(!sightTrial||window.parent!==window)return 0;
  const at=Number(new URLSearchParams(location.search).get('approach'));
- return at===2220||at===20200||sightStarts.some(p=>p.at===at)?at:0;
+ return at===2220||at===15295||at===20200||sightStarts.some(p=>p.at===at)?at:0;
 }
 
 export type SightOptions={paint:boolean;camera:boolean;risk:boolean};

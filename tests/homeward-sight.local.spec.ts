@@ -59,7 +59,7 @@ test.describe('Homeward phone comparison',()=>{
   await tap('tilt-resume');await tap('pause');
   await tap('tp-restart');await tap('tp-accept');await ready(13400);
   expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),key)).toEqual({paint:true,camera:true,risk:false});
-  for(const start of [16600,2220,20200]){
+  for(const start of [16600,2220,20200,15295]){
    await page.goto('/src/homeward/?approach='+start);
    await tap('sight-enter');await ready(start);
    await tap('pause');

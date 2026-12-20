@@ -2,6 +2,7 @@ import * as T from 'three';
 import {Kit,onRoad} from './kit';
 import {point,finish,sample} from './route';
 import {lamp} from './places';
+import {beamDirection,beamLength,beamRadius,beamVisible} from './beacon';
 import {chequeredFinish} from './checkpoints';
 import {reflectionLayer} from './shower';
 
@@ -115,10 +116,11 @@ function strings(){
 }
 export function nightPier(scene:T.Scene,model:Model){
  const garlands=strings();garlands.visible=false;scene.add(garlands);
- const light=new T.Mesh(new T.ConeGeometry(20,369,24,1,true).translate(0,-184.5,0).rotateZ(Math.PI/2),
+ const axis=new T.Vector3(1,0,0),direction=new T.Vector3();
+ const light=new T.Mesh(new T.ConeGeometry(beamRadius,beamLength,24,1,true).translate(0,-beamLength/2,0).rotateZ(Math.PI/2),
   new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.FrontSide,blending:T.AdditiveBlending,
    vertexShader:`varying float t;
-   void main(){t=position.x/369.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   void main(){t=position.x/${beamLength.toFixed(1)};gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
    fragmentShader:`varying float t;void main(){
     gl_FragColor=vec4(1.,.78,.48,.213*pow(max(0.,1.-t),2.));
    }`}));
@@ -131,8 +133,8 @@ export function nightPier(scene:T.Scene,model:Model){
  return (s:number,time:number)=>{
   finishSign.visible=s>20500;
   garlands.visible=(s>17100&&s<18040)||s>20400;
-  light.visible=s>19500;
-  light.rotation.y=time*.74;light.rotation.z=-.027;
+  light.visible=beamVisible(s);
+  light.quaternion.setFromUnitVectors(axis,beamDirection(time,direction));
   if((s>15100&&s<18080)||s>18800){
    if(!ride){ride=ferris(model);scene.add(ride.root)}
    ride.update(time);

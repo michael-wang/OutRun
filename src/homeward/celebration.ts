@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {lamp} from './places';
+import {beamDirection,beamGlare,beamVisible} from './beacon';
 import {point,finish} from './route';
 
 export const finaleDuration=5;
@@ -28,19 +29,16 @@ export function celebration(scene:T.Scene,journey=false){
  const stars=new T.Points(geometry,new T.PointsMaterial({vertexColors:true,size:journey?1.22:.84,transparent:true,
   fog:false,depthWrite:false,blending:T.AdditiveBlending}));
  stars.frustumCulled=false;stars.visible=false;scene.add(stars);
- let clock=0;
- return (camera:T.Camera,dt:number,t:number,dusk=0)=>{
-  clock+=dt;
+ const axis=new T.Vector3(),toCamera=new T.Vector3();
+ return (camera:T.Camera,time:number,t:number,station:number,dusk=0)=>{
   flare.position.copy(lamp).setY(78);
-  const distance=camera.position.distanceTo(flare.position);
+  const distance=toCamera.subVectors(camera.position,flare.position).length();
+  const direct=beamVisible(station)?beamGlare(beamDirection(time,axis).dot(toCamera.normalize())):0;
   flare.visible=distance<2450;
-  flare.scale.setScalar(Math.max(26,distance*.053)*(1-.58*dusk));
-  flare.material.opacity=(.61+.39*Math.pow(.5+.5*Math.cos(clock*2.63),6))*(1-.5*dusk);
+  // The lantern room is 12 m wide. Broad bloom only during a direct sweep.
+  flare.scale.setScalar(Math.max(12,distance*.009)*(1+1.4*direct));
+  flare.material.opacity=(.045+.045*dusk+.74*direct)*(1-T.MathUtils.smoothstep(distance,2120,2450));
   flare.position.lerp(camera.position,Math.min(.4,(journey?10.5:8.5)/distance));
-  if(journey&&camera.position.x< -970&&distance<1360){
-   flare.scale.setScalar(32+Math.max(0,distance-190)*.051);
-   flare.material.opacity=.59+.36*Math.cos(clock*1.7)**4;
-  }
   stars.visible=t>=0;
   if(!stars.visible)return;
   let j=0;

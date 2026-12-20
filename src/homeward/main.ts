@@ -158,7 +158,7 @@ export async function main(){
  const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint,input.tilt);
  const sight=readSight();
  const paintTraffic=sightTrial?trafficSight(traffic.pool,rival?.body,sight):undefined;
- if(sightTrial)mountSight(el('trip-pause-dock'),sight);
+ if(paintTraffic){scene.add(paintTraffic.lamps);mountSight(el('trip-pause-dock'),sight);}
  let phoneChase=sight.camera;
  const photograph=mountRacePhoto({stage:'回帆線',signal:heroSession.signal,distance:()=>drive.s,
   render:()=>{renderer.render(scene,camera);return renderer.domElement;}});
@@ -391,7 +391,7 @@ export async function main(){
   }
   levelChaseCamera(camera,car,playing()?input.cameraRoll:0);
   rival?.update(pursuit.active,s,camera,finale);
-  paintTraffic?.(drive,pursuit.active,dt);
+  paintTraffic?.update(drive,pursuit.active,dt,camera.position,finale>=0);
   const trail=driftTrailIntensity(m.rotation);
   const contacts=stance.wheels.map(({rest,foot:v})=>{
    const x=(v.x-p.x)*Math.cos(p.h)+(v.z-p.z)*Math.sin(p.h);
@@ -410,7 +410,7 @@ export async function main(){
   weather.update(camera,s,elapsed+t,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59),rain.checked,contacts,sun,horizon);
   skyLife(s,elapsed);
   flags.update(camera,s,elapsed,drive.checkpoint,touring?split:0,time(split));
-  celebrate(camera,dt,finale,look.uniforms.dusk.value);
+  celebrate(camera,elapsed+t,finale,s,look.uniforms.dusk.value);
   if(!hudRoot.hidden){
    hud.update(m.speed*3.6,drive.gear);
    const name=places.find(a=>s>=a[0])![1];
@@ -486,7 +486,7 @@ export async function main(){
  const coach=traffic.coachworkSample;
  // Roadside stops still use the original fleet material. Prime that as well
  // as the trial vehicles for BOTH views before the wet station approach.
- const samples=sightTrial?[traffic.roadsideSample,...['scooter','car','bike'].flatMap(kind=>{
+ const samples=paintTraffic?[paintTraffic.lamps,traffic.roadsideSample,...['scooter','car','bike'].flatMap(kind=>{
   const vehicle=traffic.pool.find(a=>a.type===kind);
   return vehicle?[vehicle.obj]:[];
  })]:[];

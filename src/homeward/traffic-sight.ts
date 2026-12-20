@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {trafficLights} from './traffic-lights';
 import {approachStrength,followRisk} from './approach-risk';
 import type {actors} from './traffic';
 import type {Drive} from './drive';
@@ -63,13 +64,17 @@ const finish=`
     float light=clamp(dot(outgoingLight,vec3(.23,.67,.10)),.0,.85);
     vec3 dye=cloth*(key+light*.66+farMix*(shell?.66:.43));
     outgoingLight=mix(outgoingLight,dye,art*(.78+.22*farMix));
-    outgoingLight+=shine*(band||shell?vec3(.74,.76,.53):cloth*.51);
+    // A reflective yoke becomes visible across the full back as the path
+    // closes. Never use a pulsing light or an indicator as a warning.
+    float yoke=1.-smoothstep(.048,.117,abs(p.y-1.32));
+    outgoingLight+=shine*(shell?vec3(.95,.98,.73):mix(cloth*.63,vec3(1.3,1.33,.94),yoke));
    }else if(p.y<.87&&p.y>.42&&p.z>.12&&enamelPart>.5){
     outgoingLight=mix(outgoingLight,cowl*(.38+.55*farMix)+outgoingLight*.45,art*.78);
+    outgoingLight+=shine*vec3(.58,.61,.45);
    }
    // A continuous red lens and the white plate, never a turn indicator.
-   if(p.z>.72&&p.y>.60&&p.y<.8&&part>2.5&&abs(p.x)<.179){
-    outgoingLight+=vec3(1.,.076,.042)*(.58*art+.22*shine);
+   if(p.z>.758&&p.y>.60&&p.y<.8&&part>2.5&&abs(p.x)<.179){
+    outgoingLight+=vec3(1.,.076,.042)*(.58*art);
    }
    if(p.z>.685&&p.y>.44&&p.y<.58&&abs(p.x)<.16){
     outgoingLight+=vec3(.86,.91,.78)*(.52*art*farMix+.48*shine);
@@ -77,13 +82,19 @@ const finish=`
   #else
    if(enamelPart>.5){
     #ifdef FAMILY_CAR
-     outgoingLight=mix(outgoingLight,outgoingLight*.62+cowl*(.36+.28*farMix),art*.82);
+     outgoingLight=mix(outgoingLight,outgoingLight*.66+cowl*(.45+.41*farMix),art*.82);
     #else
-     outgoingLight+=diffuseColor.rgb*(.12+.28*farMix)*art;
+     outgoingLight+=diffuseColor.rgb*(.20+.43*farMix)*art;
     #endif
-    outgoingLight+=rear*shine*(.18+.28*diffuseColor.rgb);
+    outgoingLight+=art*vec3(.035,.042,.05)*(1.+farMix);
+    // Retroreflection lifts the original hue rather than whitening the body.
+    outgoingLight+=rear*shine*(.14+.32*sqrt(max(outgoingLight,vec3(0.))))*(.58+.42*farMix);
    }
-   if(part>2.5&&part<3.5&&rear>.75)outgoingLight+=diffuseColor.rgb*(art*.42+shine*.22);
+   if(rear>.75&&part<.5&&p.y>.45&&p.y<1.1){
+    float centre=1.-smoothstep(.2,.32,abs(p.x));
+    outgoingLight+=centre*shine*vec3(.69,.72,.61);
+   }
+   if(part>2.5&&part<3.5&&rear>.75)outgoingLight+=diffuseColor.rgb*art*.42;
   #endif
  }
  #include <opaque_fragment>
@@ -130,20 +141,33 @@ function dress(a:Fleet[number],index:number){
 }
 
 export function trafficSight(pool:Fleet,gt:T.Group|undefined,settings:SightOptions){
+ const lights=trafficLights(pool.length+1);
  let scooters=0,cars=0,rivalRisk=0,previous:PursuitCar|undefined;
  const vehicles=pool.map(a=>dress(a,a.type==='scooter'?scooters++:a.type==='car'?cars++:0));
  const body=gt?.getObjectByName('Body') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>|undefined;
- return (d:Drive,rival:PursuitCar|undefined,dt:number)=>{
+ const tail=gt?.getObjectByName('Tail') as T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>|undefined;
+ const carbon=gt?.getObjectByName('Carbon') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>|undefined;
+ function update(d:Drive,rival:PursuitCar|undefined,dt:number,eye:T.Vector3,finishing=false){
+  lights.begin();
   for(const {a,sight} of vehicles){
    if(!a.obj.visible||(!a.active&&!a.fall)){sight.set(0,0,0);continue;}
    sight.x=Number(settings.paint);
    sight.y=settings.risk?followRisk(sight.y,a.fall?0:approachStrength(d,a),dt):0;
    sight.z=T.MathUtils.smoothstep(a.s-d.s,24,108);
+   if(settings.paint)lights.add(a.type,a.obj,eye);
   }
   if(previous!==rival){rivalRisk=0;previous=rival;}
-  if(rival&&body){
+  if(rival&&body&&gt){
    rivalRisk=settings.risk?followRisk(rivalRisk,approachStrength(d,rival),dt):0;
-   body.material.emissive.copy(body.material.color).multiplyScalar(.14+.34*rivalRisk);
+   const far=T.MathUtils.smoothstep(rival.s-d.s,16,105);
+   const lift=settings.paint ? .12+.19*far : 0;
+   body.material.emissive.copy(body.material.color).multiplyScalar(.14+lift+.34*rivalRisk).addScalar(.11*rivalRisk);
+   if(settings.paint&&tail)lights.add('gt',gt,eye,tail.material.opacity,rival.braking||finishing);
+   // The dark rear fascia picks up the following car's light. Keep actual
+   // brake illumination driven exclusively by the GT braking state.
+   if(carbon)carbon.material.emissive.setRGB(.095*rivalRisk,.11*rivalRisk,.105*rivalRisk);
   }
- };
+  lights.finish();
+ }
+ return {update,lamps:lights.mesh};
 }
