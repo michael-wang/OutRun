@@ -6,6 +6,16 @@ import { InputLatch } from './input';
 import { renderMiniatures } from './racing-miniatures';
 import { stages, type RacingStage } from './racing-stages';
 
+const roadworks=`
+  <svg class="stage-badge" viewBox="0 0 32 26" role="img" aria-label="待施工">
+    <path fill="#e1ebee" stroke="#0b1b29" stroke-width="1.5" d="M5 6h4v18H5zm18 0h4v18h-4z"/>
+    <g fill="#ff8442" stroke="#0b1b29" stroke-width="1.5">
+      <circle cx="7" cy="5" r="3.5"/><circle cx="25" cy="5" r="3.5"/>
+    </g>
+    <rect x="1" y="8" width="30" height="12" rx="2" fill="#0b1b29"/>
+    <path fill="#ffcf45" d="M3 10h6l-5 8H3zm11 0h6l-5 8H9zm11 0h4v3l-3 5h-6z"/>
+  </svg>`;
+
 export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry: () => Promise<void>, selectedStage?:string) {
   const menu=document.createElement('main');
   menu.id='racing-menu';
@@ -31,7 +41,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
         <button class="mini-stage" type="button" data-stage="${s.id}" data-playable="${Boolean(s.enter)}">
           <span class="stage-number" aria-hidden="true">${String(i+1).padStart(2,'0')}</span>
           <strong>${s.name}</strong>
-          ${s.underConstruction?'<span class="stage-badge">待施工</span>':''}
+          ${s.underConstruction?roadworks:''}
           <span class="model-view"><canvas aria-hidden="true"></canvas></span>
         </button>`).join('')}
     </div>
@@ -45,7 +55,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
             <path fill="#ffddd0" d="M4 19l10-4 22-2-5 2zM68 13l16 3 6 5-9-3zM56 7h3l11 8h-5z"/>
             <g stroke="#10192b" stroke-width="5" fill="#eee6cd"><circle cx="19" cy="26" r="6"/><circle cx="75" cy="26" r="6"/></g>
           </svg>
-          <span><small>海燕 62</small><b>開始競速</b></span>
+          <span><small>海燕 62</small><b></b></span>
         </button>
         <button type="button" id="start-tour">
           <svg aria-hidden="true" viewBox="0 0 96 36">
@@ -56,7 +66,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
             <circle fill="#fff7ca" cx="82" cy="20" r="3"/>
             <g stroke="#10192b" stroke-width="5" fill="#eee6cd"><circle cx="25" cy="26" r="6"/><circle cx="70" cy="26" r="6"/></g>
           </svg>
-          <span><small>小橘</small><b>開始觀光</b></span>
+          <span><small>小橘</small><b></b></span>
         </button>
       </div>
       <a class="music-credits" lang="en" title="音樂製作" href="${import.meta.env.BASE_URL}music-credits.html" target="_blank" rel="noopener">Credit</a>
@@ -92,12 +102,12 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     menu.querySelector('.stage-kicker')!.textContent=stage.english;
     menu.querySelector('h1')!.textContent=stage.name;
     distance.textContent=(stage.metres/1000).toFixed(2)+' km';
-    racing.textContent='競速約 '+stage.minutes.race+' 分';
-    touringTime.textContent='觀光約 '+stage.minutes.tour+' 分';
+    racing.textContent='計時賽約 '+stage.minutes.race+' 分';
+    touringTime.textContent='漫遊約 '+stage.minutes.tour+' 分';
     race.setAttribute('aria-disabled',String(!stage.enter));
     tour.setAttribute('aria-disabled',String(!stage.enter||!available));
-    race.querySelector('b')!.textContent=!stage.enter?'尚未開放':stage.underConstruction?'開始試駕':'開始競速';
-    if(available)tour.querySelector('b')!.textContent=stage.enter?'開始觀光':'尚未開放';
+    race.querySelector('b')!.textContent=stage.enter?'計時賽':'尚未開放';
+    if(available)tour.querySelector('b')!.textContent=stage.enter?'漫遊模式':'尚未開放';
     status.textContent=stage.name+(stage.underConstruction?'，待施工':'');
     if(focus)buttons[selected].focus({preventScroll:true});
   }

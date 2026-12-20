@@ -10,7 +10,8 @@ for(const [label,width,height] of [['desktop',1440,810],['handset portrait',393,
   await expect(cards.locator('strong')).toHaveText(['回帆線','暮潮線','城際線','野脊線']);
   await expect(cards.locator('.stage-number')).toHaveText(['01','02','03','04']);
   await expect(cards.first().locator('.stage-badge')).toHaveCount(0);
-  await expect(cards.locator('.stage-badge')).toHaveText(['待施工','待施工','待施工']);
+  await expect(cards.locator('svg.stage-badge[aria-label="待施工"]')).toHaveCount(3);
+  await expect(page.locator('.stage-grid')).not.toContainText('待施工');
   const checkFrame=async(selector:string)=>{
     const button=page.locator(selector);
     await expect(button).toBeFocused();
@@ -28,6 +29,7 @@ for(const [label,width,height] of [['desktop',1440,810],['handset portrait',393,
     await page.keyboard.press('ArrowRight');
     const selector='[data-stage='+route+']';
     await expect(page.locator(selector)).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('.drive-actions b')).toHaveText(['計時賽','漫遊模式']);
     if(route!=='homeward'){
       const badge=page.locator(selector+' .stage-badge');
       await expect(badge).toBeVisible();

@@ -9,7 +9,7 @@ test('selected course shows its driven distance and separate pace estimates',asy
   await expect(page.getByRole('link',{name:'Credit',exact:true})).toHaveAttribute('href',/music-credits\.html$/);
   for(const [id,km,race,tour] of [['coast','9.80',3,5],['city','7.11',2,4],['canyon','9.52',4,6],['homeward','21.60',5,10]]){
     await page.locator('button[data-stage='+id+']').click();
-    await expect(page.locator('.stage-facts > *')).toHaveText([km+' km','競速約 '+race+' 分','觀光約 '+tour+' 分']);
+    await expect(page.locator('.stage-facts > *')).toHaveText([km+' km','計時賽約 '+race+' 分','漫遊約 '+tour+' 分']);
   }
 });
 
@@ -25,8 +25,8 @@ for(const earned of [false,true]){
     }
     await page.locator('button[data-stage=homeward]').click();
     const race=page.locator('#start-race'),tour=page.locator('#start-tour');
-    await expect(race).toHaveAccessibleName(/海燕 62.*開始競速/);
-    await expect(tour).toHaveAccessibleName(/小橘.*開始觀光/);
+    await expect(race).toHaveAccessibleName(/海燕 62.*計時賽/);
+    await expect(tour).toHaveAccessibleName(/小橘.*漫遊模式/);
     await expect(page.locator('.drive-actions button')).toHaveCount(2);
     await page.keyboard.press('c');
     await expect(tour).toBeFocused();
@@ -73,7 +73,7 @@ test('boot, four previews and input ownership before the coast module',async({pa
   await page.keyboard.press('ArrowRight');
   await expect(stage('coast')).toBeFocused();
   await expect(stage('coast')).toHaveAccessibleName('暮潮線 待施工');
-  await expect(page.locator('#start-race')).toHaveText(/開始試駕/);
+  await expect(page.locator('#start-race')).toHaveText(/計時賽/);
   await page.keyboard.press('ArrowRight');
   await expect(stage('city')).toBeFocused();
   await expect(stage('city')).toHaveAccessibleName('城際線 待施工');
@@ -81,14 +81,14 @@ test('boot, four previews and input ownership before the coast module',async({pa
   await page.keyboard.press('ArrowRight');
   await expect(stage('canyon')).toHaveAccessibleName('野脊線 待施工');
   await expect(stage('canyon')).not.toContainText(/new/i);
-  await expect(page.locator('#start-race')).toHaveText(/開始試駕/);
+  await expect(page.locator('#start-race')).toHaveText(/計時賽/);
   await page.keyboard.press('ArrowRight');
   await expect(stage('homeward')).toBeFocused();
   await expect(stage('homeward')).toHaveAccessibleName('回帆線');
   await expect(page.locator('.stage-hero h1')).toHaveText('回帆線');
   await expect(page.locator('#start-race')).toHaveAttribute('aria-disabled','false');
   await expect(page.locator('.racing-sr')).toHaveText('回帆線');
-  await expect(page.locator('#start-race')).toHaveText(/開始競速/);
+  await expect(page.locator('#start-race')).toHaveText(/計時賽/);
   expect(requests.some(url=>url.includes('/src/homeward/')||url.includes('/homeward-greybox/'))).toBe(false);
   await stage('canyon').click();
   await page.waitForTimeout(260); // Capture the settled colour and scale.
@@ -288,7 +288,7 @@ test('race opens the complete Homeward production entry', async({page})=>{
   });
   await page.goto(site.href);
   await page.locator('[data-stage=homeward]').click();
-  await expect(page.locator('#start-race')).toHaveAccessibleName(/海燕 62.*開始競速/);
+  await expect(page.locator('#start-race')).toHaveAccessibleName(/海燕 62.*計時賽/);
   await page.locator('#start-race').click();
   await expect(page).toHaveURL(site.href);
   const home=page.frameLocator('#homeward-stage');
