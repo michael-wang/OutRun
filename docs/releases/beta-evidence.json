@@ -1,16 +1,16 @@
 {
-  "version": "0.12.31",
+  "version": "0.12.52",
   "channel": "open",
-  "sourceDigest": "70c70d6403ca7eb745b6d67fdc373c80a1ee6ceae80c3c6c7c22c29d043cd45a",
+  "sourceDigest": "90d937ed67d54ddde72ca870eb30cf5ae7f0ccf95cbc7e2ee2679d190d9eaba7",
   "ownerApproval": "https://github.com/michael-wang/OutRun/blob/main/docs/releases/beta-evidence.json#L8-L11",
-  "rights": "https://github.com/michael-wang/OutRun/blob/9804ef4312b345e7e7d28459d45e205316554867/content/homeward-d12/README.md",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/59c2eb641895c097dff78587c44f58c7c9dc5d04",
+  "rights": "https://github.com/michael-wang/OutRun/blob/cafc49f5ec1ca7fbfa99ac90f9499215319cefa8/content/homeward-d12/README.md",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/8993d4f305ac8f326e1c64db1a88dab2d31b7e75",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "On 2026-12-20 the owner explicitly requested direct deployment of the presented local v0.12.31 candidate to the existing beta without additional testing. This is acceptance for release based on the supplied results. No personal playthrough, phone or PWA test is asserted for this version."
+    "notes": "On 2026-12-20 the owner accepted the presented v0.12.52 candidate and requested a friends-and-family beta release. The owner explicitly chose to keep the existing publicly accessible GitHub Pages URL. No device-wide FPS or complete PWA certification is implied."
   },
-  "candidate": "9804ef4312b345e7e7d28459d45e205316554867",
-  "publication": "Existing publicly accessible GitHub Pages beta. Homeward buses have original 3D passengers, interiors and glazing. No changes to driving rules or traffic behavior.",
-  "technicalChecks": "Existing evidence for this candidate includes the version check against v0.12.30, a production build, 116 Homeward tests, desktop Chrome drives and a menu-to-Homeward launch of the built candidate. No additional device testing requested. Standard release CI remains enabled.",
-  "rollbackPlan": "Restore v0.12.30 source through the normal release workflow with a new patch version if needed. Preserve existing tags."
+  "candidate": "cafc49f5ec1ca7fbfa99ac90f9499215319cefa8",
+  "publication": "Existing public GitHub Pages beta. This candidate includes tilt steering and camera compensation, larger on/off touch pedals, an accelerator cue and the updated four-course menu. The game provides a usage statistics preference as described in docs/PLAY_STATS.md.",
+  "technicalChecks": "Verified the source fingerprint, lockfile, production build under /OutRun/, 961 unit tests, 47 P0 tests, 52 P1 tests and 36 asset tests. Checked four-course controls in Chrome and Homeward touch input on a Pixel 8. One initial sensor interruption was observed. Tilt readings were present again after switching modes and restarting. No claim of a full-route phone run or an iOS test.",
+  "rollbackPlan": "If necessary, restore the approved v0.12.31 content in a new patch release through the standard pipeline. Retain all published tags."
 }
