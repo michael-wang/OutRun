@@ -2,7 +2,7 @@ import {describe,expect,it} from 'vitest';
 import {approachStrength,followRisk} from '../src/homeward/approach-risk';
 import {newDrive} from '../src/homeward/drive';
 import {driverState,trafficLine,type Driver} from '../src/homeward/road-users';
-import {sightStarts} from '../src/homeward/sight-trial';
+import {readSight,sightStarts} from '../src/homeward/sight-trial';
 import {traffic} from '../src/homeward/traffic';
 import {PursuitCar} from '../src/homeward/rival';
 
@@ -15,6 +15,10 @@ function situation(gap:number,s=14190){
 }
 
 describe('Homeward phone approach contrast',()=>{
+ it('applies all three improvements to ordinary phones only, independently of local test tools',()=>{
+  expect(readSight(true)).toEqual({paint:true,camera:true,risk:true});
+  expect(readSight(false)).toEqual({paint:false,camera:false,risk:false});
+ });
  it('increases continuously with time to contact and suppresses rear or receding vehicles',()=>{
   const score=(d:number)=>{const {drive,rider}=situation(d);return approachStrength(drive,rider);};
   expect(score(238)).toBe(0);

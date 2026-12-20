@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 
 test.use({viewport:{width:732,height:329},serviceWorkers:'block'});
-const trial='/src/homeward/?approach=13400';
+const trial='/src/homeward/?approach=13400&compare=1';
 const key='outrun.homeward.sight.v1';
 test('desktop keeps the normal road and camera',async({page})=>{
  await page.goto(trial);
@@ -12,6 +12,24 @@ test('desktop keeps the normal road and camera',async({page})=>{
 
 test.describe('Homeward phone comparison',()=>{
  test.use({isMobile:true,hasTouch:true,deviceScaleFactor:2.95});
+ test('normal phone races ignore disabled comparison settings and keep the tuning page',async({page})=>{
+  const disabled={paint:false,camera:false,risk:false};
+  await page.addInitScript(({key,disabled})=>localStorage.setItem(key,JSON.stringify(disabled)),{key,disabled});
+  await page.goto('/');
+  await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
+  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').tap();
+  await page.locator('.mini-stage[data-stage=homeward]').tap();
+  await page.locator('#start-race').tap();
+  const f=page.frameLocator('#homeward-stage');
+  await f.locator('[data-gas-ready]').waitFor({timeout:90000});
+  await page.locator('#game-loading').waitFor({state:'hidden'});
+  await f.locator('#pause').tap();
+  await expect(f.locator('.sight-trial')).toHaveCount(0);
+  await expect(f.locator('#tp-tilt')).toBeVisible();
+  await f.locator('#tp-tilt').tap();
+  await expect(f.locator('#tilt-resume')).toBeVisible();
+  expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),key)).toEqual(disabled);
+ });
  test('all eight independent combinations, restart and direct starts preserve T1',async({page})=>{
   const errors:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -60,7 +78,7 @@ test.describe('Homeward phone comparison',()=>{
   await tap('tp-restart');await tap('tp-accept');await ready(13400);
   expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),key)).toEqual({paint:true,camera:true,risk:false});
   for(const start of [16600,2220,20200,15295]){
-   await page.goto('/src/homeward/?approach='+start);
+   await page.goto('/src/homeward/?compare=1&approach='+start);
    await tap('sight-enter');await ready(start);
    await tap('pause');
    await expect(q('#sight-risk')).toHaveAttribute('aria-pressed','false');

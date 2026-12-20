@@ -32,5 +32,5 @@ test('City first frame stays upright with a stale animation frame timestamp',asy
  const frames=await page.evaluate(()=>(window as any).cityFirstFrames as {fov:number;covered:boolean}[]);
  expect(frames.length).toBeGreaterThan(0);
  expect(frames[0].covered).toBe(true);
- for(const frame of frames)expect(frame.fov).toBeCloseTo(53);
+ for(const frame of frames)expect(frame.fov).toBeCloseTo(45);
 });

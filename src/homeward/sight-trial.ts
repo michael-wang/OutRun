@@ -1,23 +1,28 @@
-// Local phone candidate only. Do not change the public station list or T1 profile.
-export const sightTrial=typeof window!=='undefined'&&
- (import.meta.env.DEV||['127.0.0.1','localhost','[::1]'].includes(location.hostname))&&
- window.matchMedia('(pointer: coarse)').matches;
+// All phones use the approved presentation. Only local comparison tools
+// and extra starting points depend on the host.
+const phone=typeof window!=='undefined'&&window.matchMedia('(pointer: coarse)').matches;
+export const localSightTools=phone&&
+ (import.meta.env.DEV||['127.0.0.1','localhost','[::1]'].includes(location.hostname));
+export const compareSight=localSightTools&&window.parent===window&&
+ new URLSearchParams(location.search).get('compare')==='1';
 
 export const sightStarts=[
  {at:13400,name:'茶村雨路'},
  {at:16600,name:'橋尾夕照'},
 ];
 export function sightStart(){
- if(!sightTrial||window.parent!==window)return 0;
+ if(!localSightTools||window.parent!==window)return 0;
  const at=Number(new URLSearchParams(location.search).get('approach'));
  return at===2220||at===15295||at===20200||sightStarts.some(p=>p.at===at)?at:0;
 }
 
 export type SightOptions={paint:boolean;camera:boolean;risk:boolean};
 const key='outrun.homeward.sight.v1';
-export function readSight():SightOptions{
- const settings={paint:sightTrial,camera:sightTrial,risk:sightTrial};
- if(sightTrial)try{
+export function readSight(compact:boolean):SightOptions{
+ const settings={paint:compact,camera:compact,risk:compact};
+ // Prior A/B runs may have left any combination disabled. Never apply
+ // those overrides to a normal race or modify the player's tilt profile.
+ if(compact&&compareSight)try{
   const saved=JSON.parse(localStorage.getItem(key)??'null');
   for(const name of Object.keys(settings) as (keyof SightOptions)[])
    if(typeof saved?.[name]==='boolean')settings[name]=saved[name];

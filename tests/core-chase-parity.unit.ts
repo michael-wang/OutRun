@@ -24,6 +24,26 @@ describe('shared road chase and chassis',()=>{
   expect(Math.abs(car.clone().project(cam).x)).toBeLessThan(.85);
   expect(Math.abs(car.clone().project(cam).y)).toBeLessThan(.98);
  });
+ it('matches the approved Homeward framing for phones without changing desktop or drift offsets',()=>{
+  const road=(s:number,x:number,out:Vector3)=>out.set(x,s*.06,-s);
+  const subject=road(500,1,new Vector3());
+  for(const [speed,slip] of [[0,0],[82,0],[73,-.4],[56,.7]]){
+   const desktop=arcadeChase(speed,1,.04,slip);
+   expect(arcadeChase(speed,1,.04,slip,false)).toEqual(desktop);
+   const phone=arcadeChase(speed,1,.04,slip,true);
+   const expected={...desktop,behind:desktop.behind+1.62,eyeHeight:desktop.eyeHeight+.62,
+    ahead:desktop.ahead+4,fov:desktop.fov-8};
+   expect(phone).toEqual({...expected,phone:true});
+   for(const aspect of [732/329,329/732]){
+    const eye=new Vector3(),aim=new Vector3(),priorEye=new Vector3(),priorAim=new Vector3();
+    poseArcadeChase(expected,500,road,priorEye,priorAim,subject,expected.fov,aspect);
+    priorAim.y-=.04*Math.hypot(priorAim.x-priorEye.x,priorAim.z-priorEye.z);
+    poseArcadeChase(phone,500,road,eye,aim,subject,phone.fov,aspect);
+    expect(eye.distanceTo(priorEye)).toBeLessThan(1e-9);
+    expect(aim.distanceTo(priorAim)).toBeLessThan(1e-9);
+   }
+  }
+ });
  it('adds a material response without replacing the asphalt high-speed body wave',()=>{
   const feel=new ArcadeChaseFeel();
   feel.begin(801,0);

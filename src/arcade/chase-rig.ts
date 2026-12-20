@@ -1,13 +1,19 @@
 import {MathUtils,type Vector3} from 'three';
 /** Road-frame position in metres. Lateral, heading and rear slip use the same handedness. */
-export function arcadeChase(speed:number,lateral:number,heading:number,slip:number){
+export function arcadeChase(speed:number,lateral:number,heading:number,slip:number,phone=false){
  const drift=MathUtils.smoothstep(Math.abs(slip),.06,.75),fast=MathUtils.smoothstep(speed,44,77);
- return {
+ const rig={
   behind:6.57+drift*.58,eyeHeight:2.39+drift*.22,
   ahead:34+fast*6,eyeSide:lateral*.95-Math.sin(slip)*.42,
   aimSide:lateral*.75+heading*5+1.1*Math.sin(slip),
-  fov:53+fast*4+drift*1.8,
+  fov:53+fast*4+drift*1.8,phone,
  };
+ // Homeward's phone framing. Move the eye back to keep the player car
+ // in frame while a longer focal length makes distant traffic easier to see.
+ if(phone){
+  rig.behind+=1.62;rig.eyeHeight+=.62;rig.ahead+=4;rig.fov-=8;
+ }
+ return rig;
 }
 export const followArcadeFov=(current:number,target:number,dt:number)=>current+(target-current)*(1-Math.exp(-dt*3.5));
 
@@ -46,6 +52,7 @@ export function poseArcadeChase(rig:ReturnType<typeof arcadeChase>,s:number,road
  const pitch=Math.atan2(aim.y-eye.y,forward), subjectPitch=Math.atan2(subject.y-eye.y,Math.max(.01,along));
  const margin=Math.atan(Math.tan(fov*Math.PI/360)*verticalLimit);
  aim.y=eye.y+Math.tan(MathUtils.clamp(pitch,subjectPitch-margin,subjectPitch+margin))*forward;
+ if(rig.phone)aim.y-=.04*forward;
 }
 
 /** Surface-only suspension layer, added to the existing high-speed chassis motion. */

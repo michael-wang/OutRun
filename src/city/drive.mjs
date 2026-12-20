@@ -1432,8 +1432,8 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
  if(upshiftRpm&&phase==='drive')exhaustEffects.burst(now/1000,upshiftRpm);
  exhaustEffects.update(now/1000,phase==='drive');
  if(enabled('camera')){
- const rig=arcadeChase(speed,x,headingError,slip);
- cameraFov=firstFrame?rig.fov:followArcadeFov(cameraFov,rig.fov,dt);if(Math.abs(camera.fov-cameraFov)>.012){camera.fov=cameraFov;camera.updateProjectionMatrix();}
+ const rig=arcadeChase(speed,x,headingError,slip,handset);
+ cameraFov=firstFrame||(handset&&phase==='ready')?rig.fov:followArcadeFov(cameraFov,rig.fov,dt);if(Math.abs(camera.fov-cameraFov)>.012){camera.fov=cameraFov;camera.updateProjectionMatrix();}
  poseArcadeChase(rig,d,cityCameraRoad,camera.position,orbitLook,car.position,camera.fov,camera.aspect);
  }else{const eye=new T.Vector3(...physicalPos(d-8.65,x*.89,grade(d-8.65)+3.08+impact*.13));camera.position.copy(eye);orbitLook.fromArray(physicalPos(d+33,x*.53+headingError*10,grade(d+33)+1.55));}
  const lookAxis=pad?.axes[2]??0,canLook=phase==='drive'&&!document.hidden&&document.hasFocus();

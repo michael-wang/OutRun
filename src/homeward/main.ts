@@ -33,7 +33,7 @@ import {TireEffects,driftTrailIntensity} from '../tire-effects';
 import {bendGuides} from '../arcade/bend-guides';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
 import {HomewardOrbit} from './orbit';
-import {readSight,sightTrial,mountSight} from './sight-trial';
+import {readSight,compareSight,mountSight} from './sight-trial';
 import {trafficSight} from './traffic-sight';
 import {mountPauseMenu} from './pause-menu';
 import {flocks} from './flocks';
@@ -74,8 +74,10 @@ export async function main(){
  document.documentElement.dataset.buildCommit=import.meta.env.VITE_BUILD_SHA??'';
  document.documentElement.dataset.gameVersion=GAME_VERSION;
  const compact=matchMedia('(pointer: coarse)').matches;
+ const sight=readSight(compact);
+ const gridFov=()=>arcadeChase(0,0,0,0,sight.camera).fov;
  const renderer=new T.WebGLRenderer({canvas:el('drive'),antialias:true,powerPreference:'high-performance'});
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.12,10500);
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(gridFov(),1,.12,10500);
  const sparks=new ImpactSparks(scene,true,true);
  const sparkOrigin=new T.Vector3(),sparkRight=new T.Vector3(),sparkAlong=new T.Vector3();
  let nextScrape=0;
@@ -156,9 +158,9 @@ export async function main(){
  const input=new InputController(document.body,playing,heroSession.signal,true);
  let pausedAtGrid=false;
  const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint,input.tilt);
- const sight=readSight();
- const paintTraffic=sightTrial?trafficSight(traffic.pool,rival?.body,sight):undefined;
- if(paintTraffic){scene.add(paintTraffic.lamps);mountSight(el('trip-pause-dock'),sight);}
+ const paintTraffic=compact?trafficSight(traffic.pool,rival?.body,sight):undefined;
+ if(paintTraffic)scene.add(paintTraffic.lamps);
+ if(paintTraffic&&compareSight)mountSight(el('trip-pause-dock'),sight);
  let phoneChase=sight.camera;
  const photograph=mountRacePhoto({stage:'回帆線',signal:heroSession.signal,distance:()=>drive.s,
   render:()=>{renderer.render(scene,camera);return renderer.domElement;}});
@@ -297,7 +299,7 @@ export async function main(){
    if(!fromCheckpoint)selectedStart=s;
    pursuit.choice=touring?'off':color.value as RivalChoice;
    resetRace(s);
-   weather.reset();tires.clear();dust.clear();traffic.reset(rain.checked);chase.reset();car.userData.motion.reset();camera.fov=sight.camera?45:53;camera.updateProjectionMatrix();
+   weather.reset();tires.clear();dust.clear();traffic.reset(rain.checked);chase.reset();car.userData.motion.reset();camera.fov=gridFov();camera.updateProjectionMatrix();
    phase='ready';menu.hidden=false;showGrid(true);
   }catch(e){phase='ready';menu.hidden=false;bootError(e)}
  }
@@ -359,17 +361,10 @@ export async function main(){
   const pitch=drive.impact?.face==='rear'?drive.impact.force*.034*Math.exp(-11*(elapsed-drive.impactAt)):0;
   car.userData.applyChassisMotion(body.bodyY,body.bodyPitch+pitch);
   stance.settle(s,p);
-  const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation);
-  if(sight.camera){
-   // More focal length for distant riders. Move the eye back along the
-   // road so the car still fits, retaining the original drift offsets.
-   rig.behind+=1.62;rig.eyeHeight+=.62;rig.ahead+=4;
-   rig.fov-=8;
-  }
+  const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation,sight.camera);
   camera.fov=phoneChase===sight.camera?followArcadeFov(camera.fov,rig.fov,dt):rig.fov;
   phoneChase=sight.camera;camera.updateProjectionMatrix();
   poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);
-  if(sight.camera)aim.y-=.04*Math.hypot(aim.x-camera.position.x,aim.z-camera.position.z);
   if(playing())orbit.frame(camera.position,aim,car.position,camera.fov,camera.aspect);
   if(finale>=0){
    const lift=T.MathUtils.smoothstep(t,0,2.3);
@@ -485,7 +480,7 @@ export async function main(){
  const paving=scene.children.find(o=>o instanceof T.Mesh&&o.material===weather.mat);
  const coach=traffic.coachworkSample;
  // Roadside stops still use the original fleet material. Prime that as well
- // as the trial vehicles for BOTH views before the wet station approach.
+ // as the phone vehicles for BOTH views before the wet station approach.
  const samples=paintTraffic?[paintTraffic.lamps,traffic.roadsideSample,...['scooter','car','bike'].flatMap(kind=>{
   const vehicle=traffic.pool.find(a=>a.type===kind);
   return vehicle?[vehicle.obj]:[];

@@ -185,9 +185,10 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   return {position,heading:worldYaw(road.heading)+Math.PI};
  }});
  const raceTraffic=createMountainRaceTraffic(scene);
- const rival=createWildRidgeRival(scene,matchMedia('(pointer:coarse)').matches);
+ const handset=matchMedia('(pointer:coarse)').matches;
+ const rival=createWildRidgeRival(scene,handset);
  if(startStation>0)rival.reset(startStation);
- const mobileTrafficCue=matchMedia('(pointer:coarse)').matches?new MobileTrafficCue(scene):undefined;
+ const mobileTrafficCue=handset?new MobileTrafficCue(scene):undefined;
  const hazardRims=mobileTrafficCue?createWrHazardRims(scene):undefined;
  const addAnimalCue=(x:number,y:number,z:number)=>hazardRims?.add(x,y+.90,z,2.1,1.92,180);
  const hazardView={width:1,height:1};
@@ -672,7 +673,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   const ride=arcadeSurfaceRide(s,m.speed,chaseActive&&material.audio>=3?material.loose:0,0);
   const [bridgeHeave,bridgePitch]=bridgeChassis(road.z);
   car.userData.applyChassisMotion(motion.bodyY+ride.heave+bridgeHeave,motion.bodyPitch+ride.pitch+bridgePitch);
-  const rig=arcadeChase(m.speed,x,m.heading,m.rotation);
+  const rig=arcadeChase(m.speed,x,m.heading,m.rotation,handset);
   const fov=phase==='ready'?rig.fov:followArcadeFov(camera.fov,rig.fov,dt);
   if(Math.abs(fov-camera.fov)>.012){camera.fov=fov;camera.updateProjectionMatrix();}
   rival.present(s,dt,camera.projectionMatrix.elements[5],innerHeight);

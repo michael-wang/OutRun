@@ -1,4 +1,4 @@
-import {sightStart} from './sight-trial';
+import {compareSight,sightStart} from './sight-trial';
 import {prepareTiltPermission} from '../tilt-steering';
 import type {HomewardFrame} from './host';
 import {immersive,landscapeControl} from '../immersive';
@@ -48,7 +48,7 @@ async function enter(){
  if(!host&&initialStation){
   meter.hidden=true;
   document.getElementById('title')!.textContent='回帆線　'+(initialStation/1000).toFixed(2)+' km';
-  summary.textContent='進入後可在暫停選單切換車輛視覺、追車鏡頭與危險感知。';
+  summary.textContent=compareSight?'進入後可在暫停選單切換車輛視覺、追車鏡頭與危險感知。':'橫握手機，按下「進入試駕」準備起跑。';
   const join=document.createElement('button');
   join.id='sight-enter';join.type='button';join.textContent='進入試駕';
   summary.after(join);

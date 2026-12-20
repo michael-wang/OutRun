@@ -4,7 +4,8 @@
 
 | 查詢 | 紀錄與適用範圍 |
 | --- | --- |
-| [v0.12.43 回帆線行車燈與燈塔](route/homeward.md#v01243行車燈與燈塔試駕) | dev 本機手機試駕，強化民車與隼 GT 常亮燈、危險反光，校正燈塔光暈。待 Michael 比較，未發布。見 `test-results/evidence/lamps043/`。 |
+| [v0.12.44 四線手機追車鏡頭](route/homeward.md#v01244手機遠距辨識採用) | Michael 通過回帆線 v0.12.43 三項改善，手機版預設全開。前三線只沿用手機鏡頭，待試駕。dev 未發布。見 `test-results/evidence/chase044/`。 |
+| [v0.12.43 回帆線行車燈與燈塔](route/homeward.md#v01243行車燈與燈塔試駕) | dev 本機手機試駕，強化民車與隼 GT 常亮燈、危險反光，校正燈塔光暈。Michael 已通過三項改善，未發布。見 `test-results/evidence/lamps043/`。 |
 | [v0.12.42 回帆線手機遠距辨識](route/homeward.md#v01242手機遠距辨識試駕) | dev 本機比較版，車輛視覺、手機追車鏡頭、危險感知可獨立切換。待 Michael 試駕，未發布。見 `test-results/evidence/sight041/`。 |
 | [v0.12.40 傾斜操控復訊](core-race-mechanics.md#手機傾斜調校) | 本機 dev 試玩。換線沿用傾斜與校正值，油門按住時可恢復轉向。依 Michael 指示先驗回帆線，未發布。見 `test-results/evidence/tilt040/README.md`。 |
 | [v0.12.39 傾斜轉向與雙手踏板](core-race-mechanics.md#手機傾斜調校) | 本機 dev 試玩，保留 T1 與 75% 補償。四線加入自動感測、左右分踩與雙手橫握提示，待 Michael 試駕，未發布。驗證見 `test-results/evidence/dual039/README.md`。 |

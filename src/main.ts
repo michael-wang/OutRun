@@ -460,6 +460,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=fal
 
 let testControls:InputState|undefined;let hardDetents=false;let lastControls:InputState={gas:false,brake:false,steer:0};let usedExternalControls=false;
 const highSpeedPace=DEFAULT_PACE;
+const phoneChase=mobile();
 let cameraFov=62;
 const targets={eye:new THREE.Vector3(),look:new THREE.Vector3()};
 addFarmShoulderCues(world.scene,world.sample,world.halfAt);
@@ -1174,11 +1175,11 @@ function render(dt:number,draw=true){
    return;
   }
   if(draw){updateTidalApron(state.distance);updateGateMarkers(state.distance);updateSupporters(state.distance,elapsed+ceremonyTime);updateFinishFestival(state.distance);updateFinishFireworks(gateClock.outcome==='finish'?ceremonyTime:0);}
-  const rig=arcadeChase(state.speed,state.lateral,state.velocityHeading,state.slipAngle);
+  const rig=arcadeChase(state.speed,state.lateral,state.velocityHeading,state.slipAngle,phoneChase);
   const glance=gateClock.outcome==='finish'&&!reducedChaseMotion.matches&&observed<0&&
     !inspectionView&&!bridgeInspection&&!macroOverhead&&Math.abs(cameraOrbit.angle)<.025
    ?coastArrivalGlance(ceremonyTime,state.speed):0;
-  cameraFov=followArcadeFov(cameraFov,rig.fov+4.2*glance,dt);
+  cameraFov=phoneChase&&mode==='ready'?rig.fov:followArcadeFov(cameraFov,rig.fov+4.2*glance,dt);
   if(Math.abs(camera.fov-cameraFov)>.012){camera.fov=cameraFov;camera.updateProjectionMatrix();}
   const fpsProfiling=driveFpsDiagnostics.enabled&&mode==='playing';
   const prepStart=fpsProfiling?performance.now():0;
@@ -1868,7 +1869,7 @@ if(import.meta.env.DEV){(window as any).__drive={
     const xs=points.map(p=>(p.x+1)/2),ys=points.map(p=>(1-p.y)/2);
     return {left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys),width:Math.max(...xs)-Math.min(...xs)};
   },
-  snapshot:()=>({...state,bankDegrees:(-Math.atan(world.sample(state.distance).right.y)*180/Math.PI)||0,roadHalfWidth:world.halfAt(state.distance),laneCount:COAST_STAGE.road.lanes,highSpeedPace,effectivePace:effectivePace(state.speed,highSpeedPace),travelSpeed:worldSpeed(state.speed),mode,elapsed,frames,inputs:input.snapshot(),audio:sound.inspect(),trackLength:world.length,position:world.car.position.toArray(),swapped,surfaceError:surfaceError(),camera:{...arcadeChase(state.speed,state.lateral,state.velocityHeading,state.slipAngle),horizontalFov:2*THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect)),fov:camera.fov,position:camera.position.toArray(),direction:camera.getWorldDirection(new THREE.Vector3()).toArray(),scenicEnabled:false,scenicWeight},immersive:immersive.snapshot(),rightScreenDelta:world.car.position.clone().add(world.sample(state.distance).right).project(camera).x-world.car.position.clone().project(camera).x}),
+  snapshot:()=>({...state,bankDegrees:(-Math.atan(world.sample(state.distance).right.y)*180/Math.PI)||0,roadHalfWidth:world.halfAt(state.distance),laneCount:COAST_STAGE.road.lanes,highSpeedPace,effectivePace:effectivePace(state.speed,highSpeedPace),travelSpeed:worldSpeed(state.speed),mode,elapsed,frames,inputs:input.snapshot(),audio:sound.inspect(),trackLength:world.length,position:world.car.position.toArray(),swapped,surfaceError:surfaceError(),camera:{...arcadeChase(state.speed,state.lateral,state.velocityHeading,state.slipAngle,phoneChase),horizontalFov:2*THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.aspect)),fov:camera.fov,position:camera.position.toArray(),direction:camera.getWorldDirection(new THREE.Vector3()).toArray(),scenicEnabled:false,scenicWeight},immersive:immersive.snapshot(),rightScreenDelta:world.car.position.clone().add(world.sample(state.distance).right).project(camera).x-world.car.position.clone().project(camera).x}),
   manual:(value:boolean)=>{manual=value;},
   advance:(seconds:number,override?:InputState,draw=true)=>{for(let i=0;i<Math.ceil(seconds*120);i++){advance(1/120,override);render(1/120,false);}render(1/120,draw);},
   reset:(initial:{distance?:number;speed?:number;lateral?:number;heading?:number})=>{
