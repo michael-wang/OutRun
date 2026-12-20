@@ -1,10 +1,12 @@
 import {touring} from '../touring';
+import {playStats} from '../play-stats';
 import {immersive} from '../immersive';
 import {loadingStarted,loadingStep,loadingFailed,loadingFinished} from '../loading';
 
 // Only the same-origin preview can see the capabilities on its own frameElement.
 // Keep the fullscreen owner, orientation lock, history and loading UI in the shell.
 export interface HomewardHost {
+ stats:typeof playStats;
  touring:boolean;
  station?:number;
  display:typeof immersive;
@@ -40,6 +42,7 @@ export async function enterHomeward(onExit:()=>void,station?:number){
   frame.remove();
  }
  const host:HomewardHost={
+  stats:playStats,
   touring,station,display:immersive,
   async progress(value,title){
    started=true;

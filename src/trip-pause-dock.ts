@@ -2,6 +2,7 @@ import './trip-pause-dock.css';
 import {mountTiltPanel} from './tilt-panel';
 import type {TiltSteering} from './tilt-steering';
 import {photoFolderSettings} from './photo-storage';
+import {playStats} from './play-stats';
 import {photoButtonIndex} from './pad-menu-navigation';
 import type {RacingStage} from './racing-stages';
 import {mountVolume,volumeRow} from './arcade/volume';
@@ -50,6 +51,7 @@ export class TripPauseDock {
 
  readonly controlsButton:HTMLButtonElement;
  private readonly title:HTMLElement;
+ private refreshStats?:()=>void;
  private page:Page='primary';
  private readonly showTilt:(page:Page)=>void;
  private tiltFrom:'primary'|'actions'='primary';
@@ -99,6 +101,20 @@ export class TripPauseDock {
   root.append(element);
   photoFolderSettings(element.querySelector<HTMLElement>('#tp-actions')!);
   const button=(id:string)=>element.querySelector<HTMLButtonElement>('#'+id)!;
+  if(playStats.endpoint){
+   const share=document.createElement('button');
+   share.type='button';share.id='tp-share-stats';
+   const label=()=>{
+    share.setAttribute('aria-pressed',String(playStats.enabled));
+    share.textContent=(playStats.endpoint==='local'?'本機統計測試':'分享遊玩統計')+'　'+(playStats.enabled?'開':'關');
+   };
+   share.onclick=()=>{playStats.setEnabled(!playStats.enabled);label();};
+   this.refreshStats=label;
+   const detail=document.createElement('small');
+   detail.id='tp-stats-detail';share.setAttribute('aria-describedby',detail.id);
+   detail.textContent=playStats.endpoint==='local'?'僅在本頁試算，不上傳。':'透過 PostHog 統計裝置、賽道、操控、時長、卡頓與錯誤，用於改善遊戲。關閉立即生效，開啟從下一局開始。';
+   button('tp-back').before(share,detail);
+  }
   this.title=element.querySelector('.tp-title')!;
   this.resumeButton=button('tp-resume');
   this.moreButton=button('tp-more');
@@ -173,6 +189,7 @@ export class TripPauseDock {
   this.element.scrollTop=0;
   if(page==='guide'){this.device=undefined;this.setInput(this.actions.input());}
   if(page==='actions')this.node('mode').textContent='轉向方式　'+(this.actions.tilt.settings.enabled?'傾斜':'觸控')+' ›';
+  if(page==='actions')this.refreshStats?.();
   if(page==='actions'&&this.actions.trial)this.actions.trial.retry.hidden=!this.actions.trial.checkpoint();
  }
  setInput(device:DrivingDevice){

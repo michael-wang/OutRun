@@ -43,6 +43,7 @@ import {readStageMusicLevel,saveStageMusicLevel} from '../stage-music-setting';
 import {readStageSfxLevel,saveStageSfxLevel} from '../stage-sfx-setting';
 import {raceKeyControl,readSwapped,saveSwapped} from '../input';
 import {readCityDrivingInput} from './driver-input';
+import {playStats} from '../play-stats';
 import {CAR_COLORS,CAR_PAINT_PRESETS,isCarColor,readCarColor,saveCarColor} from '../car-appearance';
 import {addCityInteriors} from './blocks.mjs';
 import {composeDistricts,districtAt} from './districts.mjs';
@@ -1023,6 +1024,7 @@ const rivalOvertakes=new RivalOvertakes();
 const cityRivalOvertakePositions=()=>cityTraffic.actors.slice(rivalStart).map(r=>({entry:{id:String(r.id)},distance:r.distance,finishTime:cityTraffic.finishedRivals.get(r.id)??null}));
 let rivalPassCount=0;
 function start(racing){
+ playStats.end('restart');
  forgetRace();lastSavedElapsed=0;
  const launchSpeed=racing&&!segment&&entry>0?49:0;
  clearPhoneInput();
@@ -1046,12 +1048,14 @@ function checkGate(from,begin,dt,rivalFrom){
  elapsed=e.time;
  if(e.kind==='finish'){
   forgetRace();d=L;splits.push(e.time);arrival=createArrival(speed,200);phase='arrival';
+  playStats.end('finish');
   clearPhoneInput();syncRacePresentation();return;
  }
  timeoutEvent={...e,from,to:d,begin,end};
  d=e.at;speed=0;clearPhoneInput();showCityResult(false);
 }
 function showCityResult(finished){
+ playStats.end(finished?'finish':'timeout');
  forgetRace();phase=finished?'finish':'timeout';trafficSparks.clear();syncRacePresentation();raceSound?.pause();
  // Capture hand position at the transition, not at the first result poll.
  const resultPad=drivingPad();
@@ -1212,6 +1216,7 @@ function changeMenuValue(delta){
 function pauseRace(now){
  if(phase!=='drive'&&phase!=='arrival')return;
  pausedFrom=phase;phase='paused';syncRacePresentation();
+ playStats.pause();
  raceSound?.pause();pauseAt=now;orbitNeedsNeutral=true;clearPhoneInput();saveCityRace();dock.collapse();dock.update(true,muted);dock.focusResume();
  if(volume)volume.gain.setTargetAtTime(0,ac.currentTime,.025);
 }
@@ -1385,6 +1390,7 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
  impact*=Math.exp(-dt*9);
  let upshiftRpm=0;
  if(phase==='drive'){
+  if(!segment)playStats.frame(now,d,cueSource,demand!==null&&tilt.status==='ready');
   const frameStartD=d,beginElapsed=elapsed,rivalFrom=cityTraffic.actors.slice(rivalStart).map(r=>r.distance);
   const steps=Math.max(1,Math.ceil(dt/.014)),h=dt/steps;
   for(let n=0;n<steps;n++){

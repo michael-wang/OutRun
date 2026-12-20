@@ -1,4 +1,5 @@
 import {getStartupDiagnostics} from './startup-diagnostics';
+import {playStats} from './play-stats';
 // The loading surface lives in HTML so it also covers module downloads.
 let progress=0,complete=false,failed=false;
 const node=(id:string)=>document.getElementById(id)!;
@@ -40,6 +41,7 @@ export async function loadingStep(value:number,title:string,detail:string){
 export function loadingFailed(message='遊戲無法啟動，請檢查連線後再試一次。'){
  if(complete)return;
  failed=true;clearTimeout(slow);clearTimeout(retry);
+ playStats.fault('load');
  node('game-loading').dataset.phase='error';
  node('loading-title').textContent='暫時無法出發';
  node('loading-detail').textContent=message;

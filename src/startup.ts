@@ -1,4 +1,5 @@
 import {previewMandarin,selectTouring,touring} from './touring';
+import {playStats} from './play-stats';
 import { stages, type RacingStage } from './racing-stages';
 import {prepareMenuHandoff} from './pad-menu-navigation';
 import { armStageAudio } from './stage-audio';
@@ -34,6 +35,7 @@ async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint,station?:numb
  activeRace=true;
  armNavigationGuard();
   if (!stage.enter || !stage.loading) return;
+  playStats.enter(stage.id);
   boot.hidden = true;
   document.getElementById('stage-rotate')!.replaceChildren(landscapeControl());
   surface.hidden = false;
@@ -52,6 +54,7 @@ async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint,station?:numb
     loading.loadingStarted(recovery?'正在恢復賽事':'正在載入關卡', '');
     await loading.loadingStep(0, '正在載入關卡', '');
     try { await stage.enter(() => {
+      playStats.leave();
       prepareMenuHandoff();
       activeRace=false;
       if(import.meta.env.DEV&&stage.id==='canyon'){
@@ -75,6 +78,7 @@ async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint,station?:numb
   } catch (error) {
     activeRace=false;
     surface.dataset.phase = 'error';
+    playStats.fault('load');
     surface.setAttribute('aria-busy','false');
     document.getElementById('loading-title')!.textContent = '關卡載入失敗';
     document.getElementById('startup-fallback')!.hidden = false;

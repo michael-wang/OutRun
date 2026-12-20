@@ -6,6 +6,7 @@ import {mountRacePhoto} from '../race-photo';
 import {GAME_VERSION} from '../build-info';
 const heroSession=new AbortController();window.addEventListener('pagehide',e=>{if(!e.persisted)heroSession.abort()});
 import {InputController} from '../input';
+import {playStats} from '../play-stats';
 import {GamepadInput} from '../gamepad';
 import {mountSpeedHud} from '../arcade/speed-hud';
 import {awardMandarin,selectTouring,touring} from '../touring';
@@ -264,6 +265,7 @@ export async function main(){
   sound?.pause();
   timerRoot.setAttribute('data-frozen','');
   phase='paused';pauseMenu.show(true);input.clear();pad.neutralize();
+  playStats.pause();
  }
  let rewardMessage='';
  function result(){
@@ -292,6 +294,7 @@ export async function main(){
  function restart(){void start(Number(pick.value));}
  async function start(s:number,fromCheckpoint=false){
   if(phase==='loading'||phase==='celebrating')return;
+  playStats.end('restart');
   finale=-1;
   phase='loading';menu.hidden=true;sheet('回帆線','正在準備起跑區…');
   try{
@@ -301,7 +304,7 @@ export async function main(){
    resetRace(s);
    weather.reset();tires.clear();dust.clear();traffic.reset(rain.checked);chase.reset();car.userData.motion.reset();camera.fov=gridFov();camera.updateProjectionMatrix();
    phase='ready';menu.hidden=false;showGrid(true);
-  }catch(e){phase='ready';menu.hidden=false;bootError(e)}
+  }catch(e){playStats.fault('load');phase='ready';menu.hidden=false;bootError(e)}
  }
  async function fullscreen(){
   await display.toggle();
@@ -426,6 +429,7 @@ export async function main(){
   if(playing()){
    orbit.update(pad.orbitAxis,pad.cameraResetHeld,dt);
    input.update(dt,drive.m.speed,drive.m.lateral);
+   if(selectedStart===0)playStats.frame(now,drive.s,document.documentElement.dataset.inputMode??'touch',input.usingTilt);
    const gas=input.pedal('gas',pad.throttle),brake=input.pedal('brake',pad.braking);
    for(let remain=dt;remain>.000001;){
     const station=drive.s,begin=drive.elapsed,deadline=clock.deadline,awards=clock.awards;
@@ -450,6 +454,7 @@ export async function main(){
     const event=advanceHomeward(clock,station,drive.s,begin,drive.elapsed,pass,touring);
     const bonus=clock.awards-awards;
     if(event?.kind==='timeout'){
+     playStats.end('timeout');
      timer.update(clock,drive.elapsed,drive.s,drive.start);
      result();break;
     }
@@ -459,6 +464,7 @@ export async function main(){
     }
     if(bonus){timer.showOvertake(bonus,drive.elapsed);sound?.cue(true);}
     if(event?.kind==='finish'){
+     playStats.end('finish');
      rewardMessage=awardMandarin(drive.start,true);
      phase='celebrating';finale=0;orbit.reset();el('hud').hidden=true;
      sound?.arrive(cheers.checked);

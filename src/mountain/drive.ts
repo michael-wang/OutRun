@@ -69,6 +69,7 @@ import {ImpactSparks,warmImpactSparks} from '../impact-sparks';
 import {createWildRidgeRival} from './wild-ridge-rival';
 import {addWildRidgeStationedFleet} from './wild-ridge-stationed-fleet';
 import {MobileTrafficCue} from '../mobile-traffic-cue';
+import {playStats} from '../play-stats';
 import {loadBlenderCanyon} from './blender-canyon-world';
 import {WildRidgeCreek} from './wild-ridge-creek';
 import '../arcade/checkpoint-hud.css';
@@ -349,6 +350,9 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  const warnTraffic=sound.warnTraffic.bind(sound);
  const showGrid=mountThrottleStart(go,{tilt:input.tilt,signal,launch:start,audio:()=>sound.cueContext,muted:()=>muted,enabled:()=>!overview&&!portraitReady.matches});
  function setPhase(p:Phase){
+  if(p==='arrival'||p==='finish')playStats.end('finish');
+  else if(p==='timeout')playStats.end('timeout');
+  else if(p==='paused')playStats.pause();
   phase=p;host.dataset.phase=host.dataset.racePhase=p;document.documentElement.dataset.driveMode=p;
   const view=racePhasePresentation(p,pauseFrom==='arrival'?'arrival':'playing');
   showGrid(view.ready);rotateReady.hidden=!view.ready;survey.hidden=!surveyAvailable||!view.ready;
@@ -373,6 +377,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   if(p==='finish'){crowdCheerAt=crowdTime;sound.celebrate();}
  }
  function restart(){
+  playStats.end('restart');
   if(!practice)clearRaceCheckpoint();
   lastPersist=-Infinity;
   sound.resetBicycleImpactCues();sound.resetPassBy();
@@ -756,6 +761,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   if(closed)return;
   const dt=previous?Math.min(.05,(now-previous)/1000):0;previous=now;
   pad.poll(phase==='finish'||phase==='timeout'?'result-menu':phase==='playing');if(closed)return;
+  if(phase==='playing'&&!practice)playStats.frame(now,drive.s,device,input.usingTilt);
   if(phase==='paused'){count=0;fpsTime=0;raf=requestAnimationFrame(frame);return;}
   cameraOrbit.advance(pad.orbitAxis,dt,phase==='playing'&&!overview&&document.hasFocus()&&!document.hidden);
   let ds=0;passImpactId=undefined;

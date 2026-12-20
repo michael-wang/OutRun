@@ -102,6 +102,7 @@ import touchPedalCss from './touch-pedals.css?inline';
 import {ROAD_START as BRICK_START} from './road-profile';
 import {mountCoastReview} from './coast-review';
 import {DriveTelemetry} from './drive-telemetry';
+import {playStats} from './play-stats';
 import {mountRacePhoto} from './race-photo';
 import {PhotoCapture} from './photo-capture';
 import {TireEffects,driftTrailIntensity,type TireContact,type WindSampler} from './tire-effects';
@@ -560,6 +561,7 @@ for(const entry of race.entries){
 const raceResult=bindRaceResult(document),standingsPanel=raceResult.element;
 function presentRaceResult(){
  const finished=gateClock.outcome==='finish';
+ playStats.end(finished?'finish':'timeout');
  raceResult.show({stage:'暮潮線',finishTime:finished?race.playerFinish:null,previous:previousTimes,
   remaining:finished?0:raceGates[gateClock.next].at-state.distance});
  brickCompleted=true;mode='paused';pausedRacePhase=null;input.clear();testControls=undefined;sound.pause();if(finished)sound.celebrate();forgetRace();ui();
@@ -889,6 +891,7 @@ function restartFromGrid(){
 function restart(){
  if(replayPreparing)return;
  departurePreparation.reset();
+ playStats.end('restart');
  forgetRace();
  pad.neutralize();
  // A replay needs the FULL approved loading artwork, not a naked jump to a
@@ -1155,6 +1158,7 @@ function advance(dt:number,override?:InputState){
  elapsed+=dt;finishStats.addFrame(dt,state.speed);if(stage&&telemetry)telemetry.observe({t:elapsed,s:state.distance-BRICK_START,brake:controls.brake,gas:controls.gas,offRoad:state.offRoad,steer:state.appliedSteer,gear:state.gear});if(l2UI&&history.due(elapsed))history.record(feedbackAnchor());if(telemetry?.due(elapsed)){const sceneSample=coastGameplayAt(state.distance);telemetry.record({t:elapsed,s:state.distance-BRICK_START,speed:state.speed*3.6,gear:state.gear,rpm:state.rpm,gas:controls.gas,brake:controls.brake,steer:state.appliedSteer,rawSteer:controls.rawSteer??controls.steer,curvature:road.curvature,requiredSteer:state.requiredSteer,grade:state.grade,halfWidth:world.halfAt(state.distance),lanes:sceneSample.lanes,active:sceneSample.active,roadX:state.lateral,offRoad:state.offRoad,world:sceneSample.world,beat:sceneSample.beat,input:external?'scripted':inputMode});}sound.musicScene(state.distance<musicCues[0]?0:state.distance<musicCues[1]?1:state.distance<musicCues[2]?2:3);sound.update(state.speed,state.slip,gas,dt,state,trafficImpact.slide,traffic?.skidIntensity??0);sound.passBy(elapsed,state.distance,state.lateral,playerProjectedHalfWidth(state.heading),traffic?.audioActors()??[],collision?.actorId??rivalHit?.actorId,race.rivals,coastAidPose);if(gateEvent?.kind==='finish'){
    elapsed=gateEvent.time;race.playerFinish=elapsed;
    state.distance=coastEnd;
+   playStats.end('finish');
    arrival=createArrival(state.speed,world.length-coastEnd);input.clear();testControls=undefined;
    world.car.userData.motion.heroineAction('victory');forgetRace();ui();
   }}else sound.pause();
@@ -1483,6 +1487,9 @@ function loop(now:number){
   // A gamepad confirm can leave the stage from inside this frame.
   if(signal.aborted)return;
   const frameMs=now-last,dt=Math.min(frameMs/1000,.25);last=now;
+  if(mode==='playing'&&!practice&&!arrival&&!settingsOpen&&!replayPreparing&&!brickCompleted)
+   playStats.frame(now,state.distance-coastStart,inputMode,input.usingTilt);
+  else playStats.pause();
   cameraOrbit.advance(pad.orbitAxis,dt,!startupPending&&!replayPreparing&&document.hasFocus()&&!document.hidden&&!settingsOpen&&!sceneInspector?.isOpen&&observed<0&&!inspectionView&&!bridgeInspection&&(mode==='ready'||mode==='countdown'||mode==='playing'));
   // Integrate elapsed time in bounded physics steps; slow rendering must not
   // turn a 65m/s drive into slow motion by discarding every frame above 50ms.

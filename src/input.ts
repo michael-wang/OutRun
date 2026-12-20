@@ -70,6 +70,7 @@ export class InputLatch {
 export class InputController extends InputLatch {
   readonly tilt:TiltSteering;
   private tiltDemand:number|null=null;
+  get usingTilt(){return this.tiltDemand!==null&&this.tilt.status==='ready';}
   get cameraRoll(){return this.tiltDemand===null?0:this.tilt.cameraRoll;}
   override get arcadeAxis(){return this.tiltDemand===null?super.arcadeAxis:easyAxisForDemand(this.tiltDemand);}
   /** Freeze the visible race before clearing any held input on focus loss. */
