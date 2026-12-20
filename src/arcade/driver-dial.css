@@ -83,4 +83,9 @@
   --coast-height:24px;
   --bar-width:calc(var(--gas-height) + var(--coast-height) + var(--brake-height));
  }
+ /* Keep the dial clear of the taller split pedals on either side. */
+ :is(#speed,#info,#mountain-speed,#dial).driver-dial:has(~ #touch[data-tilt],~ #phoneControls #touch[data-tilt]),
+ :is(#app,#mountain-stage,#phoneControls) #touch[data-tilt]{
+  --bar-height:clamp(60px,24.5dvh,108px)
+ }
 }

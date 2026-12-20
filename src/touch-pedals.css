@@ -43,7 +43,7 @@
  :is(#app, #mountain-stage) #touch [data-touch-pedals] button[data-control],
  #touch #phonePedals[data-touch-pedals] button[data-control],
  #touch [data-touch-pedals] button[data-control] {
-   --pedal-width: clamp(84px, 24dvh, 108px);
+   --pedal-width: min(23vw, clamp(112px, 34dvh, 156px));
    --pedal-height: var(--gas-height);
    box-sizing: border-box;
    width: var(--pedal-width);
@@ -65,7 +65,7 @@
 :is(#app,#mountain-stage,#phoneControls) #touch[data-tilt] [data-touch-pedals]{
  --split-width:min(var(--bar-width),clamp(102px,17vw,150px));
  display:flex;flex:1;flex-direction:row-reverse;justify-content:space-between;align-items:end;
- margin:0;padding-inline:calc((var(--bar-width) - var(--split-width))/2);
+ margin:0;padding-inline:max(0px,calc((var(--bar-width) - var(--split-width))/2));
  pointer-events:none;gap:0
 }
 :is(#app,#mountain-stage,#phoneControls) #touch[data-tilt].swapped [data-touch-pedals]{flex-direction:row}
@@ -74,6 +74,14 @@
  border:1px solid #ffe9bfad;border-radius:11px;box-sizing:border-box;touch-action:none
 }
 #touch[data-tilt]:not([inert]) [data-touch-pedals] button[data-control]{pointer-events:auto}
+@media(pointer:coarse) and (orientation:landscape){
+ :is(#app,#mountain-stage,#phoneControls) #touch[data-tilt] [data-touch-pedals]{
+  --split-width:min(23vw,clamp(144px,50dvh,216px))
+ }
+ #touch [data-touch-pedals] button[data-control] .pedal-symbol{
+  width:clamp(42px,13dvh,56px);height:auto
+ }
+}
 
 #touch :is(.tilt-guide,.tilt-signal){display:none}
 #touch[data-tilt]:not([inert],[data-frozen]) :is(.tilt-signal[hidden]+.tilt-guide:not([hidden]),.tilt-signal:not([hidden])){

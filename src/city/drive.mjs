@@ -1322,8 +1322,12 @@ function syncRacePresentation(){
  phoneControls.inert=!(view.ready||view.controlsInteractive||view.actions);
 }
 syncRacePresentation();
-let touchPedal=null,touchStrength=0;
-const phonePedal=bindTouchPedals($('phonePedals'),(next,strength)=>{touchPedal=next;touchStrength=strength;paintPedalDemand(gasFace,next==='gas'?strength:0);paintPedalDemand(brakeFace,next==='brake'?strength:0);gasFace.classList.toggle('pressed',next==='gas');brakeFace.classList.toggle('pressed',next==='brake');},()=>phase==='drive',events.signal,tilt,()=>touchWheelId!==null);
+let touchPedal=null;
+const phonePedal=bindTouchPedals($('phonePedals'),next=>{
+ touchPedal=next;
+ paintPedalDemand(gasFace,next==='gas'?1:0);paintPedalDemand(brakeFace,next==='brake'?1:0);
+ gasFace.classList.toggle('pressed',next==='gas');brakeFace.classList.toggle('pressed',next==='brake');
+},()=>phase==='drive',events.signal,tilt,()=>touchWheelId!==null);
 
 function clearPhoneWheel(){const id=touchWheelId;touchWheelId=null;touchAxis=0;paintTouchSteer(strip,0);if(id!==null&&touchWheel.hasPointerCapture(id))touchWheel.releasePointerCapture(id);}
 function phoneAxis(e){
@@ -1370,7 +1374,7 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
  const pad=drivingPad(),wasPaused=phase==='paused';if(readyToDrive)controls(pad,now);
  if(closed)return;
  if(phase==='paused'||wasPaused){if(!closed)raf=requestAnimationFrame(frame);return;}
- const {gas,brake,axis,padLeft,padRight}=readCityDrivingInput(touchPedal,hasRaceKey('gas'),hasRaceKey('brake'),touchWheelId===null?null:touchAxis,pad,touchStrength);
+ const {gas,brake,axis,padLeft,padRight}=readCityDrivingInput(touchPedal,hasRaceKey('gas'),hasRaceKey('brake'),touchWheelId===null?null:touchAxis,pad);
  const digital=(hasRaceKey('left')||padLeft?1:0)-(hasRaceKey('right')||padRight?1:0);
  const demand=phase==='drive'?tilt.drive(touchWheelId!==null||!!axis||!!digital,dt,speed,x):null;
  // City track space is left-positive. Keep the HUD in player space, like the other routes.

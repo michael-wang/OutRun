@@ -83,8 +83,17 @@ for(const stage of ['coast','city','canyon','homeward']){
   const g=(await gas.boundingBox())!,b=(await brake.boundingBox())!,h=(await hint.boundingBox())!;
   expect(b.x+b.width).toBeLessThan(h.x);expect(h.x+h.width).toBeLessThan(g.x);
   expect(g.y).toBeCloseTo(b.y,0);
+  for(const pedal of [g,b]){
+   expect(pedal.width).toBeGreaterThan(155);
+   expect(pedal.height).toBeGreaterThan(75);
+  }
+  const dial=(await q('.driver-dial').boundingBox())!;
+  expect(dial.y+dial.height).toBeLessThan(b.y);
+  await expect(gas.locator('svg')).toHaveCSS('animation-name','gas-lift');
+  await expect(brake.locator('svg')).toHaveCSS('animation-name','none');
   await photo('ready');
   await gas.tap();
+  await expect(gas.locator('svg')).toHaveCSS('animation-name','none');
   const bar=q('#steering-strip');
   const steer=()=>bar.evaluate(el=>Number(el.style.getPropertyValue('--effective-steer')));
   await expect.poll(steer).toBeCloseTo(angle===-4?-1/12:angle/20,3);
@@ -116,8 +125,9 @@ for(const stage of ['coast','city','canyon','homeward']){
   const left=(await gas.boundingBox())!,right=(await brake.boundingBox())!;
   expect(left.x).toBeCloseTo(b.x,0);expect(right.x).toBeCloseTo(g.x,0);
   const cdp=await context.newCDPSession(page);
-  const finger={x:left.x+left.width/2,y:left.y+left.height*.4,id:1};
-  const thumb={x:right.x+right.width/2,y:right.y+right.height*.6,id:2};
+  // Press near the inner edges, inside the former light-pressure band.
+  const finger={x:left.x+left.width-12,y:left.y+left.height-8,id:1};
+  const thumb={x:right.x+12,y:right.y+8,id:2};
   const touches=(type:'touchStart'|'touchMove'|'touchEnd',...touchPoints:typeof finger[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
   await touches('touchStart',finger);await expect(gas).toHaveAttribute('data-pedal-level','3');
   await touches('touchStart',finger,thumb);await expect(brake).toHaveAttribute('data-pedal-level','3');
@@ -132,10 +142,31 @@ for(const stage of ['coast','city','canyon','homeward']){
   await expect(q('#tp-steering')).toHaveAttribute('aria-checked','false');
   await tap('tp-resume');
   await expect(q('#steering-strip')).toBeVisible();await expect(hint).toBeHidden();
-  expect((await brake.boundingBox())!.y).toBeGreaterThan((await gas.boundingBox())!.y);
+  const up=(await gas.boundingBox())!,down=(await brake.boundingBox())!;
+  expect(down.y).toBeGreaterThan(up.y+up.height);
+  expect(Math.min(up.width,down.width)).toBeGreaterThan(108);
+  const slide=(y:number)=>({x:up.x+up.width-10,y,id:1});
+  await touches('touchStart',slide(up.y+up.height-5));
+  await expect(gas).toHaveAttribute('data-pedal-level','3');
+  await touches('touchMove',slide(up.y+up.height*.7));
+  await expect(gas).toHaveAttribute('data-pedal-level','3');
+  await touches('touchMove',slide((down.y+up.y+up.height)/2));
+  await expect(gas).toHaveAttribute('data-pedal-level','0');
+  await expect(brake).toHaveAttribute('data-pedal-level','0');
+  await touches('touchMove',slide(down.y+5));
+  await expect(brake).toHaveAttribute('data-pedal-level','3');
+  await touches('touchMove',slide(down.y+down.height*.3));
+  await expect(brake).toHaveAttribute('data-pedal-level','3');
+  await touches('touchEnd');
+  await expect(brake).toHaveAttribute('data-pedal-level','0');
   await pause();await tap('tp-end');await tap('tp-restart');await tap('tp-accept');
   await q('[data-gas-ready]').waitFor({timeout:50000});
   await expect(q('#steering-strip')).toBeVisible();expect((await config()).enabled).toBe(false);
+  await expect(gas.locator('svg')).toHaveCSS('animation-name','gas-lift');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(gas.locator('svg')).toHaveCSS('animation-name','none');
+  await expect(gas).toHaveCSS('background-image',/linear-gradient/);
+  await photo('restart');
   expect(errors).toEqual([]);
  });
 }

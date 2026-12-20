@@ -15,16 +15,13 @@ export function saveSwapped(value: boolean, storage: Pick<Storage, 'setItem'> = 
 /** Separate sources ensure releasing one finger never releases another held input. */
 export class InputLatch {
   private sources = new Map<string, Control>();
-  private pedalAmounts=new Map<string,number>();
   private analogSource:string|null=null;
   protected get manualSteering(){return this.analogSource!==null||this.held('left')||this.held('right');}
   steeringTarget=0;
   effectiveSteer=0;
   get arcadeAxis(){return arcadeAxis(this.held('left'),this.held('right'),this.analogSource===null?0:this.steeringTarget);}
-  press(source: string, control: Control, amount=1) {
-    const previous=this.pedalAmounts.get(source);
-    if(control==='gas'||control==='brake')this.pedalAmounts.set(source,amount);else this.pedalAmounts.delete(source);
-    if(this.sources.get(source)===control)return previous!==this.pedalAmounts.get(source);
+  press(source: string, control: Control) {
+    if(this.sources.get(source)===control)return false;
     this.sources.set(source,control);
     return true;
   }
@@ -34,9 +31,9 @@ export class InputLatch {
   }
   release(source: string) {
     if(source===this.analogSource){this.analogSource=null;this.steeringTarget=0;this.effectiveSteer=0;}
-    this.pedalAmounts.delete(source);return this.sources.delete(source);
+    return this.sources.delete(source);
   }
-  clear() { this.sources.clear();this.pedalAmounts.clear();this.analogSource=null;this.steeringTarget=0;this.effectiveSteer=0; }
+  clear() { this.sources.clear();this.analogSource=null;this.steeringTarget=0;this.effectiveSteer=0; }
   // A 144px touch strip needs a little more normalized hysteresis to absorb
   // 1–2px finger jitter; keyboard and vehicle calibration stay unchanged.
   private quantize(){this.effectiveSteer=quantizeSteering(this.steeringTarget,this.effectiveSteer,STEERING_STEPS,this.analogSource===null?undefined:.035);}
@@ -58,11 +55,10 @@ export class InputLatch {
     return { gas: values.includes('gas'), brake: values.includes('brake'), steer: this.effectiveSteer };
   }
   pedal(control: 'gas'|'brake', analog: number) {
-    let demand=analog;
     for (const [source, held] of this.sources) {
-      if (held === control && !source.startsWith('pad:')) demand=Math.max(demand,this.pedalAmounts.get(source)??1);
+      if (held === control && !source.startsWith('pad:')) return 1;
     }
-    return demand;
+    return analog;
   }
   held(control: Control) { return [...this.sources.values()].includes(control); }
 }
@@ -131,8 +127,8 @@ export class InputController extends InputLatch {
     for(const type of ['pointerup','pointercancel','lostpointercapture'] as const){
       root.addEventListener(type,event=>{if((event as PointerEvent).pointerId===this.pedalMouse)this.pedalMouse=null;},{capture:true,signal});
     }
-    if(pedals)this.touchPedals=bindTouchPedals(pedals,(pedal,strength)=>{
-      if(pedal)this.press('touch:pedal',pedal,strength);else this.release('touch:pedal');
+    if(pedals)this.touchPedals=bindTouchPedals(pedals,pedal=>{
+      if(pedal)this.press('touch:pedal',pedal);else this.release('touch:pedal');
       for(const c of ['gas','brake'] as const)this.pedal(c,0);
       paint();
     },isDriving,signal,this.tilt,()=>this.steeringPointer!==null);
@@ -172,8 +168,8 @@ export class InputController extends InputLatch {
   override pedal(control:'gas'|'brake',analog:number){
     const value=super.pedal(control,analog);paintPedalDemand(this.pedalFaces[control],value);return value;
   }
-  override press(source:string,control:Control,amount=1){
-    const changed=super.press(source,control,amount);
+  override press(source:string,control:Control){
+    const changed=super.press(source,control);
     if(changed)this.paintPedals();
     return changed;
   }
