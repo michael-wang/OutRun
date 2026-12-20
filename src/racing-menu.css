@@ -114,28 +114,44 @@ html,body{margin:0;width:100%;height:100%;background:#15191e}
 @media(hover:hover){
  #racing-menu .mini-stage:hover,.drive-actions button[aria-disabled=false]:hover,.music-credits:hover{filter:brightness(1.2)}
 }
-#racing-menu :is(button,a):focus-visible,#racing-menu .drive-actions button:focus{outline:2px solid #fff2cb;outline-offset:3px}
-#racing-menu[data-pad-focus=car] .mini-stage[aria-pressed=true]{
+/* Selection stays on the route. The ring follows the active control, even
+   before a connected pad has moved DOM focus for the first time. */
+#racing-menu :is(button,a):focus,
+#racing-menu[data-pad-focus=stage] .mini-stage[aria-pressed=true]{
+ outline:2px solid #fff2cb;outline-offset:3px
+}
+@media(prefers-reduced-motion:no-preference){
+ .mini-stage[aria-pressed=true] .model-view{animation:landmark-float 2.6s ease-in-out infinite}
+ #racing-menu :is(button,a):focus,
+ #racing-menu[data-pad-focus=stage] .mini-stage[aria-pressed=true]{animation:menu-focus 1.45s ease-in-out infinite}
+ .drive-actions button:focus:after{animation:mode-arrow 1.45s ease-in-out infinite}
+}
+@keyframes landmark-float{0%,100%{translate:0 2%}50%{translate:0 -5%}}
+@keyframes menu-focus{
+ 0%,100%{outline-color:#ffd465;outline-offset:1px}
+ 50%{outline-color:#fff;outline-offset:5px}
+}
+@keyframes mode-arrow{50%{translate:.28em 0}}
+#racing-menu:has(.drive-actions button:focus) .mini-stage[aria-pressed=true]{
  color:#092339;background:linear-gradient(115deg,#bcfff2,#56ddc4);
  border-color:#e2fffa;box-shadow:0 4px #178d88,0 0 18px #48e6d13b
 }
-#racing-menu[data-pad-focus=car] .mini-stage[aria-pressed=true] .stage-number{opacity:1}
-#racing-menu[data-pad-focus=car] .mini-stage[aria-pressed=true] .stage-number:before{
+#racing-menu:has(.drive-actions button:focus) .mini-stage[aria-pressed=true] .stage-number{opacity:1}
+#racing-menu:has(.drive-actions button:focus) .mini-stage[aria-pressed=true] .stage-number:before{
  content:"";display:inline-block;width:.93em;height:.93em;vertical-align:-.03em;margin-right:.35em;
  background:#092339;clip-path:polygon(0 48%,15% 33%,38% 57%,83% 9%,100% 24%,39% 91%)
 }
-#racing-menu[data-pad-focus=car] .mini-stage[aria-pressed=false]{opacity:.72}
+#racing-menu:has(.drive-actions button:focus) .mini-stage[aria-pressed=false]{opacity:.72}
 @media(orientation:landscape) and (max-width:850px){
- /* Keep the controller check in the number slot, clear of the roadworks sign. */
- #racing-menu[data-pad-focus=car] .mini-stage[aria-pressed=true] .stage-number{position:relative;color:transparent}
- #racing-menu[data-pad-focus=car] .mini-stage[aria-pressed=true] .stage-number:before{position:absolute;inset:0;margin:auto}
+ /* Keep the selection check in the number slot, clear of the roadworks sign. */
+ #racing-menu:has(.drive-actions button:focus) .mini-stage[aria-pressed=true] .stage-number{position:relative;color:transparent}
+ #racing-menu:has(.drive-actions button:focus) .mini-stage[aria-pressed=true] .stage-number:before{position:absolute;inset:0;margin:auto}
 }
 
-#racing-menu[data-pad-focus=car] .drive-actions button:focus{
+#racing-menu .drive-actions button:focus{
  color:var(--ink);background:linear-gradient(115deg,#ffe982,#ffc24e);
- border-color:#ffeb96;box-shadow:0 3px #cf772d;outline:0;--accent:var(--ink)
+ border-color:#ffeb96;box-shadow:0 3px #cf772d;--accent:var(--ink)
 }
-#racing-menu[data-pad-focus=stage] .mini-stage:focus{outline:none}
 .racing-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(orientation:landscape) and (max-width:1100px){
  #racing-menu{--gutter:3.5vw}
