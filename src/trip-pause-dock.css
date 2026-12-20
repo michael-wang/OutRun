@@ -187,7 +187,8 @@
 #trip-pause-dock #tp-primary #tp-steering{padding-block:0;gap:0}
 #tp-steering svg{width:63%;height:calc(var(--row) - 2px);transform:skewX(10deg);overflow:visible}
 #tp-steering:focus svg:first-child>path{stroke:var(--ink)}
-#tp-steering .steer-directions{width:53%;fill:currentColor;margin-right:7%}
+#tp-steering .steer-directions{width:53%;margin-right:7%}
+#tp-steering .steer-directions path{fill:currentColor}
 #tp-steering i{font-size:.76em}
 #tp-tilt svg,#tp-swap svg{width:1.22em;height:1.22em;transform:skewX(10deg);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #tp-primary .tp-steering small{grid-column:1/-1;text-align:center;padding:4px;background:#07182ef5;color:#ffdf95;font-size:12px}
