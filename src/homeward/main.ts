@@ -484,14 +484,16 @@ export async function main(){
  // compiles its full rain/reflection shader in the middle of the approach.
  const paving=scene.children.find(o=>o instanceof T.Mesh&&o.material===weather.mat);
  const coach=traffic.coachworkSample;
+ // Roadside stops still use the original fleet material. Prime that as well
+ // as the trial vehicles for BOTH views before the wet station approach.
+ const samples=sightTrial?[traffic.roadsideSample,...['scooter','car','bike'].flatMap(kind=>{
+  const vehicle=traffic.pool.find(a=>a.type===kind);
+  return vehicle?[vehicle.obj]:[];
+ })]:[];
  await progress(80,'正在準備起跑區');
  await Promise.all([map.ready(selectedStart),paving&&renderer.compileAsync(paving,camera,scene),
   map.warmTimber(renderer,camera),
-  // Shader variants are shared by kind, including both scooter LODs.
-  ...(sightTrial?['scooter','car','bike'].flatMap(kind=>{
-   const vehicle=traffic.pool.find(a=>a.type===kind);
-   return vehicle?[renderer.compileAsync(vehicle.obj,camera,scene)]:[];
-  }):[]),
+  ...samples.map(obj=>renderer.compileAsync(obj,camera,scene)),
   rival&&renderer.compileAsync(rival.body,camera,scene),
   renderer.compileAsync(flags.group,camera,scene),
   renderer.compileAsync(leaves.mesh,camera,scene),
@@ -503,7 +505,7 @@ export async function main(){
  await progress(94,'正在準備雨景與路面反光');
  // The first wet stretch can see both the GT and the tea pickup, even
  // when neither is visible at the selected start.
- await weather.warm(camera,selectedStart,coach,rival?.body,traffic.truckSample);
+ await weather.warm(camera,selectedStart,coach,rival?.body,traffic.truckSample,...samples);
  await ready();
  menu.hidden=false;showGrid(true);
  if(import.meta.env.PROD&&isSecureContext&&'serviceWorker' in navigator){void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(console.warn);}

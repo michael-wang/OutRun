@@ -308,6 +308,6 @@ export function actors(scene:T.Scene,look?:Afterglow){
   }
  }
  // Prime the bus, courier and scooter paint together.
- return {reset,update,pool,truckSample:pool.find(a=>a.type==='pickup')?.obj,
+ return {reset,update,pool,roadsideSample:service[0].obj,truckSample:pool.find(a=>a.type==='pickup')?.obj,
   coachworkSample:look?.journey?pool.find(a=>a.type==='van')?.obj:undefined};
 }
