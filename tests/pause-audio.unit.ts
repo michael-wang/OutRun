@@ -17,9 +17,16 @@ function setup(noFilter=false){
 beforeEach(()=>{vi.useFakeTimers();vi.stubGlobal('window',globalThis);});
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
 
+it('restores the approved pause mix without overwriting personal tuning',()=>{
+ expect(musicSettings()).toEqual({
+  lowpass:true,volume:60,cutoff:900,q:.7,preview:1.5,enter:.35,leave:.5,fadeOut:.15,fadeIn:.25,
+ });
+ expect(musicSettings({volume:30}).volume).toBe(30);
+});
+
 it('keeps the player level separate, opens the filter at Nyquist and waits to release road voices',()=>{
  const {mix,graph,filter,silence}=setup();
- expect(graph.music.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(.3,5.35);
+ expect(graph.music.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(.6,5.35);
  expect(filter.frequency.exponentialRampToValueAtTime).toHaveBeenLastCalledWith(900,5.35);
  expect(filter.Q.value).toBe(.7);
  expect(graph.drive.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0,5.15);

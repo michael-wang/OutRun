@@ -4,7 +4,7 @@ export const musicLab=typeof import.meta.env!=='undefined'&&(import.meta.env.DEV
 
 // Label, recommended value, minimum, maximum, step, display unit.
 export const musicControls={
- volume:['暫停音量',30,0,100,1,'%'],
+ volume:['暫停音量',60,0,100,1,'%'],
  cutoff:['低通頻率',900,200,20000,1,'Hz'],
  q:['濾波器 Q',.7,.1,2,.1,''],
  preview:['試聽維持',1.5,.5,5,.1,'秒'],
