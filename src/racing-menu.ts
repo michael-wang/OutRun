@@ -69,7 +69,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
           <span><small>小橘</small><b></b></span>
         </button>
       </div>
-      <a class="music-credits" lang="en" title="音樂製作" href="${import.meta.env.BASE_URL}music-credits.html" target="_blank" rel="noopener">Credit</a>
+      <a class="music-credits" lang="en" title="音樂製作與使用條款" href="${import.meta.env.BASE_URL}music-credits.html" target="_blank" rel="noopener">Credit</a>
     </footer>
     <span class="racing-sr" role="status" aria-live="polite"></span>`;
   const buttons=Array.from(menu.querySelectorAll<HTMLButtonElement>('.mini-stage'));

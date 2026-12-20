@@ -37,6 +37,7 @@ import {HomewardOrbit} from './orbit';
 import {readSight,compareSight,mountSight} from './sight-trial';
 import {trafficSight} from './traffic-sight';
 import {mountPauseMenu} from './pause-menu';
+import {homewardMusic} from './music';
 import {flocks} from './flocks';
 import {camphorWake} from './camphor-wake';
 import {arcadeGates} from './checkpoints';
@@ -154,7 +155,8 @@ export async function main(){
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,heroSession.signal,true);
  let pausedAtGrid=false;
- const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint,input.tilt);
+ const music=homewardMusic(touring,heroSession.signal);
+ const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint,input.tilt,music?.setting);
  const paintTraffic=compact?trafficSight(traffic.pool,rival?.body,sight):undefined;
  if(paintTraffic)scene.add(paintTraffic.lamps);
  if(paintTraffic&&compareSight)mountSight(el('trip-pause-dock'),sight);
@@ -215,7 +217,8 @@ export async function main(){
  }
  // A controller can start the race before the browser approves audio playback.
  function unlock(){
-  if(audio&&audio.state!=='running'&&pauseMenu.volume())void resumeStageAudio(audio).catch(()=>{});
+  if(audio&&audio.state!=='running'&&(pauseMenu.volume()||music?.setting.level))void resumeStageAudio(audio).catch(()=>{});
+  music?.play();
  }
  for(const event of ['pointerdown','pointerup','keydown','touchend'])document.addEventListener(event,unlock,{capture:true,passive:true,signal:heroSession.signal});
  const showLaunch=mountThrottleStart(touch.querySelector<HTMLElement>('[data-control=gas]')!,{tilt:input.tilt,launch:run,audio:trialAudio,volume:pauseMenu.volume,signal:heroSession.signal});
@@ -240,8 +243,9 @@ export async function main(){
  function run(){
   showLaunch(false);grid.hidden=true;
   const level=pauseMenu.volume();
-  if(level)trialAudio();
+  if(level||music?.setting.level)trialAudio();
   sound?.start(level);
+  music?.start(audio);
   timerRoot.removeAttribute('data-frozen');
   pauseMenu.show(false);phase='playing';input.clear();pad.neutralize();lastFrame=performance.now();
   el('sheet').hidden=true;el('hud').hidden=false;(document.activeElement as HTMLElement)?.blur();
@@ -258,6 +262,7 @@ export async function main(){
   if(!playing()&&!pausedAtGrid)return;
   if(pausedAtGrid){grid.hidden=true;showLaunch(false);}
   orbit.suspend();
+  music?.pause();
   sound?.pause();
   timerRoot.setAttribute('data-frozen','');
   phase='paused';pauseMenu.show(true);input.clear();pad.neutralize();
@@ -266,6 +271,7 @@ export async function main(){
  let rewardMessage='';
  function result(){
   phase='finished';
+  music?.pause();
   sound?.pause();
   const duels='乾淨超車 '+clock.won.size+' 次　+'+clock.awards+' 秒';
   if(clock.outcome==='timeout'){
@@ -280,6 +286,7 @@ export async function main(){
  }
  function resetRace(s:number){
   stance.reset();sparks.clear();nextScrape=0;
+  music?.reset();
   sound?.reset();
   drive=newDrive(s);clock=homewardRace(s);rewardMessage='';
   leaves.reset(drive);
@@ -328,7 +335,7 @@ export async function main(){
  });
  let interruptedFinale=false;
  function muteFinale(){
-  if(phase==='celebrating'){interruptedFinale=true;sound?.pause();}
+  if(phase==='celebrating'){interruptedFinale=true;music?.pause();sound?.pause();}
  }
  function resumeFinale(){
   if(!interruptedFinale||document.hidden||!document.hasFocus())return;
@@ -460,6 +467,7 @@ export async function main(){
     if(bonus){timer.showOvertake(bonus,drive.elapsed);sound?.cue(true);}
     if(event?.kind==='finish'){
      playStats.end('finish');
+     music?.finish();
      rewardMessage=awardMandarin(drive.start,true);
      phase='celebrating';finale=0;orbit.reset();el('hud').hidden=true;
      sound?.arrive(true);

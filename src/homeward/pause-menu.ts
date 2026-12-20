@@ -9,7 +9,7 @@ import {readSwapped,saveSwapped} from '../input';
 import './pause-menu.css';
 import {readStageSfxLevel,saveStageSfxLevel} from '../stage-sfx-setting';
 
-export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()=>void,retryAt:(s:number)=>void,checkpoint:()=>number|null,tilt:TiltSteering){
+export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()=>void,retryAt:(s:number)=>void,checkpoint:()=>number|null,tilt:TiltSteering,music?:{level:number;change(value:number):void}){
  const el=(id:string)=>document.getElementById(id)!;
  const retry=el('retry');
  const swap=el('swap') as HTMLInputElement;
@@ -28,7 +28,7 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
   practice:{route:'homeward',current:()=>Number(pick.value),jump:at=>{
    pick.value=String(at);restart();
   }},
-  resume,restart,exitToMenu:requestLeave,swap,input:()=>device,
+  resume,restart,exitToMenu:requestLeave,swap,input:()=>device,music,
   sfx:{level:volume,change:value=>{volume=value;saveStageSfxLevel(value);}},
   trial:{holdReset:false,retry,checkpoint:()=>checkpoint()!==null,
    restartLabel:()=>'本次進度將會清除，從「'+(pick.selectedOptions[0]?.text.trim()??'潮汐街口')+'」重新出發。',

@@ -10,6 +10,7 @@ test('Homeward restores muted audio from the pause dock and silences it on resta
  await page.addInitScript(()=>{
   if(window.parent===window){
    localStorage.setItem('outrun.sfxLevel','0');
+   localStorage.setItem('outrun.musicLevel','0');
    return;
   }
   // In-session changes still apply if persisting a preference fails.
