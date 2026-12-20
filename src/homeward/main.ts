@@ -150,9 +150,9 @@ export async function main(){
  if(!touring)el('trial-toggle').textContent='競速設定';
  let drive=newDrive(initialStation),lastFrame=performance.now(),selectedStart=initialStation;
  const playing=()=>phase==='playing';
- const input=new InputController(document.body,playing,undefined,true);
+ const input=new InputController(document.body,playing,heroSession.signal,true);
  let pausedAtGrid=false;
- const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint);
+ const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint,input.tilt);
  const photograph=mountRacePhoto({stage:'回帆線',signal:heroSession.signal,distance:()=>drive.s,
   render:()=>{renderer.render(scene,camera);return renderer.domElement;}});
  const pad=new GamepadInput(input,a=>{

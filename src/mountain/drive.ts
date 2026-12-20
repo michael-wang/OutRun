@@ -311,6 +311,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   }finally{readyToDrive=true;dock.element.inert=false;}
  }
  const dock=new TripPauseDock(host,{
+  tilt:input.tilt,
   practice:{route:'canyon',current:()=>startStation,jump},
   input:()=>device,
   resume,restart,exitToMenu:exit,

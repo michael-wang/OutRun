@@ -11,7 +11,8 @@ import resultStyle from '../arcade/race-result.css?inline';
 import {driftTrailIntensity,TireEffects} from '../tire-effects';
 import {ImpactSparks,warmImpactSparks} from '../impact-sparks';
 import {brakeSkid,rivieraBodyRoll,rivieraWheelInput} from '../arcade/motion';
-import {createFlowMotion,stepEasyArcade,easySlideContact,EASY_HANDLING_PROFILE} from '../arcade/flow-driving';
+import {TiltSteering} from '../tilt-steering';
+import {easyAxisForDemand,createFlowMotion,stepEasyArcade,easySlideContact,EASY_HANDLING_PROFILE} from '../arcade/flow-driving';
 import {barrierSpeedLoss} from '../arcade/race-rules.mjs';
 import {gates,checkpointRace} from './checkpoint-race.mjs';
 import {mountSpeedHud} from '../arcade/speed-hud';
@@ -1172,7 +1173,9 @@ for(const value of CAR_COLORS){const option=document.createElement('option');opt
 paint.value=readCarColor();
 if(touring)paint.closest('label').hidden=true;
 paint.onchange=()=>{if(isCarColor(paint.value)){saveCarColor(paint.value);car.userData.paintController?.set(paint.value);}};
+const tilt=new TiltSteering(events.signal);
 const dock=new TripPauseDock(ui,{
+ tilt,
  practice:{route:'city',current:()=>entry,jump:(at,full)=>{
   segment=!full;entry=at;
   closePause();start(false);
@@ -1362,12 +1365,16 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
  if(phase==='paused'||wasPaused){if(!closed)raf=requestAnimationFrame(frame);return;}
  const {gas,brake,axis,padLeft,padRight}=readCityDrivingInput(touchPedal,hasRaceKey('gas'),hasRaceKey('brake'),touchWheelId===null?null:touchAxis,pad,touchStrength);
  const digital=(hasRaceKey('left')||padLeft?1:0)-(hasRaceKey('right')||padRight?1:0);
- const raw=-arcadeAxis(digital>0,digital<0,axis), target=stepSteerBar(wheelBar,phase==='drive'?raw:0); const input=target;
- paintTouchSteer(strip,phase==='drive'?-raw:0);
- if(raw!==lastRaw||input!==lastTarget){
-  strip.style.setProperty('--steer',String(-raw));strip.style.setProperty('--effective-steer',String(-input));
-  strip.classList.toggle('pressed',!!raw);touchWheel.setAttribute('aria-valuenow',String(Math.round(-raw*100)));
-  lastRaw=raw;lastTarget=input;
+ const demand=phase==='drive'?tilt.drive(strip,touchWheelId!==null||!!axis||!!digital):null;
+ // City track space is left-positive. Keep the HUD in player space, like the other routes.
+ const raw=-(demand===null?arcadeAxis(digital>0,digital<0,axis):easyAxisForDemand(demand));
+ const target=stepSteerBar(wheelBar,phase==='drive'?raw:0);
+ const shown=demand??-raw,effective=demand??-target;
+ paintTouchSteer(strip,phase==='drive'?shown:0);
+ if(shown!==lastRaw||effective!==lastTarget){
+  strip.style.setProperty('--steer',String(shown));strip.style.setProperty('--effective-steer',String(effective));
+  strip.classList.toggle('pressed',!!shown);touchWheel.setAttribute('aria-valuenow',String(Math.round(shown*100)));
+  lastRaw=shown;lastTarget=effective;
  }
  paintPedalDemand(gasFace,gas);paintPedalDemand(brakeFace,brake);gasFace.classList.toggle('pressed',gas>0);brakeFace.classList.toggle('pressed',brake>0);
  if(touchWheelId===null&&touchPedal===null&&!keys.size&&pad&&(Math.abs(axis)>.16||gas>.12||brake>.12||digital))cueSource='gamepad';

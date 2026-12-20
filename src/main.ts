@@ -1631,6 +1631,7 @@ if(playerUi)for(const id of ['l2-replay','l2-next']){
  if(button)button.hidden=true;
 }
 if(trip)tripPauseDock=new TripPauseDock($('app'),{
+ tilt:input.tilt,
  startFpsTest:driveFpsDiagnostics.enabled?()=>{
   if(replayPreparing)return;
   fpsTestRequested=true;

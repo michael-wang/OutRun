@@ -6,6 +6,12 @@ body > button#race-photo {
  color:#fff9ed; opacity:.65; touch-action:manipulation; user-select:none;
  -webkit-tap-highlight-color:transparent;
 }
+/* On both tilt pages the header reserves its far right for this same shutter. */
+body > button#race-photo[data-tilt]{
+ right:calc(max(50vw - 470px,14px,env(safe-area-inset-left),env(safe-area-inset-right)) + 3px);
+ top:calc(max(50dvh - 281px,10px,env(safe-area-inset-top),env(safe-area-inset-bottom)) + clamp(0px,7dvh - 18px,20px));
+ background:#153752;border-radius:6px;opacity:1;height:clamp(27px,10.5dvh,44px);width:40px
+}
 body > #race-photo svg {
  width:19px; height:19px; padding:6px; box-sizing:content-box;
  border-radius:50%; background:#0a1b2e42;

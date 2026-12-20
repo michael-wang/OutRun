@@ -11,6 +11,11 @@ export function createFlowMotion(){
 }
 export type FlowMotion=ReturnType<typeof createFlowMotion>;
 export const EASY_HANDLING_PROFILE='easy-v1';
+const axisDead=.055,axisSpan=.945,axisPower=1.28;
+export const easyDemand=(raw:number)=>Math.sign(raw)*Math.pow(clamp((Math.abs(raw)-axisDead)/axisSpan,0,1),axisPower);
+// Translate an already calibrated request back into the same physical axis that
+// Easy uses for slide intent and the chase camera. Keep the vehicle response intact.
+export const easyAxisForDemand=(demand:number)=>Math.sign(demand)*(axisDead+axisSpan*Math.pow(Math.abs(demand),1/axisPower));
 const FLAT_TOP_SPEED=300/3.6;
 export const OVERSPEED_SAFETY_LIMIT=360/3.6;
 const ENGINE_HEADROOM=.10;
@@ -26,7 +31,7 @@ export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:
  // A maintained loose road isn't the deep off-track material: reduce
  // lateral authority, not engine torque. Paved and City defaults are exact.
  const grip=(1-.40*clamp(looseRoad,0,1))*(touring?mandarin.grip:1);
- const input=Math.sign(raw)*Math.pow(clamp((Math.abs(raw)-.055)/.945,0,1),1.28);
+ const input=easyDemand(raw);
  s.steering=ease(s.steering,input,dt,touring?mandarin.response:.072);
  const lift=Math.max(0,s.previousGas-gas);
  s.release=clamp(s.release*Math.exp(-dt/.45)+lift,0,1);

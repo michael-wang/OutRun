@@ -2,6 +2,8 @@ import {bindTouchPedals,paintPedalDemand} from './touch-pedals';
 import {paintTouchSteer,steeringPressOrigin} from './touch-steer-feedback';
 import {arcadeAxis,relativeTouchAxis,touchTravel} from './city/steer-bar.mjs';
 import type { InputState } from './handling';
+import {TiltSteering,tiltPercent} from './tilt-steering';
+import {easyAxisForDemand} from './arcade/flow-driving';
 import {quantizeSteering,STEERING_STEPS} from './steering';
 export type Control = 'left' | 'right' | 'gas' | 'brake';
 const keyControls: Record<string, Control> = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space:'gas', Enter:'brake', KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake' };
@@ -15,6 +17,7 @@ export class InputLatch {
   private sources = new Map<string, Control>();
   private pedalAmounts=new Map<string,number>();
   private analogSource:string|null=null;
+  protected get manualSteering(){return this.analogSource!==null||this.held('left')||this.held('right');}
   steeringTarget=0;
   effectiveSteer=0;
   get arcadeAxis(){return arcadeAxis(this.held('left'),this.held('right'),this.analogSource===null?0:this.steeringTarget);}
@@ -65,6 +68,9 @@ export class InputLatch {
 }
 
 export class InputController extends InputLatch {
+  readonly tilt:TiltSteering;
+  private tiltDemand:number|null=null;
+  override get arcadeAxis(){return this.tiltDemand===null?super.arcadeAxis:easyAxisForDemand(this.tiltDemand);}
   /** Freeze the visible race before clearing any held input on focus loss. */
   onFocusLoss?:()=>void;
   private buttons: HTMLElement[];
@@ -90,11 +96,13 @@ export class InputController extends InputLatch {
     this.strip?.classList.remove('pressed');
   }
   override setAnalog(source:string,value:number){
+    this.tiltDemand=null;
     if(this.guardRacePointer&&source==='pad:axis'&&Math.abs(value)>.08)this.releaseSteeringMouse();
     super.setAnalog(source,value);
   }
   constructor(root: Document | HTMLElement = document, isDriving:()=>boolean=()=>true, signal?:AbortSignal, private readonly guardRacePointer=false) {
     super();
+    this.tilt=new TiltSteering(signal);
     this.buttons = Array.from(root.querySelectorAll<HTMLElement>('[data-control]'));
     this.strip=root.querySelector<HTMLElement>('#steering-strip');
     for(const b of this.buttons){const c=b.dataset.control;if(c==='gas'||c==='brake')this.pedalFaces[c]=b;}
@@ -150,10 +158,11 @@ export class InputController extends InputLatch {
   }
   private paintSteering(){
     if(this.strip?.dataset.frozen!==undefined)return;
-    paintTouchSteer(this.strip,this.steeringTarget);
-    this.strip?.style.setProperty('--steer',String(this.steeringTarget));this.strip?.style.setProperty('--effective-steer',String(this.effectiveSteer));
-    this.strip?.setAttribute('aria-valuenow',String(Math.round(this.steeringTarget*100)));
-    this.strip?.setAttribute('aria-valuetext',this.effectiveSteer?`${this.effectiveSteer<0?'Left':'Right'} ${Math.abs(this.effectiveSteer)*STEERING_STEPS} of ${STEERING_STEPS}`:'Neutral');
+    const target=this.tiltDemand??this.steeringTarget,effective=this.tiltDemand??this.effectiveSteer;
+    paintTouchSteer(this.strip,target);
+    this.strip?.style.setProperty('--steer',String(target));this.strip?.style.setProperty('--effective-steer',String(effective));
+    this.strip?.setAttribute('aria-valuenow',String(Math.round(target*100)));
+    this.strip?.setAttribute('aria-valuetext',this.tiltDemand!==null?tiltPercent(target):this.effectiveSteer?`${this.effectiveSteer<0?'Left':'Right'} ${Math.abs(this.effectiveSteer)*STEERING_STEPS} of ${STEERING_STEPS}`:'Neutral');
   }
   private paintPedals(){
     for(const button of this.buttons)button.classList.toggle('pressed',this.held(button.dataset.control as Control));
@@ -176,9 +185,12 @@ export class InputController extends InputLatch {
       this.releaseSteeringMouse();
       if(this.pedalMouse!==null){this.pedalMouse=null;this.touchPedals?.clear();}
     }
-    super.update(dt);this.paintSteering();
+    super.update(dt);
+    this.tiltDemand=this.tilt.drive(this.strip,this.tilt.settings.enabled&&this.manualSteering);
+    this.paintSteering();
   }
   override clear() {
+    this.tiltDemand=null;
     this.touchPedals?.clear();this.pedalMouse=null;
     const id=this.steeringPointer;this.steeringPointer=null;this.steeringMouse=false;
     if(id!==null&&this.strip?.hasPointerCapture(id))this.strip.releasePointerCapture(id);

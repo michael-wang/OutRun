@@ -10,7 +10,7 @@
  font:750 16px/1.4 system-ui,"Microsoft JhengHei",sans-serif;
 }
 #trip-pause-dock[data-page=primary]{
- top:38%;border:0;background:none;box-shadow:none;filter:drop-shadow(0 3px 2px #030e2299);
+ top:50%;max-height:calc(100dvh - 62px);border:0;background:none;box-shadow:none;filter:drop-shadow(0 3px 2px #030e2299);
  padding:6px 26px 12px;
 }
 #trip-pause-dock[hidden],#trip-pause-dock [hidden]{display:none!important}
@@ -43,7 +43,7 @@
  background:linear-gradient(105deg,#07182ef5 2%,#102541e8 74%,#0e2335bd);box-shadow:0 2px #02142cb0;
  font-size:clamp(19px,2.6dvh,28px);border-left:0;border-right:5px solid #74e8d1;
 }
-#trip-pause-dock :is(#tp-more,#tp-help):after{content:"";position:absolute;top:40%;right:7%;width:7px;height:7px;border:solid currentColor;border-width:3px 3px 0 0;transform:rotate(45deg)}
+#trip-pause-dock :is(#tp-more,#tp-help,#tp-tilt):after{content:"";position:absolute;top:40%;right:7%;width:7px;height:7px;border:solid currentColor;border-width:3px 3px 0 0;transform:rotate(45deg)}
 #trip-pause-dock #tp-accept{color:#ffaf98;border-color:#ff6948}
 #trip-pause-dock :is(#tp-back,#tp-help-back){color:var(--foam)}
 #trip-pause-dock button:hover{color:var(--gold)}
@@ -131,7 +131,7 @@
   --row:clamp(32px,9.7dvh,44px);top:calc(50% + 22px);max-height:calc(100dvh - 76px);
   padding:9px 17px 13px;width:min(336px,50vw);font-size:14px
  }
- #trip-pause-dock[data-page=primary]{top:51%;padding:5px 20px 10px}
+ #trip-pause-dock[data-page=primary]{top:50%;max-height:calc(100dvh - 8px);--row:clamp(28px,10dvh,44px);padding:5px 20px 10px}
  #trip-pause-dock .tp-heading,#preferences.trip-settings-drawer h2{font-size:18px;margin-bottom:8px;gap:9px}
  #trip-pause-dock .tp-heading:after,#trip-pause-dock[data-page=primary] .tp-heading:after{width:36px;height:18px;background-size:12px 12px}
  #trip-pause-dock[data-page=primary] .tp-heading{margin-bottom:10px}
@@ -146,6 +146,10 @@
 }
 @media(max-height:370px){
  #trip-pause-dock,#preferences.trip-settings-drawer{--row:31px;max-height:calc(100dvh - 55px);top:calc(50% + 18px)}
- #trip-pause-dock[data-page=primary]{top:54%}
+ #trip-pause-dock[data-page=primary]{top:50%}
+ #trip-pause-dock #tp-primary{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #trip-pause-dock #tp-primary button{padding:3px 0;font-size:14px;letter-spacing:0}
+ #trip-pause-dock #tp-primary #tp-resume{grid-column:1/-1}
+ #trip-pause-dock #tp-primary button:not(#tp-resume)::before,#trip-pause-dock #tp-primary button::after{display:none}
  #trip-pause-dock .tp-list{gap:4px}
 }

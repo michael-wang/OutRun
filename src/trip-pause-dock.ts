@@ -1,4 +1,6 @@
 import './trip-pause-dock.css';
+import {mountTiltPanel} from './tilt-panel';
+import type {TiltSteering} from './tilt-steering';
 import {photoFolderSettings} from './photo-storage';
 import {photoButtonIndex} from './pad-menu-navigation';
 import type {RacingStage} from './racing-stages';
@@ -6,11 +8,11 @@ import {mountVolume,volumeRow} from './arcade/volume';
 import {COAST_SHADOW_TECHNIQUES,coastShadowTechniqueSnapshot,type CoastShadowTechnique} from './coast-shadow-techniques';
 
 export type DrivingDevice='keyboard'|'gamepad'|'touch';
-type Page='primary'|'actions'|'guide'|'confirm'|'stations';
+type Page='primary'|'actions'|'guide'|'confirm'|'stations'|'tilt'|'overview';
 
-function instructions(device:DrivingDevice,holdReset:boolean){
+function instructions(device:DrivingDevice,holdReset:boolean,tilt:boolean){
  if(device==='touch')return [
-  ['轉向','按住方向條左右滑動'],['加速','按住上方踏板'],['煞車','按住下方踏板'],['滑行','移到兩個踏板之間'],['暫停','點右上角暫停鍵'],['截圖','點右上角相機圖示'],
+  ['轉向',tilt?'橫握左右轉動，方向條可接手':'按住方向條左右滑動'],['加速','按住上方踏板'],['煞車','按住下方踏板'],['滑行','移到兩個踏板之間'],['暫停','點右上角暫停鍵'],['截圖','點右上角相機圖示'],
  ];
  if(device==='gamepad'){
   const pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p?.connected&&p.mapping==='standard');
@@ -26,6 +28,7 @@ function instructions(device:DrivingDevice,holdReset:boolean){
  ];
 }
 export interface TripPauseActions {
+ tilt:TiltSteering;
  practice?:{route:RacingStage['id'];current:()=>number;jump:(at:number,full:boolean)=>void};
  startFpsTest?:()=>void;
  display?:{readonly active:boolean;toggle():Promise<void>};
@@ -45,6 +48,8 @@ export class TripPauseDock {
  readonly controlsButton:HTMLButtonElement;
  private readonly title:HTMLElement;
  private page:Page='primary';
+ private readonly showTilt:(page:Page)=>void;
+ private tiltFrom:'primary'|'actions'='primary';
  private device?:DrivingDevice;
  private pending?:()=>void;
  private origin?:HTMLElement;
@@ -66,6 +71,7 @@ export class TripPauseDock {
      <button id="tp-restart" type="button">重新開始</button>
      <button id="tp-exit" type="button">回到主選單</button>
      <button id="tp-more" type="button" aria-controls="tp-actions">設定</button>
+     <button id="tp-tilt" type="button" aria-controls="tp-tilt-panel">傾斜調校</button>
      <button id="tp-help" type="button" aria-controls="tp-guide">操作說明</button>
    </div>
    <div class="tp-list" id="tp-confirm" hidden>
@@ -79,6 +85,7 @@ export class TripPauseDock {
    </div>
    <div class="tp-list" id="tp-actions" hidden>
      <button id="tp-settings" type="button">操作設定</button>
+     <button id="tp-mode" type="button" aria-controls="tp-tilt-panel">轉向方式</button>
      <button id="tp-exit-fullscreen" type="button" hidden>離開全螢幕</button>
      <button id="tp-sound" type="button" aria-pressed="true">音效　開</button>
      ${actions.music?volumeRow('tp-music','音樂音量'):''}
@@ -94,6 +101,9 @@ export class TripPauseDock {
   this.moreButton=button('tp-more');
   this.controlsButton=button('tp-settings');
   this.resumeButton.onclick=actions.resume;
+  this.showTilt=mountTiltPanel(element,actions.tilt,()=>this.back(),()=>this.show('overview'),actions.resume);
+  button('tp-tilt').onclick=()=>{this.tiltFrom='primary';this.show('tilt');};
+  button('tp-mode').onclick=()=>{this.tiltFrom='actions';this.show('tilt');};
   button('tp-help').onclick=()=>{this.show('guide');button('tp-help-back').focus();};
   button('tp-help-back').onclick=()=>this.back();
   button('tp-cancel').onclick=()=>this.back();
@@ -154,17 +164,19 @@ export class TripPauseDock {
   this.element.dataset.page=page;
   for(const id of ['primary','actions','guide','confirm'])this.node(id).hidden=id!==page;
   if(this.node('stations'))this.node('stations').hidden=page!=='stations';
-  this.title.textContent={primary:'暫停',actions:'設定',guide:'操作說明',confirm:'重新開始？',stations:'選擇起跑點'}[page];
-  this.element.querySelector('.tp-status')!.textContent={primary:'PAUSE',actions:'SETTINGS',guide:'HELP',confirm:'RESTART',stations:'START'}[page];
+  this.title.textContent={primary:'暫停',actions:'設定',guide:'操作說明',confirm:'重新開始？',stations:'選擇起跑點',tilt:'傾斜調校',overview:'截圖總覽'}[page];
+  this.element.querySelector('.tp-status')!.textContent={primary:'PAUSE',actions:'SETTINGS',guide:'HELP',confirm:'RESTART',stations:'START',tilt:'TILT',overview:'TILT'}[page];
+  this.showTilt(page);
   this.element.scrollTop=0;
   if(page==='guide'){this.device=undefined;this.setInput(this.actions.input());}
+  if(page==='actions')this.node('mode').textContent='轉向方式　'+(this.actions.tilt.settings.enabled?'傾斜':'觸控')+' ›';
   if(page==='actions'&&this.actions.trial)this.actions.trial.retry.hidden=!this.actions.trial.checkpoint();
  }
  setInput(device:DrivingDevice){
   if(this.page!=='guide'||device===this.device)return;
   this.device=device;
   this.element.querySelector('.tp-status')!.textContent={keyboard:'鍵盤',touch:'觸控',gamepad:'控制器'}[device];
-  this.element.querySelector('dl')!.innerHTML=instructions(device,!!this.actions.trial?.holdReset).map(([label,key])=>'<dt>'+label+'</dt><dd>'+key+'</dd>').join('');
+  this.element.querySelector('dl')!.innerHTML=instructions(device,!!this.actions.trial?.holdReset,this.actions.tilt.settings.enabled).map(([label,key])=>'<dt>'+label+'</dt><dd>'+key+'</dd>').join('');
  }
  requestRestart(run=this.actions.restart,origin=this.node('restart'),message=this.actions.trial?.restartLabel()??'本次進度將會清除，並回到起跑線。'){
   if(this.element.hidden||this.page==='confirm')return;
@@ -178,6 +190,10 @@ export class TripPauseDock {
  }
  back(){
   if(this.page==='primary')return false;
+  if(this.page==='overview'){this.show('tilt');return true;}
+  if(this.page==='tilt'){
+   this.show(this.tiltFrom);this.node(this.tiltFrom==='primary'?'tilt':'mode').focus();return true;
+  }
   const from=this.page==='confirm'?this.origin:this.page==='guide'?this.node('help'):this.page==='stations'?this.node('jump'):this.moreButton;
   this.collapse();
   if(from?.closest('#tp-actions'))this.show('actions');

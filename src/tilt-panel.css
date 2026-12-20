@@ -1,0 +1,84 @@
+/* Scoped inside the dock, including City's shadow tree. */
+#trip-pause-dock:is([data-page=tilt],[data-page=overview]){
+ --key:clamp(29px,10.5dvh,48px);
+ --size:clamp(13px,min(2.15vw,4.25dvh),19px);
+ top:calc(50% - 8px);width:min(940px,calc(100vw - 2 * max(14px,env(safe-area-inset-left),env(safe-area-inset-right))));
+ height:min(546px,calc(100dvh - 16px - 2 * max(10px,env(safe-area-inset-top),env(safe-area-inset-bottom))));
+ max-height:none;padding:clamp(7px,2.2dvh,16px) clamp(10px,2.4vw,28px);
+ background:linear-gradient(116deg,#123655 0%,#0b2039 44%,#07162b 44%);border-color:#73efd4;
+ font-size:var(--size);font-variant-numeric:tabular-nums;line-height:1.18;letter-spacing:0;
+}
+#trip-pause-dock:is([data-page=tilt],[data-page=overview]) .tp-heading{display:none}
+#tp-tilt-panel{display:grid;grid-template-rows:var(--key) minmax(0,1fr) var(--key);height:100%;gap:clamp(4px,1.8dvh,13px)}
+#tp-tilt-panel *{box-sizing:border-box}
+#trip-pause-dock #tp-tilt-panel button{
+ transform:none;min-height:0;height:100%;padding:0 .7em;margin:0;white-space:nowrap;letter-spacing:0;
+ font:800 .96em/1 system-ui;color:white;border:0;background:#214360;border-radius:5px;
+ touch-action:manipulation;text-shadow:none;
+}
+#trip-pause-dock #tp-tilt-panel button:disabled{opacity:.42}
+#trip-pause-dock #tp-tilt-panel button:active:not(:disabled){background:#327480}
+#trip-pause-dock #tp-tilt-panel button:focus:not(:focus-visible){outline:none}
+#trip-pause-dock #tp-tilt-panel button[aria-pressed=true]{background:var(--foam);color:var(--ink)}
+#tp-tilt-panel .tilt-heading,#tp-tilt-panel .tilt-footer,#tp-tilt-panel .tilt-modes{
+ display:flex;gap:clamp(4px,1vw,12px);align-items:center;height:100%
+}
+#tp-tilt-panel .tilt-heading{padding-right:36px}
+#tp-tilt-panel .tilt-modes{gap:3px;margin-left:auto}
+#tp-tilt-panel .tilt-heading strong{font:1000 1.32em/1 system-ui;transform:skew(-9deg);color:var(--gold);white-space:nowrap}
+#tp-tilt-panel .tilt-version{margin-left:auto;font-weight:850;color:var(--foam)}
+#tp-tilt-panel .tilt-body{display:grid;grid-template-columns:40% 1fr;gap:clamp(12px,3.4vw,36px);min-height:0}
+#tp-tilt-panel .tilt-monitor{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;gap:.3em}
+#tp-tilt-panel .tilt-live{display:flex;align-items:center;text-align:center;font-size:.85em;color:#d5eafb}
+#tp-tilt-panel .tilt-live div{width:50%}
+#tp-tilt-panel .tilt-live div+div{border-left:1px solid #ffffff44}
+#tp-tilt-panel .tilt-live strong{display:block;color:var(--foam);font:900 1.75em/1.3 Arial,system-ui;white-space:nowrap}
+#tp-tilt-panel #tilt-demand{color:var(--gold)}
+#tp-tilt-panel #tilt-status{font-size:.83em;text-align:center;color:#fff6d1;line-height:1.27;overflow-wrap:anywhere}
+#tp-tilt-panel .tilt-graph{display:flex;margin:.6em .7em 1.6em 0;font:700 .8em/1 Arial;color:#bcdaed;min-height:0}
+#tp-tilt-panel .tilt-y{display:flex;flex-direction:column;justify-content:space-between;text-align:right;margin:-.5em .75em -.5em 0}
+#tp-tilt-panel .tilt-x{display:flex;position:absolute;inset:100% 0 auto;justify-content:space-between;margin-top:.55em}
+#tp-tilt-panel .tilt-x span{width:0;display:flex;justify-content:center}
+#tp-tilt-panel .tilt-plot{position:relative;flex:1;border:1px solid #638098;
+ background:linear-gradient(#83b5cd44 1px,transparent 1px) 0 0/100% 25%,linear-gradient(90deg,#83b5cd44 1px,transparent 1px) 0 0/33.333% 100%,#06172b}
+#tp-tilt-panel .tilt-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#tp-tilt-panel .tilt-plot :is(i,b){position:absolute;width:.75em;aspect-ratio:1;transform:translate(-50%,50%);border-radius:50%;background:var(--foam)}
+#tp-tilt-panel .tilt-plot b{width:1.25em;background:#ffbf36;border:2px solid white;box-shadow:0 0 0 3px #fa794c70}
+#tp-tilt-panel .tilt-rows{display:grid;grid-template-rows:repeat(6,minmax(0,1fr))}
+#tp-tilt-panel .tilt-row{
+ display:grid;grid-template-columns:3em var(--key) minmax(0,1fr) var(--key) 4.4em;align-items:center;gap:.35em;
+ border-bottom:1px solid #c9e4ee25;padding:2px 0
+}
+#tp-tilt-panel .tilt-row:last-child{border:0}
+#tp-tilt-panel .tilt-row label{margin:0;font:900 1em/1 system-ui;white-space:nowrap;color:#e6f3ff}
+#tp-tilt-panel .tilt-row small{display:block;font-size:.7em;font-weight:700;color:#a9cfeb}
+#trip-pause-dock #tp-tilt-panel .tilt-row button{padding:0;color:var(--foam);font-size:1.34em;max-height:var(--key)}
+#trip-pause-dock #tp-tilt-panel input{
+ width:100%;height:100%;min-width:0;padding:0;margin:0;appearance:none;border:none;box-shadow:none;
+ background:linear-gradient(to right,var(--foam) var(--fill),#42607c var(--fill)) center/100% 5px no-repeat;
+ accent-color:var(--foam);cursor:pointer;touch-action:none;
+}
+#tp-tilt-panel input::-webkit-slider-thumb{appearance:none;width:1.15em;height:1.6em;border-radius:4px;background:#f3fff8;border:2px solid #081b31}
+#tp-tilt-panel input::-moz-range-thumb{width:1.1em;height:1.45em;border-radius:4px;background:#f3fff8;border:2px solid #081b31}
+#tp-tilt-panel output{font:850 1.1em/1 Arial;color:var(--gold);white-space:nowrap;text-align:right}
+#tp-tilt-panel .tilt-footer button{flex:1}
+#trip-pause-dock #tp-tilt-panel #tilt-resume{background:linear-gradient(#ffed72,#ffbe30);color:#07172b;box-shadow:0 3px #f56738}
+#trip-pause-dock #tp-tilt-panel #tilt-center{color:var(--foam);outline:1px solid #6fddcb;outline-offset:-1px}
+#trip-pause-dock[data-page=tilt] :is(.tilt-spec,.tilt-version,.tilt-legend),
+#trip-pause-dock[data-page=overview] :is(.tilt-row input,.tilt-row button,.tilt-footer,.tilt-modes,.tilt-live,#tilt-overview,#tilt-status,.tilt-plot b){display:none}
+#trip-pause-dock[data-page=overview] .tilt-body{grid-template-columns:52% 1fr}
+#trip-pause-dock[data-page=overview] .tilt-monitor{grid-template-rows:auto minmax(0,1fr);gap:.75em}
+#trip-pause-dock[data-page=overview] .tilt-legend{align-self:center;text-align:center}
+#trip-pause-dock[data-page=overview] .tilt-row{grid-template-columns:1fr auto;padding-inline:1em;font-size:1.18em}
+#trip-pause-dock[data-page=overview] .tilt-row small{display:inline;margin-left:.7em}
+#trip-pause-dock[data-page=overview] .tilt-spec{display:flex;align-items:center;justify-content:center;background:#193652;color:#dcefff;font-size:.94em}
+@media(max-width:660px),(max-height:315px){
+ #trip-pause-dock:is([data-page=tilt],[data-page=overview]){--size:clamp(10px,2.05vw,13px);--key:clamp(24px,10.2dvh,33px);padding:5px 9px}
+ #tp-tilt-panel .tilt-body{gap:11px;grid-template-columns:39% 1fr}
+ #trip-pause-dock #tp-tilt-panel button{padding-inline:.5em}
+ #tp-tilt-panel .tilt-row{padding:1px 0}
+}
+@media(orientation:portrait){
+ #tp-tilt-panel .tilt-body,#trip-pause-dock[data-page=overview] .tilt-body{grid-template-columns:1fr;grid-template-rows:40% 60%}
+ #tp-tilt-panel .tilt-heading strong{display:none}
+}

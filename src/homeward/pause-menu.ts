@@ -4,11 +4,12 @@ import {raceHudFullscreenIcon,raceHudPauseIcon} from '../arcade/race-hud-actions
 import type {PadAction} from '../gamepad';
 import {freezeControls} from '../arcade/race-phase';
 import {TripPauseDock,type DrivingDevice} from '../trip-pause-dock';
+import type {TiltSteering} from '../tilt-steering';
 import {readSwapped,saveSwapped} from '../input';
 import './pause-menu.css';
 import {readStageSfxLevel,saveStageSfxLevel} from '../stage-sfx-setting';
 
-export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()=>void,retryAt:(s:number)=>void,checkpoint:()=>number|null){
+export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()=>void,retryAt:(s:number)=>void,checkpoint:()=>number|null,tilt:TiltSteering){
  const el=(id:string)=>document.getElementById(id)!;
  const options=el('trial-options'),slot=options.parentElement!,retry=el('retry');
  const swap=el('swap') as HTMLInputElement;
@@ -23,6 +24,7 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
  let device:DrivingDevice=fallback;
  let volume=readStageSfxLevel();
  const dock=new TripPauseDock(document.body,{
+  tilt,
   practice:{route:'homeward',current:()=>Number(pick.value),jump:at=>{
    pick.value=String(at);restart();
   }},
