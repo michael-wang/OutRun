@@ -29,9 +29,25 @@ describe('tilt subscription lifecycle',()=>{
   sample(5);expect(tilt.active).toBe(false);
   vi.advanceTimersByTime(800);tilt.refresh();expect(tilt.settings.enabled).toBe(false);
   sample(5);expect(tilt.active).toBe(false);
-  sample(5);expect(tilt.active).toBe(true);expect(tilt.settings).toMatchObject({center:5,leveling:75,enabled:true});
+  sample(5);expect(tilt.active).toBe(true);expect(tilt.settings).toMatchObject({center:0,leveling:75,enabled:true});
   await tilt.select(false);
   const next=new TiltSteering();sample(5);expect(next.status).toBe('touch');
+ });
+ it.each([10,-10,60,-60])('uses level zero on first activation at %d degrees and preserves manual calibration',angle=>{
+  const {sample,store}=browser(),life=new AbortController();
+  Object.assign(window,{matchMedia:()=>({matches:true})});
+  const tilt=new TiltSteering(life.signal);
+  sample(angle);sample(angle);vi.advanceTimersByTime(300);
+  expect(tilt.active).toBe(true);
+  expect(tilt.drive(false)).toBeCloseTo(tiltDemand(angle,initialAngles));
+  expect(tilt.cameraRoll).toBeCloseTo(-angle*Math.PI/180*.75);
+  expect(JSON.parse(store.get('outrun.tilt.T1')!)).toMatchObject({enabled:true,center:0});
+  sample(0);expect(tilt.drive(false)).toBe(0);expect(Math.abs(tilt.cameraRoll)).toBe(0);
+  sample(-8.4);tilt.center();expect(tilt.angle).toBe(0);
+  life.abort();
+  const next=new TiltSteering();
+  sample(1.6);vi.advanceTimersByTime(300);
+  expect(next.settings.center).toBe(-8.4);expect(next.drive(false)).toBeCloseTo(.5);
  });
  it('does not promote a denied permission or a silent sensor to tilt',async()=>{
   const {sample,store}=browser(),session=new Map<string,string>();
@@ -53,7 +69,7 @@ describe('tilt subscription lifecycle',()=>{
  });
  it('rejects an inverted sample during a landscape flip, then resumes off center with the pedal held',async()=>{
   const {sample}=browser(),tilt=new TiltSteering();
-  await tilt.select(true);sample(2);
+  await tilt.select(true);sample(2);tilt.center();
   const sync=vi.fn();
   tilt.guide={held:()=>true,sync,grid:vi.fn(),drive:vi.fn()};
   Object.assign(screen.orientation,{angle:270});
@@ -82,7 +98,8 @@ describe('tilt subscription lifecycle',()=>{
   const {sample}=browser(),life=new AbortController();
   const tilt=new TiltSteering(life.signal);
   sample(7);expect(tilt.angle).toBeNull();
-  await tilt.select(true);sample(2);expect(tilt.settings.center).toBe(2);
+  await tilt.select(true);sample(2);expect(tilt.settings.center).toBe(0);
+  tilt.center();expect(tilt.settings.center).toBe(2);
   sample(12);vi.advanceTimersByTime(350);expect(tilt.drive(false)).toBeCloseTo(.5);
   expect(tilt.drive(true)).toBeNull();
   const gravity={x:9.81*Math.cos(12*Math.PI/180),y:9.81*Math.sin(12*Math.PI/180)};
@@ -125,7 +142,7 @@ describe('tilt subscription lifecycle',()=>{
    const p=reference.clone().project(camera);
    return Math.atan2(-p.y,p.x*camera.aspect)*180/Math.PI; // display Y increases downwards
   };
-  await tilt.select(true);sample(4);
+  await tilt.select(true);sample(4);tilt.center();
   for(const [angle,demand] of [[2,0],[20,.75+1/9],[-15,-.5-5/24],[25,1],[42,1],[-42,-1],[0,0]]){
    sample(4+angle);vi.advanceTimersByTime(350);
    for(const strength of [100,0,25,50,75,63]){
@@ -208,11 +225,14 @@ describe('T1 landscape wheel',()=>{
   setAngle(angles,0,-12);setAngle(angles,4,100);setAngle(angles,2,20);setAngle(angles,3,5);setAngle(angles,1,5.74);
   expect(angles).toEqual([0,5.5,15.5,16,45]);
   const preset={enabled:true,angles,smoothing:0,center:-2.5};
+  for(const center of [null,undefined,0,-2.5,8.4]){
+   expect(parseTiltSettings(JSON.stringify({...preset,center,leveling:63}))).toEqual({...preset,center:center??0,leveling:63});
+  }
   for(const leveling of [undefined,NaN,-1,101,'50',1.5]){
    expect(parseTiltSettings(JSON.stringify({...preset,leveling}))).toEqual({...preset,leveling:75});
   }
   for(const data of [null,'{',...[[1,2,2,3,4],[0,1,1.25,2,3],[1,2,3],[0,1,2,3,46]].map(angles=>JSON.stringify({...preset,angles}))]){
-   expect(parseTiltSettings(data)).toEqual({enabled:false,angles:initialAngles,smoothing:25,center:null,leveling:75});
+   expect(parseTiltSettings(data)).toEqual({enabled:false,angles:initialAngles,smoothing:25,center:0,leveling:75});
   }
  });
  it('filters hand tremor symmetrically and releases or reverses without an old lock',()=>{

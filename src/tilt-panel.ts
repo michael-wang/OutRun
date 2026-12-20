@@ -107,7 +107,7 @@ export function mountTiltPanel(dock:HTMLElement,tilt:TiltSteering,back:()=>void,
  }
  function summary(){
   if(!panel.isConnected||panel.hidden||dock.hidden)return;
-  const origin=settings.center===null?'尚未校正':signed(settings.center);
+  const origin=signed(settings.center);
   const text=`${settings.enabled?'傾斜':'觸控'}轉向　·　正中 ${origin}　·　上限 100%　·　斷訊 ${staleMs} ms　·　最小投影 ${projectionLimit} g`;
   if(spec.textContent!==text)spec.textContent=text;
   frame=requestAnimationFrame(summary);

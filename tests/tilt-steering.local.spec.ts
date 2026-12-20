@@ -101,7 +101,8 @@ test('one tilt curve follows the driver through all four normal entries',async({
     await tap('tilt-enable');await expect(q('#tilt-status')).toContainText('未取得權限');
     await sensor(2);await tap('tilt-enable');
     await expect(q('#tilt-center')).toBeEnabled();
-    await sensor(4);await expect(q('#tilt-angle')).toHaveText('右 2.0°');
+    await expect(q('#tilt-angle')).toHaveText('右 2.0°');
+    await sensor(4);await expect(q('#tilt-angle')).toHaveText('右 4.0°');
     await tap('tilt-center');
     await expect(q('#tilt-angle')).toHaveText('0.0°');
    }else{

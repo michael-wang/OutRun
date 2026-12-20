@@ -52,12 +52,15 @@ for(const stage of ['coast','city','canyon','homeward']){
   test.setTimeout(145000);
   const errors:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(()=>{
-   Object.defineProperty(screen.orientation,'angle',{get:()=>90});
+  // Keep Canyon below the 10% learning threshold for its reminder check.
+  const side=stage==='city'||stage==='homeward'?-1:1;
+  const angle=stage==='canyon'?-4:stage==='city'?-10:10;
+  await page.addInitScript(({side,angle})=>{
+   Object.defineProperty(screen.orientation,'angle',{get:()=>side===1?90:270});
    Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:async()=>'granted',configurable:true});
-   Object.assign(window,{wheel:5});
-   setInterval(()=>window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta:(window as any).wheel,gamma:-90})),16);
-  });
+   Object.assign(window,{wheel:angle});
+   setInterval(()=>window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta:(window as any).wheel*side,gamma:-90*side})),16);
+  },{side,angle});
   await page.goto('/');
   await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
   if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').tap();
@@ -76,12 +79,18 @@ for(const stage of ['coast','city','canyon','homeward']){
   await expect(hint).toBeVisible();await expect(q('#steering-strip')).toBeHidden();
   expect(await hint.locator('.tilt-grip').evaluate(el=>el.getAnimations().length)).toBe(1);
   const config=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('outrun.tilt.T1')!));
-  expect(await config()).toEqual({enabled:true,center:5,angles:[3,6,10,16,25],smoothing:25,leveling:75});
+  expect(await config()).toEqual({enabled:true,center:0,angles:[3,6,10,16,25],smoothing:25,leveling:75});
   const g=(await gas.boundingBox())!,b=(await brake.boundingBox())!,h=(await hint.boundingBox())!;
   expect(b.x+b.width).toBeLessThan(h.x);expect(h.x+h.width).toBeLessThan(g.x);
   expect(g.y).toBeCloseTo(b.y,0);
   await photo('ready');
   await gas.tap();
+  const bar=q('#steering-strip');
+  const steer=()=>bar.evaluate(el=>Number(el.style.getPropertyValue('--effective-steer')));
+  await expect.poll(steer).toBeCloseTo(angle===-4?-1/12:angle/20,3);
+  await bar.evaluate(el=>{(el.ownerDocument.defaultView as any).wheel=0;});
+  await expect.poll(steer).toBe(0);
+  expect((await config()).center).toBe(0);
   if(stage==='coast'){
    await pause();await page.waitForTimeout(2750);await tap('tp-resume');
    await expect(hint).toBeVisible();

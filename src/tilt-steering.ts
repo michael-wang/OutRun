@@ -9,8 +9,8 @@ export const projectionLimit=.18;
 export const initialLeveling=75;
 export const viewSmoothingMs=30;
 const radians=Math.PI/180;
-type Settings={enabled:boolean;angles:number[];smoothing:number;center:number|null;leveling:number};
-const defaults=():Settings=>({enabled:false,angles:[...initialAngles],smoothing:initialSmoothing,center:null,leveling:initialLeveling});
+type Settings={enabled:boolean;angles:number[];smoothing:number;center:number;leveling:number};
+const defaults=():Settings=>({enabled:false,angles:[...initialAngles],smoothing:initialSmoothing,center:0,leveling:initialLeveling});
 
 export function parseTiltSettings(json:string|null):Settings{
  try{
@@ -18,10 +18,10 @@ export function parseTiltSettings(json:string|null):Settings{
   if(s&&typeof s.enabled==='boolean'&&Array.isArray(s.angles)&&s.angles.length===5&&
    s.angles.every((n:number,i:number)=>Number.isInteger(n*2)&&Number.isFinite(n)&&n>=0&&n<=45&&(!i||n>s.angles[i-1]))&&
    Number.isInteger(s.smoothing)&&s.smoothing>=0&&s.smoothing<=100&&s.smoothing%5===0&&
-   (s.center===null||Number.isFinite(s.center)&&Math.abs(s.center)<=45)){
-    // First-generation T1 profiles have no camera setting.
+   (s.center==null||Number.isFinite(s.center)&&Math.abs(s.center)<=45)){
+    // Older T1 profiles may lack leveling or have a pending (null) center.
     const leveling=Number.isInteger(s.leveling)&&s.leveling>=0&&s.leveling<=100?s.leveling:initialLeveling;
-    return {enabled:s.enabled,angles:s.angles,smoothing:s.smoothing,center:s.center,leveling};
+    return {enabled:s.enabled,angles:s.angles,smoothing:s.smoothing,center:s.center??0,leveling};
   }
  }catch{/* Fall back to touch for corrupt data. */}
  return defaults();
@@ -93,13 +93,13 @@ export async function prepareTiltPermission(){
  }catch{/* Touch stays available, including when permission needs a new gesture. */}
 }
 const orientationAngle=()=>screen.orientation?.angle??Number(window.orientation??0);
-type Status='touch'|'permission'|'waiting'|'ready'|'lost'|'flat'|'horizontal'|'center'|'secure'|'unsupported'|'denied';
+type Status='touch'|'permission'|'waiting'|'ready'|'lost'|'flat'|'horizontal'|'secure'|'unsupported'|'denied';
 export const tiltMessages:Record<Status,string>={
  touch:'橫握手機，按「傾斜轉向」啟用',permission:'請允許動作與方向感測器',
  waiting:'保持自然握姿，等候感測器',ready:'左右轉動手機即可試舵',
  lost:'傾斜訊號中斷，等待恢復',
  flat:'請稍微立起手機',horizontal:'請橫握手機',
- center:'請回正或按「設為正中」',secure:'請使用 HTTPS 或本機安全網址',
+ secure:'請使用 HTTPS 或本機安全網址',
  unsupported:'裝置未支援方向感測器，使用觸控',denied:'未取得權限，請在網站設定允許動作感測器',
 };
 
@@ -169,13 +169,12 @@ export class TiltSteering{
  private accept(roll:number,now:number){
   if(this.probing){
    // Only a first-time automatic switch could move controls under a finger.
-   if(Math.abs(roll)>45||this.guide?.held())return;
-   this.probing=false;this.settings.enabled=true;
+   if(this.guide?.held())return;
+   this.probing=false;this.settings.enabled=true;this.store();
   }
-  if(this.settings.center===null&&Math.abs(roll)<=45){this.center();return;}
-  const relative=roll-(this.settings.center??0);
+  // The first grip is steering input. Only the manual center action changes zero.
+  const relative=roll-this.settings.center;
   this.angle=Math.abs(relative)<1e-9?0:relative;
-  if(this.settings.center===null){this.status='center';return;}
   // Start from neutral after a gap. Keep the saved centre and apply the same
   // steering filter even when the first new reading is outside the dead zone.
   if(this.status!=='ready'){this.viewAngle=this.angle;this.filtered=0;this.filterTime=now;}
