@@ -456,7 +456,7 @@ const streamStallEvents:{start:number;end?:number;durationMs?:number;distance:nu
 let streamHeld=false,streamHoldSince=0,streamStalls=0,streamWaitMs=0,contextLost=false;
 const roadOverlay=document.createElement('div');roadOverlay.id='road-loading';roadOverlay.setAttribute('role','status');roadOverlay.style.cssText='position:fixed;inset:35% 12% auto;z-index:150;padding:22px;background:#102a35ee;color:white;text-align:center;border:2px solid #ffd46b;border-radius:12px;pointer-events:none;font:600 18px system-ui';roadOverlay.hidden=true;document.getElementById('app')!.append(roadOverlay);
 function holdRoad(held:boolean){if(held===streamHeld)return;streamHeld=held;if(held){streamStalls++;streamHoldSince=performance.now();if(params.get('fpsdiag')==='1'){streamStallEvents.push({start:streamHoldSince,distance:state.distance,reason:contextLost?'context-lost':world.streamer?.error||'road-coverage'});if(streamStallEvents.length>128)streamStallEvents.shift();}}else{streamWaitMs+=performance.now()-streamHoldSince;const event=streamStallEvents.at(-1);if(event){event.end=performance.now();event.durationMs=event.end-event.start;}}}
-renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true;driveFpsDiagnostics.cancelWindow('繪圖環境中斷');holdRoad(true);sound.pause();},{signal});
+renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true;driveFpsDiagnostics.cancelWindow('繪圖環境中斷');holdRoad(true);sound.silenceRoad();},{signal});
 renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;},{signal});
 
 let testControls:InputState|undefined;let hardDetents=false;let lastControls:InputState={gas:false,brake:false,steer:0};let usedExternalControls=false;
@@ -874,7 +874,7 @@ function start(){if(!raceStartConfirmed||replayPreparing||mode==='ready'&&!ready
  mode=countdown>0?'countdown':'playing';pausedRacePhase=null;settingsOpen=false;input.clear();ui();
  if(fpsTestRequested&&countdown===0){fpsTestRequested=false;driveFpsDiagnostics.startWindow();}
   renderer.domElement.focus({preventScroll:true});}
-function pause(){if(mode==='ready'||replayPreparing||brickCompleted)return;if(l2UI?.feedbackOpen)return;if(sceneInspector?.isOpen){sceneInspector.close();ui();return;}if(mode==='paused'){start();return;}l2UI?.setReviewExpanded(false);tripPauseDock?.collapse();rememberRacePhase();mode='paused';input.clear();pad.neutralize();sound.pause();persistRace();ui();if(!mobile())(trip?tripPauseDock?.resumeButton:document.getElementById(playerUi?'player-play':brick?'l2-play':'resume'))?.focus();}
+function pause(){if(mode==='ready'||replayPreparing||brickCompleted)return;if(l2UI?.feedbackOpen)return;if(sceneInspector?.isOpen){sceneInspector.close();ui();return;}if(mode==='paused'){start();return;}l2UI?.setReviewExpanded(false);tripPauseDock?.collapse();rememberRacePhase();mode='paused';input.clear();pad.neutralize();sound.pauseMenu();persistRace();ui();if(!mobile())(trip?tripPauseDock?.resumeButton:document.getElementById(playerUi?'player-play':brick?'l2-play':'resume'))?.focus();}
 /** Player-facing restart gets fresh moving traffic; QA reset/jumps keep the
  * current traffic seed for reproducible bug reports. Broken-car geometry and
  * warning markers are world-owned and reroll on the next map load. */
@@ -954,7 +954,7 @@ const coastFullRun=document.getElementById('coast-full-run');
 if(coastFullRun)coastFullRun.onclick=()=>{coastFullRun.blur();$('fullscreen').click();};
 $('fullscreen').onclick=()=>{if(immersive.needsIPhoneHelp){const hint=$('iphone-fullscreen-hint'),labHint=document.getElementById('l2-iphone-fullscreen-hint'),show=hint.hidden&&(!labHint||labHint.hidden);hint.hidden=!show;if(labHint)labHint.hidden=!show;return;}void immersive.toggle();};
 $('sound').onclick=()=>{muted=!muted;sound.setMuted(muted);if(!muted)void sound.unlock().catch(()=>{});$('sound').textContent=playerUi?(muted?'音效關':'音效開'):(muted?'Sound off':'Sound on');$('sound').setAttribute('aria-pressed',String(!muted));ui();};
-$('settings').onclick=()=>{if(mode==='playing'||mode==='countdown'){rememberRacePhase();mode='paused';}l2UI?.setReviewExpanded(false);settingsOpen=true;input.clear();sound.pause();ui();if(!mobile())$('close-settings').focus();};
+$('settings').onclick=()=>{if(mode==='playing'||mode==='countdown'){rememberRacePhase();mode='paused';}l2UI?.setReviewExpanded(false);settingsOpen=true;input.clear();sound.pauseMenu();ui();if(!mobile())$('close-settings').focus();};
 $('close-settings').onclick=()=>{carPaintPicker.close();settingsOpen=false;ui();if(!mobile())(trip&&mode==='paused'&&!brickCompleted?tripPauseDock?.controlsButton:document.getElementById(playerUi?'player-options':'l2-settings'))?.focus();};
 const stageMusicLevel=readStageMusicLevel('outrun.coast.musicLevel',.59);
 sound.configureMusic(stageMusicLevel);
@@ -1000,11 +1000,10 @@ addEventListener('keydown',e=>{
   if(button&&button.offsetParent!==null){e.preventDefault();button.click();return;}
   if(prefix==='l2'&&/^Digit[1-5]$/.test(e.code)){const difficulty=$('l2-difficulty') as HTMLSelectElement;difficulty.value=e.code.slice(-1);difficulty.dispatchEvent(new Event('change',{bubbles:true}));e.preventDefault();}
 },{signal});
-input.onFocusLoss=()=>{
- if(immersive.changingDisplay&&!document.hidden)return;
- if(mode==='playing'||mode==='countdown'){rememberRacePhase();mode='paused';sound.pause();ui();}
+sound.mix.watch(signal,()=>immersive.changingDisplay,()=>{
+ if(mode==='playing'||mode==='countdown'){rememberRacePhase();mode='paused';input.clear();pad.neutralize();sound.pauseMenu();ui();}
  persistRace();
-};
+});
 addEventListener('pagehide',persistRace,{signal});
 addEventListener('outrun:back-attempt',()=>{
  if(mode==='playing'||mode==='countdown')pause();
@@ -1017,7 +1016,7 @@ function resize(){
    renderer.domElement.height!==Math.floor(height*renderer.getPixelRatio())))driveFpsDiagnostics.cancelWindow('畫面尺寸已變更');
   camera.aspect=width/height;camera.fov=cameraFov;camera.updateProjectionMatrix();renderer.setSize(width,height);
   refreshRaceHudSafeRect();input.clear();
-  if(mobile()&&height>width&&(mode==='playing'||mode==='countdown')){rememberRacePhase();mode='paused';sound.pause();ui();}
+  if(mobile()&&height>width&&(mode==='playing'||mode==='countdown')){rememberRacePhase();mode='paused';sound.pauseMenu();ui();}
 }
 addEventListener('resize',resize,{signal});addEventListener('orientationchange',resize,{signal});
 visualViewport?.addEventListener('resize',resize,{signal});
@@ -1059,7 +1058,7 @@ function advance(dt:number,override?:InputState){
    if(travel.stopped){previousTimes=touring||segment?[]:previousTimesFor('coast',recordEligible?elapsed:null);presentRaceResult();}
    return;
   }
-  if(mode==='playing'&&!settingsOpen){world.streamer?.update(state.distance);if(contextLost||(world.streamer&&!world.streamer.canDrive(state.distance,worldSpeed(Math.max(0,state.speed))+5,dt))){holdRoad(true);sound.pause();return false;}holdRoad(false);}
+  if(mode==='playing'&&!settingsOpen){world.streamer?.update(state.distance);if(contextLost||(world.streamer&&!world.streamer.canDrive(state.distance,worldSpeed(Math.max(0,state.speed))+5,dt))){holdRoad(true);sound.silenceRoad();return false;}holdRoad(false);}
 
   if(mode==='playing'&&!settingsOpen)input.update(dt,state.speed,state.lateral);
   else input.update(dt);
@@ -1161,7 +1160,7 @@ function advance(dt:number,override?:InputState){
    playStats.end('finish');
    arrival=createArrival(state.speed,world.length-coastEnd);input.clear();testControls=undefined;
    world.car.userData.motion.heroineAction('victory');forgetRace();ui();
-  }}else sound.pause();
+  }}else if(!sound.mix.inMenu)sound.pause();
 }
 function groundHeight(height:number,lateral:number,rightY:number){
   if(lateral<-11&&coastRunoffWidth(state.distance)>0){
@@ -1657,7 +1656,7 @@ if(trip)tripPauseDock=new TripPauseDock($('app'),{
  }},
  input:()=>inputMode,resume:start,restart:restartFromGrid,exitToMenu:returnToMainMenu,
  swap:$('swap') as HTMLInputElement,sound:()=>{$('sound').click();},
- music:{level:stageMusicLevel,change:level=>{saveStageMusicLevel(level);sound.configureMusic(level);}},
+ music:{mix:sound.mix,level:stageMusicLevel,change:level=>{saveStageMusicLevel(level);sound.configureMusic(level);}},
  sfx:{level:stageSfxLevel,change:level=>{saveStageSfxLevel(level);sound.configureSfx(level);}},
 },coastUltraMode&&coastGeometryShadows()&&params.get('fpsdiag')==='1'?{onChange:applyShadowTechnique}:undefined);
 // A tab discarded during a phone call must reopen at the same place, paused.

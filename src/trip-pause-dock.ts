@@ -1,4 +1,6 @@
 import './trip-pause-dock.css';
+import {musicLab,type PauseAudio} from './arcade/pause-audio';
+import {mountMusicPanel} from './arcade/music-panel';
 import {tiltGripIcon} from './tilt-guide';
 import {steeringFace} from './driving-control-faces';
 import {mountTiltPanel} from './tilt-panel';
@@ -11,7 +13,7 @@ import {mountVolume,volumeRow} from './arcade/volume';
 import {COAST_SHADOW_TECHNIQUES,coastShadowTechniqueSnapshot,type CoastShadowTechnique} from './coast-shadow-techniques';
 
 export type DrivingDevice='keyboard'|'gamepad'|'touch';
-type Page='primary'|'finish'|'guide'|'confirm'|'stations'|'tilt'|'overview';
+type Page='primary'|'finish'|'guide'|'confirm'|'stations'|'tilt'|'overview'|'music';
 
 function instructions(device:DrivingDevice,holdReset:boolean,tilt:boolean){
  if(device==='touch'&&tilt)return [
@@ -42,7 +44,7 @@ export interface TripPauseActions {
  sound?():void;
  input:()=>DrivingDevice;
  trial?:{holdReset:boolean;retry:HTMLElement;checkpoint:()=>boolean;restartLabel:()=>string;retryFromCheckpoint:()=>void};
- music?:{level:number;change(value:number):void};
+ music?:{mix:PauseAudio;level:number;change(value:number):void};
  sfx?:{level:number;change(value:number):void};
 }
 export interface TripShadowAudit {onChange(technique:CoastShadowTechnique,enabled:boolean):void}
@@ -53,6 +55,7 @@ export class TripPauseDock {
  private readonly title:HTMLElement;
  private refreshStats?:()=>void;
  private page:Page='primary';
+ private readonly showMusic?:(visible:boolean)=>void;
  private readonly showTilt:(page:Page)=>void;
  private refreshSteering?:()=>void;
  private muted=false;
@@ -131,6 +134,7 @@ export class TripPauseDock {
   this.resumeButton=button('tp-resume');
   this.controlsButton=button('tp-swap');
   this.resumeButton.onclick=actions.resume;
+  if(musicLab&&actions.music)this.showMusic=mountMusicPanel(element,actions.music.mix,()=>this.show('music'),()=>this.back());
   this.showTilt=mountTiltPanel(element,actions.tilt,()=>this.back(),()=>this.show('overview'),actions.resume);
   button('tp-end').onclick=()=>{this.show('finish');button('tp-restart').focus();};
   button('tp-end-back').onclick=()=>this.back();
@@ -192,6 +196,20 @@ export class TripPauseDock {
     if(value>0&&this.muted)this.toggleSound();
     setting.change(value);
    }});
+   if(id==='tp-music'&&actions.music){
+    const {mix}=actions.music;
+    let held=false;
+    slider.addEventListener('pointerdown',event=>{
+     if(!event.isPrimary)return;
+     slider.setPointerCapture(event.pointerId);held=true;mix.preview(true);
+    });
+    const release=()=>{if(held){held=false;mix.preview();}};
+    for(const event of ['pointerup','lostpointercapture','pointercancel','blur'])slider.addEventListener(event,release);
+    slider.addEventListener('keydown',e=>{
+     if(/^(Arrow(Left|Right|Up|Down)|Home|End|PageUp|PageDown)$/.test(e.key))mix.preview();
+    });
+    slider.addEventListener('input',()=>mix.preview(held));
+   }
   }
   if(actions.startFpsTest)button('tp-fps-test').onclick=()=>this.requestRestart(actions.startFpsTest,button('tp-fps-test'));
   if(shadowAudit){
@@ -206,13 +224,15 @@ export class TripPauseDock {
  }
  private node(id:string){return this.element.querySelector<HTMLElement>('#tp-'+id)!;}
  private show(page:Page){
+  if(this.page==='music'&&page!=='music'&&this.actions.music?.mix.listening)this.actions.music.mix.compare(false);
   this.page=page;
   this.element.dataset.page=page;
   for(const id of ['primary','finish','guide','confirm'])this.node(id).hidden=id!==page;
   if(this.node('stations'))this.node('stations').hidden=page!=='stations';
-  this.title.textContent={primary:'暫停',finish:'結束',guide:'操控',confirm:'重新開始？',stations:'起始位置',tilt:'傾斜調校',overview:'截圖總覽'}[page];
-  this.element.querySelector('.tp-status')!.textContent={primary:'PAUSE',finish:'EXIT',guide:'HELP',confirm:'RESTART',stations:'START',tilt:'TILT',overview:'TILT'}[page];
+  this.title.textContent={primary:'暫停',finish:'結束',guide:'操控',confirm:'重新開始？',stations:'起始位置',tilt:'傾斜調校',overview:'截圖總覽',music:'音樂調教'}[page];
+  this.element.querySelector('.tp-status')!.textContent={primary:'PAUSE',finish:'EXIT',guide:'HELP',confirm:'RESTART',stations:'START',tilt:'TILT',overview:'TILT',music:'MIX'}[page];
   this.showTilt(page);
+  this.showMusic?.(page==='music');
   this.element.scrollTop=0;
   if(page==='guide'){this.device=undefined;this.setInput(this.actions.input());}
   if(page==='primary'){
@@ -240,6 +260,9 @@ export class TripPauseDock {
  }
  back(){
   if(this.page==='primary')return false;
+  if(this.page==='music'){
+   this.show('primary');this.node('music-open').focus();return true;
+  }
   if(this.page==='overview'){this.show('tilt');return true;}
   const from=this.page==='confirm'?this.origin:this.page==='guide'?this.node('help'):
    this.page==='tilt'?this.node('tilt'):this.page==='finish'?this.node('end'):

@@ -1,3 +1,4 @@
+import {PauseAudio,ramp} from '../arcade/pause-audio';
 import {readStageMusicLevel,saveStageMusicLevel} from '../stage-music-setting';
 
 // HWM1 stores the gzip cue in four byte lanes, with a little-endian length.
@@ -16,7 +17,8 @@ function cueStream(buffer:ArrayBuffer){
 
 // Stream the compressed cue through the stage mixer. Decoding a four-minute
 // stereo track into an AudioBuffer would retain almost 100 MB for one song.
-export function homewardMusic(touring:boolean,signal:AbortSignal){
+export function homewardMusic(touring:boolean,signal:AbortSignal,context:()=>AudioContext|undefined){
+ const mix=new PauseAudio();
  const name=touring?'mandarin':'swallow';
  const player=new Audio();
  player.preload='auto';player.loop=true;player.hidden=true;
@@ -25,16 +27,27 @@ export function homewardMusic(touring:boolean,signal:AbortSignal){
  let gain:GainNode|undefined;
  let source:MediaElementAudioSourceNode|undefined;
  let url:string|undefined;
- let driving=false,starting=false;
+ let started=false,finishing=false;
  let silentTimer:number|undefined;
- const setting={level:readStageMusicLevel('outrun.homeward.musicLevel',.5),change(level:number){
+ const setting={mix,level:readStageMusicLevel('outrun.homeward.musicLevel',.5),change(level:number){
   setting.level=level;saveStageMusicLevel(level);
-  if(!level)pause();
+  if(!started||finishing)return;
+  if(!gain&&level)connect(context());
+  if(gain)ramp(gain.gain,gain.context.currentTime,level,.035);
+  play();
  }};
+ function connect(ctx?:AudioContext){
+  if(!ctx||gain||signal.aborted)return;
+  try{
+   const output=mix.attach(ctx,ctx.destination).music;
+   source??=ctx.createMediaElementSource(player);
+   const node=ctx.createGain();node.gain.value=0;
+   source.connect(node);node.connect(output);gain=node;
+  }catch{ /* Keep driving audio even when media routing is unavailable. */ }
+ }
  function play(){
-  if(!url||!driving||!gain||!setting.level||signal.aborted||!player.paused||starting)return;
-  starting=true;
-  void player.play().catch(()=>{}).finally(()=>{starting=false;});
+  if(!url||!started||finishing||mix.asleep||!gain||!setting.level||signal.aborted||!player.paused)return;
+  void player.play().catch(()=>{}); // Retry on the next user gesture.
  }
  async function load(){
   const response=await fetch(import.meta.env.BASE_URL+'runtime/homeward-music/'+name+'.hwm',{signal});
@@ -54,41 +67,35 @@ export function homewardMusic(touring:boolean,signal:AbortSignal){
   play();
  }
  void load().catch(()=>{if(!signal.aborted)console.warn('回帆線配樂無法載入，繼續使用駕駛音效。');});
- function pause(){
-  driving=false;clearTimeout(silentTimer);
+ function stop(){
+  started=finishing=false;clearTimeout(silentTimer);
   player.pause();
-  if(gain){gain.gain.cancelScheduledValues(gain.context.currentTime);gain.gain.value=0;}
+  if(gain)ramp(gain.gain,gain.context.currentTime,0,0);
  }
- function reset(){pause();if(url)player.currentTime=0;}
+ function reset(){stop();mix.reset();if(url)player.currentTime=0;}
  signal.addEventListener('abort',()=>{
-  pause();source?.disconnect();gain?.disconnect();
+  stop();source?.disconnect();gain?.disconnect();mix.dispose();
   player.removeAttribute('src');player.load();player.remove();
   if(url)URL.revokeObjectURL(url);
  },{once:true});
- return {setting,play,pause,reset,
+ return {setting,play,pause:()=>player.pause(),stop,reset,mix,
   start(ctx:AudioContext|undefined){
-   if(!ctx||!setting.level||signal.aborted)return;
-   clearTimeout(silentTimer);
-   if(!gain){
-    try{
-     source=ctx.createMediaElementSource(player);
-     gain=ctx.createGain();source.connect(gain).connect(ctx.destination);
-    }catch{return;}
-   }
-   const now=ctx.currentTime;
-   gain.gain.cancelScheduledValues(now);
-   gain.gain.setValueAtTime(0,now);
-   gain.gain.linearRampToValueAtTime(setting.level,now+(player.currentTime>.1?.12:.42));
-   driving=true;play();
+   if(signal.aborted||finishing)return;
+   const fresh=!started;
+   started=true;
+   mix.resume();
+   if(!setting.level)return;
+   const needsLevel=fresh||!gain;
+   connect(ctx);
+   if(gain&&needsLevel)ramp(gain.gain,gain.context.currentTime,setting.level,fresh?.42:.035);
+   play();
   },
   finish(){
-   if(!gain||!driving)return;
-   driving=false;
-   const now=gain.context.currentTime;
-   gain.gain.cancelScheduledValues(now);
-   gain.gain.setValueAtTime(gain.gain.value,now);
-   gain.gain.linearRampToValueAtTime(0,now+1.4);
-   silentTimer=window.setTimeout(pause,1450);
+   if(!gain||!started)return;
+   finishing=true;
+   ramp(gain.gain,gain.context.currentTime,0,1.4);
+   silentTimer=window.setTimeout(stop,1450);
   },
+  inspect:()=>({...mix.inspect(),started,finishing,level:gain?.gain.value,time:player.currentTime,playing:!player.paused}),
  };
 }

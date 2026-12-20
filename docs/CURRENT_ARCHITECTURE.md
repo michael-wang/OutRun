@@ -1,5 +1,11 @@
 # 遊戲架構與修改入口
 
+## 暫停混音 · v0.12.57
+
+四線共用 [PauseAudio](../src/arcade/pause-audio.ts)。每局沿用賽道的 AudioContext，回帆線以單一媒體元素串流，另三線沿用 raceScore 的循環音源。玩家音量與曲目平衡在前，暫停增益和低通在後。低通開至取樣率一半即全通，濾波不可用時保留音量過渡。獨立的駕駛音效增益在淡出後才清理聲部。
+
+暫停選單保留播放時鐘。失焦、背景、pagehide 及音訊中斷優先取消試聽並停止播放。返回前景只恢復暫停混音，車輛等待玩家操作。試聽面板限 Vite 開發模式或明確帶 `VITE_PAUSE_MUSIC_LAB=1` 的本機驗收建置，獨立使用 `outrun.pauseMusic.v1`，一般建置忽略此存檔。
+
 遊戲由 TypeScript、JavaScript 與 Three.js 組成。從[賽道清單](../src/racing-stages.ts)追到實際入口。開發版試駕、正式建置與發布批准是三件獨立的事。
 
 | 需求 | 從這裡追到實作 |

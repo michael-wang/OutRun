@@ -1,5 +1,7 @@
 # 製作紀錄索引
 
+**v0.12.57 本機候選**　[四線暫停混音](CURRENT_ARCHITECTURE.md) 與開發用音樂調教。Judy 獨立複審，修正按鈕攔截、失焦競態及重跑舊曲尾音。測試證據見 `test-results/evidence/music057/`。待 Michael 試聽，親友封測維持 v0.12.54。
+
 **v0.12.56 本機候選**　[回帆線路肩](route/homeward.md) 區分彎外救車及探索草地。碎石、泥地、乾草及沙地依照滑出位置調整。一般選單隱藏路肩驗收工具，保留原調教數值及傾斜設定。證據見 `test-results/evidence/shoulder056/`。未推送或發布，親友封測維持 v0.12.54。
 
 **v0.12.55 本機候選**　[回帆線路肩](route/homeward.md) 新增草地等六處可駛入路肩，重做黃土、落葉與材質音效，提供 15 個試駕點、調教及診斷。Codex 已完成四線原速回歸與 Pixel 8 分段測試，Judy 複審後已修正外彎里程與落葉音量。證據見 `test-results/evidence/shoulder055/`。待 Michael 試駕及回傳設定，v0.12.54 仍為親友封測版。

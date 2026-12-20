@@ -7,7 +7,7 @@ for(const [button,car,title] of [
  ['#start-race','swallow','Two Five Waves · Anonyment'],
  ['#start-tour','mandarin','夏の海風 · のる (Noru)'],
 ]){
- test('Homeward plays and pauses the '+car+' cue with effects muted',async({page})=>{
+ test('Homeward keeps playing the '+car+' cue with effects muted',async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('outrun.sfxLevel','0'));
   await page.goto(site.href);
   await page.locator('#boot-enter').tap();
@@ -20,10 +20,20 @@ for(const [button,car,title] of [
   await expect(page.locator('#game-loading')).toBeHidden();
   await expect(song).toHaveAttribute('title',title,{timeout:15000});
   await expect(song).toHaveJSProperty('paused',true);
+  await frame.locator('#pause').tap();
+  await frame.locator('#tp-music').press('ArrowRight');
+  await expect(song).toHaveJSProperty('paused',true);
+  await frame.locator('#tp-resume').tap();
   await gas.tap();
   await expect.poll(()=>song.evaluate((el:HTMLAudioElement)=>el.currentTime)).toBeGreaterThan(.1);
   await frame.locator('#pause').tap();
-  await expect(song).toHaveJSProperty('paused',true);
+  const cursor=()=>song.evaluate((el:HTMLAudioElement)=>el.currentTime);
+  const paused=await cursor();
+  await frame.locator('#tp-end').tap();
+  await expect.poll(cursor).toBeGreaterThan(paused+.45);
+  await frame.locator('#tp-end-back').tap();
+  await song.evaluate((el:HTMLAudioElement)=>el.currentTime=el.duration-.6);
+  await expect.poll(cursor).toBeLessThan(5);
   await frame.locator('#tp-resume').tap();
   await expect(song).toHaveJSProperty('paused',false);
  });

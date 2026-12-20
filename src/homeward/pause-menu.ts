@@ -1,3 +1,4 @@
+import type {PauseAudio} from '../arcade/pause-audio';
 import {shoulderPanel} from './shoulder-panel';
 import {shoulderLab} from './shoulder-settings';
 import {requestLeave} from './boot';
@@ -11,7 +12,7 @@ import {readSwapped,saveSwapped} from '../input';
 import './pause-menu.css';
 import {readStageSfxLevel,saveStageSfxLevel} from '../stage-sfx-setting';
 
-export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()=>void,retryAt:(s:number)=>void,checkpoint:()=>number|null,tilt:TiltSteering,station:()=>number,music?:{level:number;change(value:number):void}){
+export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()=>void,retryAt:(s:number)=>void,checkpoint:()=>number|null,tilt:TiltSteering,station:()=>number,music?:{mix:PauseAudio;level:number;change(value:number):void}){
  const el=(id:string)=>document.getElementById(id)!;
  const retry=el('retry');
  const swap=el('swap') as HTMLInputElement;

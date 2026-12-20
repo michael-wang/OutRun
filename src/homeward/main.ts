@@ -162,8 +162,8 @@ export async function main(){
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,heroSession.signal,true);
  let pausedAtGrid=false;
- const music=homewardMusic(touring,heroSession.signal);
- const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint,input.tilt,()=>drive.s,music?.setting);
+ const music=homewardMusic(touring,heroSession.signal,trialAudio);
+ const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint,input.tilt,()=>drive.s,music.setting);
  const paintTraffic=compact?trafficSight(traffic.pool,rival?.body,sight):undefined;
  if(paintTraffic)scene.add(paintTraffic.lamps);
  if(paintTraffic&&compareSight)mountSight(el('trip-pause-dock'),sight);
@@ -217,17 +217,11 @@ export async function main(){
   try{
    audio??=new AudioContext();
    if(audio.state!=='running')void resumeStageAudio(audio).catch(()=>{});
-   sound??=homewardSound(audio,pauseMenu.volume(),touring,motor);
+   sound??=homewardSound(audio,pauseMenu.volume(),touring,motor,music.mix.attach(audio,audio.destination).drive);
    motor=undefined;
    return audio;
   }catch(error){console.warn('Homeward audio unavailable',error);return undefined;}
  }
- // A controller can start the race before the browser approves audio playback.
- function unlock(){
-  if(audio&&audio.state!=='running'&&(pauseMenu.volume()||music?.setting.level))void resumeStageAudio(audio).catch(()=>{});
-  music?.play();
- }
- for(const event of ['pointerdown','pointerup','keydown','touchend'])document.addEventListener(event,unlock,{capture:true,passive:true,signal:heroSession.signal});
  const showLaunch=mountThrottleStart(touch.querySelector<HTMLElement>('[data-control=gas]')!,{tilt:input.tilt,launch:run,audio:trialAudio,volume:pauseMenu.volume,signal:heroSession.signal});
  function showGrid(visible:boolean){
   grid.hidden=!visible;
@@ -250,9 +244,9 @@ export async function main(){
  function run(){
   showLaunch(false);grid.hidden=true;
   const level=pauseMenu.volume();
-  if(level||music?.setting.level)trialAudio();
+  if(level||music.setting.level)trialAudio();
   sound?.start(level);
-  music?.start(audio);
+  music.start(audio);
   timerRoot.removeAttribute('data-frozen');
   pauseMenu.show(false);phase='playing';input.clear();pad.neutralize();lastFrame=performance.now();
   el('sheet').hidden=true;el('hud').hidden=false;(document.activeElement as HTMLElement)?.blur();
@@ -260,6 +254,7 @@ export async function main(){
  function resume(){
   timerRoot.removeAttribute('data-frozen');
   if(!pausedAtGrid){run();return;}
+  music.mix.reset();
   phase='ready';pauseMenu.show(false);showGrid(true);pad.neutralize();
  }
  function pause(){
@@ -269,8 +264,7 @@ export async function main(){
   if(!playing()&&!pausedAtGrid)return;
   if(pausedAtGrid){grid.hidden=true;showLaunch(false);}
   orbit.suspend();
-  music?.pause();
-  sound?.pause();
+  music.mix.menu(()=>sound?.pause());
   timerRoot.setAttribute('data-frozen','');
   phase='paused';pauseMenu.show(true);input.clear();pad.neutralize();
   playStats.pause();
@@ -278,7 +272,7 @@ export async function main(){
  let rewardMessage='';
  function result(){
   phase='finished';
-  music?.pause();
+  music.stop();
   sound?.pause();
   const duels='乾淨超車 '+clock.won.size+' 次　+'+clock.awards+' 秒';
   if(clock.outcome==='timeout'){
@@ -293,7 +287,6 @@ export async function main(){
  }
  function resetRace(s:number){
   stance.reset();sparks.clear();nextScrape=0;
-  music?.reset();
   sound?.reset();
   drive=newDrive(s);drive.verge.axles=axles;debris.clear();clock=homewardRace(s);rewardMessage='';
   leaves.reset(drive);
@@ -306,6 +299,7 @@ export async function main(){
   if(phase==='loading'||phase==='celebrating')return;
   playStats.end('restart');
   finale=-1;
+  music.reset();
   phase='loading';menu.hidden=true;sheet('回帆線','正在準備起跑區…');
   try{
    await map.ready(s);
@@ -342,21 +336,16 @@ export async function main(){
  });
  let interruptedFinale=false;
  function muteFinale(){
-  if(phase==='celebrating'){interruptedFinale=true;music?.pause();sound?.pause();}
+  if(phase==='celebrating'){interruptedFinale=true;music.stop();sound?.pause();}
  }
  function resumeFinale(){
   if(!interruptedFinale||document.hidden||!document.hasFocus())return;
   interruptedFinale=false;
-  if(phase==='celebrating'){unlock();sound?.resumeFinale(pauseMenu.volume());}
+  if(phase==='celebrating')sound?.resumeFinale(pauseMenu.volume());
  }
- input.onFocusLoss=()=>{
-  if(playing()&&(!display.changingDisplay||document.hidden))pause();
-  else muteFinale();
- };
- window.addEventListener('focus',resumeFinale,{signal:heroSession.signal});
- document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)muteFinale();else resumeFinale();
- },{signal:heroSession.signal});
+ music.mix.watch(heroSession.signal,()=>display.changingDisplay,()=>{
+  if(playing())pause();else muteFinale();
+ },{pause:music.pause,play(){music.play();resumeFinale();}});
  function render(dt:number,ds:number){
   const {m,elapsed,split}=drive;
   sparks.update(elapsed,sparkOrigin,sparkRight,sparkAlong,0,m.speed);
@@ -480,7 +469,7 @@ export async function main(){
     if(bonus){timer.showOvertake(bonus,drive.elapsed);sound?.cue(true);}
     if(event?.kind==='finish'){
      playStats.end('finish');
-     music?.finish();
+     music.finish();
      rewardMessage=awardMandarin(drive.start,true);
      debris.clear();phase='celebrating';finale=0;orbit.reset();el('hud').hidden=true;
      sound?.arrive(true);
@@ -528,7 +517,7 @@ export async function main(){
  if(import.meta.env.PROD&&isSecureContext&&'serviceWorker' in navigator){void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(console.warn);}
  if(import.meta.env.DEV){
   Object.assign(window,{homewardReview:{
-   audio:()=>({context:audio?.state,...sound?.inspect()}),
+   audio:()=>({context:audio?.state,music:music.inspect(),...sound?.inspect()}),
    sparks:()=>sparks.inspect(),
    traffic:()=>traffic.pool.filter(a=>a.active).map(({at,type,s,x,speed,hornAt,crashedAt})=>({at,type,s,x,speed,hornAt,crashedAt})),
    cameraOrbit:()=>({angle:orbit.angle,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),car:car.position.toArray()}),
@@ -536,7 +525,7 @@ export async function main(){
     clock:{...clock,won:[...clock.won],remaining:touring?null:Math.max(0,clock.deadline-drive.elapsed)},
     stream:map.inspect(),weather:weather.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
    async view(s:number){
-    phase='loading';finale=-1;await map.ready(s);resetRace(s);
+    phase='loading';finale=-1;music.reset();await map.ready(s);resetRace(s);
     weather.reset();traffic.reset(rain);traffic.update(drive,0);chase.reset();tires.clear();dust.clear();
     showGrid(false);phase='paused';el('hud').hidden=false;el('sheet').hidden=true;
     render(.017,0);

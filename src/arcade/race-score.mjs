@@ -1,5 +1,5 @@
 /** A continuous song (null BPM) or four 12-bar score arrangements. Music time is
- * tracked independently of race time, so pausing freezes the current phrase. */
+ * independent of race time. The pause menu leaves the looping voice running. */
 export function raceScore(context,master,scoreUrl,settingKey,startingLevel,bpm){
  const output=context.createGain();output.gain.value=0;output.connect(master);
  const bar=bpm==null?null:240/bpm,blend=.077;
@@ -7,7 +7,12 @@ export function raceScore(context,master,scoreUrl,settingKey,startingLevel,bpm){
  let section=0,wanted=0,switchAt=Infinity,pending=null;
  const controller=new AbortController(),voices=new Set();
  const length=()=>bar==null?(score?.duration??Infinity):12*bar;
- function volume(){output.gain.setTargetAtTime(level*.80,context.currentTime,.035);}
+ function volume(){
+  const gain=output.gain,now=context.currentTime,current=gain.value;
+  gain.cancelScheduledValues(now);gain.setValueAtTime(current,now);
+  if(level)gain.setTargetAtTime(level*.80,now,.035);
+  else gain.linearRampToValueAtTime(0,now+.035);
+ }
  function phase(){return (offset+(voice?context.currentTime-started:0))%length();}
  function endVoice(v,t){if(!v)return;v.gain.gain.cancelScheduledValues(t);v.gain.gain.setValueAtTime(v.gain.gain.value,t);v.gain.gain.linearRampToValueAtTime(0,t+blend);v.src.stop(t+blend+.005);}
  function play(cross=false){
@@ -34,10 +39,16 @@ export function raceScore(context,master,scoreUrl,settingKey,startingLevel,bpm){
   pending=fetch(scoreUrl,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Race score '+r.status);return r.arrayBuffer();}).then(d=>context.decodeAudioData(d)).then(buf=>{if(!disposed){score=buf;play();}}).catch(e=>{if(!disposed)console.warn('Race score unavailable',e);}).finally(()=>pending=null); return pending;
  }
  function setLevel(value){level=Math.max(0,Math.min(1,value));volume();
-  if(active&&level){load();play();}else if(!level)stop();
+  if(active&&level){load();play();}
   try{localStorage.setItem(settingKey,String(level));}catch{}}
  return {preload(){return level?load():undefined;},start(){stop();offset=0;section=wanted=0;active=true;if(level){load();play();}},
-  pause(){active=false;stop();},resume(){active=true;if(level){load();play();}},setLevel,scene,
+  pause(){active=false;stop();},
+  reset(){
+   // The next grid removes menu attenuation. Do not unmask an outgoing crossfade.
+   active=false;voice=null;offset=0;switchAt=Infinity;
+   for(const v of voices){v.gain.disconnect();v.src.stop();}
+  },
+  resume(){active=true;if(level){load();play();}},setLevel,scene,
   state:()=>({active,musicLoaded:!!score,musicPlaying:!!voice,level,section,wanted,offset:phase()}),
   dispose(){disposed=true;active=false;controller.abort();stop();for(const v of voices){v.src.stop();v.gain.disconnect();}output.disconnect();}};
 }

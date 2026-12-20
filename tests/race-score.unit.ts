@@ -22,6 +22,9 @@ it('keeps the whole song intact across districts and resumes the exact paused ph
   music.resume();expect(second.start).toHaveBeenCalledWith(52.5,42.5);
   audio.currentTime=150;expect(music.state().offset).toBe(8);
   music.start();expect(third.start).toHaveBeenCalledWith(150,0);
+  music.reset();
+  expect(music.state()).toMatchObject({musicPlaying:false,offset:0,active:false});
+  expect(third.stop).toHaveBeenCalledWith();
   expect(fetchMock).toHaveBeenCalledOnce();
   music.dispose();
  }finally{vi.unstubAllGlobals();}

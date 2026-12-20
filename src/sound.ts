@@ -3,6 +3,7 @@ import {RoadsideImpactAudio} from './arcade/roadside-impact-audio';
 import {EMERGENCY_AUDIBLE_METERS,emergencyVoice,type emergencyRelativePose} from './arcade/emergency-voice';
 import {rivieraExhaustHz,rivieraVoice} from './arcade/riviera-voice';
 import {finishApplause} from './arcade/finish-applause';
+import {PauseAudio} from './arcade/pause-audio';
 import {raceScore} from './arcade/race-score.mjs';
 import scoreUrl from './assets/music/sarsaparilla-outrun.ogg?url';
 import {peekStageAudio, resumeStageAudio, takeStageAudio} from './stage-audio';
@@ -64,6 +65,7 @@ export class EngineSound {
   private bicycleVoice?:BicycleImpactVoice;
   private soundNoise?:AudioBuffer;
   configureSfx(level:number){this.sfxLevel=clampSfxLevel(level);this.effects?.setLevel(this.sfxLevel);}
+  readonly mix=new PauseAudio();
   private score?:ReturnType<typeof raceScore>;
   private musicWanted=false;
   private endApplause?:()=>void;
@@ -72,7 +74,7 @@ export class EngineSound {
   musicScene(section:number){this.score?.scene(section);}
   preloadRaceMusic(){void this.score?.preload();}
   configureMusic(level:number){this.musicLevel=Math.max(0,Math.min(1,level));this.score?.setLevel(this.musicLevel);}
-  startMusic(fresh:boolean){this.endApplause?.();this.endApplause=undefined;this.musicWanted=true;if(fresh)this.score?.start();else this.score?.resume();}
+  startMusic(fresh:boolean){this.mix.resume();this.endApplause?.();this.endApplause=undefined;this.musicWanted=true;if(fresh)this.score?.start();else this.score?.resume();}
 
   private passengerBuffers=new Map<PassengerCue,AudioBuffer>();
   private loadingClips=new Map<PassengerCue,Promise<void>>();
@@ -102,9 +104,10 @@ export class EngineSound {
       const context = this.context = takeStageAudio() ?? new AudioContext();
       context.addEventListener('statechange', this.onContextStateChange);
       this.master = context.createGain();
-      const {bus}=this.effects=createStageSfxBus(context,this.master,this.sfxLevel);
+      const {music,drive}=this.mix.attach(context,this.master);
+      const {bus}=this.effects=createStageSfxBus(context,drive,this.sfxLevel);
       this.aid=emergencyVoice(context,bus);
-      this.score=raceScore(context,this.master,scoreUrl,'outrun.coast.musicLevel',this.musicLevel,null);
+      this.score=raceScore(context,music,scoreUrl,'outrun.coast.musicLevel',this.musicLevel,null);
       if(this.musicWanted)this.score.start();
       this.master.gain.value = this.muted ? 0 : 0.35;
       this.analyser = context.createAnalyser();
@@ -315,14 +318,21 @@ export class EngineSound {
     this.worksite??=new WorksiteAudio(this.context,this.effects.bus,this.soundNoise);
     this.worksite.update(mix.gain,mix.pan,time,mix.phase,mix.compactor);
   }
-  pause() { this.civilianHorn.silence();this.fordWater?.silence(); this.bicycleVoice?.silence(); this.worksite?.silence(); this.aid?.responseVehicle(Infinity,0,0);this.musicWanted=false;this.score?.pause();for(const voice of this.raceSignalVoices){try{voice.stop();}catch{/* already stopped */}}
+  pauseMenu(){this.mix.menu(()=>this.silenceRoad());}
+  pause(){
+    this.musicWanted=false;
+    if(this.mix.inMenu){this.score?.reset();this.mix.reset();}
+    else this.score?.pause();
+    this.silenceRoad();
+  }
+  silenceRoad(){ this.civilianHorn.silence();this.fordWater?.silence(); this.bicycleVoice?.silence(); this.worksite?.silence(); this.aid?.responseVehicle(Infinity,0,0);for(const voice of this.raceSignalVoices){try{voice.stop();}catch{/* already stopped */}}
     this.raceSignalVoices.clear();this.stopPassenger();this.silencePasses();this.rivalAudio?.silence();this.active = false;this.skidFeedback.reset();this.skidLevel = 0;this.windLevel=0;this.gravelLevel=0;this.leafLevel=0;this.grassLevel=0; if (this.context) { for(const gain of [this.crashGain,this.crunchGain,this.gravelGain,this.leafGain,this.grassGain]){gain?.gain.cancelScheduledValues(this.context.currentTime);gain?.gain.setTargetAtTime(0,this.context.currentTime,.02);}this.roadsideImpact?.silence();this.playerVoice?.silence(); } }
   dispose() {
     this.pause();
     this.fordWater?.dispose();this.fordWater=undefined;
     this.passMixer?.dispose();this.passMixer=undefined;
     this.worksite?.dispose();this.worksite=undefined;
-    this.aid?.dispose();this.endApplause?.();this.playerVoice?.dispose();this.score?.dispose();this.rivalAudio?.dispose();this.rivalAudio=undefined;
+    this.aid?.dispose();this.endApplause?.();this.playerVoice?.dispose();this.score?.dispose();this.mix.dispose();this.rivalAudio?.dispose();this.rivalAudio=undefined;
     const context=this.context ?? takeStageAudio();
     context?.removeEventListener('statechange', this.onContextStateChange);
     if(context && context.state!=='closed')void context.close().catch(()=>{});
@@ -330,6 +340,6 @@ export class EngineSound {
   inspect() {
     let rms = 0;
     if (this.analyser) { const data = new Float32Array(this.analyser.fftSize); this.analyser.getFloatTimeDomainData(data); rms = Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length); }
-    return { fordWater:this.fordWater?.inspect(),bicycleVoice:this.bicycleVoice?.inspect(),worksite:this.worksite?.inspect(),emergency:this.aid?.state(),music:this.score?.state(),raceStartCues:[...this.raceSignalHistory],passBy:this.passes.inspect(),rivals:this.rivalAudio?.inspect(),gravelLevel:this.gravelLevel,leafLevel:this.leafLevel,grassLevel:this.grassLevel,rolling:this.playerVoice?.state().rolling,lastImpact:this.lastImpact,impactCount:this.impactCount,coneHitCount:this.coneHitCount,contextState: this.context?.state ?? 'locked', muted: this.muted, active: this.active, engineHz: this.engineHz, engineRpm:this.engineRpm,gear:this.engineGear,skidIntensity:this.skidFeedback.intensity,skidLevel: this.skidLevel, windLevel:this.windLevel, rms };
+    return { fordWater:this.fordWater?.inspect(),bicycleVoice:this.bicycleVoice?.inspect(),worksite:this.worksite?.inspect(),emergency:this.aid?.state(),music:this.score?.state(),pauseMix:this.mix.inspect(),raceStartCues:[...this.raceSignalHistory],passBy:this.passes.inspect(),rivals:this.rivalAudio?.inspect(),gravelLevel:this.gravelLevel,leafLevel:this.leafLevel,grassLevel:this.grassLevel,rolling:this.playerVoice?.state().rolling,lastImpact:this.lastImpact,impactCount:this.impactCount,coneHitCount:this.coneHitCount,contextState: this.context?.state ?? 'locked', muted: this.muted, active: this.active, engineHz: this.engineHz, engineRpm:this.engineRpm,gear:this.engineGear,skidIntensity:this.skidFeedback.intensity,skidLevel: this.skidLevel, windLevel:this.windLevel, rms };
   }
 }

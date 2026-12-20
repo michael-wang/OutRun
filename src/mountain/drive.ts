@@ -320,7 +320,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   resume,restart,exitToMenu:exit,
   swap,
   sound:()=>{muted=!muted;sound.setMuted(muted);dock.update(true,muted);if(!muted)void sound.unlock(false).catch(()=>{});},
-  music:{level:musicLevel,change:value=>{saveStageMusicLevel(value);sound.configureMusic(value);}},
+  music:{mix:sound.mix,level:musicLevel,change:value=>{saveStageMusicLevel(value);sound.configureMusic(value);}},
   sfx:{level:sfxLevel,change:value=>{saveStageSfxLevel(value);sound.configureSfx(value);}},
  });
  const menuItems=():HTMLElement[]=>!raceResult.element.hidden?[raceResult.replay,raceResult.menu]:phase==='paused'?
@@ -373,7 +373,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   else (document.activeElement as HTMLElement|null)?.blur();
   if(p==='finish'||p==='timeout'){if(!practice)clearRaceCheckpoint();pad.captureMenuEntry();}
   if(p==='arrival'&&!practice)clearRaceCheckpoint();
-  if(p!=='playing'&&p!=='arrival')sound.pause();
+  if(p==='paused')sound.pauseMenu();else if(p!=='playing'&&p!=='arrival')sound.pause();
   if(p==='finish'){crowdCheerAt=crowdTime;sound.celebrate();}
  }
  function restart(){
@@ -439,10 +439,9 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    else if(phase==='finish'||phase==='timeout')restart();
   }
  },{signal});
- input.onFocusLoss=()=>{
-  if(immersive.changingDisplay&&!document.hidden)return;
+ sound.mix.watch(signal,()=>immersive.changingDisplay,()=>{
   if(phase==='playing'||phase==='arrival')pause();else persistRace();
- };
+ });
  window.addEventListener('outrun:back-attempt',()=>{if(phase==='playing'||phase==='arrival')pause();else if(phase==='paused')backPause();else exit();},{signal});
  document.addEventListener('visibilitychange',()=>{previous=0;},{signal});
  window.addEventListener('pagehide',persistRace,{signal});

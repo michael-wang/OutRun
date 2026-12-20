@@ -39,6 +39,7 @@ import {createReviewLines} from './review-lines.mjs';
 import {TripPauseDock} from '../trip-pause-dock';
 import pauseStyle from '../trip-pause-dock.css?inline';
 import segmentStyle from '../stage-segment-hud.css?inline';
+import {PauseAudio} from '../arcade/pause-audio';
 import {readStageMusicLevel,saveStageMusicLevel} from '../stage-music-setting';
 import {readStageSfxLevel,saveStageSfxLevel} from '../stage-sfx-setting';
 import {raceKeyControl,readSwapped,saveSwapped} from '../input';
@@ -756,6 +757,7 @@ teardown.push(()=>tileMaps.road.dispose());
 const gearbox=createPowertrain();
 const exhaustEffects=new ExhaustEffects(car.userData.exhaustOutlets);teardown.push(()=>exhaustEffects.dispose());
 let ac,volume,raceSound;
+const mix=new PauseAudio();
 let musicLevel=readStageMusicLevel('outrun.city.musicLevel',.65),sfxLevel=readStageSfxLevel(),muted=false;
 function prepareSound(){
  try{
@@ -764,7 +766,7 @@ function prepareSound(){
    if(!primedAudio)teardown.push(()=>void ac.close().catch(()=>{}));
    volume=ac.createGain();volume.gain.value=.2;volume.connect(ac.destination);
    if(window.teaRecordAudio){window.teaAudio=ac.createMediaStreamDestination();volume.connect(window.teaAudio);}
-   raceSound=cityRaceAudio(ac,volume,musicLevel,undefined,sfxLevel);
+   raceSound=cityRaceAudio(ac,volume,musicLevel,undefined,sfxLevel,mix);
    teardown.push(()=>raceSound.dispose());
   }
  }catch(error){console.warn('City audio could not prepare',error);}
@@ -1190,8 +1192,8 @@ const dock=new TripPauseDock(ui,{
  restart:()=>{closePause();start(false);},
  exitToMenu:leave,
  swap,
- sound:()=>{muted=!muted;dock.update(true,muted);if(!muted)raceSound?.unlock();},
- music:{level:musicLevel,change:value=>{musicLevel=value;saveStageMusicLevel(value);raceSound?.setLevel(value);}},
+ sound:()=>{muted=!muted;if(volume)volume.gain.setTargetAtTime(muted?0:.2,ac.currentTime,.025);dock.update(true,muted);if(!muted)raceSound?.unlock();},
+ music:{mix,level:musicLevel,change:value=>{musicLevel=value;saveStageMusicLevel(value);raceSound?.setLevel(value);}},
  sfx:{level:sfxLevel,change:value=>{sfxLevel=value;saveStageSfxLevel(value);raceSound?.setSfxLevel(value);}},
 });
 host.addEventListener('pointerdown',event=>{
@@ -1217,8 +1219,7 @@ function pauseRace(now){
  if(phase!=='drive'&&phase!=='arrival')return;
  pausedFrom=phase;phase='paused';syncRacePresentation();
  playStats.pause();
- raceSound?.pause();pauseAt=now;orbitNeedsNeutral=true;clearPhoneInput();saveCityRace();dock.collapse();dock.update(true,muted);dock.focusResume();
- if(volume)volume.gain.setTargetAtTime(0,ac.currentTime,.025);
+ raceSound?.pauseMenu();pauseAt=now;orbitNeedsNeutral=true;clearPhoneInput();saveCityRace();dock.collapse();dock.update(true,muted);dock.focusResume();
 }
 function resumeRace(now){
  if(phase!=='paused')return;
@@ -1340,8 +1341,9 @@ touchWheel.onpointermove=e=>{if(e.pointerId===touchWheelId)phoneAxis(e);};
 touchWheel.onpointerup=touchWheel.onpointercancel=touchWheel.onlostpointercapture=e=>{if(e.pointerId===touchWheelId)clearPhoneWheel();};
 function clearPhoneInput(){phonePedal.clear();clearPhoneWheel();keys.clear();}
 $('phonePause').onclick=()=>{pauseRace(performance.now());};
-window.addEventListener('blur',()=>{if(immersive.changingDisplay&&!document.hidden)return;heldCommands.clear();pauseRace(performance.now());clearPhoneInput();},scope);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseRace(performance.now());clearPhoneInput();}},scope);
+mix.watch(events.signal,()=>immersive.changingDisplay,()=>{
+ heldCommands.clear();pauseRace(performance.now());clearPhoneInput();
+});
 window.addEventListener('pagehide',saveCityRace,scope);
 const phoneFullRun=$('phoneFullRun'),phoneFullNote=$('phoneFullNote');
 function reflectFull(){const active=!!document.fullscreenElement;phoneFullRun.setAttribute('aria-pressed',String(active));phoneFullRun.setAttribute('aria-label',active?'離開全螢幕':'全螢幕');}

@@ -21,10 +21,10 @@ type Traffic=ReturnType<typeof actors>['pool'];
 const clamp=(n:number)=>Math.min(1,Math.max(0,n));
 
 // One graph per embedded stage. Only the short calls and bursts use one-shot sources.
-export function homewardSound(ctx:AudioContext,level:number,touring:boolean,motor?:ReturnType<typeof prepareMotor>){
+export function homewardSound(ctx:AudioContext,level:number,touring:boolean,motor?:ReturnType<typeof prepareMotor>,output:AudioNode=ctx.destination){
  const horn=new CivilianHorn();
  const master=ctx.createGain();
- master.gain.value=0;master.connect(ctx.destination);
+ master.gain.value=0;master.connect(output);
  const {bus,setLevel}=createStageSfxBus(ctx,master,level);
  function target(p:AudioParam,value:number,lag=.055){p.setTargetAtTime(value,ctx.currentTime,lag);}
  function gain(output:AudioNode,value=0){

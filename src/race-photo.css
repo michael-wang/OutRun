@@ -6,6 +6,7 @@ body > button#race-photo {
  color:#fff9ed; opacity:.65; touch-action:manipulation; user-select:none;
  -webkit-tap-highlight-color:transparent;
 }
+body > button#race-photo[data-music]{display:none}
 /* On both tilt pages the header reserves its far right for this same shutter. */
 body > button#race-photo[data-tilt]{
  right:calc(max(50vw - 470px,14px,env(safe-area-inset-left),env(safe-area-inset-right)) + 3px);
