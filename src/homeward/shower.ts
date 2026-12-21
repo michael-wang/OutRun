@@ -280,6 +280,6 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
     for(;j<bulbs.length;j++)bulbs[j].w=0;
     reflect(camera,s,time);
    }
-   spray.update(time,speed,wet,contacts,normal,horizon,squall,power.value,sun,heading);
+   spray.update(time,speed,wet,contacts,normal,horizon,squall,power.value,sun,heading,exposure);
   }};
 }

@@ -1,52 +1,98 @@
 import * as T from 'three';
 
-// One small patch of the current colour buffer, only during an impact. The
-// interface is DOM above the canvas, so neither controls nor text are sampled.
-const patch=128;
+// One quad per drop. Fine rain only needs a translucent rim and sky glint.
+// The splash group also refracts a small local copy of the scene below the HUD.
+const patch=128, rainLimit=24, splashCount=7;
+const drops=/* glsl */`
+ uniform vec2 offset,screen;
+ uniform float age,radius,side,variation,clock,rain,compact;
+ varying vec2 cap;
+ varying vec4 drop;
+ float hash(float n){return fract(sin(n)*4375.5453);}
+ void main(){
+  float i=float(gl_InstanceID);
+  float j=i-ceil(rain);
+  vec2 p;
+  float r,hit,alpha,seed;
+  if(j<0.){
+   // Staggered lifetimes. Attach briefly, then lift outwards in the airflow.
+   float t=clock*(.53+.51*hash(i+31.))+hash(i+5.);
+   float a=fract(t);
+   seed=hash(3.1*i+floor(t)*53.4);
+   float x=hash(71.+seed*63.);
+   float y=hash(14.+seed*91.);
+   float slip=smoothstep(.24,.99,a);
+   float dir=mod(i,2.)*2.-1.;
+   // Leave the road clear. A touch speedometer can be on either side.
+   float dx=.16+.304*x;
+   float h=.38+.427*y;
+   if(compact>.5 && dx>.205 && dx<.407){
+    // Split the area over the dial between the outer margin and the sky.
+    if(y<.36){
+     dx=.41+.05*x;
+     h=.39+y;
+    }else{
+     h=.728+(dx<.245?.225:.109)*(y-.36);
+    }
+   }
+   p=screen*vec2(.5+dir*(dx+.026*slip),h+.071*slip-.015*a);
+   r=min(9.,screen.y*(.0058+.0056*seed))*(1.-.42*slip);
+   hit=exp(-a*27.);
+   alpha=clamp(rain-i,0.,1.)*smoothstep(.0,.025,a)*(1.-smoothstep(.65,1.,a));
+   drop=vec4(hit,alpha,seed,0.);
+  }else{
+   // A larger leading drop with scattered satellites, all inside one copy.
+   float a=max(0.,age-.012*j);
+   seed=hash(17.*variation+5.3*j);
+   float theta=2.4*j+variation*6.28;
+   float spread=smoothstep(.0,.09,a);
+   vec2 delta=vec2(side*cos(theta),.67*sin(theta))*(j==0.?0.:1.3+.47*j);
+   p=offset+64.+delta*radius*(.6+.4*spread);
+   r=radius*(j==0.?1.:.28+.43*seed);
+   hit=exp(-a*14.);
+   alpha=step(.012*j,age)*(1.-smoothstep(.55,.94,age));
+   drop=vec4(hit,alpha,seed,r);
+  }
+  cap=position.xy*2.5;
+  gl_Position=vec4(2.*(p+cap*r)/screen-1.,0.,1.);
+ }`;
 const beadShader=/* glsl */`
  uniform sampler2D road;
- uniform float age, radius, side, variation;
- varying vec2 pixel;
- // Off-axis water cap. The thin dark limb, reflected sky and lower caustic
- // move with the normal, while the refracted scene keeps moving underneath.
- void bead(vec2 center,float r,float phase){
-  float a=age-phase;
-  if(a<0.)return;
-  float hit=exp(-a*14.);
-  vec2 q=(pixel-center)/r;
-  // Bound the cap before distortion so its far side cannot fold back.
-  if(dot(q,q)>6.25)return;
-  q.x+=.124*sin(q.y*2.7+phase*43.+variation*4.)+.15*q.y*side;
+ uniform vec2 offset;
+ varying vec2 cap;
+ varying vec4 drop;
+ void main(){
+  float hit=drop.x,seed=drop.z;
+  vec2 q=cap;
+  if(dot(q,q)>6.25)discard;
+  q.x+=.124*sin(q.y*2.7+seed*6.28)+.15*q.y*sign(seed-.5);
   q.y+=.089*sin(q.x*3.4+.5)+.14*q.x*q.x;
-  q.y*=.96+.12*variation+.19*q.y*variation;
-  q*=vec2(1.-hit*.36,1.+hit*.34)/(.99+sin(40.*a)*hit*.32);
+  q.y*=.96+.12*seed+.19*q.y*seed;
+  q*=vec2(1.-hit*.36,1.+hit*.34)/(1.+hit*.16);
   q.x+=hit*.067*sin(q.y*12.);
   float d=dot(q,q);
-  if(d>1.08)return;
-  float z=sqrt(max(.01,1.-d));
-  vec2 uv=.5+pixel/128.;
-  vec2 light=vec2(.0,.14);
-  vec2 offset=(q*(.52+z*1.24)+light)*r/128.;
-  vec3 scene=texture2D(road,uv-offset).rgb;
-  scene=mix(scene,texture2D(road,uv-offset*.81).rgb,.41);
+  if(d>1.08)discard;
   float rim=smoothstep(.30,.93,d);
   float arc=exp(-24.*dot(q-vec2(-.22,.59),q-vec2(-.22,.59)));
   float glint=exp(-128.*dot(q-vec2(.29,.67),q-vec2(.29,.67)));
   float bounce=exp(-33.*dot(q-vec2(.12,-.55),q-vec2(.12,-.55)));
-  vec3 glass=scene*(.81-.54*rim)+vec3(.61,.82,1.)*(.11+.35*arc+.59*bounce);
+  float opacity=(1.-smoothstep(.73,1.08,d))*drop.y;
+  vec3 glass;
+  if(drop.w>0.){
+   float z=sqrt(max(.01,1.-d));
+   vec2 uv=(gl_FragCoord.xy-offset)/128.;
+   vec2 bend=(q*(.52+z*1.24)+vec2(.0,.14))*drop.w/128.;
+   vec3 scene=mix(texture2D(road,uv-bend).rgb,texture2D(road,uv-bend*.81).rgb,.41);
+   glass=scene*(.81-.54*rim)+vec3(.61,.82,1.)*(.11+.35*arc+.59*bounce);
+   opacity*=.92+.07*hit;
+  }else{
+   // Broader highlights survive downsampling against dark storm clouds.
+   float sky=sqrt(arc),reflection=sqrt(bounce);
+   glass=vec3(.21,.32,.44)*(1.-.86*rim)+vec3(.68,.88,1.)*(.91*sky+.96*reflection);
+   opacity*=min(.95,.19+.54*rim+.59*max(sky,reflection));
+  }
   glass+=vec3(1.,.98,.94)*(glint+.55*rim*smoothstep(.33,.79,q.y)+.46*hit*rim);
-  float opacity=(1.-smoothstep(.73,1.08,d))*(.92+.07*hit);
-  gl_FragColor=vec4(glass,opacity*(1.-smoothstep(.55,.94,age)));
- }
- void main(){
-  gl_FragColor=vec4(0.);
-  float slip=smoothstep(.08,.84,age);
-  float scatter=.66+.34*smoothstep(.0,.09,age);
-  vec2 q=vec2(side,variation<.5?-1.:1.);
-  bead(vec2(0.,-slip*.54)*radius,radius,0.);
-  bead(q*vec2(1.53,-1.12)*radius*scatter,radius*.42,.022);
-  bead(q*vec2(-1.68,.58)*radius*scatter,radius*.32,.037);
-  bead(q*vec2(.86,1.93)*radius*scatter,radius*.18,.055);
+  gl_FragColor=vec4(glass,opacity);
  }`;
 
 export function lensSplash(compact:boolean){
@@ -54,23 +100,25 @@ export function lensSplash(compact:boolean){
  const road=new T.FramebufferTexture(patch,patch);
  road.minFilter=road.magFilter=T.LinearFilter;
  const uniforms={road:{value:road},offset:{value:offset},screen:{value:screen},
-  radius:{value:1},age:{value:0},variation:{value:0},side:{value:1}};
- const mesh=new T.Mesh(new T.PlaneGeometry(patch,patch),new T.ShaderMaterial({
+  radius:{value:1},age:{value:0},variation:{value:0},side:{value:1},
+  clock:{value:0},rain:{value:0},compact:{value:compact?1:0}};
+ const geometry=new T.InstancedBufferGeometry();
+ geometry.setIndex([0,1,2,0,2,3]);
+ geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
+ geometry.instanceCount=0;
+ const mesh=new T.Mesh(geometry,new T.ShaderMaterial({
   transparent:true,depthTest:false,depthWrite:false,uniforms,
-  vertexShader:`uniform vec2 offset,screen;varying vec2 pixel;
-   void main(){
-    pixel=position.xy;
-    gl_Position=vec4(2.*(pixel+offset+64.)/screen-1.,0.,1.);
-   }`,fragmentShader:beadShader
+  vertexShader:drops,fragmentShader:beadShader
  }));
  mesh.name='Homeward · water on lens';mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=1000;
- let next=0,born=-10,energy=0,hits=0,seed=0,side=1;
+ let impact=false,next=0,born=-10,energy=0,hits=0,seed=0,side=1;
  mesh.onBeforeRender=renderer=>{
   renderer.getDrawingBufferSize(screen);
   const {x:w,y:h}=screen;
+  if(!impact)return;
   const age=uniforms.age.value;
   const flow=T.MathUtils.smoothstep(age,.22,.87);
-  const r=Math.min(24,h*(.027+.011*seed),w*.032);
+  const r=Math.min(12,h*(.012+.0048*seed),w*.015);
   uniforms.radius.value=r*(1-.48*flow);
   // On touch screens the speedometer sits halfway up either side, above
   // the pedals. Keep the group above both possible dial positions.
@@ -84,7 +132,7 @@ export function lensSplash(compact:boolean){
   renderer.copyFramebufferToTexture(road,offset);
  };
  function clear(){
-  next=energy=hits=0;born=-10;mesh.visible=false;
+  next=energy=hits=0;born=-10;mesh.visible=impact=false;geometry.instanceCount=0;
  }
  // Integrate deep water over wheel travel, not the number of frames spent
  // in the puddle. A single event covers the following axle and its rebound.
@@ -95,12 +143,17 @@ export function lensSplash(compact:boolean){
   seed=T.MathUtils.euclideanModulo(Math.sin(Math.floor(at/13)*41.23)*631.4,1);
   side=sign;energy=0;hits++;born=time+.058;next=time+4.1+seed*2.4;
  }
- function update(time:number,dt:number,active:boolean){
+ function update(time:number,dt:number,active:boolean,rain=0){
   energy*=Math.exp(-dt*4);
   if(!active){born=-10;energy=0;}
   const age=time-born;
-  mesh.visible=age>=0&&age<.94;
+  impact=age>=0&&age<.94;
+  // Match the shader's ceil(rain) at fractional density boundaries.
+  const fine=active?Math.fround(rainLimit*T.MathUtils.clamp(rain,0,1)):0;
+  uniforms.clock.value=time;uniforms.rain.value=fine;
+  geometry.instanceCount=Math.ceil(fine)+(impact?splashCount:0);
+  mesh.visible=geometry.instanceCount>0;
   uniforms.age.value=age;uniforms.side.value=side;uniforms.variation.value=seed;
  }
- return {mesh,clear,hit,update,inspect:()=>({hits,lens:mesh.visible?side:0})};
+ return {mesh,clear,hit,update,inspect:()=>({hits,lens:impact?side:0})};
 }

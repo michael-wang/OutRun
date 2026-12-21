@@ -189,7 +189,7 @@ export function wheelWater(pool:Pool,compact:boolean){
     .16+random()*.13,Math.sqrt(load)*(.72+.48*random()));
   }
  }
- function update(time:number,speed:number,film:number,contacts:readonly Contact[],normal:T.Vector3,horizon:T.Color,storm:number,lit:number,light:T.Vector3,heading:number){
+ function update(time:number,speed:number,film:number,contacts:readonly Contact[],normal:T.Vector3,horizon:T.Color,storm:number,lit:number,light:T.Vector3,heading:number,exposure=0){
   if(last>time||last>=0&&time-last>.25)clear();
   const dt=last<0?0:time-last;
   if(film<=.002){
@@ -207,7 +207,7 @@ export function wheelWater(pool:Pool,compact:boolean){
    live++;
   }
   count=live;
-  lens.update(time,dt,speed>5);
+  lens.update(time,dt,speed>5,exposure*smoothstep(speed,12,60));
   for(const c of contacts){
    if(!c.onRoad||speed<5){tracks.delete(c.name);continue;}
    const track=tracks.get(c.name);
