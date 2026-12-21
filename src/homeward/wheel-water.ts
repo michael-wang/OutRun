@@ -207,7 +207,7 @@ export function wheelWater(pool:Pool,compact:boolean){
    live++;
   }
   count=live;
-  lens.update(time,dt,speed>5,exposure*smoothstep(speed,12,60));
+  lens.update(time,dt,speed,exposure);
   for(const c of contacts){
    if(!c.onRoad||speed<5){tracks.delete(c.name);continue;}
    const track=tracks.get(c.name);

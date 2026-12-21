@@ -1,8 +1,9 @@
 import {describe,it,expect} from 'vitest';
-import {Color,Vector3,Vector2} from 'three';
+import {Color,Vector3,Vector2,InterleavedBufferAttribute} from 'three';
 import {wheelWater} from '../src/homeward/wheel-water';
 import {depressions,reflectionLayer} from '../src/homeward/shower';
 import {rainfront} from '../src/homeward/day';
+import {capacity,lensWater} from '../src/homeward/lens-water';
 import {lensSplash} from '../src/homeward/lens-splash';
 
 const normal=new Vector3(0,1,0),sun=new Vector3(0,1,0),sky=new Color(.4,.5,.7);
@@ -74,8 +75,11 @@ describe('Homeward wheel water',()=>{
    expect(w.lens.layers.isEnabled(reflectionLayer)||w.mesh.layers.isEnabled(reflectionLayer)).toBe(false);
    for(let i=1;i<=6;i++)w.step(1+i*.2,[],0);
    expect(w.inspect().particles).toBe(0);
-   expect(w.mesh.visible||w.lens.visible).toBe(false);
+   // The spray stops with the wheels. The wet lens outlasts it.
+   expect(w.mesh.visible).toBe(false);
+   expect(w.lens.visible).toBe(true);
    w.clear();
+   expect(w.lens.visible).toBe(false);
    expect(w.inspect()).toMatchObject({hits:0,front:0,rear:0,bursts:0,lens:0});
    return bursts;
   }
@@ -104,54 +108,82 @@ describe('Homeward wheel water',()=>{
  });
 });
 
-it('scales fine drops with exposed rain and speed without copying the scene or changing tyre spray',()=>{
- const wet=wheelWater(full,true),control=wheelWater(full,true);
- const lens=wet.lens;
- let copies=0;
- const renderer={getDrawingBufferSize:(v:Vector2)=>v.set(1098,493),copyFramebufferToTexture:()=>copies++};
- function step(t:number,speed:number,rain:number,film=1){
-  const feet=[contact(13510+t*70)];
-  for(const w of [wet,control])w.update(t,speed,film,feet,normal,sky,.5,.5,sun,0,w===wet?rain:0);
-  expect(wet.inspect()).toEqual(control.inspect());
-  if(lens.visible)Reflect.apply(lens.onBeforeRender,lens,[renderer]);
-  return lens.geometry.instanceCount;
- }
- expect(step(0,0,1)).toBe(0);
- expect(step(.01,36,1)).toBe(12);
- expect(step(.02,70,.25)).toBe(6);
- expect(step(.03,70,1)).toBe(24);
- expect(copies).toBe(0);
- expect(step(.04,70,0)).toBe(0);
- expect(step(.05,70,1,0)).toBe(0);
- expect(lens.visible).toBe(false);
-});
+describe('Homeward camera glass',()=>{
+ it('collects rain in proportion to exposure without altering the tyre simulation',()=>{
+  const wet=wheelWater(full,true),control=wheelWater(full,true);
+  for(let i=0;i<=120;i++){
+   const feet=[contact(13510+i*1.25)];
+   for(const w of [wet,control])w.update(i/60,75,1,feet,normal,sky,.5,.5,sun,0,w===wet?1:0);
+  }
+  const {hits,particles,front,rear,bursts}=control.inspect();
+  expect(wet.inspect()).toMatchObject({hits,particles,front,rear,bursts});
+  expect(wet.inspect().drops).toBeGreaterThan(control.inspect().drops);
+  const particleData=(w:typeof wet)=>(w.mesh.geometry.attributes.launch as InterleavedBufferAttribute).data.array;
+  expect(particleData(wet)).toEqual(particleData(control));
+  wet.update(2.01,75,0,[],normal,sky,.5,.5,sun,0,0);
+  expect(wet.lens.visible).toBe(false);
+  expect(wet.inspect().drops).toBe(0);
+ });
 
-it('keeps the smaller refracting group off centre and limits it to isolated fast hits',()=>{
- for(const compact of [true,false])for(const side of [-1,1]){
-  const l=lensSplash(compact);
-  l.hit(0,50,1,32,side,13510);l.hit(.01,50,.4,78,side,13511);
-  expect(l.inspect().hits).toBe(0);
-  l.hit(.1,5,1,75,side,13512);
-  l.update(.11,.01,true);expect(l.mesh.visible).toBe(false);
-  l.update(.25,.14,true,1);
-  expect(l.inspect()).toEqual({hits:1,lens:side});
-  expect(l.mesh.geometry.instanceCount).toBe(24+7);
-  let copies=0;
-  const width=compact?1098:1920,height=compact?493:1080;
-  const renderer={getDrawingBufferSize:(v:Vector2)=>v.set(width,height),
-   copyFramebufferToTexture:(_:unknown,v:Vector2)=>{
-    copies++;
-    expect(Math.abs(v.x+64-width/2)).toBeGreaterThan(width*.2);
-    expect(v.y).toBeGreaterThan(0);expect(v.y+128).toBeLessThanOrEqual(height);
-    if(compact)expect(v.y+64).toBeGreaterThan(height*.75);
-   }};
-  Reflect.apply(l.mesh.onBeforeRender,l.mesh,[renderer]);
-  expect(copies).toBe(1);
-  expect(l.mesh.material.uniforms.radius.value).toBeLessThanOrEqual(height*.017);
-  l.hit(.7,10,1,75,side,13540);
-  l.update(1.2,.1,true);
-  expect(l.inspect()).toEqual({hits:1,lens:0});
-  l.clear();expect(l.inspect()).toEqual({hits:0,lens:0});
-  expect(l.mesh.geometry.instanceCount).toBe(0);
- }
+ it('holds, coalesces and drains water without a timer cut at the end of the rain',()=>{
+  function run(hz:number){
+   const w=lensWater(true);
+   let clock=0;
+   const drive=(seconds:number,rain:number)=>{
+    for(let i=0;i<hz*seconds;i++){
+     const n=w.update(++clock/hz,1/hz,75,rain,2.22);
+     expect(n).toBeLessThanOrEqual(capacity);
+    }
+   };
+   drive(8,1);
+   const {drops,merges,washed}=w.inspect();
+   expect(merges).toBeGreaterThan(0);expect(washed).toBeGreaterThan(0);
+   const live=w.drops.slice(0,drops);
+   expect(live.some(d=>d.age>3)).toBe(true);
+   expect(live.some(d=>Math.hypot(d.tx,d.ty)>.04)).toBe(true);
+   expect(live.some(d=>d.r>.023)).toBe(true);
+   expect(live.every(d=>d.y>.69||Math.abs(d.x-.5)>.14)).toBe(true);
+   drive(1,0);expect(w.inspect().drops).toBeGreaterThan(0);
+   drive(12,0);expect(w.inspect().drops).toBe(0);
+   return {drops,merges,washed};
+  }
+  const reference=run(60);
+  expect(run(30)).toEqual(reference);
+  expect(run(120)).toEqual(reference);
+ });
+
+ it('keeps puddle impacts on their own side and shares one bounded optical source',()=>{
+  for(const compact of [true,false])for(const side of [-1,1]){
+   const l=lensSplash(compact);
+   l.hit(0,50,1,32,side,13510);l.hit(.01,50,.4,78,side,13511);
+   expect(l.inspect().hits).toBe(0);
+   l.hit(.1,5,1,75,side,13512);
+   l.update(.11,.01,75,0);expect(l.mesh.visible).toBe(false);
+   l.update(.25,.14,75,0);
+   expect(l.inspect()).toMatchObject({hits:1,lens:side});
+   const {bead}=l.mesh.geometry.attributes;
+   expect(l.mesh.geometry.instanceCount).toBeGreaterThan(1);
+   expect((bead.getX(0)-.5)*side).toBeGreaterThan(.17);
+   expect(bead.getZ(0)).toBeGreaterThan(.025);
+   if(compact)expect(bead.getY(0)).toBeGreaterThan(.7);
+   let copies=0;
+   for(const [w,h] of [[1098,493],[1920,1080],[320,720],[98,56]]){
+    const renderer={getDrawingBufferSize:(v:Vector2)=>v.set(w,h),
+     copyFramebufferToTexture:(t:{image:{width:number,height:number}},offset:Vector2)=>{
+      copies++;
+      expect(t.image.width).toBe(w);
+      expect(t.image.height+offset.y).toBe(h);
+      expect(t.image.height).toBeLessThanOrEqual(compact?720:1024);
+     }};
+    Reflect.apply(l.mesh.onBeforeRender,l.mesh,[renderer]);
+   }
+   expect(copies).toBe(4);
+   l.hit(.7,10,1,75,side,13540);
+   l.update(1.2,.1,75,0);
+   expect(l.inspect()).toMatchObject({hits:1,lens:0});
+   expect(l.mesh.visible).toBe(true);
+   l.clear();expect(l.inspect()).toMatchObject({hits:0,lens:0,drops:0,merges:0,washed:0});
+   expect(l.mesh.geometry.instanceCount).toBe(0);
+  }
+ });
 });

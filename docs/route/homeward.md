@@ -1,5 +1,9 @@
 # 回帆線｜灰模 07 與全線美術 07
 
+## v0.12.62｜雨滴打上鏡頭（本機候選）
+
+[從茶村試駕](http://127.0.0.1:46060/src/homeward/?approach=13400)。[鏡頭上的水](../../src/homeward/lens-water.ts)會附著、匯合，再受氣流與重力帶走。進入明隧道後會保留玻璃上的餘水。最多 64 滴共用[一次繪製](../../src/homeward/lens-splash.ts)，有水才複製上方畫面供折射，手機擷取高度上限 720 像素。沿用四輪排水與積水撞擊時機。參考[攝影師 Greig Fraser 的追車攝影訪談](https://theasc.com/article/greig-fraser-batman/)與[視效總監 Dan Lemmon 的光線觀察](https://vfxwire.com/insight/vfx-supervisor-dan-lemmon-on-the-making-of-the-batman)，控制水滴在燈光下的亮斑並保留中央視野。未使用電影素材。Pixel 8 對照與桌面原速影片見本機 `test-results/evidence/rain062/`。
+
 ## v0.12.61｜回帆線鏡頭細雨（本機候選）
 
 [從茶村雨路試駕](http://127.0.0.1:46060/src/homeward/?approach=13400)，在左彎和山城車站前觀察。[鏡頭水滴](../../src/homeward/lens-splash.ts)隨實際雨勢和車速在兩側交錯出現，最多 24 滴。壓過深積水時另帶起 7 滴，主滴直徑約縮小一半。兩組共用一次繪製，只有積水撞擊期間才複製局部畫面。沿用 v0.12.60 的輪胎水花、積水觸發條件及車控。Pixel 8 對照圖、桌面原速影片和分段量測保存在本機 `test-results/evidence/rain061/`。
