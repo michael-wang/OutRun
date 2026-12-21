@@ -18,7 +18,7 @@
 
 ## 四線人車與離線復原
 
-[海燕 62 P3 與 R7、R6g 行駛模型](../content/homeward-d12/README.md)安裝在共用底盤。車對車碰撞使用車殼尺寸，海濱路邊接觸使用安裝外觀前的整車包圍盒。[車身與輪軸測試](../tests/option-b-car.unit.ts)分別固定這兩組數值。
+[海燕 62 P3 與 R7、R12 行駛模型](../content/homeward-d12/README.md)安裝在共用底盤。車對車碰撞使用車殼尺寸，海濱路邊接觸使用安裝外觀前的整車包圍盒。[車身與輪軸測試](../tests/option-b-car.unit.ts)分別固定這兩組數值。
 
 [載入器](../src/homeward/d12/load.js)校驗失敗會以相同版本、`plain=1` 與 `cache: reload` 重試一次。[Service Worker](../public/sw.js) 依建置清單辨認這四份模型，強制重試時略過快取，長度與 SHA-256 都正確才回填原鍵。一般命中仍直接回傳。離線或重試失敗時，Riviera 62 A/r6 車殼與輪圈保留在預快取，底盤內建的乘員仍可用。四個舊版獨立乘客與髮型檔不再預抓。
 

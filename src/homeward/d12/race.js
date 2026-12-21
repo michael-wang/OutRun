@@ -10,8 +10,8 @@ export function install(car,signal,stage){
  return fit(car,signal,null,null,parts=>connect(stage,parts))
 }
 
-// Reuse only the initial arm lift. R6g stores sampled vertex positions rather
-// than an armature. Measure displacement once to isolate the moving forearm,
+// Reuse only the initial arm lift. The passenger stores sampled vertex positions.
+// Measure displacement once to isolate the moving forearm,
 // including the bangle, from the dress, face and hair. Rotate normals too.
 function passengerWave(){
  const arm=[]

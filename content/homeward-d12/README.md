@@ -4,6 +4,12 @@
 
 模型為《極速漫遊》專案原創，使用 Blender 製作。保留附隨的 Three.js 與 meshoptimizer MIT 聲明。未收錄原始參考照片、建模母檔、近景試驗模型、私人封存及試玩證據；遊戲發布不代表授權散布這些未納入資料。
 
+## 四線副駕 R12 · v0.12.59 本機 dev
+
+Michael 已驗收 R12。四線的海燕 62 與小橘共用 R7 駕駛、修肩衣身及 R12 副駕。只打包行駛用的 `r12.sea`，共 7,707,930 bytes、15,719 頂點、29,746 三角形和 52 組動作樣本。SHA-256 為 `a6f8f184b65be7f9661b58bb530d3327acb3f80141fe71667ca2483fbf5f3228`。
+
+行駛版更新頭臉、眉根與頸部，沿用乘坐姿勢、手勢、風動與動畫時序。近景四組表情、細髮與 Blender 母檔保留在本機。[來源與授權](../../docs/ASSETS.md)及 [Humanoit MIT 聲明](HUMANOIT-LICENSE.txt)隨版記錄。保留 `r6g.sea` 和原雜湊供回退，未加入遊戲建置。要回到上版需一併還原副駕載入器、資料規格與打包清單，基準提交為 `2893400d3f020ec974197a054f36be56a624b838`。遊戲內的載入失敗備援仍為 Riviera 62 A/r6。
+
 ## 四線觀光車 · v0.12.7 本機候選
 
 Michael 通過小橘 SUN-062 造型。只帶入 `Mandarin-SUN-062-road.glb`，1,279,612 bytes、64,824 三角形，SHA-256 為 `5e4338277207e21a9133d7c55cbc3a3734dcdf2532e4fcbf2a1a7d025888faa6`。沿用 R7、修肩衣身及 R6g。私人母檔、建模腳本與來源說明保存於 `art-prototype/output/mandarin-r1/`，復原包與來源雜湊在 `test-results/evidence/mandarin-r1/`。本機試玩證據見 `test-results/evidence/mandarin-drive/`。對外發布另議。

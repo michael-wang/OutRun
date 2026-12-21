@@ -60,7 +60,7 @@ const homewardBakeDir='content/homeward-d12';
 const homewardCacheFiles=['atlas.json','far.bin.gz','journey.bin.gz','journey-land.bin.gz'] as const;
 const homewardRawFiles=['far.bin','journey.bin','journey-land.bin'] as const;
 const homewardPublicDir='homeward-data/'+version;
-const drivingModels=['Mandarin-SUN-062-road.glb','Swallow62-Riviera-road.glb','r7-jacket.glb','r7.driver','r6g.sea'] as const;
+const drivingModels=['Mandarin-SUN-062-road.glb','Swallow62-Riviera-road.glb','r7-jacket.glb','r7.driver','r12.sea'] as const;
 function homewardPackaging():Plugin{
  return {name:'homeward-packaging',apply:'build',async buildStart(){
   async function checked(file:keyof typeof homewardDigests){
@@ -68,7 +68,7 @@ function homewardPackaging():Plugin{
    if(createHash('sha256').update(data).digest('hex')!==homewardDigests[file])throw Error('Unexpected D12 payload: '+file);
    return data;
   }
-  for(const file of [...drivingModels,'THREE-LICENSE.txt','MESHOPT-LICENSE.md'] as const)
+  for(const file of [...drivingModels,'THREE-LICENSE.txt','MESHOPT-LICENSE.md','HUMANOIT-LICENSE.txt'] as const)
    this.emitFile({type:'asset',fileName:'runtime/homeward-d12/'+file,source:await checked(file)});
   for(const file of homewardCacheFiles){
    const source=await checked(file);

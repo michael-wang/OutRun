@@ -22,7 +22,7 @@
 ## 2. 車體及已知素材限制
 
 不再將全面散布授權審查列為每版例行檢查項目。既有來源、授權、署名與已知限制紀錄保留；內部美術驗收不等於取得第三方權利。
-- [ ] 驗證候選的所有可玩賽道正常載入海燕 62 P3、R7 駕駛與修肩衣身、R6g 副駕（見 [D12](../content/homeward-d12/README.md)），且載入失敗時能復原，並檢查 PWA 快取、噴火、輪胎及無混元模型請求。來源與校驗值見 [Riviera 62](../art/source/vehicles/riviera62/README.md)，舊素材紀錄仍見 [Option B 私人預覽](OPTION_B_G4.md)。
+- [ ] 驗證候選的所有可玩賽道正常載入海燕 62 P3、R7 駕駛與修肩衣身、R12 副駕（見 [D12](../content/homeward-d12/README.md)），且載入失敗時能復原，並檢查 PWA 快取、噴火、輪胎及無混元模型請求。來源與校驗值見 [Riviera 62](../art/source/vehicles/riviera62/README.md)，舊素材紀錄仍見 [Option B 私人預覽](OPTION_B_G4.md)。
 
 ## 3. 本機與候選成品檢查
 

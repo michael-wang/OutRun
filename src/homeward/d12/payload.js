@@ -35,11 +35,11 @@ export default {
     ]
   },
   "passenger": {
-    "file": "r6g.sea",
-    "bytes": 7723258,
-    "sha256": "855aac36f76af83ba7d072968ecdd1d5c55ccd4f3a08f31e6cad8ca42759d8a0",
+    "file": "r12.sea",
+    "bytes": 7707930,
+    "sha256": "a6f8f184b65be7f9661b58bb530d3327acb3f80141fe71667ca2483fbf5f3228",
     "triangles": 29746,
-    "n": 15751,
+    "n": 15719,
     "frames": [
       831,
       836,

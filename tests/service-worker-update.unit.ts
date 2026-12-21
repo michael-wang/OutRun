@@ -5,7 +5,7 @@ import {expect,it,vi} from 'vitest';
 
 const scope='https://example.org/OutRun/';
 const prefix='outrun:'+scope+':';
-const path='runtime/homeward-d12/r6g.sea',model=scope+path;
+const path='runtime/homeward-d12/r12.sea',model=scope+path;
 const sha256=createHash('sha256').update('gold').digest('hex');
 const normal=model+'?rev='+sha256,retry=normal+'&plain=1';
 const source=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8')

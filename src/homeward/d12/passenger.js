@@ -51,9 +51,9 @@ export async function passenger(level,signal){
     objectNormal.xz=mat2(cos(ny),-sin(ny),sin(ny),cos(ny))*objectNormal.xz;`)
  }
  mat.onBeforeCompile=s=>{compile(s);deform(s)}
- mat.customProgramCacheKey=()=> 'sea-R6g-1'
+ mat.customProgramCacheKey=()=> 'sea-R12-1'
  const model=new T.Mesh(geo,mat)
- model.name='Sea Breeze • R6g';model.castShadow=model.receiveShadow=true
+ model.name='Sea Breeze • R12';model.castShadow=model.receiveShadow=true
  model.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
  model.customDepthMaterial.onBeforeCompile=deform
  model.customDepthMaterial.customProgramCacheKey=()=> 'sea-depth-1'
@@ -88,7 +88,7 @@ export async function passenger(level,signal){
 export async function attach(pair,live,state,level,signal,base){
  const girl=await passenger(level,signal)
  pair.parent.add(girl.model)
- state.passenger='R6g';state.sea={...girl.info,removed:0}
+ state.passenger='R12';state.sea={...girl.info,removed:0}
  for(const fn of ['reset','update']){
   const run=live[fn]
   live[fn]=(...args)=>{run(...args);girl.apply(state)}

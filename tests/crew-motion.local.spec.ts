@@ -18,13 +18,13 @@ test('the road crew and steering wheel follow the same chassis displacement as t
  await page.locator('#game-loading').waitFor({state:'hidden'});
  const measured=await page.evaluate(()=>{
   const {scenes}=window as unknown as {scenes:Scene[]};
-  const scene=scenes.find(s=>s.getObjectByName('Sea Breeze • R6g'))!;
+  const scene=scenes.find(s=>s.getObjectByName('Sea Breeze • R12'))!;
   const car=scene.getObjectByName('stable-cabin')!.parent!;
   const shell=car.children.find(c=>c.children.some(o=>{
    const material=(o as Mesh).material;
    return !Array.isArray(material)&&material?.name.startsWith('01 |');
   }))!;
-  const parts=['R7 • Last light','Sea Breeze • R6g'].map(name=>car.getObjectByName(name)!);
+  const parts=['R7 • Last light','Sea Breeze • R12'].map(name=>car.getObjectByName(name)!);
   parts.push(shell.children.find(o=>o.name==='Steering')!);
   const sample=()=>{
    car.updateWorldMatrix(true,true);

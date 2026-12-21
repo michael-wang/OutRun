@@ -1,5 +1,7 @@
 # 製作紀錄索引
 
+**v0.12.59 本機 dev**　Michael 驗收[女主角 R12](../content/homeward-d12/README.md)，四線副駕行駛模型由 R6g 升級為 R12。Pixel 8 已從選單實跑四線起跑，另分段驗證回帆線上橋撥髮和進港回望。測試範圍與原始紀錄見本機 `test-results/evidence/r12-059/`。親友封測維持 v0.12.54。
+
 **v0.12.58 本機候選**　Michael 回傳試聽設定，四線共用的[暫停音量](core-race-mechanics.md)改為玩家音樂音量的 60%。其餘參數不變，親友封測維持 v0.12.54。
 
 **v0.12.57 本機候選**　[四線暫停混音](CURRENT_ARCHITECTURE.md) 與開發用音樂調教。Judy 獨立複審，修正按鈕攔截、失焦競態及重跑舊曲尾音。測試證據見 `test-results/evidence/music057/`。待 Michael 試聽，親友封測維持 v0.12.54。

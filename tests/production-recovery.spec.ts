@@ -165,18 +165,20 @@ test('a damaged passenger cache recovers online, survives offline and still has 
  const damage=()=>page.evaluate(async base=>{
   const name=(await caches.keys()).find(n=>n.startsWith('outrun:'+base+':'))!;
   const cache=await caches.open(name);
-  const url=new URL('runtime/homeward-d12/r6g.sea',base).href;
+  const url=new URL('runtime/homeward-d12/r12.sea',base).href;
   const bytes=new Uint8Array(await (await cache.match(url))!.arrayBuffer());
   bytes[0]^=1;
   await cache.put(url,new Response(bytes));
   return (await cache.keys()).map(request=>new URL(request.url).pathname.split('/').at(-1));
  },site.href);
  const files=await damage();
+ expect(files).toContain('r12.sea');
+ expect(files).not.toContain('r6g.sea');
  for(const file of ['coast-heroine-r7a','coast-heroine-r7h-race','coast-blonde-bob','coast-blonde-r6d'])
   expect(files).not.toContain(file+'.glb');
  for(const file of ['riviera62-rear-arch-r6','riviera62-forged-wheel-r5'])expect(files).toContain(file+'.glb');
  let retries=0;
- page.on('request',request=>{if(request.url().includes('r6g.sea?')&&request.url().includes('plain=1'))retries++;});
+ page.on('request',request=>{if(request.url().includes('r12.sea?')&&request.url().includes('plain=1'))retries++;});
  await enter(page,'coast');
  await expect(car).toHaveAttribute('data-player-car','Swallow62-R7');
  expect(retries).toBe(1);
@@ -189,6 +191,10 @@ test('a damaged passenger cache recovers online, survives offline and still has 
  await expect(car).toHaveAttribute('data-player-car','riviera62-rear-arch-r6');
  await expect(page.locator('.player-car-fallback')).toBeVisible();
  await page.keyboard.down('ArrowUp');
+ await expect(page.locator('#app')).toHaveAttribute('data-race-phase','playing');
+ // SwiftShader can spend tens of seconds compiling the fallback's first driving frame.
+ // Start the acceleration check once the renderer has had a frame to advance physics.
+ await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve())));
  await expect.poll(async()=>Number(await page.locator('.speed-reading strong').first().textContent()),{timeout:12000}).toBeGreaterThan(0);
  await page.keyboard.up('ArrowUp');
 });

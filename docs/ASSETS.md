@@ -1,5 +1,11 @@
 # 素材來源與使用範圍
 
+## 四線副駕 R12 · v0.12.59
+
+Michael 驗收 R12，授權整合至本機 dev。沿用 Julia 與團隊的 `art-prototype/character-lab-r6g/SeaBreeze-R6e.blend` 和專案的 Phase 1B 設計。Codex 製作的私人成果、烘焙步驟與來源清單保留在 `art-prototype/kinetics-face-r12/` 的 `Between-Waves.blend`、`README.md`、`manifest.json`。清單 SHA-256 為 `159bef40410494ccba4990598bfb0b5e935e0926c685e09668e0c1a990726e7e`。經核對的 `stage/r12.sea` 是唯一帶入[遊戲的 R12 模型](../content/homeward-d12/README.md)。
+
+MPFB 核心資料採 CC0，外掛採 GPL-3.0-or-later。[Humanoit 工具](https://github.com/azakhary/humanoit/tree/7c9c8984a696cb7cc65d9bc0a5bf421b79cc6da4) 原創程式 © 2026 Avetis Zakharyan and Humanoit contributors，隨建置保留 [MIT 聲明](../content/homeward-d12/HUMANOIT-LICENSE.txt)。上游分項條款見本機 `art-prototype/kinetics-h1/humanoit/LICENSES.md`。原稿、母檔及角色衍生檔保留原有限制，對外發布須另行確認。
+
 ## 回帆線彎外路肩 · v0.12.56
 
 更新原創程序地表 `src/homeward/shoulder-zones.ts`、`world.ts` 與 `scripts/homeward/settlement.ts`，梯田石牆依碰撞邊緣退讓。用 `node scripts/homeward/bake.mjs` 重建 `content/homeward-d12/` 中 atlas.json、journey.bin.gz、journey-land.bin.gz，校驗值見 sha256.json。far.bin.gz 維持原檔，無新外部來源。舊套件見 `d9a6416556f87500d5effd2ede94ee99bb549e1d`。地形、包圍盒與試駕證據見本機 `test-results/evidence/shoulder056/`。
