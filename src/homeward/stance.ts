@@ -5,7 +5,7 @@ import {point,roadGrade,sample} from './route';
 // The body can dive and lean without taking the unsprung wheels with it.
 export function roadStance(car:T.Group,shadow:T.Mesh){
  const wheels=(car.userData.wheelPivots as T.Group[]).map(wheel=>({
-  wheel,at:0,offset:0,rest:wheel.position.clone(),foot:new T.Vector3()
+  wheel,at:0,offset:0,steer:0,rest:wheel.position.clone(),foot:new T.Vector3()
  }));
  const normal=new T.Vector3(),front=new T.Vector3(),left=new T.Vector3();
  const basis=new T.Matrix4(),ground=new T.Quaternion(),inverse=new T.Quaternion();
@@ -59,6 +59,8 @@ export function roadStance(car:T.Group,shadow:T.Mesh){
    foot.y=q.y+q.bank*offset;
    hub.copy(foot).addScaledVector(normal,rest.y-.006);
    wheel.position.copy(hub).sub(car.position).applyQuaternion(inverse);
+   // Keep the filtered tyre angle before banking and suspension rotate the hub.
+   wheels[index].steer=wheel.rotation.y;
    wheel.quaternion.premultiply(ground);
    hub.copy(foot).addScaledVector(normal,.023);
    shade.setMatrixAt(index++,footprint.compose(hub,wheel.quaternion,size));

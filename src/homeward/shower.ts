@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {CoastFarmSpray} from '../coast-farm-spray';
+import {wheelWater} from './wheel-water';
 import {bitumen,type Afterglow} from './afterglow';
 import {stationWalk} from './places';
 import {streetLights} from './network';
@@ -31,7 +31,13 @@ export function depressions(){
  }
  return {pixels,at:(s:number,x:number)=>{
   if(Math.abs(x)>11.3)return 0;
-  return pixels[(Math.floor(s*2)&(length-1))*width+Math.floor(64+x*5)]/255;
+  // Sample at texel centres with the same linear filtering and longitudinal
+  // repeat as the reflection mask. A tyre can straddle a soft pool edge.
+  const u=63.5+x*5,v=s*2-.5,i=Math.floor(u),j=Math.floor(v);
+  const a=(j&(length-1))*width+i,b=((j+1)&(length-1))*width+i;
+  const near=T.MathUtils.lerp(pixels[a],pixels[a+1],u-i);
+  const far=T.MathUtils.lerp(pixels[b],pixels[b+1],u-i);
+  return T.MathUtils.lerp(near,far,v-j)/255;
  }};
 }
 
@@ -180,10 +186,8 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
    uniform vec3 roadUp,sunDir,tone; uniform mat4 projectRoad;
    uniform sampler2D port,lows;\n`+shader.fragmentShader.replace('#include <opaque_fragment>',paving+'\n#include <opaque_fragment>');
  };
- const spray=new CoastFarmSpray(scene,s=>{
-  const {h}=sample(s);
-  return {right:new T.Vector3(Math.cos(h),0,Math.sin(h)),tangent:new T.Vector3(Math.sin(h),0,-Math.cos(h))};
- },(s,x)=>ground.at(s,x)*uniforms.film.value);
+ const spray=wheelWater(ground.at,compact);
+ scene.add(spray.mesh,spray.lens);
  const count=compact?515:970,points=new Float32Array(count*6);
  const drops=new T.BufferGeometry();
  drops.setAttribute('position',new T.BufferAttribute(points,3).setUsage(T.DynamicDrawUsage));
@@ -245,13 +249,14 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
    // End on the mirror pass. The next grid frame must also exercise the
    // transition back to a shadowed camera, just like the first wet frame.
    const streaks=renderer.compileAsync(veil,camera,scene),halos=renderer.compileAsync(glow,camera,scene);
+   const water=[spray.mesh,spray.lens].map(obj=>renderer.compileAsync(obj,camera,scene));
    const ready=reflect(camera,s,0,vehicles);last=-1;
-   return Promise.all([streaks,halos,ready]);
+   return Promise.all([streaks,halos,...water,ready]);
   },
   reset(){last=-1;refreshed=false;spray.clear();veil.visible=false;carRain.reset()},
   inspect:()=>({...spray.inspect(),film:uniforms.film.value,rain:uniforms.shower.value}),
   update(camera:T.PerspectiveCamera,s:number,time:number,speed:number,enabled:boolean,
-    contacts:{surface:number[];name:string;rear:boolean;side:number}[],sun:T.Vector3,horizon:T.Color){
+    contacts:Parameters<typeof spray.update>[3],sun:T.Vector3,horizon:T.Color,normal:T.Vector3,heading:number){
    const {rain:amount,wet}=rainfront(s,enabled);
    uniforms.shower.value=amount;uniforms.film.value=wet;uniforms.age.value=time;
    uniforms.tone.value.copy(horizon);uniforms.sunDir.value.copy(sun);
@@ -274,13 +279,7 @@ export function shower(scene:T.Scene,renderer:T.WebGLRenderer,look?:Afterglow){
     }
     for(;j<bulbs.length;j++)bulbs[j].w=0;
     reflect(camera,s,time);
-    const p=sample(s),b=Math.sin(p.h),c=Math.cos(p.h);
-    for(const {surface:v,name,side,rear} of contacts){
-     if(!rear)continue;
-     const dx=v[0]-p.x,dz=v[2]-p.z,x=dx*c+dz*b;
-     spray.wheel(name,time,{surface:v,distance:s+dx*b-dz*c,x,speed,side});
-    }
    }
-   spray.update(time,renderer.domElement.height*(1-.4*squall));
+   spray.update(time,speed,wet,contacts,normal,horizon,squall,power.value,sun,heading);
   }};
 }

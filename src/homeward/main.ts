@@ -390,12 +390,12 @@ export async function main(){
   rival?.update(pursuit.active,s,camera,finale);
   paintTraffic?.update(drive,pursuit.active,dt,camera.position,finale>=0);
   const trail=driftTrailIntensity(m.rotation);
-  const contacts=stance.wheels.map(({rest,foot:v,at,offset})=>{
+  const contacts=stance.wheels.map(({rest,foot:v,at,offset,steer})=>{
    const x=(v.x-p.x)*Math.cos(p.h)+(v.z-p.z)*Math.sin(p.h);
    const patch=contactAt(at,offset);
    const onRoad=setup.legacy?Math.abs(x)<=lanes(s).edge||!dirt(s,Math.sign(x)):patch.depth===0;
    const rear=rest.z<0;
-   return {...patch,at,offset,x,rear,side:rest.x<0?-1:1,name:(rear?'rear':'front')+'-wheel-'+(rest.x<0?'-1':'1'),gap:0,surface:[v.x,v.y+.032,v.z] as [number,number,number],onRoad};
+   return {...patch,at,offset,x,rear,angle:p.h+m.heading+m.rotation-steer,side:rest.x<0?-1:1,name:(rear?'rear':'front')+'-wheel-'+(rest.x<0?'-1':'1'),gap:0,surface:[v.x,v.y+.032,v.z] as [number,number,number],onRoad};
   });
   pauseMenu.lab?.update(drive,contacts,playing());
   const lifted=leaves.step(drive,contacts,camera,dt,playing());
@@ -409,7 +409,7 @@ export async function main(){
   if(playing())debris.update(dt,m.speed,m.rotation,brake,sky.wet,contacts);
   panels.update(s);map.update(s,elapsed+t,rain);
   const {sun,horizon}=ocean(camera,dt,s,rain);
-  weather.update(camera,s,elapsed+t,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59),rain,contacts,sun,horizon);
+  weather.update(camera,s,elapsed+t,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59),rain,contacts,sun,horizon,stance.normal,p.h+m.heading);
   skyLife(s,elapsed);
   flags.update(camera,s,elapsed,drive.checkpoint,touring?split:0,time(split));
   celebrate(camera,elapsed+t,finale,s,look.uniforms.dusk.value);
@@ -523,6 +523,7 @@ export async function main(){
    cameraOrbit:()=>({angle:orbit.angle,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),car:car.position.toArray()}),
    state:()=>({phase,particles:debris.stats(),tuning:setup,...drive,selectedStart,rival:pursuit.active,passes:pursuit.passes,leaves:leaves.stats(),
     clock:{...clock,won:[...clock.won],remaining:touring?null:Math.max(0,clock.deadline-drive.elapsed)},
+    memory:{...renderer.info.memory,programs:renderer.info.programs?.length},
     stream:map.inspect(),weather:weather.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
    async view(s:number){
     phase='loading';finale=-1;music.reset();await map.ready(s);resetRace(s);

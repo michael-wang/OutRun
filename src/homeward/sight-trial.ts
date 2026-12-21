@@ -10,10 +10,15 @@ export const sightStarts=[
  {at:13400,name:'茶村雨路'},
  {at:16600,name:'橋尾夕照'},
 ];
+// Use the same allowlist for the local shortcut and the restart selector.
+const rainTrial=import.meta.env.DEV&&typeof window!=='undefined'&&window.parent===window&&
+ new URLSearchParams(window.location.search).get('approach')==='13400';
+export const localApproaches=localSightTools?sightStarts:rainTrial?sightStarts.slice(0,1):[];
 export function sightStart(){
- if(!localSightTools||window.parent!==window)return 0;
+ if(window.parent!==window)return 0;
  const at=Number(new URLSearchParams(location.search).get('approach'));
- return at===2220||at===15295||at===20200||sightStarts.some(p=>p.at===at)?at:0;
+ if(localApproaches.some(p=>p.at===at))return at;
+ return localSightTools&&(at===2220||at===15295||at===20200)?at:0;
 }
 
 export type SightOptions={paint:boolean;camera:boolean;risk:boolean};
