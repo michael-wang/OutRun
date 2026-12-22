@@ -13,12 +13,13 @@ export const sightStarts=[
 // Use the same allowlist for the local shortcut and the restart selector.
 const rainTrial=import.meta.env.DEV&&typeof window!=='undefined'&&window.parent===window&&
  new URLSearchParams(window.location.search).get('approach')==='13400';
-export const localApproaches=localSightTools?sightStarts:rainTrial?sightStarts.slice(0,1):[];
+const localStarts=localSightTools||import.meta.env.MODE==='drive-views';
+export const localApproaches=localStarts?sightStarts:rainTrial?sightStarts.slice(0,1):[];
 export function sightStart(){
  if(window.parent!==window)return 0;
  const at=Number(new URLSearchParams(location.search).get('approach'));
  if(localApproaches.some(p=>p.at===at))return at;
- return localSightTools&&(at===2220||at===15295||at===20200)?at:0;
+ return localStarts&&(at===2220||at===15295||at===20200)?at:0;
 }
 
 export type SightOptions={paint:boolean;camera:boolean;risk:boolean};

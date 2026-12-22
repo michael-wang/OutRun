@@ -21,6 +21,7 @@ import './arcade/race-hud-actions.css';
 import {raceHudFullscreenIcon,raceHudPauseIcon} from './arcade/race-hud-actions';
 import {brakeSkid,rivieraWheelInput} from './arcade/motion';
 import {levelChaseCamera} from './arcade/tilt-camera';
+import {mountDrivingViews} from './arcade/driving-views';
 import {arcadeChase,followArcadeFov,poseArcadeChase,type ChaseRoadPoint} from './arcade/chase-rig';
 import {ArcadeChaseFeel} from './arcade/chase-feel';
 import {steeringFace,pedalIcon} from './driving-control-faces';
@@ -466,6 +467,7 @@ let cameraFov=62;
 const targets={eye:new THREE.Vector3(),look:new THREE.Vector3()};
 addFarmShoulderCues(world.scene,world.sample,world.halfAt);
 const cameraOrbit=new CameraOrbit();
+const views=playerUi?mountDrivingViews?.(camera,world.car,cameraOrbit,()=>mode==='ready'||mode==='playing'||mode==='paused',signal):undefined;
 const coastCameraRoad:ChaseRoadPoint=(s,x,out)=>{const f=world.sample(Math.max(0,Math.min(world.length,s)));return out.copy(f.position).addScaledVector(f.right,x);};
 const coastChaseFeel=new ArcadeChaseFeel(),chaseAnchor=new THREE.Vector3(),hazeSight=new THREE.Vector3();
 const reducedChaseMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -1178,6 +1180,7 @@ function render(dt:number,draw=true){
    return;
   }
   if(draw){updateTidalApron(state.distance);updateGateMarkers(state.distance);updateSupporters(state.distance,elapsed+ceremonyTime);updateFinishFestival(state.distance);updateFinishFireworks(gateClock.outcome==='finish'?ceremonyTime:0);}
+  views?.prepare();
   const rig=arcadeChase(state.speed,state.lateral,state.velocityHeading,state.slipAngle,phoneChase);
   const glance=gateClock.outcome==='finish'&&!reducedChaseMotion.matches&&observed<0&&
     !inspectionView&&!bridgeInspection&&!macroOverhead&&Math.abs(cameraOrbit.angle)<.025
@@ -1246,7 +1249,8 @@ function render(dt:number,draw=true){
   const followed=race.rivals[observed];
   const cameraOnRival=!!followed&&(!world.streamer||world.streamer.spectatorReady(followed.distance));
   if(cameraOnRival){playerCamera.copy(camera);rivalView.chase(observed,camera);}
-  levelChaseCamera(camera,world.car,mode==='playing'&&observed<0&&!arrival&&!brickCompleted?input.cameraRoll:0);
+  views?.frame(dt,state.speed,chaseMotion,phoneChase,observed<0&&!arrival&&!brickCompleted&&!inspectionView&&!bridgeInspection&&!macroOverhead);
+  levelChaseCamera(camera,world.car,mode==='playing'&&observed<0&&!arrival&&!brickCompleted?input.cameraRoll:0,views?.protectTail);
   const worldStart=perfEnabled||fpsProfiling?performance.now():0;
   if(fpsProfiling)driveFpsDiagnostics.cpu('otherRender',worldStart-prepStart);
   world.update(elapsed,state.speed,state.slip,state.distance,

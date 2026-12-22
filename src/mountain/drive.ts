@@ -33,6 +33,7 @@ import '../arcade/race-hud-actions.css';
 import {EASY_HANDLING_PROFILE,easySlideContact} from '../arcade/flow-driving';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
 import {levelChaseCamera} from '../arcade/tilt-camera';
+import {mountDrivingViews} from '../arcade/driving-views';
 import {arcadeChase,followArcadeFov,poseArcadeChase,arcadeSurfaceRide,type ChaseRoadPoint} from '../arcade/chase-rig';
 import {mountSpeedHud} from '../arcade/speed-hud';
 import {createArcadePlayerCar} from '../car';
@@ -164,6 +165,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  let phase:Phase='ready',drive=newDrive(),clock=newClock(),closed=false,raf=0,muted=false,pauseFrom:'playing'|'arrival'='playing',previous=0;
  let arrival:ReturnType<typeof createArrival>|null=null;
  const car=createArcadePlayerCar();
+ const views=mountDrivingViews?.(camera,car,cameraOrbit,()=>!overview&&(phase==='ready'||phase==='playing'||phase==='paused'),signal);
  let boreCarLight:ReturnType<typeof cedarBoreCarLight>=null;
  const tireFx=new TireEffects(scene),dust=new TireEffects(scene,'dust');
  const vehicleSparks=new ImpactSparks(scene,true,true),sparkOrigin=new T.Vector3(),sparkRight=new T.Vector3(),sparkTangent=new T.Vector3();
@@ -677,6 +679,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   const ride=arcadeSurfaceRide(s,m.speed,chaseActive&&material.audio>=3?material.loose:0,0);
   const [bridgeHeave,bridgePitch]=bridgeChassis(road.z);
   car.userData.applyChassisMotion(motion.bodyY+ride.heave+bridgeHeave,motion.bodyPitch+ride.pitch+bridgePitch);
+  views?.prepare();
   const rig=arcadeChase(m.speed,x,m.heading,m.rotation,handset);
   const fov=phase==='ready'?rig.fov:followArcadeFov(camera.fov,rig.fov,dt);
   if(Math.abs(fov-camera.fov)>.012){camera.fov=fov;camera.updateProjectionMatrix();}
@@ -699,7 +702,8 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    if(target.active)chaseAnchor.fromArray(point(target.distance,target.lateral,.77));
    chase.apply(camera,focus,target.active?chaseAnchor:null,chaseRight.set(-Math.cos(atEye.heading),0,-Math.sin(atEye.heading)));
   }
-  levelChaseCamera(camera,car,phase==='playing'&&!overview?input.cameraRoll:0);
+  views?.frame(dt,m.speed,chase.motion,handset);
+  levelChaseCamera(camera,car,phase==='playing'&&!overview?input.cameraRoll:0,views?.protectTail);
   speedHud.update(m.speed*3.6,drive.gear);
   if(zone.textContent!==road.name)zone.textContent=road.name;
   if(integration)updateIntegratedWorld(blenderWorld,drive.elapsed,road.z);

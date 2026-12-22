@@ -7,9 +7,9 @@ const shifted=new WeakSet<PerspectiveCamera>();
  * Negative local Z turns the image counterclockwise for a clockwise wheel.
  * Use the full viewport, including when the low rear corners need more room.
  */
-export function levelChaseCamera(camera:PerspectiveCamera,car:Object3D,roll:number){
+export function levelChaseCamera(camera:PerspectiveCamera,car:Object3D,roll:number,protectTail=true){
  let lift=0;
- if(roll){
+ if(roll&&protectTail){
   const c=Math.cos(roll),s=Math.sin(roll),focal=camera.projectionMatrix.elements[5];
   inverse.copy(camera.quaternion).invert();
   // Project both low corners of the rear valance before and after the roll.
@@ -23,8 +23,8 @@ export function levelChaseCamera(camera:PerspectiveCamera,car:Object3D,roll:numb
    rotated=Math.max(rotated,(point.y*c-point.x*s)*scale);
   }
   lift=(rotated-bottom)*.5;
-  camera.rotateZ(roll);
  }
+ if(roll)camera.rotateZ(roll);
  // An off-axis projection moves the frame without changing focal length,
  // camera pose, or the angle of the horizon. Clear it even on a mode change.
  if(lift>0){

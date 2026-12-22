@@ -2,6 +2,7 @@ import {playerEdgeReach,playerProjectedHalfWidth} from '../player-footprint';
 import {confirmExit,exitAction,exitPending} from '../arcade/exit-confirm';
 import {bendGuides} from '../arcade/bend-guides';
 import {levelChaseCamera} from '../arcade/tilt-camera';
+import {mountDrivingViews} from '../arcade/driving-views';
 import {arcadeChase,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
 import {touring} from '../touring';
@@ -1259,6 +1260,7 @@ window.addEventListener("keydown",e=>{
 },scope);window.addEventListener("keyup",e=>{keys.delete(e.code);heldCommands.delete(e.code);},scope);
 const photograph=mountRacePhoto({stage:'城際快線',signal:events.signal,distance:()=>d,
  render:()=>{renderer.render(scene,camera);return renderer.domElement;}});
+const views=mountDrivingViews?.(camera,car,orbit,()=>phase==='ready'||phase==='drive'||phase==='paused',events.signal,ui);
 function controls(pad,now){
  const buttons=Array.from(pad?.buttons||[],b=>!!b?.pressed||b?.value>.5),edge=i=>buttons[i]&&!previousButtons[i];
  const ax=Number.isFinite(pad?.axes[0])?pad.axes[0]:0,ay=Number.isFinite(pad?.axes[1])?pad.axes[1]:0;
@@ -1444,6 +1446,7 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
  car.userData.applyChassisMotion(chaseMotion.bodyY,chaseMotion.bodyPitch);
  if(upshiftRpm&&phase==='drive')exhaustEffects.burst(now/1000,upshiftRpm);
  exhaustEffects.update(now/1000,phase==='drive');
+ views?.prepare();
  if(enabled('camera')){
  const rig=arcadeChase(speed,x,headingError,slip,handset);
  cameraFov=firstFrame||(handset&&phase==='ready')?rig.fov:followArcadeFov(cameraFov,rig.fov,dt);if(Math.abs(camera.fov-cameraFov)>.012){camera.fov=cameraFov;camera.updateProjectionMatrix();}
@@ -1458,7 +1461,8 @@ function drivingPad(){const pads=Array.from(navigator.getGamepads?.()||[]).filte
   if(focus.active)chaseAnchor.fromArray(physicalPos(focus.distance,focus.lateral,grade(focus.distance)+.77));
   chaseFeel.apply(camera,orbitLook,focus.active?chaseAnchor:null,chaseRight);
  }
- levelChaseCamera(camera,car,phase==='drive'&&demand!==null?tilt.cameraRoll:0);
+ views?.frame(dt,speed,chaseMotion,handset,enabled('camera'));
+ levelChaseCamera(camera,car,phase==='drive'&&demand!==null?tilt.cameraRoll:0,views?.protectTail);
  const aim=new T.Vector3(...pos(d+38,0,grade(d)));sun.target.position.copy(aim);sun.position.copy(aim).add(sunOffset);sky.position.copy(camera.position);visibleCity(d);metro.update(d,elapsed,entry);terminalLine.update(d,elapsed);$('beat').textContent=district(d)[1];
  speedHud.update(speed*3.6,gearbox);
  checkpointHud.update(clockRace,elapsed,d,entry);

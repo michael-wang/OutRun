@@ -47,7 +47,8 @@ async function enter(){
  if(!host&&initialStation){
   meter.hidden=true;
   document.getElementById('title')!.textContent='回帆線　'+(initialStation/1000).toFixed(2)+' km';
-  summary.textContent=compareSight?'進入後可在暫停選單切換車輛視覺、追車鏡頭與危險感知。':'橫握手機，按下「進入試駕」準備起跑。';
+  summary.textContent=import.meta.env.MODE==='drive-views'?'按 V 切換視角，或長按畫面右上方的車輛圖示選擇。':
+   compareSight?'進入後可在暫停選單切換車輛視覺、追車鏡頭與危險感知。':'橫握手機，按下「進入試駕」準備起跑。';
   const join=document.createElement('button');
   join.id='sight-enter';join.type='button';join.textContent='進入試駕';
   summary.after(join);

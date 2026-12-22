@@ -26,6 +26,7 @@ import '../stage-segment-hud.css';
 import '../touch-pedals.css';
 import '../driving-control-ink.css';
 import {levelChaseCamera} from '../arcade/tilt-camera';
+import {mountDrivingViews} from '../arcade/driving-views';
 import {arcadeChase,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
 import {contactAt} from './shoulder';
 import {shoulderFX} from './shoulder-fx';
@@ -106,6 +107,7 @@ export async function main(){
  let phase:'ready'|'playing'|'paused'|'finished'|'celebrating'|'loading'='ready';
  fit();window.addEventListener('resize',()=>{fit();if(phase==='finished'||phase==='paused')renderer.render(scene,camera)});
  const car=createArcadePlayerCar();scene.add(car);
+ const views=mountDrivingViews?.(camera,car,orbit,()=>phase==='ready'||phase==='playing',heroSession.signal);
  document.title='回帆線 ｜ 朝潮・暮燈';
  el('hud').classList.add('sunset');
  await progress(23,'正在讀取路線與天空');
@@ -363,6 +365,7 @@ export async function main(){
   const tremor=setup.legacy?0:drive.verge.contact*Math.min(1,m.speed/30)*.009*(Math.sin(elapsed*63)+.6*Math.sin(elapsed*91));
   car.userData.applyChassisMotion(body.bodyY+tremor,body.bodyPitch+pitch);
   stance.settle(s,p);
+  views?.prepare();
   const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation,sight.camera);
   camera.fov=phoneChase===sight.camera?followArcadeFov(camera.fov,rig.fov,dt):rig.fov;
   phoneChase=sight.camera;camera.updateProjectionMatrix();
@@ -386,7 +389,8 @@ export async function main(){
    chase.apply(camera,aim,null,new T.Vector3(Math.cos(h),0,Math.sin(h)));
    camera.rotateZ(.20*Math.atan(p.bank)*Math.cos(orbit.angle));
   }
-  levelChaseCamera(camera,car,playing()?input.cameraRoll:0);
+  views?.frame(dt,m.speed,body,sight.camera);
+  levelChaseCamera(camera,car,playing()?input.cameraRoll:0,views?.protectTail);
   rival?.update(pursuit.active,s,camera,finale);
   paintTraffic?.update(drive,pursuit.active,dt,camera.position,finale>=0);
   const trail=driftTrailIntensity(m.rotation);
