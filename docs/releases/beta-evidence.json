@@ -1,16 +1,16 @@
 {
-  "version": "0.12.71",
+  "version": "0.12.72",
   "channel": "open",
-  "sourceDigest": "137ca57c2254be5ee0c6e3cc323269795d23db03f23bf1e0a47cf266da6cca08",
-  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/bce4dc6d77b7a9cdbbba46e039c07326fd184bd5/docs/releases/driving-views-0.12.71.md#L3",
-  "rights": "https://github.com/michael-wang/OutRun/blob/bce4dc6d77b7a9cdbbba46e039c07326fd184bd5/docs/releases/driving-views-0.12.71.md",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/bab193dd9f3175538ef4f5c478f0656eec28306a",
+  "sourceDigest": "1ebf8bbf45396dac961675788996ffdde98f7acf360cf9e5bcbaf07c398ee205",
+  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/7e7c0480b901f6cef9def2b77a4a92fd785c9341/docs/releases/share-0.12.72.md#L3",
+  "rights": "https://github.com/michael-wang/OutRun/blob/7e7c0480b901f6cef9def2b77a4a92fd785c9341/docs/releases/share-0.12.72.md#L5",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/433ffdde199cd3a09c6599ca4f475c306d42715e",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "On 2026-12-22 the owner accepted the five-view v0.12.70 candidate at 733a621db7ed8bf8cbd02dc64c523fdfef9fb63d and explicitly authorized merging it and deploying to the existing publicly accessible friends-and-family beta. The regular build enables those views and the Homeward key forwarding with unchanged driving and camera tuning. No claim of full-course device FPS, iOS or universal PWA testing."
+    "notes": "The owner reviewed the bridge artwork and share preview, then explicitly requested deployment of this change to the existing public site. The previously accepted playable experience in v0.12.71 is unchanged. No new owner driving session or device performance claim is implied."
   },
-  "candidate": "bce4dc6d77b7a9cdbbba46e039c07326fd184bd5",
-  "publication": "Existing public GitHub Pages beta. All four courses and both cars use five selectable views. Local comparison shortcuts stay out of the public course menu. Only runtime crew assets and packaged music are distributed.",
-  "technicalChecks": "The accepted preview was exercised on all four courses with both cars on Chrome and simulated touch, plus a Pixel 8 offline grid check with the Swallow. A transient Homeward tilt notice cleared and was not reproduced on re-entry. Integration checks include Node 22, 999 unit tests, 47 P0, 52 P1 and 36 asset tests. No native Blender restoration was tested. The pre-start pause focus regression in Homeward was reproduced before the fix and tested again after the menu began releasing focus immediately.",
-  "rollbackPlan": "If a rollback is required, restore the approved v0.12.54 content as a new patch through the release workflow. Keep existing tags immutable."
+  "candidate": "7e7c0480b901f6cef9def2b77a4a92fd785c9341",
+  "publication": "Open Graph metadata and the Homeward bridge share JPEG at the existing GitHub Pages site. No gameplay changes, camera tools or editable art in the payload.",
+  "technicalChecks": "Node 22, locked install, project-base production build, 999 unit tests, P0 (47), P1 (52) and 36 asset tests passed on the source candidate. The preview was tested locally without page JavaScript. This does not claim a live social platform render, iOS test, or a new Blender source restoration.",
+  "rollbackPlan": "Restore the approved v0.12.71 content as a new patch through the standard release workflow, retaining existing tags."
 }
