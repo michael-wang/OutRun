@@ -28,7 +28,7 @@ export const isLookKey=(code:string)=>code==='KeyG'||code==='KeyQ'||code==='KeyE
 export const isViewKey=(code:string)=>isLookKey(code)||code==='KeyV'||/^Digit[1-5]$/.test(code);
 export function viewSelector(names:readonly string[],active:()=>boolean,reset:()=>void,signal:AbortSignal,scope:Document|ShadowRoot){
  const nav=scope.querySelector<HTMLElement>('.race-hud-actions');
- // Keep the trial selector alongside the standard actions and share their pause lock.
+ // Keep the selector alongside the standard actions and share their pause lock.
  const holder=document.createElement('div');
  holder.className='race-hud-actions drive-selector-host';
  const style=document.createElement('style');

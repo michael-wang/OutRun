@@ -88,7 +88,7 @@ for(const stage of ['homeward','coast','city','canyon']){
   await page.keyboard.down('ArrowUp');
   const speed=root.locator('.speed-reading strong').first();
   await expect.poll(async()=>Number(await speed.innerText()),{timeout:12000}).toBeGreaterThan(20);
-  await root.locator('.race-hud-actions button').last().tap();
+  await root.locator('.race-hud-actions [aria-label="暫停"]').tap();
   await page.keyboard.up('ArrowUp');
   const saved=await speed.innerText();
   const exit=root.locator('#tp-exit');
@@ -99,7 +99,7 @@ for(const stage of ['homeward','coast','city','canyon']){
   await expect(speed).toHaveText(saved);
   await root.locator('#tp-end-back').tap();await root.locator('#tp-resume').tap();
   await expect(root.locator('#trip-pause-dock')).toBeHidden();
-  await root.locator('.race-hud-actions button').last().tap();
+  await root.locator('.race-hud-actions [aria-label="暫停"]').tap();
   await root.locator('#tp-end').tap();await exit.tap();
   await root.locator('#exit-accept').tap();
   await expect(page.locator('#start-race')).toBeVisible();

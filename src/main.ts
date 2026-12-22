@@ -468,7 +468,7 @@ let cameraFov=62;
 const targets={eye:new THREE.Vector3(),look:new THREE.Vector3()};
 addFarmShoulderCues(world.scene,world.sample,world.halfAt);
 const cameraOrbit=new CameraOrbit();
-const views=playerUi?mountDrivingViews?.(camera,world.car,cameraOrbit,()=>mode==='ready'||mode==='playing'||mode==='paused',signal):undefined;
+const views=playerUi?mountDrivingViews(camera,world.car,cameraOrbit,()=>mode==='ready'||mode==='playing'||mode==='paused',signal):undefined;
 const coastCameraRoad:ChaseRoadPoint=(s,x,out)=>{const f=world.sample(Math.max(0,Math.min(world.length,s)));return out.copy(f.position).addScaledVector(f.right,x);};
 const coastChaseFeel=new ArcadeChaseFeel(),chaseAnchor=new THREE.Vector3(),hazeSight=new THREE.Vector3();
 const reducedChaseMotion=matchMedia('(prefers-reduced-motion: reduce)');

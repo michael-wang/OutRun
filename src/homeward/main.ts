@@ -108,7 +108,7 @@ export async function main(){
  let phase:'ready'|'playing'|'paused'|'finished'|'celebrating'|'loading'='ready';
  fit();window.addEventListener('resize',()=>{fit();if(phase==='finished'||phase==='paused')renderer.render(scene,camera)});
  const car=createArcadePlayerCar();scene.add(car);
- const views=mountDrivingViews?.(camera,car,orbit,()=>phase==='ready'||phase==='playing',heroSession.signal);
+ const views=mountDrivingViews(camera,car,orbit,()=>phase==='ready'||phase==='playing',heroSession.signal);
  document.title='回帆線 ｜ 朝潮・暮燈';
  el('hud').classList.add('sunset');
  await progress(23,'正在讀取路線與天空');
@@ -369,12 +369,12 @@ export async function main(){
   const tremor=setup.legacy?0:drive.verge.contact*Math.min(1,m.speed/30)*.009*(Math.sin(elapsed*63)+.6*Math.sin(elapsed*91));
   car.userData.applyChassisMotion(body.bodyY+tremor,body.bodyPitch+pitch);
   stance.settle(s,p);
-  views?.prepare();
+  views.prepare();
   const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation,sight.camera);
   camera.fov=phoneChase===sight.camera?followArcadeFov(camera.fov,rig.fov,dt):rig.fov;
   phoneChase=sight.camera;camera.updateProjectionMatrix();
   poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);
-  views?.adapt(dt,s,m.speed,brake,road,camera.position,aim,sight.camera);
+  views.adapt(dt,s,m.speed,brake,road,camera.position,aim,sight.camera);
   if(playing())orbit.frame(camera.position,aim,car.position,camera.fov,camera.aspect);
   if(finale>=0){
    const lift=T.MathUtils.smoothstep(t,0,2.3);
@@ -394,9 +394,9 @@ export async function main(){
    chase.apply(camera,aim,null,new T.Vector3(Math.cos(h),0,Math.sin(h)));
    camera.rotateZ(.20*Math.atan(p.bank)*Math.cos(orbit.angle));
   }
-  views?.frame(dt,m.speed,body,sight.camera,true,
+  views.frame(dt,m.speed,body,sight.camera,true,
    11.6-Math.abs(m.lateral)+Math.max(0,12945-s,s-13245)*.09);
-  levelChaseCamera(camera,car,playing()?input.cameraRoll:0,views?.protectTail);
+  levelChaseCamera(camera,car,playing()?input.cameraRoll:0,views.protectTail);
   rival?.update(pursuit.active,s,camera,finale);
   paintTraffic?.update(drive,pursuit.active,dt,camera.position,finale>=0);
   const trail=driftTrailIntensity(m.rotation);

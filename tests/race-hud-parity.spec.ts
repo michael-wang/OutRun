@@ -21,7 +21,8 @@ test('both courses use the same uncluttered race HUD and working touch buttons',
   await expect(ready).toHaveCount(1);
   await expect(start).toHaveAccessibleName('油門');
   await expect(root.locator('#phoneFullReady,.city-pad-hint')).toHaveCount(0);
-  await expect(root.locator('.race-hud-actions:not(.drive-selector-host) .race-hud-action:visible')).toHaveCount(2);
+  await expect(root.locator('.race-hud-action:visible')).toHaveCount(3);
+  await expect(root.locator('.drive-views>button')).toHaveText('1/5');
   for(const control of [steer,gas,brake]){
    await expect(control).toBeVisible();await expect(control.locator('svg')).toBeVisible();
    await expect(control.locator('.control-cue')).toHaveCount(0);
@@ -44,8 +45,8 @@ test('both courses use the same uncluttered race HUD and working touch buttons',
   await expect(ready).toBeHidden();
   await expect(root.locator('#touch .control-cue:visible')).toHaveCount(0);
   expect(await gas.evaluate(el=>!!el.closest('[inert]'))).toBe(false);
-  const actions=root.locator('.race-hud-action'),pause=actions.nth(1);
-  await expect(actions).toHaveCount(2);
+  const actions=root.locator('.race-hud-action'),pause=root.locator('.race-hud-actions [aria-label="暫停"]');
+  await expect(actions).toHaveCount(3);
   await expect(actions.first()).toBeVisible({timeout:15000});
   await expect(pause).toBeVisible();
   await expect(pause).toHaveAccessibleName('暫停');

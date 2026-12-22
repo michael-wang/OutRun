@@ -25,7 +25,7 @@ for(const stage of ['coast','city','canyon','homeward']){
   await page.keyboard.down('ArrowUp');
   await expect.poll(distance).toBeGreaterThan(before);
   await page.keyboard.up('ArrowUp');
-  await root.locator('.race-hud-actions button').last().click();
+  await root.locator('.race-hud-actions [aria-label="暫停"]').click();
   const frozen=await distance();
   await root.locator('#tp-end').click();
   await root.locator('#tp-jump').click();

@@ -86,8 +86,12 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   const pedals=await root.locator('[data-touch-pedals]').boundingBox();
   if(mobile)expect(Math.abs(bar!.width-pedals!.height)).toBeLessThan(1);
   else{
-   expect(bar!.x+bar!.width/2).toBeGreaterThan(1366*.2);
-   expect(pedals!.x+pedals!.width/2).toBeLessThan(1366*.8);
+   // The five-view HUD keeps the road clear, using the same inset on both sides.
+   const width=page.viewportSize()!.width;
+   expect(bar!.x).toBeCloseTo(width*.06,0);
+   expect(width-pedals!.x-pedals!.width).toBeCloseTo(bar!.x,0);
+   expect(bar!.x+bar!.width).toBeLessThan(width*.25);
+   expect(pedals!.x).toBeGreaterThan(width*.75);
   }
   await shot('ready');
   await expect(pedal).toHaveAttribute('data-gas-hint','',{timeout:10000});
@@ -104,10 +108,15 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await expect(actions.locator('button').first()).toHaveAccessibleName(/全螢幕/);
   await expect(pause).toHaveAccessibleName('暫停');
   const selector=root.locator('.drive-views>button');
-  if(await selector.count())await expect(selector).toBeVisible();
+  await expect(selector).toBeVisible();
+  await expect(selector).toHaveText('1/5');
+  if(mobile)await selector.tap();else await page.keyboard.press('v');
+  await expect(selector).toHaveText('2/5');
   if(mobile)await pause.tap();else await page.keyboard.press('p');
   await expect(dock).toBeVisible();
   await expect(actions).toHaveAttribute('inert','');
+  await page.keyboard.press('v');
+  await expect(selector).toHaveText('2/5');
   await expect(pedal).not.toHaveAttribute('data-gas-ready','');
   await page.keyboard.press('w');
   await expect(dock).toBeVisible();
@@ -115,6 +124,8 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await expect(dock).toBeHidden();
   await expect(pedal).toHaveAttribute('data-gas-ready','');
   await expect(actions).not.toHaveAttribute('inert','');
+  await page.keyboard.press('Shift+v');
+  await expect(selector).toHaveText('1/5');
   await expect(actions.locator('button:visible')).toHaveCount(2);
   await expect(pedal).toHaveAttribute('data-gas-hint','',{timeout:10000});
   expect(await values()).toEqual(grid);
@@ -142,22 +153,19 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await expect(label).toHaveText('檢查點');
   await expect(root.locator('#race-photo,[data-cp-distance]')).toHaveCount(0);
   const watch=root.locator('.cp-stopwatch');
-  const [name,cp,barBox,watchBox,seconds,first]=await Promise.all([title,label,meter,watch,timer,root.locator('.race-hud-action:visible').first()].map(el=>el.boundingBox()));
+  const [name,cp,barBox,watchBox,seconds,first]=await Promise.all([title,label,meter,watch,timer,selector].map(el=>el.boundingBox()));
   expect(name!.x+name!.width).toBeLessThan(cp!.x);
   expect(cp!.x+cp!.width).toBeLessThan(barBox!.x);
   expect(barBox!.x+barBox!.width).toBeLessThan(watchBox!.x);
   expect(watchBox!.x+watchBox!.width).toBeLessThan(seconds!.x);
   expect(seconds!.x+seconds!.width).toBeLessThan(first!.x);
   expect(Math.abs(cp!.y+cp!.height/2-seconds!.y-seconds!.height/2)).toBeLessThan(2);
-  const view=root.locator('.drive-views>button'),viewBox=await view.count()?await view.boundingBox():null;
   await shot('drive');
   if(mobile)await pause.tap({timeout:5000});else await page.keyboard.press('p');
   await expect(dock).toBeVisible();
-  if(viewBox){
-   await expect(view).toBeVisible();
-   expect(await view.boundingBox()).toEqual(viewBox);
-   await expect(root.locator('.drive-selector-host')).toHaveAttribute('inert','');
-  }
+  await expect(selector).toBeVisible();
+  expect(await selector.boundingBox()).toEqual(first);
+  await expect(root.locator('.drive-selector-host')).toHaveAttribute('inert','');
   await shot('pause');
   if(!mobile)await page.keyboard.up('ArrowUp');
   for(const item of [timer,meter,watch,dial,pause,root.locator('#touch'),root.locator('.stage-segment-hud'),page.locator('#runtime-readout')])await expect(item).toBeVisible();

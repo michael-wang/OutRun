@@ -1,11 +1,11 @@
 {
   "name": "first-drive",
   "private": true,
-  "version": "0.12.70",
+  "version": "0.12.71",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "trial:views": "vite build --mode drive-views --outDir test-results/views-070 && vite preview --mode drive-views --outDir test-results/views-070 --host 127.0.0.1 --port 46079 --strictPort",
+    "trial:views": "npm run build -- --mode drive-views --outDir test-results/views-071 && vite preview --mode drive-views --outDir test-results/views-071 --host 127.0.0.1 --port 46080 --strictPort",
     "dev:homeward": "node scripts/homeward/bake.mjs && vite --host 127.0.0.1 --port 4398 --strictPort --open /src/homeward/",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",

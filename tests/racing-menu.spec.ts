@@ -329,7 +329,7 @@ test('race opens the complete Homeward production entry', async({page})=>{
   await expect(home.locator('html')).toHaveAttribute('data-player-car','Swallow62-R7');
   await expect(home.locator('html')).toHaveAttribute('data-build-commit',/^[0-9a-f]{40}$/);
   await page.keyboard.down('ArrowUp');
-  await expect(home.locator('.race-hud-actions button').last()).toBeVisible();
+  await expect(home.locator('.race-hud-actions [aria-label="暫停"]')).toBeVisible();
   await page.keyboard.up('ArrowUp');
   await expect(home.locator('#hud')).toBeVisible();
   await page.keyboard.press('p');

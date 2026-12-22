@@ -128,7 +128,7 @@ export class DrivingViews {
  }
 }
 
-function mount(camera:PerspectiveCamera,car:Object3D,orbit:CameraOrbit,active:()=>boolean,signal:AbortSignal,scope:Document|ShadowRoot=document){
+export function mountDrivingViews(camera:PerspectiveCamera,car:Object3D,orbit:CameraOrbit,active:()=>boolean,signal:AbortSignal,scope:Document|ShadowRoot=document){
  const rig=new DrivingViews(camera,car),dynamic=new DynamicChase();
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const selector=viewSelector(names,active,()=>orbit.reset(),signal,scope);
@@ -149,6 +149,3 @@ function mount(camera:PerspectiveCamera,car:Object3D,orbit:CameraOrbit,active:()
   },
  };
 }
-
-// The public build has no selector, storage, controller handling or alternate poses.
-export const mountDrivingViews=import.meta.env.MODE==='drive-views'?mount:undefined;
