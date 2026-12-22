@@ -20,10 +20,7 @@
 #mountain-stage #touch .pedals button[data-control=gas]{border-radius:9px 9px 0 0}
 #mountain-stage #touch .pedals button[data-control=brake]{border-radius:0 0 9px 9px;border-top:0}
 }
-#mountain-stage #touch .pedals button[data-control=gas].pressed{background:#35f6b2;color:#08322a}
-#mountain-stage #touch .pedals button[data-control=brake].pressed{background:#ff5d4e;color:#401c18}
 @media(pointer:fine){#mountain-stage #touch{opacity:.82}}
-@media(max-width:460px){#mountain-stage .checkpoint-hud{width:56vw}}
 
 #mountain-survey{position:absolute;z-index:12;left:max(15px,env(safe-area-inset-left));top:105px;border:1px solid #e1e6da;color:#f6f4e9;background:#243834e8;border-radius:6px;padding:8px 12px;font-weight:700}
 #mountain-survey-panel{position:absolute;z-index:100;left:16px;top:18px;max-width:calc(100vw - 32px);display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 16px;background:#263633eb;color:#f8f5e9;border:1px solid #f8f5e97d;border-radius:9px}

@@ -11,7 +11,7 @@ test('F8 photo includes the real on-screen DOM HUD instead of a diagnostic strip
  await page.locator('button[data-stage="coast"]').click();
  await page.locator('#start-race').click();
  await page.locator('[data-gas-ready]').waitFor({timeout:90000});
- await expect(page.locator('#race-photo')).toBeVisible();
+ await expect(page.locator('#race-photo')).toHaveCount(0);
  await page.keyboard.down('ArrowUp');
  await page.locator('#pause').waitFor();
  await page.keyboard.up('ArrowUp');
@@ -63,7 +63,7 @@ test('picked folder receives a PNG and losing write access falls back to a local
  await page.locator('#tp-help').click();
  await page.locator('#tp-photo-folder').click();
  await expect(page.locator('#tp-photo-default')).toBeVisible();
- await page.locator('#race-photo').click();
+ await page.keyboard.press('F8');
  await expect(page.locator('#race-photo-result')).toContainText('已存入「test-photos」');
  const saved=await page.evaluate(async()=>{
   const root=await navigator.storage.getDirectory();

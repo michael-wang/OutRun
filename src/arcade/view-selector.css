@@ -1,18 +1,15 @@
-.race-hud-actions .drive-views{position:absolute;right:150px;top:0;color:#fff6e8;pointer-events:auto;font:700 14px/1.2 system-ui,sans-serif;user-select:none;-webkit-touch-callout:none;letter-spacing:.03em;text-align:left}
+.race-hud-actions .drive-views{--view-offset:calc(2 * (var(--action-size) + var(--action-gap)));position:absolute;right:var(--view-offset);top:0;color:#fff6e8;pointer-events:auto;font:700 14px/1.2 system-ui,sans-serif;user-select:none;-webkit-touch-callout:none;letter-spacing:.03em;text-align:left}
 .race-hud-actions[inert]+.drive-selector-host,.drive-views[hidden],.drive-views [hidden]{display:none!important}
 .drive-views>button{position:relative;cursor:pointer;touch-action:none!important}
-.drive-views>button b{position:absolute;right:-3px;bottom:-3px;border-radius:9px;padding:1px 4px;background:#ffda7c;color:#102235;font:900 12px/1.1 system-ui}
-.drive-views [role=status]{position:absolute;top:53px;right:0;background:#091827d9;color:#fff7e4;border-radius:7px;padding:8px 12px;white-space:nowrap;pointer-events:none}
-.drive-views [role=group]{position:absolute;top:53px;right:0;display:grid;gap:4px;grid-template-columns:1fr 1fr;width:252px;padding:6px;background:#081b2df5;border-radius:14px;border:1px solid #fff4db6b;box-shadow:0 8px 24px #05152540}
+.drive-views>button.race-hud-action{align-content:center;gap:1px}
+.drive-views>button svg{width:21px;height:18px}
+.drive-views>button b{font:800 13px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #071c27}
+.drive-views [role=status]{position:absolute;top:51px;right:calc(-1 * var(--view-offset));background:#091827d9;color:#fff7e4;border-radius:7px;padding:8px 12px;white-space:nowrap;pointer-events:none}
+.drive-views [role=group]{position:absolute;top:51px;right:calc(-1 * var(--view-offset));display:grid;gap:4px;grid-template-columns:1fr 1fr;width:252px;padding:6px;background:#081b2df5;border-radius:14px;border:1px solid #fff4db6b;box-shadow:0 8px 24px #05152540}
 .drive-views [role=group] button{display:flex;position:static;align-items:center;gap:8px;padding:0 9px;color:#fffae8;background:#1a3347;border:0;border-radius:9px;font:inherit;min-width:0;height:42px;cursor:pointer;touch-action:manipulation}
 .drive-views [role=group] span{font:italic 900 13px system-ui;color:#87ecdf}
 .drive-views [role=group] button[aria-pressed=true]{color:#142435;background:#ffda7c}
 .drive-views [role=group] button[aria-pressed=true] span{color:inherit}
-@media(max-width:750px){
- .race-hud-actions .drive-views{right:102px;top:49px}
- .drive-views [role=group]{right:-100px;top:46px}
- .drive-views [role=status]{right:50px;top:5px}
-}
 .drive-views [role=group] button:first-child{grid-column:span 2}
 .driver-dial[data-mounted-view]{scale:.88;transform-origin:50% 100%}
 @media(pointer:fine) and (min-height:541px) and (min-width:801px){

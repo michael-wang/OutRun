@@ -94,8 +94,8 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   expect(await pedal.evaluate(el=>getComputedStyle(el).animationName)).toBe('gas-invite');
   await shot('prompt');
   expect(await scene.evaluate(()=>(window as any).chimes)).toBe(mobile?0:1);
-  const timer=root.locator('[data-cp-time]'),distance=root.locator('[data-cp-distance]'),dial=root.locator('.driver-dial');
-  const pause=root.locator('.race-hud-actions button').last();
+  const timer=root.locator('[data-cp-time]'),meter=root.locator('.cp-meter'),dial=root.locator('.driver-dial');
+  const pause=root.locator('.race-hud-actions:not(.drive-selector-host) button').last();
   const dock=root.locator('#trip-pause-dock');
   if(!mobile)await page.keyboard.down('ArrowUp');
   else{
@@ -116,14 +116,24 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await expect(pedal).not.toHaveAttribute('data-gas-hint','');
   await expect(pedal).not.toHaveAttribute('data-gas-ready','');
   await page.waitForTimeout(2000);
+  const title=root.locator('.stage-segment-hud'),label=root.locator('[data-cp-target]');
+  await expect(title).toHaveText(await title.locator('strong').innerText());
+  await expect(label).toHaveText('CHECKPOINT');
+  await expect(root.locator('#race-photo,[data-cp-distance]')).toHaveCount(0);
+  const [name,cp,barBox,seconds,first]=await Promise.all([title,label,meter,timer,root.locator('.race-hud-action:visible').first()].map(el=>el.boundingBox()));
+  expect(name!.x+name!.width).toBeLessThan(cp!.x);
+  expect(cp!.x+cp!.width).toBeLessThan(barBox!.x);
+  expect(barBox!.x+barBox!.width).toBeLessThan(seconds!.x);
+  expect(seconds!.x+seconds!.width).toBeLessThan(first!.x);
+  expect(Math.abs(cp!.y+cp!.height/2-seconds!.y-seconds!.height/2)).toBeLessThan(2);
   await shot('drive');
   if(mobile)await pause.tap({timeout:5000});else await page.keyboard.press('p');
   await expect(dock).toBeVisible();
   await shot('pause');
   if(!mobile)await page.keyboard.up('ArrowUp');
-  for(const item of [timer,distance,dial,pause,root.locator('#touch'),root.locator('.stage-segment-hud'),page.locator('#runtime-readout')])await expect(item).toBeVisible();
+  for(const item of [timer,meter,dial,pause,root.locator('#touch'),root.locator('.stage-segment-hud'),page.locator('#runtime-readout')])await expect(item).toBeVisible();
   await expect(timer).toHaveText(/\d+\.\d/);
-  const values=()=>Promise.all([timer,distance,dial].map(el=>el.textContent()));
+  const values=()=>Promise.all([timer.textContent(),meter.getAttribute('aria-valuenow'),dial.textContent()]);
   const paused=await values();
   if(!mobile)await expect(root.locator('#touch [data-control="gas"]')).toHaveAttribute('data-pedal-level','3');
   await expect(dock.locator('#tp-swap')).toBeVisible();

@@ -16,8 +16,7 @@ export function coastScenicActAt(distance:number):CoastScenicAct{
  * distance from the starting grid. At a shared port the new segment owns the label. */
 export function coastSegmentNameAt(track:number,startDistance:number):string {
  const site=KENTING_INSTALLATION;
- if(track<startDistance+COAST_SCENIC_ACTS[0].end) return '教學 · '+coastScenicActAt(track-startDistance).label;
- if(!site.shifted)return coastScenicActAt(track-startDistance).label;
+ if(!site.shifted||track<startDistance+COAST_SCENIC_ACTS[0].end)return coastScenicActAt(track-startDistance).label;
  if(site.shifted && track>=site.tutorialExit && track<site.roadEntry) return '海灘入口連接道';
  if(track>=site.roadEntry && track<site.roadExit) return '墾丁海水浴場';
  if(WORKING_HARBOUR_ACTIVE && track>=WORKING_HARBOUR.entry && track<WORKING_HARBOUR.exit) return '工作漁港';

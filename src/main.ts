@@ -191,7 +191,7 @@ ${raceResultMarkup}
 <aside id="race-director" hidden><div id="race-cameras"></div><output id="race-data"></output></aside><div class="vignette"></div>
 <div id="drive-hud" hidden>0:00 · — FPS</div><div id="route-name" hidden><span id="route-title"></span><small id="release-version">${trip?.generatorVersion??GAME_VERSION}</small></div>
 
-<header><span class="wordmark">FIRST DRIVE <small>ARCADE VELOCITY / 03</small></span><nav ${playerUi?'class="race-hud-actions"':''}>${playerUi?'<button id="coast-full-run" class="race-hud-action" type="button" aria-label="全螢幕">'+raceHudFullscreenIcon+'</button>':''}<button id="pause" ${playerUi?'class="race-hud-action"':''} aria-label="${playerUi?'暫停':'Pause / Menu'}">${playerUi?raceHudPauseIcon:'Ⅱ Menu'}</button></nav></header><aside class="stage-segment-hud" id="coast-segment-hud" aria-label="目前區段" hidden><small>OUTRUN　/　STAGE 01</small><strong id="race-segment"></strong></aside>
+<header><span class="wordmark">FIRST DRIVE <small>ARCADE VELOCITY / 03</small></span><nav ${playerUi?'class="race-hud-actions"':''}>${playerUi?'<button id="coast-full-run" class="race-hud-action" type="button" aria-label="全螢幕">'+raceHudFullscreenIcon+'</button>':''}<button id="pause" ${playerUi?'class="race-hud-action"':''} aria-label="${playerUi?'暫停':'Pause / Menu'}">${playerUi?raceHudPauseIcon:'Ⅱ Menu'}</button></nav></header><aside class="stage-segment-hud" id="coast-segment-hud" aria-label="目前區段" hidden><strong id="race-segment"></strong></aside>
 <div id="immersive-note" role="status" hidden></div><aside id="coast-timer" hidden></aside>
 <aside id="speed" class="driver-dial" aria-label="Speedometer"><canvas class="coast-arcade-dial" id="coast-dial" aria-hidden="true"></canvas><div class="speed-reading"><strong>000</strong><small>km/h</small></div><b id="gear" class="dial-gear"></b></aside>
 <div id="qa-tools" aria-label="測試工具列"><button id="photo-button" aria-label="截圖" data-key-hint="F8" data-pad-hint="TOUCHPAD" hidden>📷 截圖</button></div><button type="button" id="unlock-audio" hidden>點一下或按鍵開啟音效</button><div id="photo-status" role="status" hidden>Photo saved locally</div><div id="ready-countdown" role="status" hidden>READY</div>
@@ -1003,6 +1003,9 @@ addEventListener('keydown',e=>{
   if(button&&button.offsetParent!==null){e.preventDefault();button.click();return;}
   if(prefix==='l2'&&/^Digit[1-5]$/.test(e.code)){const difficulty=$('l2-difficulty') as HTMLSelectElement;difficulty.value=e.code.slice(-1);difficulty.dispatchEvent(new Event('change',{bubbles:true}));e.preventDefault();}
 },{signal});
+input.onFocusLoss=()=>{
+ if((mode==='playing'||mode==='countdown')&&(document.hidden||!immersive.changingDisplay))freezeControls($('touch'),true);
+};
 sound.mix.watch(signal,()=>immersive.changingDisplay,()=>{
  if(mode==='playing'||mode==='countdown'){rememberRacePhase();mode='paused';input.clear();pad.neutralize();sound.pauseMenu();ui();}
  persistRace();

@@ -12,13 +12,10 @@ type StageCamera={
  signal:AbortSignal;
 };
 export function mountRacePhoto({stage,distance,render,signal}:StageCamera){
- const shutter=document.createElement('button'),status=document.createElement('div');
- shutter.type='button';shutter.id='race-photo';
- shutter.title='截圖（F8）';shutter.setAttribute('aria-keyshortcuts','F8');shutter.setAttribute('aria-label','擷取遊戲畫面');
- shutter.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 6.5h3L9 4h6l2 2.5h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>';
+ const status=document.createElement('div');
  status.id='race-photo-result';status.hidden=true;status.setAttribute('role','status');
- shutter.dataset.photoIgnore=status.dataset.photoIgnore='';
- document.body.append(shutter,status);
+ status.dataset.photoIgnore='';
+ document.body.append(status);
  let busy=false,timer=0;
  function notify(text:string,retry?:HTMLAnchorElement){
   if(signal.aborted)return;
@@ -34,7 +31,6 @@ export function mountRacePhoto({stage,distance,render,signal}:StageCamera){
    const stamp=new Date().toISOString().replace(/[:.]/g,'-');
    const name='極速漫遊_'+stage+'_'+(Math.max(0,distance())/1000).toFixed(2)+'km_v'+GAME_VERSION+'_'+stamp+'.png';
    const frame=raceFrame(render());
-   shutter.classList.add('taking');
    const png=await frame;
    if(signal.aborted)return;
    let failed=false;
@@ -52,15 +48,14 @@ export function mountRacePhoto({stage,distance,render,signal}:StageCamera){
    console.warn('Could not capture the race frame',error);
    notify('截圖失敗，請再試一次');
   }finally{
-   busy=false;shutter.classList.remove('taking');
+   busy=false;
   }
  }
- shutter.addEventListener('click',()=>{shutter.blur();void capture();},{signal});
  window.addEventListener('keydown',event=>{
   if(event.code!=='F8'||event.isComposing||event.ctrlKey||event.altKey||event.metaKey)return;
   event.preventDefault();
   if(!event.repeat)void capture();
  },{signal,capture:true});
- signal.addEventListener('abort',()=>{clearTimeout(timer);shutter.remove();status.remove();},{once:true});
+ signal.addEventListener('abort',()=>{clearTimeout(timer);status.remove();},{once:true});
  return capture;
 }

@@ -13,19 +13,20 @@ for(const touring of [false,true]){
   await page.locator(touring?'#start-tour':'#start-race').tap();
   const frame=page.frameLocator('#homeward-stage'),timer=frame.locator('[data-cp-time]');
   await page.locator('#game-loading').waitFor({state:'hidden',timeout:90000});
-  await expect(timer).toHaveText(touring?'--':'70.0');
+  await expect(frame.locator('[data-gas-ready]')).toBeVisible({timeout:90000});
+  if(touring)await expect(timer).toBeHidden();else await expect(timer).toHaveText('70.0');
   await frame.locator('[data-gas-ready]').tap();
   await frame.locator('#pause').tap();
   await frame.locator('#tp-end').tap();await frame.locator('#tp-jump').tap();
   await frame.locator('#tp-stations [data-at="4370"]').tap();
   await frame.locator('#tp-accept').tap();
   await expect(frame.locator('[data-gas-ready]')).toBeVisible({timeout:30000});
-  await expect(timer).toHaveText(touring?'--':'11.0');
+  if(touring)await expect(timer).toBeHidden();else await expect(timer).toHaveText('11.0');
   await frame.locator('[data-gas-ready]').tap();
   const home=page.frame({url:/\/src\/homeward\/$/})!;
   if(touring){
    await home.waitForFunction(()=>(window as any).homewardReview.state().elapsed>12);
-   await expect(timer).toHaveText('--');
+   await expect(timer).toBeHidden();
    await expect(frame.locator('#hud')).toBeVisible();
   }else{
    const hud=frame.locator('#homeward-timer');
@@ -48,7 +49,8 @@ for(const touring of [false,true]){
    await frame.locator('#go').tap();
    await expect(frame.locator('[data-gas-ready]')).toBeVisible();
    await expect(timer).toHaveText('11.0');
-   await expect(frame.locator('[data-cp-distance]')).toHaveText('280 m');
+   await expect(frame.locator('.cp-meter')).toHaveAttribute('aria-valuenow','0');
+   expect(await home.evaluate(()=>(window as any).homewardReview.state().s)).toBe(4370);
   }
   expect(await page.evaluate(()=>localStorage.getItem('outrun.homeward.mandarin.v1'))).toBeNull();
   expect(errors).toEqual([]);

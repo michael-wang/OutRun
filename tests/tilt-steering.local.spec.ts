@@ -228,7 +228,7 @@ test('one tilt curve follows the driver through all four normal entries',async({
    expect(await q('#trip-pause-dock').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight)).toBe(true);
    await photo('summary');
    const saved=page.waitForEvent('download',{timeout:12000});
-   await doc.locator('#race-photo').tap();
+   await page.keyboard.press('F8');
    const file=await saved;
    expect(file.suggestedFilename()).toContain('v'+version);
    if(process.env.UI_EVIDENCE)await file.saveAs(process.env.UI_EVIDENCE+'/'+stage+'-capture.png');

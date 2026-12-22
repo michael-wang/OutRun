@@ -12,7 +12,7 @@ afterEach(()=>vi.unstubAllEnvs());
 it('reports all nine chapter boundaries in HUD metres in both unshifted installations',async()=>{
  for(const mode of ['original','immediate'] as const){
   const name=await segmentName(mode);
-  const segments=[[350,1250,"教學 · 潮埕起跑"],[1250,2800,"斜層岩鼻"],[2800,3820,"河谷聚落"],[3820,4860,"迎風鞍部"],[4860,6070,"墾丁海灣"],[6070,7100,"潮台斷層"],[7100,7800,"漁火港灣"],[7800,9100,"藍脊切通"],[9100,10150,"亮燈的田埂"]] as const;
+  const segments=[[350,1250,"潮埕起跑"],[1250,2800,"斜層岩鼻"],[2800,3820,"河谷聚落"],[3820,4860,"迎風鞍部"],[4860,6070,"墾丁海灣"],[6070,7100,"潮台斷層"],[7100,7800,"漁火港灣"],[7800,9100,"藍脊切通"],[9100,10150,"亮燈的田埂"]] as const;
   for(const [start,end,label] of segments){
    expect(name(start)).toBe(label);expect(name(end-.01)).toBe(label);
   }

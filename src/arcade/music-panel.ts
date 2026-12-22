@@ -63,7 +63,6 @@ export function mountMusicPanel(dock:HTMLElement,mix:PauseAudio,open:()=>void,ba
  return (visible:boolean)=>{
   panel.hidden=!visible;
   mix.onInterrupted=visible?paint:undefined;
-  document.getElementById('race-photo')?.toggleAttribute('data-music',visible);
   if(visible){mix.compare(false);summary(false);paint();button('back').focus();}
  };
 }

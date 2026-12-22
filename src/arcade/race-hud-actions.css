@@ -1,10 +1,10 @@
 /* All four courses share the same corner and safe-area offsets. */
-.race-hud-actions{position:fixed;z-index:19;display:flex;align-items:center;gap:6px;top:max(8px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:auto;pointer-events:none}
+.race-hud-actions{--action-gap:6px;--action-size:44px;position:fixed;z-index:19;display:flex;align-items:center;gap:var(--action-gap);top:max(8px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:auto;pointer-events:none}
 .race-hud-actions[hidden]{display:none!important}
-.race-hud-actions button.race-hud-action{display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:1px solid rgba(255,242,216,.7);border-radius:12px;background:rgba(14,32,40,.24);color:#fff6e8;box-shadow:none;pointer-events:auto;touch-action:manipulation}
+.race-hud-actions button.race-hud-action{display:grid;place-items:center;width:var(--action-size);height:var(--action-size);min-width:var(--action-size);min-height:var(--action-size);padding:0;border:1px solid rgba(255,242,216,.7);border-radius:12px;background:rgba(14,32,40,.24);color:#fff6e8;box-shadow:none;pointer-events:auto;touch-action:manipulation}
 .race-hud-actions button.race-hud-action:active{background:rgba(36,65,70,.68);transform:none}
 .race-hud-actions button.race-hud-action:focus-visible{outline:2px solid #ffdc8e;outline-offset:2px}
 .race-hud-actions svg{display:block;width:21px;height:21px;filter:drop-shadow(0 1px 2px #071c27)}
 .race-hud-actions[inert] button{pointer-events:none}
 .race-hud-actions button::after{display:none!important}
-@media(max-width:580px){.race-hud-actions{gap:3px;right:max(6px,env(safe-area-inset-right))}}
+@media(max-width:580px){.race-hud-actions{--action-gap:3px;right:max(6px,env(safe-area-inset-right))}}

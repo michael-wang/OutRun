@@ -19,7 +19,6 @@ export function stepPresentedCheckpoint(
 export function checkpointAward(crossing:Crossing,previousDeadline:number,deadline:number){
  return {gate:crossing.gate,seconds:Math.round((deadline-previousDeadline-crossing.bonus)*10)/10,bonus:crossing.bonus};
 }
-const distanceLabel=(distance:number)=>distance>=1000?(distance/1000).toFixed(2)+' km':Math.ceil(distance)+' m';
 const secondsLabel=(seconds:number)=>(seconds>0?'+':seconds<0?'−':'')+Math.abs(seconds)+' s';
 const feedbackDuration=2.6;
 
@@ -29,27 +28,34 @@ export function mountCheckpointHud(root:HTMLElement,{practice=false,untimed=tour
  root.setAttribute('aria-label',untimed?'自由試駕進度':practice?'試駕計時':'檢查點倒數');
  root.innerHTML=`
   <div class="cp-panel">
-   <div class="cp-time"><small class="cp-time-caption">${practice?'試駕用時':'剩餘時間'} <i class="cp-warning" aria-hidden="true">!</i></small><b data-cp-time>00<span>.0</span></b><span class="cp-time-delta" data-cp-delta role="status" aria-atomic="true" hidden></span></div>
-   <div class="cp-target"><small data-cp-target>下一檢查點</small><b data-cp-distance></b><div class="cp-meter" aria-hidden="true"><i></i></div></div>
+   <div class="cp-target"><span data-cp-target>CHECKPOINT</span><span class="cp-time-delta" data-cp-delta role="status" aria-atomic="true" hidden></span></div>
+   <div class="cp-meter" role="progressbar" aria-label="檢查點進度" aria-valuenow="0"><i></i></div>
+   <b class="cp-time" role="timer" aria-label="${practice?'試駕用時':'剩餘秒數'}" data-cp-time>00<span>.0</span></b>
   </div>
   <div class="cp-feed" role="status" aria-atomic="true">
    <div class="cp-card cp-pass" data-cp-pass hidden><i aria-hidden="true"></i><span>CHECKPOINT <small data-cp-cleared></small></span><b data-cp-adjust></b></div>
    <div class="cp-card cp-rival" data-cp-rival hidden><i aria-hidden="true"></i><span>RIVAL BONUS <small>領先獎勵</small></span><b data-cp-bonus></b></div>
   </div>`;
  const find=(key:string)=>root.querySelector<HTMLElement>('[data-cp-'+key+']')!;
- const time=find('time'),fraction=time.querySelector('span')!,whole=time.firstChild!,target=find('target'),distance=find('distance');
- const meter=root.querySelector<HTMLElement>('.cp-meter i')!,pass=find('pass'),rival=find('rival');
+ const time=find('time'),fraction=time.querySelector('span')!,whole=time.firstChild!;
+ const meter=root.querySelector<HTMLElement>('.cp-meter')!,fill=meter.querySelector('i')!;
+ const pass=find('pass'),rival=find('rival');
  const cleared=find('cleared'),adjust=find('adjust'),bonus=find('bonus'),delta=find('delta');
- if(untimed){whole.nodeValue='--';fraction.textContent='';}
- let showUntil=-Infinity,overtakeUntil=-Infinity,lastTime=-1,lastProgress=-1;
+ time.hidden=untimed;
+ let showUntil=-Infinity,overtakeUntil=-Infinity,lastTime=-1,lastProgress=-1,lastGate=-1;
  let gateChange=0;
  function put(el:HTMLElement,value:string){if(el.textContent!==value)el.textContent=value;}
  function updateTarget(gates:readonly {at:number}[],next:number,traveled:number,start:number){
   const end=gates[next]?.at??gates.at(-1)?.at??start,from=Math.max(start,gates[next-1]?.at??start);
-  put(target,next>=gates.length-1?'距離終點':'下一檢查點 '+(next+1)+' / '+(gates.length-1));
-  put(distance,distanceLabel(Math.max(0,end-traveled)));
-  const progress=Math.round(80*Math.min(1,Math.max(0,(traveled-from)/Math.max(1,end-from))));
-  if(progress!==lastProgress){lastProgress=progress;meter.style.transform='scaleX('+(progress/80)+')';}
+  if(next!==lastGate){
+   lastGate=next;
+   meter.setAttribute('aria-label',next>=gates.length-1?'終點進度':'檢查點 '+(next+1)+' / '+(gates.length-1));
+  }
+  const progress=Math.round(100*Math.min(1,Math.max(0,(traveled-from)/Math.max(1,end-from))));
+  if(progress!==lastProgress){
+   lastProgress=progress;fill.style.transform='scaleX('+(progress/100)+')';
+   meter.setAttribute('aria-valuenow',String(progress));
+  }
  }
  function showGateDelta(){
   const change=gateChange;
@@ -63,7 +69,7 @@ export function mountCheckpointHud(root:HTMLElement,{practice=false,untimed=tour
  }
  return {
   updateTarget,
-  reset(){dismiss();delete root.dataset.urgency;lastTime=-1;lastProgress=-1;},
+  reset(){dismiss();delete root.dataset.urgency;lastTime=lastProgress=lastGate=-1;},
   showOvertake(seconds:number,elapsed:number){
    if(untimed||practice)return;
    put(rival.querySelector('small')!,'超車獎勵');

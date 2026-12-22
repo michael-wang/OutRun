@@ -29,7 +29,7 @@ export const isViewKey=(code:string)=>isLookKey(code)||code==='KeyV'||/^Digit[1-
 export function viewSelector(names:readonly string[],active:()=>boolean,reset:()=>void,signal:AbortSignal,scope:Document|ShadowRoot){
  const nav=scope.querySelector<HTMLElement>('.race-hud-actions');
  // Three courses hide pause and fullscreen on the grid. Keep the selector
- // in a separate row so framing can be chosen before pressing the throttle.
+ // separately mounted so it can stay in place before and after launch.
  const holder=document.createElement('div');
  holder.className='race-hud-actions drive-selector-host';
  const style=document.createElement('style');
@@ -41,7 +41,7 @@ export function viewSelector(names:readonly string[],active:()=>boolean,reset:()
  <svg viewBox="0 0 26 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
  <path d="M2 8V4h5m12 0h5v4M2 16v4h5m12 0h5v-4M6 16v-4l2-4h10l2 4v4H6Zm0-4h14m-11 2h1m6 0h1"/></svg><b></b></button>
  <div role="status" hidden></div><div role="group" aria-label="駕駛視角" hidden></div>`;
- const toggle=root.querySelector('button')!,badge=root.querySelector('b')!;
+ const toggle=root.querySelector('button')!,counter=root.querySelector('b')!;
  const status=root.querySelector<HTMLElement>('[role=status]')!,list=root.querySelector<HTMLElement>('[role=group]')!;
  let fade=0,hold=0,opened=false,previousPad='',down=false;
  let glancing=0,startX=0,pointer=-1,dismiss=0;
@@ -65,7 +65,8 @@ export function viewSelector(names:readonly string[],active:()=>boolean,reset:()
   const index=choice.index;
   dial?.toggleAttribute('data-mounted-view',index>=2);
   root.dataset.view=String(index+1);
-  badge.textContent=String(index+1);
+  counter.textContent=(index+1)+'/'+names.length;
+  toggle.setAttribute('aria-description',names[index]+'，'+counter.textContent);
   toggle.title=names[index]+'　·　按一下切換，長按選擇　·　V / 1–5 / □';
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(index===i)));
  }

@@ -98,7 +98,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  if(practice)host.dataset.developmentRace='true';
  host.innerHTML=`
  <div class="mountain-canvas"></div>
- <aside class="mountain-segment stage-segment-hud" hidden><small>OUTRUN　/　STAGE 03</small><strong id="mountain-zone"></strong><span id="mountain-surface"></span></aside>
+ <aside class="mountain-segment stage-segment-hud" hidden><strong id="mountain-zone"></strong></aside>
  <nav id="mountain-actions" class="race-hud-actions" hidden><button id="mountain-full-run" class="race-hud-action" aria-label="全螢幕" type="button">${raceHudFullscreenIcon}</button><button id="mountain-pause" class="race-hud-action" aria-label="暫停" type="button">${raceHudPauseIcon}</button></nav>
  <aside id="mountain-timer" hidden></aside>
  <output id="mountain-notice" hidden></output>
@@ -191,6 +191,14 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  const raceTraffic=createMountainRaceTraffic(scene);
  const handset=matchMedia('(pointer:coarse)').matches;
  const rival=createWildRidgeRival(scene,handset);
+ let timerBounds:DOMRect|null=null;
+ if(handset){
+  const measure=()=>{timerBounds=timerRoot.hidden?null:timerRoot.getBoundingClientRect();};
+  const observer=new ResizeObserver(measure);
+  observer.observe(timerRoot);
+  window.addEventListener('resize',measure,{signal});
+  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+ }
  if(startStation>0)rival.reset(startStation);
  const mobileTrafficCue=handset?new MobileTrafficCue(scene):undefined;
  const hazardRims=mobileTrafficCue?createWrHazardRims(scene):undefined;
@@ -274,7 +282,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  const controls=get('#touch'),swap=get<HTMLInputElement>('#mountain-swap'),speed=get('#mountain-speed strong'),gear=get('#mountain-speed .dial-gear span');
  const speedRoot=get('#mountain-speed'),segment=get('.mountain-segment');
  const speedHud=mountSpeedHud({speed,gear,canvas:get<HTMLCanvasElement>('#mountain-speed canvas')});
- const zone=get('#mountain-zone'),surface=get('#mountain-surface');
+ const zone=get('#mountain-zone');
  const paint=get<HTMLSelectElement>('#mountain-paint'),closeSettings=get<HTMLButtonElement>('#close-settings');
  for(const value of CAR_COLORS){const option=document.createElement('option');option.value=value;option.textContent=CAR_PAINT_PRESETS[value].label;paint.append(option);}
  paint.value=readCarColor();
@@ -442,6 +450,9 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    else if(phase==='finish'||phase==='timeout')restart();
   }
  },{signal});
+ input.onFocusLoss=()=>{
+  if(phase==='playing'&&(document.hidden||!immersive.changingDisplay))freezeControls(controls,true);
+ };
  sound.mix.watch(signal,()=>immersive.changingDisplay,()=>{
   if(phase==='playing'||phase==='arrival')pause();else persistRace();
  });
@@ -708,7 +719,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   views?.frame(dt,m.speed,chase.motion,handset,true,
    gallery?7.95-Math.abs(x)+Math.max(0,gallery[0]-s-11,s-gallery[1]-11)*.09:undefined);
   levelChaseCamera(camera,car,phase==='playing'&&!overview?input.cameraRoll:0,views?.protectTail);
-  rival.present(s,dt,camera.projectionMatrix.elements[5],innerHeight);
+  rival.present(s,dt,camera,innerHeight,timerBounds);
   speedHud.update(m.speed*3.6,drive.gear);
   if(zone.textContent!==road.name)zone.textContent=road.name;
   if(integration)updateIntegratedWorld(blenderWorld,drive.elapsed,road.z);
@@ -756,8 +767,6 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    hazardRims.end();
   }
 
-  const kind=roadSurface(road.z,x).label+' \u00b7 '+(road.z>=map.fordBed[0]&&road.z<=map.fordBed[1]?'自由選線':road.lanes+' 車道')+' \u00b7 \u6d77\u62d4 '+Math.round(road.y)+' m';
-  if(surface.textContent!==kind)surface.textContent=kind;
   if(phase==='paused')return;
   const fordHint=s>=fordHintStart&&s<fordHintEnd&&phase==='playing';
   const text=fordHint?'← 賽道往左 · 溪床路線':'';

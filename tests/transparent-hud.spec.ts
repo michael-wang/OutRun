@@ -33,23 +33,36 @@ test('Coast keeps results hidden while driving and shows touch demand only on th
    const color=await pedal.evaluate(el=>getComputedStyle(el).backgroundColor);
    expect(color).toMatch(/^rgba\(.+, 0(?:\.\d+)?\)$/);
   }
+  const face=async(pedal:typeof gas)=>{
+   await expect(pedal).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+   return pedal.evaluate(el=>{
+    const face=getComputedStyle(el,'::before');
+    return {inset:parseFloat(face.left),paint:face.backgroundImage,pointer:face.pointerEvents};
+   });
+  };
   const touch=await touchDriver(page,ctx);
   await touch(0,true,false);
   await touch(.5,true,false);
   await expect(gas).toHaveAttribute('data-pedal-level','3');
-  await expect(gas).not.toHaveCSS('background-image','none');
+  const gasFace=await face(gas);
+  expect(gasFace.inset).toBeGreaterThan(5);
+  expect(gasFace.paint).toContain('linear-gradient');
+  expect(gasFace.pointer).toBe('none');
   await expect(brake).toHaveAttribute('data-pedal-level','0');
   await expect(strip).toHaveClass(/pressed/);
   await touch(null,false,false);
   await expect(strip).not.toHaveClass(/pressed/);
   await expect(gas).toHaveAttribute('data-pedal-level','0');
-  await expect(gas).toHaveCSS('background-image','none');
+  expect((await face(gas)).paint).toBe('none');
   await touch(null,false,true);
   await expect(brake).toHaveAttribute('data-pedal-level','3');
-  await expect(brake).not.toHaveCSS('background-image','none');
+  const brakeFace=await face(brake);
+  expect(brakeFace.inset).toBeGreaterThan(5);
+  expect(brakeFace.paint).toContain('linear-gradient');
+  expect(brakeFace.pointer).toBe('none');
   await expect(gas).toHaveAttribute('data-pedal-level','0');
   await touch(null,false,false);
   await expect(brake).toHaveAttribute('data-pedal-level','0');
-  await expect(brake).toHaveCSS('background-image','none');
+  expect((await face(brake)).paint).toBe('none');
  }finally{await ctx.close();}
 });

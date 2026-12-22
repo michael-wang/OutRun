@@ -49,8 +49,8 @@ test('Homeward keeps the fullscreen owner, supports rotation, retry, pause and r
  const rotate=frame.getByRole('button',{name:'切換橫向'});
  await expect(rotate).toBeVisible();
  const settings=await frame.locator('#trial-toggle').boundingBox();
- const distance=await frame.locator('[data-cp-distance]').boundingBox();
- expect(settings!.y).toBeGreaterThan(distance!.y+distance!.height);
+ const panel=await frame.locator('.cp-panel').boundingBox();
+ expect(settings!.y).toBeGreaterThan(panel!.y+panel!.height);
  expect(settings!.x+settings!.width).toBeLessThan((await rotate.boundingBox())!.x);
  await rotate.tap({timeout:6000});
  await expect.poll(fullscreen).toBe(true);

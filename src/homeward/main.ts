@@ -6,6 +6,7 @@ import {mountRacePhoto} from '../race-photo';
 import {GAME_VERSION} from '../build-info';
 const heroSession=new AbortController();window.addEventListener('pagehide',e=>{if(!e.persisted)heroSession.abort()});
 import {InputController} from '../input';
+import {freezeControls} from '../arcade/race-phase';
 import {playStats} from '../play-stats';
 import {GamepadInput} from '../gamepad';
 import {mountSpeedHud} from '../arcade/speed-hud';
@@ -345,6 +346,9 @@ export async function main(){
   interruptedFinale=false;
   if(phase==='celebrating')sound?.resumeFinale(pauseMenu.volume());
  }
+ input.onFocusLoss=()=>{
+  if(playing()&&(document.hidden||!display.changingDisplay))freezeControls(touch,true);
+ };
  music.mix.watch(heroSession.signal,()=>display.changingDisplay,()=>{
   if(playing())pause();else muteFinale();
  },{pause:music.pause,play(){music.play();resumeFinale();}});

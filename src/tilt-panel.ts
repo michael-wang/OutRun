@@ -151,7 +151,6 @@ export function mountTiltPanel(dock:HTMLElement,tilt:TiltSteering,back:()=>void,
  return (page:string)=>{
   cancelAnimationFrame(frame);
   panel.hidden=page!=='tilt'&&page!=='overview';
-  document.getElementById('race-photo')?.toggleAttribute('data-tilt',!panel.hidden);
   if(panel.hidden)return;
   updateValues();
   panel.querySelector('strong')!.textContent=page==='overview'?'截圖總覽':'傾斜調校';

@@ -1,8 +1,8 @@
 import {playerHalf} from '../player-footprint';
-import {CanvasTexture,Sprite,SpriteMaterial,type Object3D} from 'three';
+import {CanvasTexture,Sprite,SpriteMaterial,Vector3,type Object3D,type PerspectiveCamera} from 'three';
 import {createCompetitionRival} from '../arcade-rival';
 import {drawRivalPlaque} from '../arcade/rival-plaque';
-import {MOBILE_RIVAL_PLATE_WIDTH_PX,MOBILE_RIVAL_PLATE_HEIGHT_PX,rivalPlaquePixelUnit} from '../rival-tag-layout';
+import {MOBILE_RIVAL_PLATE_WIDTH_PX,MOBILE_RIVAL_PLATE_HEIGHT_PX,rivalPlaquePixelUnit,mobileRivalPlatePlacement,type RaceHudBounds} from '../rival-tag-layout';
 import {RivalOvertakes} from '../rival-overtakes';
 import {sweptVehicleContact} from '../traffic-impact';
 import {wrContactLeavesFace,wrRoadContactCorrection} from './wr-road-contact';
@@ -185,7 +185,7 @@ let target=Math.min(cap,Math.sqrt(turning/Math.max(.0001,curve)));
 }
 
 export function createWildRidgeRival(scene:Object3D,mobilePlaques=false){
- const motion=createWildRidgeRivalMotion();
+ const motion=createWildRidgeRivalMotion(),anchor=new Vector3();
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=344;drawRivalPlaque(canvas);
  const texture=new CanvasTexture(canvas),material=new SpriteMaterial({map:texture,transparent:true,depthWrite:false,sizeAttenuation:!mobilePlaques,fog:!mobilePlaques});
  const cars=encounters.map((_,i)=>{
@@ -199,8 +199,9 @@ export function createWildRidgeRival(scene:Object3D,mobilePlaques=false){
    const state=motion.inspect(),{model,tag}=cars[state.index];
    return {...state,visible:model.visible,tagVisible:tag.visible,modelVariant:model.name};
   },
-  present(playerStation:number,dt:number,projectionY=1,viewportHeight=1){
-   const pixelUnit=mobilePlaques?rivalPlaquePixelUnit(projectionY,viewportHeight):0;
+  present(playerStation:number,dt:number,camera:PerspectiveCamera,viewportHeight:number,hud:RaceHudBounds|null){
+   const pixelUnit=mobilePlaques?rivalPlaquePixelUnit(camera.projectionMatrix.elements[5],viewportHeight):0;
+   if(mobilePlaques&&hud)camera.updateMatrixWorld();
    for(const a of motion.actors()){
     const {station,x,braking,index}=a,gap=station-playerStation,road=sample(station);
     const v=cars[index],{model,tag}=v,wasVisible=model.visible;
@@ -212,6 +213,13 @@ export function createWildRidgeRival(scene:Object3D,mobilePlaques=false){
     }
     if(model.visible){
      model.position.fromArray(point(station,x,.035));model.rotation.set(-Math.atan(road.grade)+bridgeChassis(road.z)[1],worldYaw(road.heading),road.bank,'YXZ');
+     if(mobilePlaques&&tag.visible){
+      // The first climb puts the rival near the clock on short screens.
+      anchor.copy(tag.position).applyQuaternion(model.quaternion).add(model.position).project(camera);
+      const placement=mobileRivalPlatePlacement((1+anchor.x)*.5*viewportHeight*camera.aspect,(1-anchor.y)*.5*viewportHeight,hud);
+      tag.center.y=placement.downPx/MOBILE_RIVAL_PLATE_HEIGHT_PX;
+      tag.visible=placement.visible;
+     }
      model.userData.motion.advance(wasVisible?station-v.previous:0,road.curve*45,dt);model.userData.brakeLights.set(braking);
     }
     v.previous=station;
