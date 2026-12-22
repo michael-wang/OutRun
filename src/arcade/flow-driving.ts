@@ -1,3 +1,4 @@
+import {steeringTrial,trialAlignment,trialCode} from './heading-assist';
 import {mandarin,touring} from '../touring';
 import {MathUtils} from 'three';
 import {advancePowertrain,type PowertrainState} from '../powertrain';
@@ -25,7 +26,7 @@ export function easySlideContact(s:FlowMotion,strength:number){
  s.rotation*=.3;s.slideBlend*=.3;s.slideIntent=0;s.recovery=Math.max(s.recovery,.2+.62*strength);
 }
 
-/** Shared Easy handling for both race stages. No automatic corner steering. */
+/** Shared Easy handling for all stages. No automatic corner steering. */
 export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:number,brake:number,dt:number,curvature:number,aheadCurvature:number,slope:number,gravel:number,looseRoad=0,correctionYaw=0,
  surface?:{authority:number;edge:number}){
  // A separately tuned shoulder supplies rolling drag and steering independently.
@@ -79,10 +80,10 @@ export function stepEasyArcade(s:FlowMotion,gear:PowertrainState,raw:number,gas:
  const straight=1-sm(Math.abs(curvature),.0010,.005);
  const slideSteer=s.slideBlend*(43-6*gas)*grip*grip;
  const turnRate=(surface?.authority??1)*s.steering*(front+(7.4*straight*grip)+slideSteer)/Math.max(9,s.speed)*sm(s.speed,0,7);
- const align=1.5+straight*(1.8+2.1*(1-sm(turn,.035,.25)));
+ const standard=1.5+straight*(1.8+2.1*(1-sm(turn,.035,.25)));
+ const align=steeringTrial?trialAlignment(trialCode,standard,s):standard;
  s.heading=clamp(s.heading+dt*(turnRate+correctionYaw-curvature*advance-align*s.heading),-.55,.55);
  s.sideSpeed=s.speed*Math.sin(s.heading);
  s.lateral+=s.sideSpeed*dt;
  return {advance,front};
 }
-

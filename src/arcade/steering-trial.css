@@ -1,0 +1,34 @@
+#trip-pause-dock #tp-candidates{
+ display:grid;grid-template-columns:1.25fr repeat(4,1fr);gap:6px;
+ align-items:stretch;margin-inline:6px;
+}
+#trip-pause-dock #tp-candidates span{
+ display:grid;place-items:center;color:var(--foam);font:bold 15px/1 system-ui;
+ text-shadow:0 2px 0 var(--ink);background:#07182eef;transform:skewX(-10deg)
+}
+#trip-pause-dock #tp-primary #tp-candidates button{
+ font:900 clamp(18px,3.1dvh,24px)/1 Arial,sans-serif;margin:0;letter-spacing:0;
+ border:0;border-bottom:3px solid #466982;padding:3px 0 0
+}
+#trip-pause-dock #tp-primary #tp-candidates button[aria-pressed=true]{
+ background:var(--foam);color:var(--ink);border-color:#16ab9d;text-shadow:none
+}
+#trip-pause-dock #tp-primary #tp-candidates button:focus-visible{
+ outline:3px solid var(--gold);outline-offset:1px
+}
+#trip-pause-dock[data-page=primary]:has(#tp-candidates) .tp-heading{
+ margin-inline:6px;background:linear-gradient(90deg,#07182ec9,#07182efc 20% 80%,#07182ec9)
+}
+@media(max-height:520px){
+ #trip-pause-dock[data-page=primary]:has(#tp-candidates){
+  --row:clamp(31px,11.1dvh,46px);padding-block:4px 8px
+ }
+ #trip-pause-dock[data-page=primary]:has(#tp-candidates) .tp-heading{margin-bottom:6px}
+ #trip-pause-dock #tp-primary:has(#tp-candidates){gap:5px}
+ #trip-pause-dock #tp-primary:has(#tp-candidates) .tp-music{min-height:var(--row)}
+}
+@media(max-height:285px){
+ #trip-pause-dock[data-page=primary]:has(#tp-candidates){padding-block:2px 4px}
+ #trip-pause-dock[data-page=primary]:has(#tp-candidates) .tp-status{font-size:24px}
+ #trip-pause-dock #tp-primary:has(#tp-candidates){gap:4px}
+}

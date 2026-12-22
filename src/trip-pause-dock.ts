@@ -1,3 +1,5 @@
+import {steeringTrial} from './arcade/heading-assist';
+import {mountSteeringTrial} from './arcade/steering-trial';
 import './trip-pause-dock.css';
 import {musicLab,type PauseAudio} from './arcade/pause-audio';
 import {mountMusicPanel} from './arcade/music-panel';
@@ -134,6 +136,7 @@ export class TripPauseDock {
   this.resumeButton=button('tp-resume');
   this.controlsButton=button('tp-swap');
   this.resumeButton.onclick=actions.resume;
+  if(steeringTrial)mountSteeringTrial(this.resumeButton);
   if(musicLab&&actions.music)this.showMusic=mountMusicPanel(element,actions.music.mix,()=>this.show('music'),()=>this.back());
   this.showTilt=mountTiltPanel(element,actions.tilt,()=>this.back(),()=>this.show('overview'),actions.resume);
   button('tp-end').onclick=()=>{this.show('finish');button('tp-restart').focus();};
@@ -284,7 +287,9 @@ export class TripPauseDock {
  toggleSound(){this.actions.sound?.();}
  update(paused:boolean,muted:boolean){
   this.muted=muted;
-  if(paused&&this.element.hidden&&this.page==='primary')this.collapse();
+  const opening=paused&&this.element.hidden&&this.page==='primary';
+  if(opening)this.collapse();
   this.element.hidden=!paused;
+  if(steeringTrial&&opening)this.focusResume();
  }
 }
