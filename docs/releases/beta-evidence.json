@@ -1,16 +1,16 @@
 {
-  "version": "0.12.54",
+  "version": "0.12.71",
   "channel": "open",
-  "sourceDigest": "e987067d974ac585b2c85e87c04ee09b0b3f9316737c49470d9b584b40e7b942",
-  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/3970fbf245c004a10b3751e1f15f75d8ce991c1e/docs/releases/homeward-0.12.54.md#L3",
-  "rights": "https://github.com/michael-wang/OutRun/blob/3970fbf245c004a10b3751e1f15f75d8ce991c1e/docs/releases/homeward-0.12.54.md",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/d65d8a82c2c838acdf078fc51efa551574ad3a7c",
+  "sourceDigest": "8d4d9f3193a2e9044e29b0abcac321ab8f7d4eef2fd23cfa27b46d6c135f8a3e",
+  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/6df414ed3ab0f0f57c5d1468200e6d3006a1e11d/docs/releases/driving-views-0.12.71.md#L3",
+  "rights": "https://github.com/michael-wang/OutRun/blob/6df414ed3ab0f0f57c5d1468200e6d3006a1e11d/docs/releases/driving-views-0.12.71.md",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/bab193dd9f3175538ef4f5c478f0656eec28306a",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "On 2026-12-20 the owner confirmed playing the two-cue Homeward preview based on e5a7af9, accepted the island and White Light harbour assets and requested both in this beta. The release uses the same edits and mixing with packaged game cues, offline caching and credits. No phone model, full course, FPS or PWA approval is inferred."
+    "notes": "On 2026-12-22 the owner accepted the five-view v0.12.70 candidate at 733a621db7ed8bf8cbd02dc64c523fdfef9fb63d and explicitly authorized merging it and deploying to the existing publicly accessible friends-and-family beta. The regular build enables those views and the Homeward key forwarding with unchanged driving and camera tuning. No claim of full-course device FPS, iOS or universal PWA testing."
   },
-  "candidate": "3970fbf245c004a10b3751e1f15f75d8ce991c1e",
-  "publication": "Existing publicly accessible GitHub Pages friends-and-family beta. Homeward plays Two Five Waves with Swallow 62 and 夏の海風 with Mandarin. Music is licensed solely for in-game use. No source recordings included.",
-  "technicalChecks": "Verified the Node 22 production build under /OutRun/, 961 unit tests, P0 (47), P1 (52) and 36 asset tests. In Chrome on desktop and with simulated mobile input, checked both cues for non-silent playback, independent volume, looping, pause, restart, and exit. No claim of full-device coverage or native asset restoration.",
-  "rollbackPlan": "If needed, restore approved v0.12.52 content as a new patch through the release workflow. Preserve all existing tags."
+  "candidate": "6df414ed3ab0f0f57c5d1468200e6d3006a1e11d",
+  "publication": "Existing public GitHub Pages beta. All four courses and both cars use five selectable views. Local comparison shortcuts stay out of the public course menu. Only runtime crew assets and packaged music are distributed.",
+  "technicalChecks": "The accepted preview was exercised on all four courses with both cars on Chrome and simulated touch, plus a Pixel 8 offline grid check with the Swallow. A transient Homeward tilt notice cleared and was not reproduced on re-entry. Integration checks include Node 22, 999 unit tests, 47 P0, 52 P1 and 36 asset tests. No native Blender restoration was tested.",
+  "rollbackPlan": "If a rollback is required, restore the approved v0.12.54 content as a new patch through the release workflow. Keep existing tags immutable."
 }
