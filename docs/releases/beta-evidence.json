@@ -1,16 +1,16 @@
 {
   "version": "0.12.71",
   "channel": "open",
-  "sourceDigest": "8d4d9f3193a2e9044e29b0abcac321ab8f7d4eef2fd23cfa27b46d6c135f8a3e",
-  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/6df414ed3ab0f0f57c5d1468200e6d3006a1e11d/docs/releases/driving-views-0.12.71.md#L3",
-  "rights": "https://github.com/michael-wang/OutRun/blob/6df414ed3ab0f0f57c5d1468200e6d3006a1e11d/docs/releases/driving-views-0.12.71.md",
+  "sourceDigest": "137ca57c2254be5ee0c6e3cc323269795d23db03f23bf1e0a47cf266da6cca08",
+  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/bce4dc6d77b7a9cdbbba46e039c07326fd184bd5/docs/releases/driving-views-0.12.71.md#L3",
+  "rights": "https://github.com/michael-wang/OutRun/blob/bce4dc6d77b7a9cdbbba46e039c07326fd184bd5/docs/releases/driving-views-0.12.71.md",
   "rollback": "https://github.com/michael-wang/OutRun/commit/bab193dd9f3175538ef4f5c478f0656eec28306a",
   "ownerPlaytest": {
     "decision": "accepted",
     "notes": "On 2026-12-22 the owner accepted the five-view v0.12.70 candidate at 733a621db7ed8bf8cbd02dc64c523fdfef9fb63d and explicitly authorized merging it and deploying to the existing publicly accessible friends-and-family beta. The regular build enables those views and the Homeward key forwarding with unchanged driving and camera tuning. No claim of full-course device FPS, iOS or universal PWA testing."
   },
-  "candidate": "6df414ed3ab0f0f57c5d1468200e6d3006a1e11d",
+  "candidate": "bce4dc6d77b7a9cdbbba46e039c07326fd184bd5",
   "publication": "Existing public GitHub Pages beta. All four courses and both cars use five selectable views. Local comparison shortcuts stay out of the public course menu. Only runtime crew assets and packaged music are distributed.",
-  "technicalChecks": "The accepted preview was exercised on all four courses with both cars on Chrome and simulated touch, plus a Pixel 8 offline grid check with the Swallow. A transient Homeward tilt notice cleared and was not reproduced on re-entry. Integration checks include Node 22, 999 unit tests, 47 P0, 52 P1 and 36 asset tests. No native Blender restoration was tested.",
+  "technicalChecks": "The accepted preview was exercised on all four courses with both cars on Chrome and simulated touch, plus a Pixel 8 offline grid check with the Swallow. A transient Homeward tilt notice cleared and was not reproduced on re-entry. Integration checks include Node 22, 999 unit tests, 47 P0, 52 P1 and 36 asset tests. No native Blender restoration was tested. The pre-start pause focus regression in Homeward was reproduced before the fix and tested again after the menu began releasing focus immediately.",
   "rollbackPlan": "If a rollback is required, restore the approved v0.12.54 content as a new patch through the release workflow. Keep existing tags immutable."
 }
