@@ -49,7 +49,7 @@ export class DrivingViews {
   if(this.driver)this.driver.visible=this.visible;
   this.driver=undefined;this.last=0;
  }
- frame(index:number,dt:number,speed:number,motion:ChaseMotion,angle:number,phone:boolean,reduced:boolean,lookRight=false){
+ frame(index:number,dt:number,speed:number,motion:ChaseMotion,angle:number,phone:boolean,reduced:boolean,lookRight=false,sideRoom=5.3){
   const {camera,car,along,ray,right}=this;
   const shot=shots[index-1];
   const seat=index===5,hood=index===4,high=index===1,low=index===2;
@@ -89,12 +89,20 @@ export class DrivingViews {
   const bias=seat?-.395:hood?-.07:0;
   const pan=movement*motion.side;
   const bank=ray.set(1,0,0).applyQuaternion(car.quaternion).y;
+  let extraPitch=0;
   if(chase){
    const boom=yaw-this.lead*.67;
+   // Shorten the arm as it swings across traffic or towards the walls
+   // of an open gallery. Straight chase keeps its normal focal distance.
+   const clearance=clamp(sideRoom,2.1,high?5.3:4.3);
+   const ratio=1/Math.hypot(Math.cos(yaw),forward*Math.sin(yaw)/clearance);
+   const arm=forward*ratio;
+   const cameraHeight=height*(.42+.58*ratio);
+   extraPitch=(1-ratio)*(high ? .29 : .18);
    camera.position.copy(car.position)
-    .addScaledVector(along,forward*Math.cos(incline))
+    .addScaledVector(along,arm*Math.cos(incline))
     .addScaledVector(right,pan);
-   camera.position.y+=height+forward*(Math.sin(incline)*Math.cos(boom)+bank*Math.sin(boom));
+   camera.position.y+=cameraHeight+arm*(Math.sin(incline)*Math.cos(boom)+bank*Math.sin(boom));
    // Rotate the boom around the car only a fraction of the preview angle.
    // Keep its centre of mass just below the road vanishing point.
    camera.position.sub(car.position).applyAxisAngle(up,boom).add(car.position);
@@ -107,7 +115,7 @@ export class DrivingViews {
   const turn=this.lead*(1-this.glance)-(chase?pan/Math.abs(forward)*.55:0);
   // When looking across the seats, the slope along the road is no longer
   // the slope along the sightline. Follow the crossfall instead.
-  const pitch=(this.grade+pitchLead*(chase ? .68 : .39))*Math.cos(yaw)+bank*Math.sin(yaw)-shot.pitch;
+  const pitch=(this.grade+pitchLead*(chase ? .68 : .39))*Math.cos(yaw)+bank*Math.sin(yaw)-shot.pitch-extraPitch;
   this.target.copy(along).applyAxisAngle(up,yaw-turn);
   this.target.y=Math.tan(pitch);
   camera.up.copy(up);
@@ -127,10 +135,10 @@ function mount(camera:PerspectiveCamera,car:Object3D,orbit:CameraOrbit,active:()
  return {
   get protectTail(){return rig.protectTail;},
   prepare:()=>{rig.prepare();selector.poll();},
-  frame(dt:number,speed:number,motion:ChaseMotion,phone:boolean,enabled=true){
+  frame(dt:number,speed:number,motion:ChaseMotion,phone:boolean,enabled=true,sideRoom?:number){
    const index=enabled&&active()?selector.index:0;
    if(index>=3)orbit.angle=clamp(orbit.angle,-1.76,1.76);
-   rig.frame(index,dt,speed,motion,orbit.angle,phone,reduced.matches,selector.glancing);
+   rig.frame(index,dt,speed,motion,orbit.angle,phone,reduced.matches,selector.glancing,sideRoom);
   },
  };
 }

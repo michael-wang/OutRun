@@ -83,4 +83,13 @@ describe('alternate driving views',()=>{
    expect(clearances[0]).toBeCloseTo(clearances[1],5);
   }
  });
+ it('limits the side of a high orbit to the available corridor',()=>{
+  const {rig,camera,pose,motion}=scene();
+  for(const angle of [Math.PI/2,-Math.PI/2]){
+   pose();camera.rotateY(angle);
+   rig.frame(1,.016,70,motion,angle,true,true,false,3.1);
+   expect(Math.abs(camera.position.x)).toBeLessThanOrEqual(3.1);
+   expect(camera.position.y).toBeGreaterThan(2);
+  }
+ });
 });

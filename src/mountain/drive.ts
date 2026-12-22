@@ -1,7 +1,7 @@
 import {playerEdgeReach,playerProjectedHalfWidth} from '../player-footprint';
 import {confirmExit,exitAction} from '../arcade/exit-confirm';
 import {setRuntimeFps} from '../runtime-fps';
-import {cedarBoreCarLight} from './wild-ridge-gallery';
+import {cedarBoreCarLight,cedarGalleryStations} from './wild-ridge-gallery';
 import {mountRacePhoto} from '../race-photo';
 import {GAME_VERSION} from '../build-info';
 import {clearRaceCheckpoint,saveStageRaceCheckpoint,type StageRaceCheckpoint} from '../race-recovery';
@@ -167,6 +167,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  const car=createArcadePlayerCar();
  const views=mountDrivingViews?.(camera,car,cameraOrbit,()=>!overview&&(phase==='ready'||phase==='playing'||phase==='paused'),signal);
  let boreCarLight:ReturnType<typeof cedarBoreCarLight>=null;
+ let gallery:ReturnType<typeof cedarGalleryStations>=null;
  const tireFx=new TireEffects(scene),dust=new TireEffects(scene,'dust');
  const vehicleSparks=new ImpactSparks(scene,true,true),sparkOrigin=new T.Vector3(),sparkRight=new T.Vector3(),sparkTangent=new T.Vector3();
  let nextScrapeSpark=0,nextRailSpark=0;
@@ -632,6 +633,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   await loadingStep(63,'正在準備車輛','載入跑車與兩位主角。');
   if(!parallel)await prepCar();
   boreCarLight=cedarBoreCarLight(car);
+  if(views)gallery=cedarGalleryStations();
   exhaust=new ExhaustEffects(car.userData.exhaustOutlets??[]);
   await loadingStep(88,'正在檢查出發位','方向、油門、煞車準備完成。');
   trace('first-draw-start');timer.update(clock,drive.elapsed,drive.s,startStation);draw(0,0);trace('first-draw-end');
@@ -683,7 +685,6 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   const rig=arcadeChase(m.speed,x,m.heading,m.rotation,handset);
   const fov=phase==='ready'?rig.fov:followArcadeFov(camera.fov,rig.fov,dt);
   if(Math.abs(fov-camera.fov)>.012){camera.fov=fov;camera.updateProjectionMatrix();}
-  rival.present(s,dt,camera.projectionMatrix.elements[5],innerHeight);
   // In the tight switchbacks a full phone look-ahead can aim across the
   // hairpin, pushing the tail below the near edge. Ease the target back
   // with the road's heading change, leaving the focal length unchanged.
@@ -702,8 +703,10 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    if(target.active)chaseAnchor.fromArray(point(target.distance,target.lateral,.77));
    chase.apply(camera,focus,target.active?chaseAnchor:null,chaseRight.set(-Math.cos(atEye.heading),0,-Math.sin(atEye.heading)));
   }
-  views?.frame(dt,m.speed,chase.motion,handset);
+  views?.frame(dt,m.speed,chase.motion,handset,true,
+   gallery?7.95-Math.abs(x)+Math.max(0,gallery[0]-s-11,s-gallery[1]-11)*.09:undefined);
   levelChaseCamera(camera,car,phase==='playing'&&!overview?input.cameraRoll:0,views?.protectTail);
+  rival.present(s,dt,camera.projectionMatrix.elements[5],innerHeight);
   speedHud.update(m.speed*3.6,drive.gear);
   if(zone.textContent!==road.name)zone.textContent=road.name;
   if(integration)updateIntegratedWorld(blenderWorld,drive.elapsed,road.z);

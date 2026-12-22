@@ -389,7 +389,8 @@ export async function main(){
    chase.apply(camera,aim,null,new T.Vector3(Math.cos(h),0,Math.sin(h)));
    camera.rotateZ(.20*Math.atan(p.bank)*Math.cos(orbit.angle));
   }
-  views?.frame(dt,m.speed,body,sight.camera);
+  views?.frame(dt,m.speed,body,sight.camera,true,
+   11.6-Math.abs(m.lateral)+Math.max(0,12945-s,s-13245)*.09);
   levelChaseCamera(camera,car,playing()?input.cameraRoll:0,views?.protectTail);
   rival?.update(pursuit.active,s,camera,finale);
   paintTraffic?.update(drive,pursuit.active,dt,camera.position,finale>=0);
