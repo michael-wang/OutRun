@@ -434,13 +434,13 @@ let readyEnabled=false;
 let raceStartConfirmed=false; // Ordinary races require an explicit press. Valid dev URLs opt in after preparation.
 // Restoring a checkpoint has no previously drawn scene or HUD to freeze.
 let recoveryFramePending=false;
-let pausedRacePhase:'countdown'|'playing'|null=null;
+let pausedRacePhase:'ready'|'countdown'|'playing'|null=null;
 const isFrozenCountdown=()=>mode==='paused'&&pausedRacePhase==='countdown';
 const isPausedRace=()=>mode==='paused'&&pausedRacePhase!==null&&!brickCompleted;
 const raceOverlayActive=()=>!brickCompleted&&
- (mode==='countdown'||mode==='playing'||mode==='paused'&&pausedRacePhase!==null);
+ (mode==='countdown'||mode==='playing'||isPausedRace()&&pausedRacePhase!=='ready');
 function rememberRacePhase(){
- if(mode!=='countdown'&&mode!=='playing')return;
+ if(mode!=='ready'&&mode!=='countdown'&&mode!=='playing')return;
  pausedRacePhase=mode;
  freezeControls($('touch'),true);
  // Keep the actual last painted frame and HUD, including warning pulse phase.
@@ -844,7 +844,7 @@ function ui(){
   else delete document.documentElement.dataset.racePausedPhase;
   const readyVisible=mode==='ready'&&readyEnabled&&!settingsOpen;
   const phase:RacePhase=brickCompleted?gateClock.outcome==='finish'?'finish':'timeout':mode==='paused'&&isPausedRace()?'paused':mode==='playing'||mode==='countdown'?arrival?'arrival':'playing':readyVisible?'ready':'loading';
-  const raceView=racePhasePresentation(phase,arrival?'arrival':'playing');
+  const raceView=racePhasePresentation(phase,pausedRacePhase==='ready'?'ready':arrival?'arrival':'playing');
   $('app').dataset.racePhase=phase;
   positionHud.hidden=!raceView.checkpoint;
   if(readyVisible)checkpointHud.update(gateClock,elapsed,state.distance,atDistance??coastStart);
@@ -877,7 +877,22 @@ function start(){if(!raceStartConfirmed||replayPreparing||mode==='ready'&&!ready
  mode=countdown>0?'countdown':'playing';pausedRacePhase=null;settingsOpen=false;input.clear();ui();
  if(fpsTestRequested&&countdown===0){fpsTestRequested=false;driveFpsDiagnostics.startWindow();}
   renderer.domElement.focus({preventScroll:true});}
-function pause(){if(mode==='ready'||replayPreparing||brickCompleted)return;if(l2UI?.feedbackOpen)return;if(sceneInspector?.isOpen){sceneInspector.close();ui();return;}if(mode==='paused'){start();return;}l2UI?.setReviewExpanded(false);tripPauseDock?.collapse();rememberRacePhase();mode='paused';input.clear();pad.neutralize();sound.pauseMenu();persistRace();ui();if(!mobile())(trip?tripPauseDock?.resumeButton:document.getElementById(playerUi?'player-play':brick?'l2-play':'resume'))?.focus();}
+function resume(){
+ if(mode!=='paused'||pausedRacePhase!=='ready'){start();return;}
+ // Restore the grid without confirming a start, advancing traffic or starting music.
+ mode='ready';pausedRacePhase=null;settingsOpen=false;
+ input.clear();pad.neutralize();sound.pause();ui();
+ renderer.domElement.focus({preventScroll:true});
+}
+function pause(){
+ if(replayPreparing||brickCompleted||l2UI?.feedbackOpen)return;
+ if(mode==='ready'&&(!readyEnabled||developmentRace||settingsOpen))return;
+ if(sceneInspector?.isOpen){sceneInspector.close();ui();return;}
+ if(mode==='paused'){resume();return;}
+ l2UI?.setReviewExpanded(false);tripPauseDock?.collapse();rememberRacePhase();
+ mode='paused';input.clear();pad.neutralize();sound.pauseMenu();persistRace();ui();
+ if(!mobile())(trip?tripPauseDock?.resumeButton:document.getElementById(playerUi?'player-play':brick?'l2-play':'resume'))?.focus();
+}
 /** Player-facing restart gets fresh moving traffic; QA reset/jumps keep the
  * current traffic seed for reproducible bug reports. Broken-car geometry and
  * warning markers are world-owned and reroll on the next map load. */
@@ -952,7 +967,7 @@ $('player-options').onclick=()=>document.getElementById('l2-settings')?.click();
 $('player-sound').onclick=()=>document.getElementById('l2-sound')?.click();
 $('player-install-guide').onclick=()=>{$('player-install-help').hidden=!$('player-install-help').hidden;};
 $('drive').onclick=()=>{if(mobile()&&!immersive.isIPhone)void immersive.enter();start();};
-$('resume').onclick=start; $('pause').onclick=pause; $('restart').onclick=requestRestart;
+$('resume').onclick=resume; $('pause').onclick=pause; $('restart').onclick=requestRestart;
 const coastFullRun=document.getElementById('coast-full-run');
 if(coastFullRun)coastFullRun.onclick=()=>{coastFullRun.blur();$('fullscreen').click();};
 $('fullscreen').onclick=()=>{if(immersive.needsIPhoneHelp){const hint=$('iphone-fullscreen-hint'),labHint=document.getElementById('l2-iphone-fullscreen-hint'),show=hint.hidden&&(!labHint||labHint.hidden);hint.hidden=!show;if(labHint)labHint.hidden=!show;return;}void immersive.toggle();};
@@ -978,7 +993,7 @@ function toggleSceneQa(){
 }
 addEventListener('keydown',e=>{
   if(!$('game-loading').hidden||e.isComposing||e.repeat||l2UI?.feedbackOpen)return;
-  if(mode==='ready')return;
+  if(mode==='ready'&&e.code!=='KeyP')return;
   if(settingsOpen&&e.code==='Escape'){e.preventDefault();$('close-settings').click();return;}
   if(e.code==='Escape'&&mode==='paused'&&tripPauseDock?.back()){e.preventDefault();return;}
   if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]'))return;
@@ -991,9 +1006,9 @@ addEventListener('keydown',e=>{
   if(debugRace&&e.code==='KeyV'&&(mode==='playing'||mode==='countdown'||mode==='paused'||brickCompleted)){
    e.preventDefault();cycleRacer(1);return;
   }
-  if(mode==='playing'){if(e.code==='KeyP'){e.preventDefault();pause();}else if(e.code==='KeyR'){e.preventDefault();requestRestart();}return;}
+  if(mode==='playing'||mode==='ready'){if(e.code==='KeyP'){e.preventDefault();pause();}else if(e.code==='KeyR'){e.preventDefault();requestRestart();}return;}
   if(trip&&mode==='paused'){
-   const direct:Record<string,()=>void>={KeyP:brickCompleted?restart:start,KeyR:requestRestart,KeyN:()=>{if(!playerUi)$('l2-next').click();},KeyC:()=>tripPauseDock?.focusControls(),KeyM:()=>{$('sound').click();},KeyF:()=>{$('fullscreen').click();},KeyE:()=>{telemetry?.save();}};
+   const direct:Record<string,()=>void>={KeyP:brickCompleted?restart:resume,KeyR:requestRestart,KeyN:()=>{if(!playerUi)$('l2-next').click();},KeyC:()=>tripPauseDock?.focusControls(),KeyM:()=>{$('sound').click();},KeyF:()=>{$('fullscreen').click();},KeyE:()=>{telemetry?.save();}};
    if(direct[e.code]){e.preventDefault();direct[e.code]();return;}
   }
   const prefix='l2';
@@ -1401,8 +1416,8 @@ const pad=new GamepadInput(input,action=>{
    cycleRacer(action==='camera-prev'?-1:1);
   return;
  }
- if(mode==='ready')return;
  if(action==='pause'){if(settingsOpen||l2UI?.feedbackOpen)return;if(mode==='menu'||brickCompleted)restart();else pause();return;}
+ if(mode==='ready')return;
  if(settingsOpen&&['confirm','back','up','down','left','right'].includes(action)
   &&carPaintPicker.handle(action as 'confirm'|'back'|'up'|'down'|'left'|'right'))return;
  if(action==='back'){if(settingsOpen)$('close-settings').click();else if(mode==='playing'||isPausedRace())pause();return;}
@@ -1666,7 +1681,7 @@ if(trip)tripPauseDock=new TripPauseDock($('app'),{
   atDistance=at;
   restartFromGrid();
  }},
- input:()=>inputMode,resume:start,restart:restartFromGrid,exitToMenu:returnToMainMenu,
+ input:()=>inputMode,resume,restart:restartFromGrid,exitToMenu:returnToMainMenu,
  swap:$('swap') as HTMLInputElement,sound:()=>{$('sound').click();},
  music:{mix:sound.mix,level:stageMusicLevel,change:level=>{saveStageMusicLevel(level);sound.configureMusic(level);}},
  sfx:{level:stageSfxLevel,change:level=>{saveStageSfxLevel(level);sound.configureSfx(level);}},

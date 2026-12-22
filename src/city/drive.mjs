@@ -1217,16 +1217,19 @@ function changeMenuValue(delta){
  return false;
 }
 function pauseRace(now){
- if(phase!=='drive'&&phase!=='arrival')return;
+ if(!readyToDrive||phase!=='ready'&&phase!=='drive'&&phase!=='arrival')return;
  pausedFrom=phase;phase='paused';syncRacePresentation();
  playStats.pause();
  raceSound?.pauseMenu();pauseAt=now;orbitNeedsNeutral=true;clearPhoneInput();saveCityRace();dock.collapse();dock.update(true,muted);dock.focusResume();
 }
 function resumeRace(now){
  if(phase!=='paused')return;
- const delay=now-pauseAt;rearmAt+=delay;feedbackUntil+=delay;
  closePause();clearPhoneInput();phase=pausedFrom;syncRacePresentation();
- if(restoredRace&&phase==='drive'){restoredRace=false;soundStart();}else raceSound?.resume();last=now;renderer.domElement.focus({preventScroll:true});if(volume)volume.gain.setTargetAtTime(muted?0:.2,ac.currentTime,.04);
+ last=now;renderer.domElement.focus({preventScroll:true});
+ if(phase==='ready'){raceSound?.pause();return;}
+ const delay=now-pauseAt;rearmAt+=delay;feedbackUntil+=delay;
+ if(restoredRace&&phase==='drive'){restoredRace=false;soundStart();}else raceSound?.resume();
+ if(volume)volume.gain.setTargetAtTime(muted?0:.2,ac.currentTime,.04);
 }
 const heldCommands=new Set();
 window.addEventListener("keydown",e=>{
@@ -1236,7 +1239,7 @@ window.addEventListener("keydown",e=>{
  // Preserve native range/select repeat, but never send a held command into the next panel.
  if(e.repeat||heldCommands.has(e.code)){if(raceKeyControl(e.code)||['Enter','NumpadEnter','Space','Escape','KeyP'].includes(e.code))e.preventDefault();return;}
  heldCommands.add(e.code);
- if(phase==='ready')return;
+ if(phase==='ready'&&e.code!=='KeyP')return;
  if(e.code==='Escape'&&(phase==='finish'||phase==='timeout')){e.preventDefault();leave();return;}
  if(e.code==='KeyR'&&(phase==='drive'||phase==='arrival'||phase==='paused'&&pauseOptions.hidden)){
   e.preventDefault();pauseRace(performance.now());dock.requestRestart();return;
@@ -1296,7 +1299,7 @@ function controls(pad,now){
   previousButtons=buttons;void toggleFull();return;
  }
  if(edge(9)&&now-lastOption>320){
-  capture();lastOption=now;if(phase==='paused'){if(pauseOptions.hidden)resumeRace(now);}else if(phase==='drive'||phase==='arrival')pauseRace(now);
+  capture();lastOption=now;if(phase==='paused'){if(pauseOptions.hidden)resumeRace(now);}else pauseRace(now);
  }else if(phase==='paused'){
   if(delta&&!((direction==='left'||direction==='right')&&changeMenuValue(delta)))moveMenu(delta);
   if(confirm)confirmMenu();else if(back)backPause(now);
@@ -1313,7 +1316,7 @@ const phoneControls=$('phoneControls'),touchWheel=$('phoneSteer'),raceActions=ph
 const showGrid=mountThrottleStart(gasFace,{tilt,signal:events.signal,audio:()=>ac??primedAudio,launch:()=>start(true),muted:()=>muted,enabled:()=>!portraitReady.matches});
 function syncRacePresentation(){
  const current=readyToDrive?(phase==='drive'?'playing':phase):'loading';
- const view=racePhasePresentation(current,pausedFrom==='arrival'?'arrival':'playing');
+ const view=racePhasePresentation(current,pausedFrom==='drive'?'playing':pausedFrom);
  host.dataset.race=phase;host.dataset.racePhase=current;
  if(view.frozen)host.dataset.pausedFrom=pausedFrom;else delete host.dataset.pausedFrom;
  showGrid(view.ready);rotateReady.hidden=!view.ready;
@@ -1344,7 +1347,7 @@ touchWheel.onpointerup=touchWheel.onpointercancel=touchWheel.onlostpointercaptur
 function clearPhoneInput(){phonePedal.clear();clearPhoneWheel();keys.clear();}
 $('phonePause').onclick=()=>{pauseRace(performance.now());};
 mix.watch(events.signal,()=>immersive.changingDisplay,()=>{
- heldCommands.clear();pauseRace(performance.now());clearPhoneInput();
+ heldCommands.clear();if(phase!=='ready')pauseRace(performance.now());clearPhoneInput();
 });
 window.addEventListener('pagehide',saveCityRace,scope);
 const phoneFullRun=$('phoneFullRun'),phoneFullNote=$('phoneFullNote');

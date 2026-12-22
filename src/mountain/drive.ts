@@ -28,7 +28,7 @@ import '../arcade/race-result.css';
 import {mountThrottleStart} from '../arcade/race-ready';
 import {raceHudFullscreenIcon,raceHudPauseIcon} from '../arcade/race-hud-actions';
 import '../arcade/race-ready.css';
-import {freezeControls,racePhasePresentation} from '../arcade/race-phase';
+import {freezeControls,racePhasePresentation,type PausableRacePhase} from '../arcade/race-phase';
 import '../arcade/race-hud-actions.css';
 import {EASY_HANDLING_PROFILE,easySlideContact} from '../arcade/flow-driving';
 import {ArcadeChaseFeel} from '../arcade/chase-feel';
@@ -162,7 +162,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
  const windCloth:{station:number;weights:number[]}[]=[];
  const roadRotation=new T.Quaternion(),roadEuler=new T.Euler(0,0,0,'YXZ'),shadowBase=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2);
  const shadow=new T.Mesh(new T.CircleGeometry(1,18),new T.MeshBasicMaterial({color:'#161818',transparent:true,opacity:.28,depthWrite:false}));shadow.scale.set(touring?1.01:1.23,touring?1.8:2.1,1);shadow.rotation.x=-Math.PI/2;scene.add(shadow);
- let phase:Phase='ready',drive=newDrive(),clock=newClock(),closed=false,raf=0,muted=false,pauseFrom:'playing'|'arrival'='playing',previous=0;
+ let phase:Phase='ready',drive=newDrive(),clock=newClock(),closed=false,raf=0,muted=false,pauseFrom:PausableRacePhase='playing',previous=0;
  let arrival:ReturnType<typeof createArrival>|null=null;
  const car=createArcadePlayerCar();
  const views=mountDrivingViews?.(camera,car,cameraOrbit,()=>!overview&&(phase==='ready'||phase==='playing'||phase==='paused'),signal);
@@ -365,7 +365,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   else if(p==='timeout')playStats.end('timeout');
   else if(p==='paused')playStats.pause();
   phase=p;host.dataset.phase=host.dataset.racePhase=p;document.documentElement.dataset.driveMode=p;
-  const view=racePhasePresentation(p,pauseFrom==='arrival'?'arrival':'playing');
+  const view=racePhasePresentation(p,pauseFrom);
   showGrid(view.ready);rotateReady.hidden=!view.ready;survey.hidden=!surveyAvailable||!view.ready;
   freezeControls(controls,view.frozen);
   controls.hidden=!view.controls;controls.inert=!(view.ready||view.controlsInteractive);
@@ -403,8 +403,17 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   if(phase==='ready'){drive.motion.speed=0;advancePowertrain(drive.gear,0,false,0);if(practice)rival.launch(0);}
   setPhase('playing');
  }
- function pause(){if(phase==='playing'||phase==='arrival'){pauseFrom=phase;setPhase('paused');persistRace();}else if(phase==='paused')backPause();}
- function resume(){if(phase!=='paused')return;if(pauseFrom==='arrival'){sound.startMusic(false);setPhase('arrival');}else start();}
+ function pause(){
+  if(!readyToDrive||overview)return;
+  if(phase==='paused'){backPause();return;}
+  if(phase!=='ready'&&phase!=='playing'&&phase!=='arrival')return;
+  pauseFrom=phase;setPhase('paused');persistRace();
+ }
+ function resume(){
+  if(phase!=='paused')return;
+  if(pauseFrom==='ready'){setPhase('ready');return;}
+  if(pauseFrom==='arrival'){sound.startMusic(false);setPhase('arrival');}else start();
+ }
  const photograph=mountRacePhoto({stage:'野脊線',signal,distance:()=>drive.s,render:()=>{
   if(overview)renderer!.render(overview,overviewCamera);else paintStream();
   return renderer!.domElement;

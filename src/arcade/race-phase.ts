@@ -1,6 +1,6 @@
 /** Shared public presentation, separate from each scene's internal render/physics states. */
 export type RacePhase='loading'|'ready'|'playing'|'paused'|'arrival'|'finish'|'timeout';
-export type PausableRacePhase='playing'|'arrival';
+export type PausableRacePhase='ready'|'playing'|'arrival';
 
 export function racePhasePresentation(phase:RacePhase,pausedFrom:PausableRacePhase='playing'){
  const activeView=phase==='paused'?pausedFrom:phase;
@@ -9,7 +9,7 @@ export function racePhasePresentation(phase:RacePhase,pausedFrom:PausableRacePha
   ready,controls:activeView==='ready'||activeView==='playing',controlsInteractive:playing,
   checkpoint:activeView==='ready'||activeView==='playing',
   instruments:activeView==='ready'||activeView==='playing'||activeView==='arrival',
-  actions:playing||arrival||phase==='paused',frozen:phase==='paused',
+  actions:ready||playing||arrival||phase==='paused',frozen:phase==='paused',
  };
 }
 

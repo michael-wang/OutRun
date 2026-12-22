@@ -21,7 +21,7 @@ test('both courses use the same uncluttered race HUD and working touch buttons',
   await expect(ready).toHaveCount(1);
   await expect(start).toHaveAccessibleName('油門');
   await expect(root.locator('#phoneFullReady,.city-pad-hint')).toHaveCount(0);
-  await expect(root.locator('.race-hud-action:visible')).toHaveCount(0);
+  await expect(root.locator('.race-hud-actions:not(.drive-selector-host) .race-hud-action:visible')).toHaveCount(2);
   for(const control of [steer,gas,brake]){
    await expect(control).toBeVisible();await expect(control.locator('svg')).toBeVisible();
    await expect(control.locator('.control-cue')).toHaveCount(0);

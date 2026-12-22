@@ -95,8 +95,29 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await shot('prompt');
   expect(await scene.evaluate(()=>(window as any).chimes)).toBe(mobile?0:1);
   const timer=root.locator('[data-cp-time]'),meter=root.locator('.cp-meter'),dial=root.locator('.driver-dial');
-  const pause=root.locator('.race-hud-actions:not(.drive-selector-host) button').last();
+  const actions=root.locator('.race-hud-actions:not(.drive-selector-host)');
+  const pause=actions.locator('button').last();
   const dock=root.locator('#trip-pause-dock');
+  const values=()=>Promise.all([timer.textContent(),meter.getAttribute('aria-valuenow'),dial.textContent()]);
+  const grid=await values();
+  await expect(actions.locator('button:visible')).toHaveCount(2);
+  await expect(actions.locator('button').first()).toHaveAccessibleName(/全螢幕/);
+  await expect(pause).toHaveAccessibleName('暫停');
+  const selector=root.locator('.drive-views>button');
+  if(await selector.count())await expect(selector).toBeVisible();
+  if(mobile)await pause.tap();else await page.keyboard.press('p');
+  await expect(dock).toBeVisible();
+  await expect(actions).toHaveAttribute('inert','');
+  await expect(pedal).not.toHaveAttribute('data-gas-ready','');
+  await page.keyboard.press('w');
+  await expect(dock).toBeVisible();
+  await dock.locator('#tp-resume').click();
+  await expect(dock).toBeHidden();
+  await expect(pedal).toHaveAttribute('data-gas-ready','');
+  await expect(actions).not.toHaveAttribute('inert','');
+  await expect(actions.locator('button:visible')).toHaveCount(2);
+  await expect(pedal).toHaveAttribute('data-gas-hint','',{timeout:10000});
+  expect(await values()).toEqual(grid);
   if(!mobile)await page.keyboard.down('ArrowUp');
   else{
    const cdp=await page.context().newCDPSession(page);
@@ -141,7 +162,6 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   if(!mobile)await page.keyboard.up('ArrowUp');
   for(const item of [timer,meter,watch,dial,pause,root.locator('#touch'),root.locator('.stage-segment-hud'),page.locator('#runtime-readout')])await expect(item).toBeVisible();
   await expect(timer).toHaveText(/\d+\.\d/);
-  const values=()=>Promise.all([timer.textContent(),meter.getAttribute('aria-valuenow'),dial.textContent()]);
   const paused=await values();
   if(!mobile)await expect(root.locator('#touch [data-control="gas"]')).toHaveAttribute('data-pedal-level','3');
   await expect(dock.locator('#tp-swap')).toBeVisible();
