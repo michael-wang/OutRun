@@ -1,5 +1,5 @@
 import {GAME_VERSION} from './build-info';
-import {CURVE_VERSION,tiltMessages,tiltPercent,staleMs,viewSmoothingMs,projectionLimit,type TiltSteering} from './tilt-steering';
+import {CURVE_VERSION,tiltMessages,tiltUnavailable,tiltPercent,staleMs,viewSmoothingMs,projectionLimit,type TiltSteering} from './tilt-steering';
 import style from './tilt-panel.css?inline';
 
 const degrees=(n:number)=>n.toFixed(1)+'°';
@@ -29,7 +29,7 @@ function graph(){
  </div>`;
 }
 
-export function mountTiltPanel(dock:HTMLElement,tilt:TiltSteering,back:()=>void,overview:()=>void,resume:()=>void){
+export function mountTiltPanel(dock:HTMLElement,tilt:TiltSteering,back:()=>void,overview:()=>void,resume:()=>void,requestTilt:(source:HTMLButtonElement)=>void){
  const panel=document.createElement('section');
  panel.id='tp-tilt-panel';panel.hidden=true;
  panel.innerHTML=`<style>${style}</style>
@@ -108,7 +108,7 @@ export function mountTiltPanel(dock:HTMLElement,tilt:TiltSteering,back:()=>void,
  function summary(){
   if(!panel.isConnected||panel.hidden||dock.hidden)return;
   const origin=signed(settings.center);
-  const text=`${settings.enabled?'傾斜':'觸控'}轉向　·　正中 ${origin}　·　上限 100%　·　斷訊 ${staleMs} ms　·　最小投影 ${projectionLimit} g`;
+  const text=`${tilt.active?'傾斜':'觸控'}轉向　·　正中 ${origin}　·　上限 100%　·　斷訊 ${staleMs} ms　·　最小投影 ${projectionLimit} g`;
   if(spec.textContent!==text)spec.textContent=text;
   frame=requestAnimationFrame(summary);
  }
@@ -119,7 +119,7 @@ export function mountTiltPanel(dock:HTMLElement,tilt:TiltSteering,back:()=>void,
   const setText=(el:HTMLElement,text:string)=>{if(el.textContent!==text)el.textContent=text;};
   setText(angle,tilt.angle===null?'—':signed(tilt.angle));
   setText(demand,active?tiltPercent(amount):'—');
-  setText(status,(tilt.saved?'':'僅本局有效 · ')+tiltMessages[tilt.status]);
+  setText(status,(tilt.saved?'':'僅本局有效 · ')+tiltMessages[tiltUnavailable()??tilt.status]);
   center.disabled=!tilt.canCenter;
   marker.hidden=!active;
   if(active){
@@ -128,11 +128,11 @@ export function mountTiltPanel(dock:HTMLElement,tilt:TiltSteering,back:()=>void,
    marker.style.left=Math.min(100,Math.abs(position)/45*100)+'%';
    marker.style.bottom=Math.abs(amount)*100+'%';
   }
-  if(enable.getAttribute('aria-pressed')!==String(settings.enabled)){
-   touch.setAttribute('aria-pressed',String(!settings.enabled));
-   enable.setAttribute('aria-pressed',String(settings.enabled));
+  if(enable.getAttribute('aria-pressed')!==String(tilt.active)){
+   touch.setAttribute('aria-pressed',String(!tilt.active));
+   enable.setAttribute('aria-pressed',String(tilt.active));
   }
-  setText(enable,settings.enabled&&!active&&tilt.status!=='waiting'?'重試感測器':'傾斜轉向');
+  setText(enable,tilt.active&&!active&&tilt.status!=='waiting'?'重試感測器':'傾斜轉向');
   frame=requestAnimationFrame(preview);
  }
  inputs.forEach((input,i)=>{
@@ -142,7 +142,7 @@ export function mountTiltPanel(dock:HTMLElement,tilt:TiltSteering,back:()=>void,
   (input.nextElementSibling as HTMLButtonElement).onclick=()=>step(1);
  });
  touch.onclick=()=>void tilt.select(false);
- enable.onclick=()=>void tilt.select(true);
+ enable.onclick=()=>requestTilt(enable);
  center.onclick=()=>{tilt.refresh();tilt.center();};
  button('reset').onclick=()=>{tilt.reset();updateValues();};
  button('back').onclick=back;
@@ -160,7 +160,7 @@ export function mountTiltPanel(dock:HTMLElement,tilt:TiltSteering,back:()=>void,
    button('back').focus();
   }else{
    preview();
-   (settings.enabled?button('back'):enable).focus();
+   (tilt.active?button('back'):enable).focus();
   }
  };
 }

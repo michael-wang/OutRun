@@ -1,13 +1,10 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 const {version}=JSON.parse(readFileSync('package.json','utf8'));
 
 test.use({isMobile:true,hasTouch:true,viewport:{width:732,height:329},serviceWorkers:'block'});
 
-test('a late sensor reading updates the open pause switch and still allows manual override',async({page})=>{
- await page.addInitScript(()=>{
-  Object.defineProperty(screen.orientation,'angle',{get:()=>90});
- });
+async function pauseCoast(page:Page){
  await page.goto('/');
  await page.locator('#boot-enter').tap();
  await page.locator('button[data-stage=coast]').tap();
@@ -16,6 +13,79 @@ test('a late sensor reading updates the open pause switch and still allows manua
  await page.locator('#game-loading').waitFor({state:'hidden'});
  await page.locator('#touch [data-control=gas]').tap();
  await page.locator('.race-hud-actions [aria-label="暫停"]').tap();
+}
+
+for(const secure of [false,true])test('tilt help for '+(secure?'missing sensor API':'HTTP')+' keeps the race paused and touch available',async({page})=>{
+ const saved=JSON.stringify({enabled:true,angles:[3,6,8,16,25],smoothing:25,center:4,leveling:63});
+ await page.addInitScript(({secure,saved})=>{
+  Object.defineProperty(window,'isSecureContext',{value:secure});
+  Object.defineProperty(window,'DeviceOrientationEvent',{value:undefined});
+  localStorage.setItem('outrun.tilt.T1',saved);
+ },{secure,saved});
+ const q=(id:string)=>page.locator('#'+id);
+ await pauseCoast(page);
+ const timer=page.locator('[data-cp-time]'),frozen=await timer.textContent();
+ const help=async()=>{
+  await expect(q('tp-tilt-reason')).toBeVisible();
+  await expect(q('tp-tilt-reason')).toContainText(secure?'不支援方向感測器':'HTTP 網址');
+  await expect(q('tp-tilt-help-back')).toBeFocused();
+  await expect(q('tp-tilt-tip')).toContainText('方向條');
+  expect(await q('trip-pause-dock').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight)).toBe(true);
+ };
+ for(const [width,height] of [[568,320],[691,262],[915,412]]){
+  await page.setViewportSize({width,height});
+  await q('tp-steering').tap();await help();
+  if(process.env.UI_EVIDENCE)await page.screenshot({path:process.env.UI_EVIDENCE+'/help-'+secure+'-'+width+'.png'});
+  await q('tp-tilt-help-back').tap();
+  await expect(q('tp-steering')).toBeFocused();
+  await expect(q('tp-steering')).not.toBeChecked();
+ }
+ await q('tp-tilt').tap();await help();
+ await q('tp-tilt-help-settings').tap();
+ await expect(q('tilt-touch')).toHaveAttribute('aria-pressed','true');
+ await expect(q('tilt-point-2')).toHaveValue('8');
+ await q('tilt-enable').tap();await help();
+ await expect(q('tp-tilt-help-settings')).toBeHidden();
+ await q('tp-tilt-help-back').tap();
+ await expect(q('tilt-enable')).toBeFocused();
+ await q('tilt-back').tap();
+ await expect(q('tp-tilt')).toBeFocused();
+ expect(await page.evaluate(()=>localStorage.getItem('outrun.tilt.T1'))).toBe(saved);
+ expect(await timer.textContent()).toBe(frozen);
+ await q('tp-resume').tap();
+ await expect(q('steering-strip')).toBeVisible();
+});
+
+test('an unresponsive sensor offers touch only after a manual request',async({page})=>{
+ await page.addInitScript(()=>{
+  Object.defineProperty(screen.orientation,'angle',{get:()=>90});
+  window.addEventListener('deviceorientation',event=>{if(event.isTrusted)event.stopImmediatePropagation();});
+ });
+ const q=(id:string)=>page.locator('#'+id);
+ await pauseCoast(page);
+ await q('tp-steering').tap();
+ await expect(q('tp-tilt-reason')).toBeVisible();
+ await expect(q('tp-tilt-reason')).toContainText('尚未收到');
+ await expect(q('tp-tilt-help-settings')).toBeHidden();
+ await expect(q('tp-tilt-help-touch')).toBeInViewport({ratio:1});
+ if(process.env.UI_EVIDENCE)await page.screenshot({path:process.env.UI_EVIDENCE+'/no-signal.png'});
+ await q('tp-tilt-help-touch').tap();
+ await expect(q('tp-steering')).not.toBeChecked();
+ await q('tp-tilt').tap();await q('tilt-enable').tap();
+ await expect(q('tp-tilt-help-touch')).toBeVisible();
+ await page.evaluate(()=>window.dispatchEvent(new DeviceOrientationEvent('deviceorientation',{beta:4,gamma:-90})));
+ await expect(page.locator('.tp-title')).toHaveText('傾斜轉向已就緒');
+ await q('tp-tilt-help-touch').tap();
+ await expect(q('tilt-touch')).toHaveAttribute('aria-pressed','true');
+ await q('tilt-back').tap();await q('tp-resume').tap();
+ await expect(q('steering-strip')).toBeVisible();
+});
+
+test('a late sensor reading updates the open pause switch and still allows manual override',async({page})=>{
+ await page.addInitScript(()=>{
+  Object.defineProperty(screen.orientation,'angle',{get:()=>90});
+ });
+ await pauseCoast(page);
  const toggle=page.getByRole('switch',{name:'傾斜轉向'});
  await expect(toggle).not.toBeChecked();
  const sample=()=>page.evaluate(()=>{
@@ -94,11 +164,17 @@ test('one tilt curve follows the driver through all four normal entries',async({
    if(first){
     await expect(q('#tp-steering')).toHaveAttribute('aria-checked','false');
     await tap('tp-steering');
+    await expect(q('#tp-tilt-reason')).toContainText('未取得感測器權限');
+    await tap('tp-tilt-help-back');
     await expect(q('.tp-steering [role=status]')).toContainText('未取得權限');
     await expect(q('#tp-steering .steer-directions')).toBeVisible();
     await tap('tp-tilt');
     await expect(q('#tilt-touch')).toHaveAttribute('aria-pressed','true');
-    await tap('tilt-enable');await expect(q('#tilt-status')).toContainText('未取得權限');
+    await tap('tilt-enable');
+    await expect(q('#tp-tilt-reason')).toContainText('未取得感測器權限');
+    await photo('denied');
+    await tap('tp-tilt-help-back');
+    await expect(q('#tilt-status')).toContainText('未取得權限');
     await sensor(2);await tap('tilt-enable');
     await expect(q('#tilt-center')).toBeEnabled();
     await expect(q('#tilt-angle')).toHaveText('右 2.0°');

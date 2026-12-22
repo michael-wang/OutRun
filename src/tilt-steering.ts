@@ -77,8 +77,13 @@ function filterView(previous:number,angle:number,dtMs:number){
 
 type OrientationAPI=typeof DeviceOrientationEvent & {requestPermission?:()=>Promise<string>};
 const permissionKey='outrun.tilt.permission';
+// A page can lack the API because of its origin, even on a capable phone.
+export function tiltUnavailable(){
+ if(!window.isSecureContext)return 'secure';
+ if(!window.DeviceOrientationEvent)return 'unsupported';
+}
 function mobileSensor(){
- return window.isSecureContext&&!!window.DeviceOrientationEvent&&window.matchMedia?.('(pointer: coarse)').matches;
+ return !tiltUnavailable()&&window.matchMedia?.('(pointer: coarse)').matches;
 }
 // Ask on the menu gesture, before loading a route. A grant allows a probe,
 // never a mode switch by itself. The same-origin Homeward frame shares it.
@@ -222,8 +227,8 @@ export class TiltSteering{
   this.invalidate('touch');
  }
  private start(){
-  if(!window.isSecureContext){this.status='secure';return;}
-  if(!window.DeviceOrientationEvent){this.status='unsupported';return;}
+  const reason=tiltUnavailable();
+  if(reason){this.status=reason;return;}
   this.orientation=orientationAngle();this.listening=true;this.resetSample();
   window.addEventListener('devicemotion',this.onMotion);
   window.addEventListener('orientationchange',this.resetSample);

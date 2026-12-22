@@ -6,7 +6,7 @@ import {mountMusicPanel} from './arcade/music-panel';
 import {tiltGripIcon} from './tilt-guide';
 import {steeringFace} from './driving-control-faces';
 import {mountTiltPanel} from './tilt-panel';
-import {tiltMessages,type TiltSteering} from './tilt-steering';
+import {staleMs,tiltMessages,tiltUnavailable,type TiltSteering} from './tilt-steering';
 import {photoFolderSettings} from './photo-storage';
 import {playStats} from './play-stats';
 import {photoButtonIndex} from './pad-menu-navigation';
@@ -15,7 +15,14 @@ import {mountVolume,volumeRow} from './arcade/volume';
 import {COAST_SHADOW_TECHNIQUES,coastShadowTechniqueSnapshot,type CoastShadowTechnique} from './coast-shadow-techniques';
 
 export type DrivingDevice='keyboard'|'gamepad'|'touch';
-type Page='primary'|'finish'|'guide'|'confirm'|'stations'|'tilt'|'overview'|'music';
+type Page='primary'|'finish'|'guide'|'confirm'|'stations'|'tilt'|'tilt-help'|'overview'|'music';
+
+const tiltHelp={
+ secure:'這個 HTTP 網址無法讀取手機傾角。\n請改用 HTTPS 網址或已安裝的離線版。',
+ unsupported:'目前的裝置或瀏覽器不支援方向感測器。\n請換用支援此功能的手機或瀏覽器。',
+ denied:'未取得感測器權限。\n請在網站設定中允許使用動作感測器後重試。',
+ lost:'尚未收到手機的傾斜訊號。\n請確認已允許瀏覽器使用動作感測器。',
+};
 
 function instructions(device:DrivingDevice,holdReset:boolean,tilt:boolean){
  if(device==='touch'&&tilt)return [
@@ -59,6 +66,7 @@ export class TripPauseDock {
  private page:Page='primary';
  private readonly showMusic?:(visible:boolean)=>void;
  private readonly showTilt:(page:Page)=>void;
+ private tiltWait?:number;
  private refreshSteering?:()=>void;
  private muted=false;
  private device?:DrivingDevice;
@@ -111,6 +119,13 @@ export class TripPauseDock {
      <button id="tp-cancel" type="button">取消</button>
      <button id="tp-accept" type="button" aria-describedby="tp-loss">確認重新開始</button>
    </div>
+   <div class="tp-list" id="tp-tilt-help" hidden>
+     <p id="tp-tilt-reason"></p>
+     <p id="tp-tilt-tip"></p>
+     <button type="button" id="tp-tilt-help-back" aria-describedby="tp-tilt-reason tp-tilt-tip">返回</button>
+     <button type="button" id="tp-tilt-help-settings">查看調校</button>
+     <button type="button" id="tp-tilt-help-touch">改用方向條</button>
+   </div>
    <div class="tp-list" id="tp-guide" hidden>
     <dl></dl>
     <button id="tp-help-back" type="button">返回</button>
@@ -138,27 +153,72 @@ export class TripPauseDock {
   this.resumeButton.onclick=actions.resume;
   if(steeringTrial)mountSteeringTrial(this.resumeButton);
   if(musicLab&&actions.music)this.showMusic=mountMusicPanel(element,actions.music.mix,()=>this.show('music'),()=>this.back());
-  this.showTilt=mountTiltPanel(element,actions.tilt,()=>this.back(),()=>this.show('overview'),actions.resume);
+  const {tilt}=actions;
+  const touchFallback=button('tp-tilt-help-touch');
+  const help=(source:HTMLButtonElement,reason:keyof typeof tiltHelp)=>{
+   this.origin=source;
+   this.node('tilt-reason').textContent=tiltHelp[reason];
+   this.node('tilt-tip').textContent=reason==='lost'?'可返回等候訊號，或改用觸控轉向。':'仍可左右滑動方向條來轉彎。';
+   button('tp-tilt-help-settings').hidden=this.page==='tilt'||reason==='lost';
+   touchFallback.hidden=reason!=='lost';
+   this.show('tilt-help');
+   button('tp-tilt-help-back').focus();
+  };
+  button('tp-tilt-help-back').onclick=()=>this.back();
+  button('tp-tilt-help-settings').onclick=()=>{this.origin=undefined;this.show('tilt');};
+  touchFallback.onclick=()=>{void tilt.select(false);this.back();};
+  const requestTilt=async(source:HTMLButtonElement)=>{
+   const reason=tiltUnavailable();
+   if(reason){help(source,reason);return;}
+   if(tilt.status==='permission')return;
+   const page=this.page;
+   const current=()=>!element.hidden&&this.page===page&&source.isConnected;
+   await tilt.select(true);
+   // A permission prompt may outlive the page that requested it.
+   if(!current())return;
+   if(tilt.status==='denied')help(source,'denied');
+   // Some browsers expose the API but never deliver a reading. Only explain
+   // this after an explicit request, never on a mid-race signal interruption.
+   if(tilt.active&&tilt.status==='waiting'){
+    this.tiltWait=window.setTimeout(()=>{
+     if(current()&&tilt.active&&(tilt.status==='waiting'||tilt.status==='lost'))help(source,'lost');
+    },2*staleMs);
+   }
+   this.refreshSteering?.();
+  };
+  this.showTilt=mountTiltPanel(element,tilt,()=>this.back(),()=>this.show('overview'),actions.resume,requestTilt);
   button('tp-end').onclick=()=>{this.show('finish');button('tp-restart').focus();};
   button('tp-end-back').onclick=()=>this.back();
   if(phone){
-   const tilt=actions.tilt,notice=element.querySelector<HTMLElement>('.tp-steering small')!;
-   button('tp-tilt').onclick=()=>this.show('tilt');
-   const toggle=button('tp-steering');
+   const notice=element.querySelector<HTMLElement>('.tp-steering small')!;
+   const toggle=button('tp-steering'),tune=button('tp-tilt');
+   tune.onclick=()=>{
+    const reason=tiltUnavailable();
+    if(reason)help(tune,reason);
+    else this.show('tilt');
+   };
    this.refreshSteering=()=>{
     toggle.setAttribute('aria-checked',String(tilt.active));
     const {status}=tilt;
-    notice.textContent=status==='secure'||status==='unsupported'||status==='denied'||status==='permission'
-     ?tiltMessages[status]:tilt.saved?'':'僅本局有效';
+    const explain=tilt.active?status!=='ready':status==='secure'||status==='unsupported'||status==='denied'||status==='permission';
+    notice.textContent=explain?tiltMessages[status]:tilt.saved?'':'僅本局有效';
     notice.hidden=!notice.textContent;
    };
    // The first valid reading may arrive while the pause menu is already open.
    tilt.onStatusChange=()=>{
+    if(tilt.status!=='waiting'&&tilt.status!=='lost')clearTimeout(this.tiltWait);
     if(!element.hidden&&this.page==='primary')this.refreshSteering?.();
+    // Keep both buttons in place if the sensor recovers under the driver's finger.
+    if(this.page==='tilt-help'&&!touchFallback.hidden&&tilt.active){
+     const ready=tilt.status==='ready';
+     this.title.textContent=ready?'傾斜轉向已就緒':'等候傾斜訊號';
+     this.node('tilt-reason').textContent=ready?'已收到手機的傾斜訊號。':tiltMessages[tilt.status];
+     this.node('tilt-tip').textContent=ready?'按返回保留傾斜轉向，或改用方向條。':'可返回等候訊號，或改用觸控轉向。';
+    }
    };
    toggle.onclick=async()=>{
-    if(tilt.status==='permission')return;
-    await tilt.select(!tilt.active);
+    if(!tilt.active)return requestTilt(toggle);
+    await tilt.select(false);
     this.refreshSteering?.();
    };
   }else{
@@ -227,13 +287,14 @@ export class TripPauseDock {
  }
  private node(id:string){return this.element.querySelector<HTMLElement>('#tp-'+id)!;}
  private show(page:Page){
+  clearTimeout(this.tiltWait);
   if(this.page==='music'&&page!=='music'&&this.actions.music?.mix.listening)this.actions.music.mix.compare(false);
   this.page=page;
   this.element.dataset.page=page;
-  for(const id of ['primary','finish','guide','confirm'])this.node(id).hidden=id!==page;
+  for(const id of ['primary','finish','guide','confirm','tilt-help'])this.node(id).hidden=id!==page;
   if(this.node('stations'))this.node('stations').hidden=page!=='stations';
-  this.title.textContent={primary:'暫停',finish:'結束',guide:'操控',confirm:'重新開始？',stations:'起始位置',tilt:'傾斜調校',overview:'截圖總覽',music:'音樂調教'}[page];
-  this.element.querySelector('.tp-status')!.textContent={primary:'PAUSE',finish:'EXIT',guide:'HELP',confirm:'RESTART',stations:'START',tilt:'TILT',overview:'TILT',music:'MIX'}[page];
+  this.title.textContent={primary:'暫停',finish:'結束',guide:'操控',confirm:'重新開始？',stations:'起始位置',tilt:'傾斜調校','tilt-help':'無法啟用傾斜轉向',overview:'截圖總覽',music:'音樂調教'}[page];
+  this.element.querySelector('.tp-status')!.textContent={primary:'PAUSE',finish:'EXIT',guide:'HELP',confirm:'RESTART',stations:'START',tilt:'TILT','tilt-help':'TILT',overview:'TILT',music:'MIX'}[page];
   this.showTilt(page);
   this.showMusic?.(page==='music');
   this.element.scrollTop=0;
@@ -267,11 +328,11 @@ export class TripPauseDock {
    this.show('primary');this.node('music-open').focus();return true;
   }
   if(this.page==='overview'){this.show('tilt');return true;}
-  const from=this.page==='confirm'?this.origin:this.page==='guide'?this.node('help'):
+  const from=this.page==='confirm'||this.page==='tilt-help'?this.origin:this.page==='guide'?this.node('help'):
    this.page==='tilt'?this.node('tilt'):this.page==='finish'?this.node('end'):
    this.node('jump');
   this.pending=undefined;this.origin=undefined;
-  this.show(from?.closest('#tp-stations')?'stations':from?.closest('#tp-finish')?'finish':'primary');
+  this.show(from?.closest('#tp-tilt-panel')?'tilt':from?.closest('#tp-stations')?'stations':from?.closest('#tp-finish')?'finish':'primary');
   from?.focus();
   return true;
  }
