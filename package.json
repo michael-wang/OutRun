@@ -1,14 +1,12 @@
 {
   "name": "first-drive",
   "private": true,
-  "version": "0.12.64",
+  "version": "0.12.65",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "dev:homeward": "node scripts/homeward/bake.mjs && vite --host 127.0.0.1 --port 4398 --strictPort --open /src/homeward/",
     "build": "tsc --noEmit && vite build",
-    "build:steering": "npm run coast:shore && tsc --noEmit && vite build --mode steering-lab --outDir test-results/steering-play",
-    "trial:steering": "npm run build:steering && vite preview --mode steering-lab --outDir test-results/steering-play --host 127.0.0.1 --port 46063 --strictPort",
     "test": "vitest run",
     "verify:dev": "npm run hygiene:check && npm run scenic:check && npm run scenic:test && npm run build && npm test",
     "r5:road-guide": "node scripts/r5-export-road-guide.mjs",
