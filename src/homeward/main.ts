@@ -258,6 +258,8 @@ export async function main(){
   timerRoot.removeAttribute('data-frozen');
   if(!pausedAtGrid){run();return;}
   music.mix.reset();
+  // Release menu focus before the grid can receive the first throttle key.
+  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   phase='ready';pauseMenu.show(false);showGrid(true);pad.neutralize();
  }
  function pause(){

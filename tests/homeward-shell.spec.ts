@@ -43,6 +43,14 @@ test('Homeward keeps the fullscreen owner, supports rotation, retry, pause and r
  await pause.tap({timeout:5000});
  await frame.locator('#tp-resume').tap();
  await expect(gas).toHaveAttribute('data-gas-ready','');
+ await pause.tap();
+ // A key can arrive before the first paint after dismissing the pause menu.
+ const heldFocus=await frame.locator('#tp-resume').evaluate(button=>{
+  button.focus();button.click();
+  return document.activeElement===button;
+ });
+ expect(heldFocus).toBe(false);
+ await expect(gas).toHaveAttribute('data-gas-ready','');
  await frame.locator('#home-full').tap();
  await expect.poll(fullscreen).toBe(false);
  await page.setViewportSize({width:390,height:844});
