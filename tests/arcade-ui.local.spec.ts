@@ -86,10 +86,10 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   const pedals=await root.locator('[data-touch-pedals]').boundingBox();
   if(mobile)expect(Math.abs(bar!.width-pedals!.height)).toBeLessThan(1);
   else{
-   // The five-view HUD keeps the road clear, using the same inset on both sides.
+   // The five-view HUD keeps the road clear, mirroring the centres of the two controls.
    const width=page.viewportSize()!.width;
    expect(bar!.x).toBeCloseTo(width*.06,0);
-   expect(width-pedals!.x-pedals!.width).toBeCloseTo(bar!.x,0);
+   expect(width-pedals!.x-pedals!.width/2).toBeCloseTo(bar!.x+bar!.width/2,0);
    expect(bar!.x+bar!.width).toBeLessThan(width*.25);
    expect(pedals!.x).toBeGreaterThan(width*.75);
   }
