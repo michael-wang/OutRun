@@ -17,6 +17,24 @@ function setup(noFilter=false){
 beforeEach(()=>{vi.useFakeTimers();vi.stubGlobal('window',globalThis);});
 afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
 
+it('keeps a pending automatic resume retryable by the first throttle gesture after iframe focus',()=>{
+ const {mix,ctx}=setup();
+ const resume=vi.fn(()=>new Promise<void>(()=>{}));
+ Object.assign(ctx,{state:'suspended',resume});
+ const listeners=new Map<string,(e:{isTrusted:boolean})=>void>();
+ const target={hidden:false,addEventListener:(name:string,cb:(e:{isTrusted:boolean})=>void)=>listeners.set(name,cb)};
+ vi.stubGlobal('window',target);
+ vi.stubGlobal('document',target);
+ vi.stubGlobal('navigator',{userActivation:{isActive:true}});
+ mix.watch(new AbortController().signal,()=>false,()=>{});
+ listeners.get('focus')!({isTrusted:true});
+ listeners.get('pageshow')!({isTrusted:true});
+ expect(resume).toHaveBeenCalledOnce();
+ listeners.get('keydown')!({isTrusted:true});
+ expect(resume).toHaveBeenCalledTimes(2);
+ mix.dispose();
+});
+
 it('restores the approved pause mix without overwriting personal tuning',()=>{
  expect(musicSettings()).toEqual({
   lowpass:true,volume:60,cutoff:900,q:.7,preview:1.5,enter:.35,leave:.5,fadeOut:.15,fadeIn:.25,

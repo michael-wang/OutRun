@@ -1,7 +1,14 @@
 import {tireStoneSample} from './tire-stone-audio';
 
-const MATERIALS=['asphalt','concrete','stone','joint'] as const;
+export const MATERIALS=['asphalt','concrete','stone','joint'] as const;
 type Material=(typeof MATERIALS)[number];
+export type TireSamples=Record<Material,Float32Array>;
+// A single handoff per stage. A later car or a different sample rate cannot
+// consume the previous context's samples.
+const prepared=new WeakMap<BaseAudioContext,TireSamples>();
+export function supplyTireSamples(context:BaseAudioContext,samples:TireSamples){
+ prepared.set(context,samples);
+}
 
 const clamp=(v:number)=>Math.min(1,Math.max(0,v));
 export function tireRollMix(speed:number,contact:number,gravel:number,concrete:number,joint:number){
@@ -42,8 +49,10 @@ export function tireRollSample(material:Material,rate:number){
 }
 
 export function tireRollVoice(context:BaseAudioContext,destination:AudioNode){
+ const samples=prepared.get(context);
+ prepared.delete(context);
  const sources=MATERIALS.map(material=>{
-  const data=tireRollSample(material,context.sampleRate);
+  const data=samples?.[material]??tireRollSample(material,context.sampleRate);
   const buffer=context.createBuffer(1,data.length,context.sampleRate);
   buffer.getChannelData(0).set(data);
   const source=context.createBufferSource(),volume=context.createGain();

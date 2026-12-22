@@ -48,7 +48,8 @@ import {disposeScene} from './dispose-scene';
 import {loadingStep,loadingProgress,loadingStarted,loadingFinished,loadingFailed} from './loading';
 import {getStartupDiagnostics,endStageDiagnostics} from './startup-diagnostics';
 import {DriveFpsDiagnostics} from './drive-fps-diagnostics';
-import {setRuntimeFps} from './runtime-fps';
+import {peekStageAudio} from './stage-audio';
+import {prepareTireRoll} from './arcade/prepare-tire-roll';
 import {canonicalGameQuery,isDevelopmentRace} from './runtime-query';
 import {sharedFlowerMaskStats} from './vendor/three-stylized/flowerShapes';
 import {RockContact} from './rocky-shoulder';
@@ -132,6 +133,7 @@ import type {FeedbackAnchor} from './feedback-types';
 export async function enterCoast(onExit: () => void,recovery?:RaceCheckpoint,station?:number) {
 const lifetime=new AbortController();
 const {signal}=lifetime;
+const tiresReady=prepareTireRoll(peekStageAudio(),signal);
 const drivingStyle=document.createElement('style');
 drivingStyle.textContent=drivingCss+touchPedalCss;
 document.head.prepend(drivingStyle);
@@ -346,6 +348,7 @@ function syncAudioHint() {
  $('unlock-audio').hidden = !driving || muted || sound.contextState === 'running' || typeof AudioContext === 'undefined';
 }
 function unlockSoundOnGesture(event: Event) {
+ if(document.documentElement.dataset.loading)return;
  if (!event.isTrusted || muted || sound.contextState === 'running') return;
  if (navigator.userActivation && !navigator.userActivation.isActive) return;
  if (event instanceof KeyboardEvent && event.repeat) return;
@@ -978,6 +981,13 @@ const stageMusicLevel=readStageMusicLevel('outrun.coast.musicLevel',.59);
 sound.configureMusic(stageMusicLevel);
 const stageSfxLevel=readStageSfxLevel();
 sound.configureSfx(stageSfxLevel);
+if(playerUi){
+ await tiresReady;
+ if(signal.aborted)return;
+ // unlock constructs the graph synchronously, then may wait for a gesture.
+ void sound.unlock(false,false).catch(()=>{});
+ sound.preloadRaceMusic();
+}
 $('swap').onchange=()=>{swapped=($('swap') as HTMLInputElement).checked;saveSwapped(swapped);applyLayout();};
 $('car-paint').onchange=()=>{
  const requested=($('car-paint') as HTMLSelectElement).value;
@@ -1565,6 +1575,8 @@ function loop(now:number){
    if(stream.error){
     replayPreparing=false;fpsTestRequested=false;
     loadingFailed('重新出發的道路準備失敗，請重新載入再試一次。');
+    sound.dispose();
+    return;
    }else{
     const nearby=stream.nearby,visible=stream.stats.chunks;
     const completed=visible.filter(c=>nearby.includes(c.index))
@@ -1588,7 +1600,13 @@ function loop(now:number){
   }
   if(startupPending){
     const stream=world.streamer;
-    if(stream?.error){if(startupDiagnostics.enabled)startupDiagnostics.sample(stream.startupDiagnosticState());revealReadyWhenLoaded=false;loadingFailed('前方道路載入失敗，請檢查連線後重新載入。');startupPending=false;}
+    if(stream?.error){
+     if(startupDiagnostics.enabled)startupDiagnostics.sample(stream.startupDiagnosticState());
+     revealReadyWhenLoaded=false;startupPending=false;
+     loadingFailed('前方道路載入失敗，請檢查連線後重新載入。');
+     sound.dispose();
+     return;
+    }
     else if((!stream||stream.ready)&&departurePreparation.state==='ready'&&!recoveryFramePending){if(startupDiagnostics.enabled&&stream)startupDiagnostics.sample(stream.startupDiagnosticState());loadingFinished();startupPending=false;}
     else if(stream){
       const {nearby,chunks}=stream.stats;
@@ -1609,7 +1627,7 @@ function loop(now:number){
   roadOverlay.textContent=playerUi?(contextLost?'畫面暫時中斷，正在恢復…':world.streamer?.error?'道路載入失敗，請重新載入。':'道路載入中…'):(contextLost?'Graphics interrupted — restoring…':world.streamer?.error?'Road loading failed. Reload to retry. '+world.streamer.error:'Preparing road…');
   recordStreamDiagnostics(now);
 
-  // Reuse the existing frame sample for the public FPS readout; expensive diagnostics stay opt-in.
+  // Local render diagnostics and photo metadata. The shell owns the HUD.
   perfFrames++;const span=now-perfSince;
   if(perfEnabled&&!perf.startupMs&&(!world.streamer||world.streamer.ready))perf.startupMs=performance.now();
   if(span>=1000){perf.fps=perfFrames*1000/span;
@@ -1619,7 +1637,6 @@ Near road/scenery ${chunks.map(c=>c.index+':'+(c.road==='ready'?'R':'-')+(c.scen
 Draws ${renderer.info.render.calls} · ray ${perf.raycastMs.toFixed(1)}ms · render CPU ${perf.renderMs.toFixed(1)}ms`;}
    perfFrames=0;perfSince=now;raycastTotal=renderTotal=worldTotal=0;
   }
-  setRuntimeFps($('drive-fps'),perf.fps||null);
   const distanceLabel=Math.max(0,Math.round(race.rivals[observed]?.distance??state.distance)).toLocaleString('en-US')+' m';
   if($('drive-distance').textContent!==distanceLabel)$('drive-distance').textContent=distanceLabel;
   const hudText=`${Math.floor(elapsed/60)}:${String(Math.floor(elapsed%60)).padStart(2,'0')}`;

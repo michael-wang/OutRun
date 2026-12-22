@@ -69,6 +69,7 @@ import {cityRaceAudio} from './race-audio.mjs';
 import {EMERGENCY_AUDIBLE_METERS,emergencyRelativePose} from '../arcade/emergency-voice';
 import {takeMenuHandoff,PAD_FULLSCREEN_BUTTON,photoButtonIndex} from '../pad-menu-navigation';
 import {takeStageAudio} from '../stage-audio';
+import {prepareTireRoll} from '../arcade/prepare-tire-roll';
 import stageMarkup from './stage.html?raw';
 import {steeringFace,pedalIcon} from '../driving-control-faces';
 import dialLayout from '../arcade/driver-dial.css?inline';
@@ -110,6 +111,7 @@ export async function enterCity(onExit,recovery,station) {
  function leave(){confirmExit(()=>{forgetRace();close();onExit();});}
  try{
  const primedAudio=takeStageAudio();if(primedAudio)teardown.push(()=>void primedAudio.close().catch(()=>{}));
+ const tiresReady=prepareTireRoll(primedAudio,events.signal);
 // Use the accepted default from the local City Expressway trial. Stage selection
 // owns navigation, so coastal preview parameters cannot change this race.
 const labQuery=new URLSearchParams();
@@ -1520,10 +1522,10 @@ function resize(){
  }
  teardown.push(()=>{delete window.cityDrive;delete window.teaFrames;delete window.teaAudio;clearTimeout(phoneToastTimer);});
  // Prepare sound and first-use render variants before enabling the pedals.
- if(primedAudio){
-  prepareSound();
-  void raceSound?.preloadMusic();
- }
+ await tiresReady;
+ if(closed)return;
+ prepareSound();
+ void raceSound?.preloadMusic();
 
  await firstRender;
  if(closed)return;

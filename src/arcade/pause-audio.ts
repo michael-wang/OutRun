@@ -164,12 +164,14 @@ export class PauseAudio {
    if(!this.away&&this.graph?.ctx===ctx)this.wake();
   }).catch(()=>{});
  };
- private wake=()=>{
+ private wake=(fromInput=false)=>{
   if(document.hidden)return;
   this.away=false;
   const ctx=this.graph?.ctx;
   if(!ctx||ctx.state==='closed')return;
-  if(ctx.state!=='running')void resumeStageAudio(ctx).catch(()=>{});
+  // The shell focuses the game automatically once loading finishes. Preserve
+  // the gesture retry even if the earlier menu tap still counts as active.
+  if(ctx.state!=='running')void resumeStageAudio(ctx,fromInput?undefined:false).catch(()=>{});
   else this.media?.play();
  };
  watch(signal:AbortSignal,changingDisplay:()=>boolean,pauseRace:()=>void,media?:{pause():void;play():void}){
@@ -177,11 +179,11 @@ export class PauseAudio {
   const options={signal};
   window.addEventListener('blur',()=>{if(document.hidden||!changingDisplay())this.sleep();},options);
   window.addEventListener('pagehide',this.sleep,options);
-  window.addEventListener('pageshow',this.wake,options);
-  window.addEventListener('focus',this.wake,options);
+  window.addEventListener('pageshow',()=>this.wake(),options);
+  window.addEventListener('focus',()=>this.wake(),options);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)this.sleep();else if(document.hasFocus())this.wake();},options);
   // A controller may start a race before autoplay has been unlocked.
-  for(const event of ['pointerdown','pointerup','keydown','touchend'])document.addEventListener(event,this.wake,{signal,capture:true,passive:true});
+  for(const event of ['pointerdown','pointerup','keydown','touchend'])document.addEventListener(event,e=>this.wake(e.isTrusted),{signal,capture:true,passive:true});
   if(document.hidden)this.sleep();
  }
  inspect(){

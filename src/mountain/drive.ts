@@ -1,6 +1,7 @@
 import {playerEdgeReach,playerProjectedHalfWidth} from '../player-footprint';
 import {confirmExit,exitAction} from '../arcade/exit-confirm';
-import {setRuntimeFps} from '../runtime-fps';
+import {peekStageAudio} from '../stage-audio';
+import {prepareTireRoll} from '../arcade/prepare-tire-roll';
 import {cedarBoreCarLight,cedarGalleryStations} from './wild-ridge-gallery';
 import {mountRacePhoto} from '../race-photo';
 import {GAME_VERSION} from '../build-info';
@@ -83,6 +84,7 @@ import './stage.css';
 type Phase='ready'|'playing'|'arrival'|'paused'|'finish'|'timeout';
 export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoint|null,station?:number){
  const controller=new AbortController(),{signal}=controller;
+ const tiresReady=prepareTireRoll(peekStageAudio(),signal);
  const query=wildRidgeLocalQuery();
  const surveyAvailable=import.meta.env.DEV&&query.get('mountainSurvey')==='1';
  // Same distance unit as Coast: metres on the driving route, not world Z.
@@ -481,15 +483,18 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   // The menu's Play gesture already granted audio. Do the expensive graph,
   // sample decoding and synthesized bicycle cue while the loading card is up,
   // not on the first driving frame. Music begins on throttle.
-  if(integration){
-   void sound.unlock(false).then(()=>{
-    if(!closed){sound.warmBicycleImpactCue();sound.preloadRaceMusic();if(grassClippings)sound.prepareGrassSurface();}
-   }).catch(()=>{});
-  }
+  const audioReady=tiresReady.then(()=>{
+   if(!integration||closed)return;
+   void sound.unlock(false,false).catch(()=>{});
+   sound.warmBicycleImpactCue();
+   sound.preloadRaceMusic();
+   if(grassClippings)sound.prepareGrassSurface();
+  }).catch(error=>console.warn('Mountain audio warmup unavailable',error));
   trace('world-request');
   const worldJob=loadBlenderCanyon(signal,scene,(!practice||menuPractice)&&!surveyAvailable,{renderer,camera}).then(world=>{trace('world-ready');return world;});
   const prepCar=()=>{trace('car-request');return preparePlayerCarPresentation(car,signal,'canyon').then(()=>{trace('car-ready');});};
   blenderWorld=parallel?(await Promise.all([worldJob,prepCar()]))[0]:await worldJob;
+  await audioReady;
   if(import.meta.env.VITE_WR_LEAF_CAPTURE==='1'){
    (await import('./wr-cedar-leaf-atlas')).captureCedarLeafAtlas(blenderWorld);
   }
@@ -782,13 +787,12 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   if(fordHint)notice.dataset.route='ford';else delete notice.dataset.route;
   if(text&&notice.textContent!==text)notice.textContent=text;notice.hidden=!text||phase==='finish'||phase==='timeout';
  }
- let fpsTime=0,count=0;
  function frame(now:number){
   if(closed)return;
   const dt=previous?Math.min(.05,(now-previous)/1000):0;previous=now;
   pad.poll(phase==='finish'||phase==='timeout'?'result-menu':phase==='playing');if(closed)return;
   if(phase==='playing'&&!practice)playStats.frame(now,drive.s,device,input.usingTilt);
-  if(phase==='paused'){count=0;fpsTime=0;raf=requestAnimationFrame(frame);return;}
+  if(phase==='paused'){raf=requestAnimationFrame(frame);return;}
   cameraOrbit.advance(pad.orbitAxis,dt,phase==='playing'&&!overview&&document.hasFocus()&&!document.hidden);
   let ds=0;passImpactId=undefined;
   if(phase==='playing'&&roadStream){
@@ -1011,8 +1015,6 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    const now=performance.now();if(now-(w.wrMobileRenderSample?.at??-Infinity)>1000)w.wrMobileRenderSample={at:now,...renderer.info.render,ratio:renderer.getPixelRatio(),size:[renderer.domElement.width,renderer.domElement.height]};
   }
   if(import.meta.env.DEV&&!overview)(window as Window & {canyonBenchmarkFrame?:(canvas:HTMLCanvasElement,metrics:{calls:number;triangles:number})=>void}).canyonBenchmarkFrame?.(renderer!.domElement,renderer!.info.render);
-  count++;if(!fpsTime)fpsTime=now;
-  if(now-fpsTime>900){const fps=document.getElementById('drive-fps');if(fps)setRuntimeFps(fps,count*1000/(now-fpsTime));count=0;fpsTime=now;}
   raf=requestAnimationFrame(frame);
  }
  if(import.meta.env.VITE_WR_STAGED_FULL_QA==='1')Object.assign(window,{wrQaRoute:await import('./canyon-road')});

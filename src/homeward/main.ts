@@ -17,6 +17,7 @@ import {mountCheckpointHud} from '../arcade/checkpoint-hud';
 import {homewardSound} from './sound';
 import {prepareMotor} from './motor';
 import {resumeStageAudio} from '../stage-audio';
+import {prepareTireRoll} from '../arcade/prepare-tire-roll';
 import {advanceHomeward,homewardRace,overtakeSeconds,raceStep} from './race';
 import '../arcade/driver-dial.css';
 import '../arcade/race-ready.css';
@@ -76,6 +77,14 @@ function impactLabel({kind,face,glance}:Impact){
 }
 const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
 export async function main(){
+ try{await enterSession();}
+ catch(error){
+  // The host keeps a failed iframe around until retry.
+  heroSession.abort();
+  throw error;
+ }
+}
+async function enterSession(){
  selectTouring(touringEntry);
  await progress(14,'正在準備海灣與光線');
  document.documentElement.dataset.buildCommit=import.meta.env.VITE_BUILD_SHA??'';
@@ -204,6 +213,10 @@ export async function main(){
   }
  },pauseMenu.pad,()=>{orbit.reset();pauseMenu.disconnect();});
  pad.analogDrive=true;
+ if(pauseMenu.volume()||music.setting.level){
+  try{audio??=new AudioContext();}catch{/* Retry on a user gesture. */}
+ }
+ const tiresReady=prepareTireRoll(audio,heroSession.signal);
  const grid=el('home-grid'),go=el('go'),touch=el('touch');
  pick.hidden=pick.disabled=false;
  document.querySelector<HTMLElement>('label[for=startAt]')!.hidden=pick.hidden;
@@ -216,20 +229,20 @@ export async function main(){
   sheet('回帆線',touring?'小橘觀光　·　不限時間':'過檢查點最多保留 6 秒\n乾淨超越 RIVAL 加 '+overtakeSeconds+' 秒');
   (pick.hidden?go:pick).focus();
  }
- function trialAudio(){
+ function trialAudio(activated?:boolean){
   try{
    audio??=new AudioContext();
-   if(audio.state!=='running')void resumeStageAudio(audio).catch(()=>{});
+   if(audio.state!=='running')void resumeStageAudio(audio,activated).catch(()=>{});
    sound??=homewardSound(audio,pauseMenu.volume(),touring,motor,music.mix.attach(audio,audio.destination).drive);
    motor=undefined;
    return audio;
   }catch(error){console.warn('Homeward audio unavailable',error);return undefined;}
  }
- const showLaunch=mountThrottleStart(touch.querySelector<HTMLElement>('[data-control=gas]')!,{tilt:input.tilt,launch:run,audio:trialAudio,volume:pauseMenu.volume,signal:heroSession.signal});
+ const showLaunch=mountThrottleStart(touch.querySelector<HTMLElement>('[data-control=gas]')!,{tilt:input.tilt,launch:run,audio:()=>trialAudio(false),volume:pauseMenu.volume,signal:heroSession.signal});
  function showGrid(visible:boolean){
   grid.hidden=!visible;
   el('sheet').hidden=visible;hudRoot.hidden=!visible;
-  if(visible&&pauseMenu.volume())trialAudio();
+  if(visible&&(pauseMenu.volume()||music.setting.level))trialAudio(false);
   showLaunch(visible);
   if(visible)pick.value=String(selectedStart);
   const fallback=document.getElementById('hero-fallback');
@@ -523,7 +536,14 @@ export async function main(){
  await progress(94,'正在準備雨景與路面反光');
  // The first wet stretch can see both the GT and the tea pickup, even
  // when neither is visible at the selected start.
- await weather.warm(camera,selectedStart,coach,rival?.body,traffic.truckSample,...samples);
+ await Promise.all([
+  weather.warm(camera,selectedStart,coach,rival?.body,traffic.truckSample,...samples),
+  tiresReady.then(()=>{
+   // An automatic resume must never consume the later throttle gesture's retry.
+   if(!heroSession.signal.aborted&&(pauseMenu.volume()||music.setting.level))trialAudio(false);
+  })
+ ]);
+ if(heroSession.signal.aborted)return;
  await ready();
  menu.hidden=false;showGrid(true);
  if(import.meta.env.PROD&&isSecureContext&&'serviceWorker' in navigator){void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(console.warn);}
