@@ -669,7 +669,8 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
   boreCarLight?.at(s);
   car.position.set(...point(s,x,.045));
   car.rotation.set(-Math.atan(road.grade),worldYaw(road.heading+m.heading+m.rotation),road.bank+rivieraBodyRoll(-m.steering),'YXZ');
-  car.userData.motion.advance(ds,m.steering,dt,0,0,brakeSkid(m.speed,phase==='arrival'?1:input.pedal('brake',pad.braking)));
+  const brake=phase==='arrival'?1:input.pedal('brake',pad.braking);
+  car.userData.motion.advance(ds,m.steering,dt,0,0,brakeSkid(m.speed,brake));
   car.userData.motion.render();
   shadow.position.set(...point(s,x,.027));shadow.quaternion.copy(roadRotation.setFromEuler(roadEuler.set(-Math.atan(road.grade),worldYaw(road.heading),road.bank))).multiply(shadowBase);
   const chaseActive=(phase==='playing'||phase==='arrival')&&!reducedChaseMotion.matches;
@@ -696,6 +697,7 @@ export async function enterMountain(onExit:()=>void,recovery?:StageRaceCheckpoin
    verticalLimit=T.MathUtils.lerp(verticalLimit,.59,tight);
   }
   poseArcadeChase(rig,s,cameraRoad,camera.position,focus,car.position,camera.fov,camera.aspect,verticalLimit);
+  views?.adapt(dt,s,m.speed,brake,cameraRoad,camera.position,focus,handset,!overview);
   cameraOrbit.apply(orbitTargets,car.position);
   camera.lookAt(focus);
   if(chaseActive&&Math.abs(cameraOrbit.angle)<.025){

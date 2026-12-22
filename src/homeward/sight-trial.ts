@@ -7,6 +7,7 @@ export const compareSight=localSightTools&&window.parent===window&&
  new URLSearchParams(location.search).get('compare')==='1';
 
 export const sightStarts=[
+ ...(import.meta.env.MODE==='drive-views'?[{at:6410,name:'梯田三折'},{at:11600,name:'山腰煞車彎'}]:[]),
  {at:13400,name:'茶村雨路'},
  {at:16600,name:'橋尾夕照'},
 ];

@@ -13,3 +13,13 @@
  .drive-views [role=group]{right:-100px;top:46px}
  .drive-views [role=status]{right:50px;top:5px}
 }
+.drive-views [role=group] button:first-child{grid-column:span 2}
+.driver-dial[data-mounted-view]{scale:.88;transform-origin:50% 100%}
+@media(pointer:fine) and (min-height:541px) and (min-width:801px){
+ :is(#speed,#info,#mountain-speed,#dial).driver-dial[data-view-hud],
+ :is(#app,#mountain-stage,#phoneControls) #touch[data-view-hud]{--edge-x:max(22px,6vw)}
+}
+@media(max-height:420px) and (orientation:landscape){
+ .drive-views [role=group]{grid-template-columns:repeat(3,1fr);width:min(348px,85vw)}
+ .drive-views [role=group] button{font-size:13px;gap:5px;padding:0 7px}
+}

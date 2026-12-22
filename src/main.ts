@@ -461,6 +461,7 @@ renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDef
 renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;},{signal});
 
 let testControls:InputState|undefined;let hardDetents=false;let lastControls:InputState={gas:false,brake:false,steer:0};let usedExternalControls=false;
+let cameraBrake=0;
 const highSpeedPace=DEFAULT_PACE;
 const phoneChase=mobile();
 let cameraFov=62;
@@ -1064,9 +1065,11 @@ function advance(dt:number,override?:InputState){
 
   if(mode==='playing'&&!settingsOpen)input.update(dt,state.speed,state.lateral);
   else input.update(dt);
-  if(mode==='playing'&&!settingsOpen){if(!touring)dt=Math.min(dt,Math.max(0,gateClock.deadline-elapsed));const beforeDistance=state.distance,beforeLateral=state.lateral,beforeLateralRate=state.lateralRate;const external=override??(import.meta.env.DEV?testControls:undefined),controls=external??{...input.snapshot(),rawSteer:input.arcadeAxis};lastControls={...controls};usedExternalControls=!!external;if(import.meta.env.DEV&&hardDetents){const q=quantizeSteering(controls.steer,state.effectiveSteer);state.appliedSteer=q;state.steerFrom=q;state.steerTo=q;state.steerTime=1;}const road=world.sample(state.distance),previousGear=state.gear,previousRpm=state.rpm;const gas=external?Number(controls.gas):input.pedal('gas',pad.throttle);coastDriver.advance(state,controls,dt,road.curvature,world.sample(state.distance+state.speed*.22).curvature,world.halfAt(state.distance),
+  if(mode==='playing'&&!settingsOpen){if(!touring)dt=Math.min(dt,Math.max(0,gateClock.deadline-elapsed));const beforeDistance=state.distance,beforeLateral=state.lateral,beforeLateralRate=state.lateralRate;const external=override??(import.meta.env.DEV?testControls:undefined),controls=external??{...input.snapshot(),rawSteer:input.arcadeAxis};lastControls={...controls};usedExternalControls=!!external;if(import.meta.env.DEV&&hardDetents){const q=quantizeSteering(controls.steer,state.effectiveSteer);state.appliedSteer=q;state.steerFrom=q;state.steerTo=q;state.steerTime=1;}const road=world.sample(state.distance),previousGear=state.gear,previousRpm=state.rpm;const gas=external?Number(controls.gas):input.pedal('gas',pad.throttle);
+ cameraBrake=external?Number(controls.brake):input.pedal('brake',pad.braking);
+ coastDriver.advance(state,controls,dt,road.curvature,world.sample(state.distance+state.speed*.22).curvature,world.halfAt(state.distance),
  road.tangent.y/Math.hypot(road.tangent.x,road.tangent.z),-Math.atan(road.right.y),!external&&inputMode==='touch',
- gas,external?Number(controls.brake):input.pedal('brake',pad.braking));
+ gas,cameraBrake);
  // The selected five-lane merge moves the road frame right; moving the car
  // left by the exact delta keeps the four old lanes physically stationary.
  if(world.junction)state.lateral-=interchangeCenterOffset(world.junction,state.distance)-interchangeCenterOffset(world.junction,beforeDistance);
@@ -1227,6 +1230,8 @@ function render(dt:number,draw=true){
    chaseMotion.bodyPitch+(roadRide?.pitch??0)+farmSuspension.pitch);
   const eyeFrame=world.sample(Math.max(0,state.distance-rig.behind-1.22*glance)),aimFrame=world.sample(Math.min(world.length,state.distance+rig.ahead));
   poseArcadeChase(rig,state.distance,coastCameraRoad,targets.eye,targets.look,world.car.position,camera.fov,camera.aspect);
+  views?.adapt(dt,state.distance,state.speed,mode==='playing'?cameraBrake:0,
+   coastCameraRoad,targets.eye,targets.look,phoneChase,observed<0&&!arrival&&!brickCompleted&&!inspectionView&&!bridgeInspection&&!macroOverhead);
   if(glance>0){
    targets.eye.addScaledVector(p.tangent,-1.22*glance);targets.eye.y+=.37*glance;
    targets.look.addScaledVector(aimFrame.right,-10.4*glance);

@@ -1,3 +1,4 @@
+import {isLookKey,isViewKey} from '../arcade/view-selector';
 import {touring} from '../touring';
 import {playStats} from '../play-stats';
 import {immersive} from '../immersive';
@@ -28,13 +29,13 @@ export async function enterHomeward(onExit:()=>void,station?:number){
  const events=new AbortController();
  // Keyboard focus can remain in the shell after a menu or gamepad launch.
  window.addEventListener('keydown',event=>{
-  const view=import.meta.env.MODE==='drive-views'&&/^(KeyV|KeyG|Digit[1-6])$/.test(event.code);
+  const view=import.meta.env.MODE==='drive-views'&&isViewKey(event.code);
   if((event.code!=='F8'&&!view)||event.repeat||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||frame.inert)return;
   event.preventDefault();
   frame.contentWindow?.dispatchEvent(new KeyboardEvent('keydown',{code:event.code,shiftKey:event.shiftKey}));
  },{signal:events.signal});
  if(import.meta.env.MODE==='drive-views')window.addEventListener('keyup',event=>{
-  if(event.code==='KeyG')frame.contentWindow?.dispatchEvent(new KeyboardEvent('keyup',{code:event.code}));
+  if(isLookKey(event.code))frame.contentWindow?.dispatchEvent(new KeyboardEvent('keyup',{code:event.code}));
  },{signal:events.signal});
  const retry=document.getElementById('stage-retry')!;
  let started=false;
