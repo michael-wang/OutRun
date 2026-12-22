@@ -36,11 +36,10 @@ export function viewSelector(names:readonly string[],active:()=>boolean,reset:()
  style.textContent=css;(scope instanceof Document?scope.head:scope).append(style);
  const root=document.createElement('div');
  root.className='drive-views';
- root.dataset.photoIgnore='';
  root.innerHTML=`<button class="race-hud-action" type="button" aria-label="切換視角" aria-keyshortcuts="V" aria-expanded="false">
  <svg viewBox="0 0 26 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">
  <path d="M2 8V4h5m12 0h5v4M2 16v4h5m12 0h5v-4M6 16v-4l2-4h10l2 4v4H6Zm0-4h14m-11 2h1m6 0h1"/></svg><b></b></button>
- <div role="status" hidden></div><div role="group" aria-label="駕駛視角" hidden></div>`;
+ <div role="status" data-photo-ignore hidden></div><div role="group" data-photo-ignore aria-label="駕駛視角" hidden></div>`;
  const toggle=root.querySelector('button')!,counter=root.querySelector('b')!;
  const status=root.querySelector<HTMLElement>('[role=status]')!,list=root.querySelector<HTMLElement>('[role=group]')!;
  let fade=0,hold=0,opened=false,previousPad='',down=false;
@@ -117,12 +116,17 @@ export function viewSelector(names:readonly string[],active:()=>boolean,reset:()
  },{capture:true,signal});
  window.addEventListener('keyup',e=>{if(isLookKey(e.code))glancing=0;},{signal});
  function suspend(){
-  glancing=0;previousPad='';pointer=-1;close();status.hidden=true;
+  clearTimeout(hold);glancing=0;previousPad='';pointer=-1;close();status.hidden=true;
  }
  window.addEventListener('blur',suspend,{signal});
  // Frozen races may skip render entirely. Do not carry a held square or
  // an open selector across the pause boundary into the first live frame.
- const freeze=new MutationObserver(()=>{if(nav?.inert)suspend();});
+ function syncFreeze(){
+  holder.inert=!!nav?.inert;
+  if(holder.inert)suspend();
+ }
+ syncFreeze();
+ const freeze=new MutationObserver(syncFreeze);
  if(nav)freeze.observe(nav,{attributes:true,attributeFilter:['inert']});
  function poll(){
   const pad=document.hasFocus()&&!document.hidden?connectedPad():undefined;
@@ -130,7 +134,9 @@ export function viewSelector(names:readonly string[],active:()=>boolean,reset:()
   const pressed=!!pad?.buttons[2]?.pressed;
   if(id&&previousPad===id&&!down&&pressed)choose(choice.index+1);
   previousPad=id;down=pressed;
-  const hidden=!active()||choice.locked;
+  // A paused stage can stop reporting active. Keep the last visible
+  // selector in the frozen HUD, without making it a live menu target.
+  const hidden=choice.locked||(nav?.inert?root.hidden:!active());
   if(root.hidden!==hidden)root.hidden=hidden;
   if(hidden||nav?.inert){glancing=0;close();status.hidden=true;}
  }

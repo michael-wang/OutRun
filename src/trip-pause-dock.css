@@ -131,7 +131,8 @@
   --row:clamp(32px,9.7dvh,44px);top:calc(50% + 22px);max-height:calc(100dvh - 76px);
   padding:9px 17px 13px;width:min(336px,50vw);font-size:14px
  }
- #trip-pause-dock[data-page=primary]{top:50%;max-height:calc(100dvh - 8px);padding:5px 20px 10px}
+ /* Keep PAUSE below the frozen clock on low landscape displays. */
+ #trip-pause-dock[data-page=primary]{top:calc(50% + 18px);max-height:calc(100dvh - 44px);padding:5px 20px 10px}
  #trip-pause-dock .tp-heading,#preferences.trip-settings-drawer h2{font-size:18px;margin-bottom:8px;gap:9px}
  #trip-pause-dock .tp-heading:after,#trip-pause-dock[data-page=primary] .tp-heading:after{width:36px;height:18px;background-size:12px 12px}
  #trip-pause-dock[data-page=primary] .tp-heading{margin-bottom:10px}
@@ -147,11 +148,16 @@
 }
 @media(max-height:370px){
  #trip-pause-dock,#preferences.trip-settings-drawer{--row:31px;max-height:calc(100dvh - 55px);top:calc(50% + 18px)}
- #trip-pause-dock[data-page=primary]{top:50%}
  #trip-pause-dock #tp-primary button{padding:3px 0}
  #trip-pause-dock .tp-list{gap:4px}
 }
 
+@media(max-height:300px){
+ #trip-pause-dock[data-page=primary]{--row:clamp(30px,12dvh,36px);padding-block:4px}
+ #trip-pause-dock[data-page=primary] .tp-heading{margin-bottom:6px}
+ #trip-pause-dock[data-page=primary] .tp-status{font-size:28px}
+ #trip-pause-dock[data-page=primary] .tp-list{gap:3px}
+}
 #trip-pause-dock:is([data-page=finish],[data-page=confirm]){
  top:50%;max-height:calc(100dvh - 10px);--row:clamp(31px,11.8dvh,50px)
 }

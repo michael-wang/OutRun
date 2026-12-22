@@ -67,6 +67,7 @@ for(const earned of [false,true]){
     await expect(home.locator('[data-gas-ready]')).toBeVisible({timeout:90000});
     await expect(home.locator('html')).toHaveAttribute('data-player-car','Mandarin-SUN-062-R7');
     await expect(home.locator('[data-cp-time]')).toBeHidden();
+    await expect(home.locator('.cp-stopwatch')).toBeHidden();
     await expect(home.locator('.cp-meter')).toBeVisible();
     expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBe(earned?'1':null);
   });

@@ -69,3 +69,24 @@ test('road worker failure stays off road and offers retry',async({page})=>{
  await expect(page.locator('[data-gas-ready]')).not.toBeVisible();
  await expect(page.locator('#game-version')).toHaveText('v'+version);
 });
+
+test('normal FPS is subdued, and each alert keeps its full-size unit and warning color',async({page})=>{
+ await page.route('**/*.js',route=>route.abort());
+ await page.goto(base.href);
+ const hud=page.locator('#runtime-readout'),fps=hud.locator('#drive-fps'),unit=fps.locator('small');
+ const version=hud.locator('#game-version'),anchor=await version.boundingBox();
+ await expect(hud).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ for(const [level,color] of [['low','rgb(255, 224, 110)'],['warning','rgb(255, 172, 101)'],['critical','rgb(255, 121, 116)']]){
+  await fps.evaluate((el,value)=>el.setAttribute('data-level',value),level);
+  for(const part of [fps,unit]){
+   await expect(part).toHaveCSS('color',color);
+   await expect(part).toHaveCSS('font-size','12px');
+   await expect(part).toHaveCSS('font-weight','800');
+  }
+  expect(await version.boundingBox()).toEqual(anchor);
+ }
+ await fps.evaluate(el=>el.removeAttribute('data-level'));
+ await expect(unit).toHaveCSS('font-size','9px');
+ for(const part of [fps,unit,version])await expect(part).toHaveCSS('color',/^rgba\(.+, 0\.\d+\)$/);
+ expect(await version.boundingBox()).toEqual(anchor);
+});

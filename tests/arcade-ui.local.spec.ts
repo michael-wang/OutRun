@@ -118,20 +118,28 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await page.waitForTimeout(2000);
   const title=root.locator('.stage-segment-hud'),label=root.locator('[data-cp-target]');
   await expect(title).toHaveText(await title.locator('strong').innerText());
-  await expect(label).toHaveText('CHECKPOINT');
+  await expect(label).toHaveText('檢查點');
   await expect(root.locator('#race-photo,[data-cp-distance]')).toHaveCount(0);
-  const [name,cp,barBox,seconds,first]=await Promise.all([title,label,meter,timer,root.locator('.race-hud-action:visible').first()].map(el=>el.boundingBox()));
+  const watch=root.locator('.cp-stopwatch');
+  const [name,cp,barBox,watchBox,seconds,first]=await Promise.all([title,label,meter,watch,timer,root.locator('.race-hud-action:visible').first()].map(el=>el.boundingBox()));
   expect(name!.x+name!.width).toBeLessThan(cp!.x);
   expect(cp!.x+cp!.width).toBeLessThan(barBox!.x);
-  expect(barBox!.x+barBox!.width).toBeLessThan(seconds!.x);
+  expect(barBox!.x+barBox!.width).toBeLessThan(watchBox!.x);
+  expect(watchBox!.x+watchBox!.width).toBeLessThan(seconds!.x);
   expect(seconds!.x+seconds!.width).toBeLessThan(first!.x);
   expect(Math.abs(cp!.y+cp!.height/2-seconds!.y-seconds!.height/2)).toBeLessThan(2);
+  const view=root.locator('.drive-views>button'),viewBox=await view.count()?await view.boundingBox():null;
   await shot('drive');
   if(mobile)await pause.tap({timeout:5000});else await page.keyboard.press('p');
   await expect(dock).toBeVisible();
+  if(viewBox){
+   await expect(view).toBeVisible();
+   expect(await view.boundingBox()).toEqual(viewBox);
+   await expect(root.locator('.drive-selector-host')).toHaveAttribute('inert','');
+  }
   await shot('pause');
   if(!mobile)await page.keyboard.up('ArrowUp');
-  for(const item of [timer,meter,dial,pause,root.locator('#touch'),root.locator('.stage-segment-hud'),page.locator('#runtime-readout')])await expect(item).toBeVisible();
+  for(const item of [timer,meter,watch,dial,pause,root.locator('#touch'),root.locator('.stage-segment-hud'),page.locator('#runtime-readout')])await expect(item).toBeVisible();
   await expect(timer).toHaveText(/\d+\.\d/);
   const values=()=>Promise.all([timer.textContent(),meter.getAttribute('aria-valuenow'),dial.textContent()]);
   const paused=await values();

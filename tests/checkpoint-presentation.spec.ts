@@ -16,7 +16,8 @@ for(const stage of ['coast','city'] as const){
   await expect(hud).toBeVisible();
   const progress=hud.getByRole('progressbar');
   await expect(progress).toHaveAttribute('aria-valuenow','0');
-  await expect(hud.locator('[data-cp-target]')).toHaveText('CHECKPOINT');
+  await expect(hud.locator('[data-cp-target]')).toHaveText('檢查點');
+  await expect(hud.locator('.cp-stopwatch')).toBeVisible();
   await expect(hud.locator('[data-cp-distance]')).toHaveCount(0);
   await page.keyboard.down('ArrowUp');
   await page.waitForTimeout(550);await page.keyboard.up('ArrowUp');

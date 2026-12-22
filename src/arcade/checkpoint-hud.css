@@ -9,13 +9,18 @@
  display:flex;align-items:center;gap:clamp(9px,1.35vw,17px);height:44px;white-space:nowrap;
  filter:drop-shadow(0 2px 2px #08172990);text-shadow:0 1px 2px #0c1d2c,0 0 3px #0c1d2c
 }
-.cp-target{position:relative;font:italic 900 clamp(11px,1.5vw,15px)/1 system-ui,sans-serif;letter-spacing:.06em}
+.cp-target{
+ position:relative;font:900 clamp(14px,2vw,19px)/1.1 system-ui,"Microsoft JhengHei",sans-serif;
+ letter-spacing:.06em;text-align:center
+}
 .cp-meter{
  position:relative;width:clamp(92px,15vw,192px);height:clamp(6px,.85vw,9px);
  transform:skew(-22deg);overflow:hidden;background:#0b1d30a8;box-shadow:0 0 0 1px #fff6dfc4
 }
 .cp-meter i{display:block;height:100%;background:var(--cp-mint);transform:scaleX(0);transform-origin:left}
 .cp-meter::after{position:absolute;content:"";inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#122336 0 10%)}
+.cp-clock{display:flex;align-items:center;gap:clamp(4px,.65vw,8px);color:var(--cp-time-color)}
+.cp-stopwatch{width:clamp(18px,2.65vw,26px);height:auto;filter:drop-shadow(0 1px 1px #081729)}
 .cp-time{
  color:var(--cp-time-color);font:italic 1000 clamp(27px,4vw,40px)/1 'Arial Black',Arial,sans-serif;
  font-variant-numeric:tabular-nums;letter-spacing:0;transform:skewX(-6deg);
@@ -58,9 +63,10 @@
 .cp-time-delta{display:none}
 @media(pointer:coarse){
  .checkpoint-hud .cp-feed{display:none}
+ .cp-target{min-width:4em}
  .checkpoint-hud[data-award] [data-cp-target]{visibility:hidden}
  .cp-time-delta:not([hidden]){
-  display:block;position:absolute;inset-inline:0;top:0;text-align:center;
+  display:block;position:absolute;left:50%;top:50%;translate:-50% -50%;font:italic 900 .8em/1 system-ui,sans-serif;
   color:var(--cp-mint);letter-spacing:0;animation:cp-inline-award .25s ease-out both
  }
  .checkpoint-hud[data-award="loss"] .cp-time-delta{color:#ff9981}

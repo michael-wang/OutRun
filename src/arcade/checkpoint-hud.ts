@@ -28,12 +28,20 @@ export function mountCheckpointHud(root:HTMLElement,{practice=false,untimed=tour
  root.setAttribute('aria-label',untimed?'自由試駕進度':practice?'試駕計時':'檢查點倒數');
  root.innerHTML=`
   <div class="cp-panel">
-   <div class="cp-target"><span data-cp-target>CHECKPOINT</span><span class="cp-time-delta" data-cp-delta role="status" aria-atomic="true" hidden></span></div>
+   <div class="cp-target"><span data-cp-target>檢查點</span><span class="cp-time-delta" data-cp-delta role="status" aria-atomic="true" hidden></span></div>
    <div class="cp-meter" role="progressbar" aria-label="檢查點進度" aria-valuenow="0"><i></i></div>
-   <b class="cp-time" role="timer" aria-label="${practice?'試駕用時':'剩餘秒數'}" data-cp-time>00<span>.0</span></b>
+   <div class="cp-clock"${untimed?' hidden':''}>
+    <svg class="cp-stopwatch" aria-hidden="true" viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+     <path d="M9.5 2h5M12 2v3m7 2 1.5-1.5"/>
+     <circle cx="12" cy="14.5" r="9" fill="#0d2134" fill-opacity=".78"/>
+     <path d="M12 14.5V8.8a5.7 5.7 0 0 1 5.7 5.7Z" stroke="none" fill="currentColor" opacity=".55"/>
+     <path d="m12 14.5 3.5-3.5"/>
+    </svg>
+    <b class="cp-time" role="timer" aria-label="${practice?'試駕用時':'剩餘秒數'}" data-cp-time>00<span>.0</span></b>
+   </div>
   </div>
   <div class="cp-feed" role="status" aria-atomic="true">
-   <div class="cp-card cp-pass" data-cp-pass hidden><i aria-hidden="true"></i><span>CHECKPOINT <small data-cp-cleared></small></span><b data-cp-adjust></b></div>
+   <div class="cp-card cp-pass" data-cp-pass hidden><i aria-hidden="true"></i><span>檢查點 <small data-cp-cleared></small></span><b data-cp-adjust></b></div>
    <div class="cp-card cp-rival" data-cp-rival hidden><i aria-hidden="true"></i><span>RIVAL BONUS <small>領先獎勵</small></span><b data-cp-bonus></b></div>
   </div>`;
  const find=(key:string)=>root.querySelector<HTMLElement>('[data-cp-'+key+']')!;
@@ -41,7 +49,6 @@ export function mountCheckpointHud(root:HTMLElement,{practice=false,untimed=tour
  const meter=root.querySelector<HTMLElement>('.cp-meter')!,fill=meter.querySelector('i')!;
  const pass=find('pass'),rival=find('rival');
  const cleared=find('cleared'),adjust=find('adjust'),bonus=find('bonus'),delta=find('delta');
- time.hidden=untimed;
  let showUntil=-Infinity,overtakeUntil=-Infinity,lastTime=-1,lastProgress=-1,lastGate=-1;
  let gateChange=0;
  function put(el:HTMLElement,value:string){if(el.textContent!==value)el.textContent=value;}
