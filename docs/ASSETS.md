@@ -1,5 +1,13 @@
 # 素材來源與使用範圍
 
+## 回帆線雙車完賽曲
+
+海燕 62 選用 [OtoLogic〈気分一新〉](https://otologic.jp/free/jing/long1.html) 音軌 1，試聽代號 A「海風搖滾」。依 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用，保留原音檔，遊戲在過線 55 ms 後播放，音樂設為 50% 時增益 −7.3 dB。[原檔](../src/assets/music/kibun-issin-1.mp3)為 240,950 bytes，SHA-256 為 `8c5ac4ecce4b569e0f5b419de2acc88bcec7dbaec29c691167b1065346ce9a00`。
+
+小橘指定 [のる（Noru）〈明日へのファンファーレ〉](https://opentracks.com/zh-tw/bgm/detail/22159)，音軌 1。沿用 [OpenTracks 遊戲規範](https://opentracks.com/zh-tw/help/articles/game_trpg/)和[原行車配樂](releases/homeward-0.12.54.md)的 HWM1 封裝。官方原始 MP3 留在本機。執行 `node scripts/homeward/pack-fanfare.mjs "<原始 MP3 路徑>"`，以 FFmpeg 和 ffprobe 量測響度、調整音量和首尾，再將遊戲檔寫入 `public/runtime/homeward-music/mandarin-finish.hwm`。沒有有效封裝時使用行車曲淡出。兩車署名與各自授權見[音樂製作](../public/music-credits.html)。
+
+小橘原檔 354,063 bytes，SHA-256 為 `f1a03eb3a980fcc5454aec537770240b07a4e10c86343737b7c29134aa8499f4`。音軌長約 16.33 秒，響度 −11.5 LUFS，封裝前調低 2.7 dB，過線 350 ms 後起播。HWM1 成品 387,861 bytes，SHA-256 為 `acf8829d23ccb8fa1d3c7e6c29ad060abbeb5b2a7bdac68d710ed2f5958b45f6`。
+
 ## 四線副駕 R12 · v0.12.59
 
 Michael 驗收 R12，授權整合至本機 dev。沿用 Julia 與團隊的 `art-prototype/character-lab-r6g/SeaBreeze-R6e.blend` 和專案的 Phase 1B 設計。Codex 製作的私人成果、烘焙步驟與來源清單保留在 `art-prototype/kinetics-face-r12/` 的 `Between-Waves.blend`、`README.md`、`manifest.json`。清單 SHA-256 為 `159bef40410494ccba4990598bfb0b5e935e0926c685e09668e0c1a990726e7e`。經核對的 `stage/r12.sea` 是唯一帶入[遊戲的 R12 模型](../content/homeward-d12/README.md)。
