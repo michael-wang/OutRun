@@ -1,0 +1,65 @@
+// Exercise a running trial. Keyboard, mouse and controller simulation are separate tests.
+import {chromium} from 'playwright';
+import {writeFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const url='http://127.0.0.1:46174/';
+const folder='test-results/evidence/ridge-h1/';
+const browser=await chromium.launch({channel:'chrome',headless:true});
+const p=await browser.newPage({viewport:{width:1280,height:720}});
+const snap=name=>p.screenshot({path:folder+name+'.jpg',quality:88});
+try{
+ const errors=[];
+ p.on('pageerror',err=>errors.push(String(err)));
+ p.on('response',r=>{if(!r.ok()&&r.status()!==304)errors.push(r.url())});
+ const state=()=>p.evaluate(()=>window.ridgeH1);const press=key=>p.keyboard.press(key);
+ const nav=async n=>{await p.goto(url+'?start='+n);
+ await p.waitForFunction(()=>window.ridgeH1?.phase==='ready');assert.equal((await state()).start,n);};
+ await nav(3810);
+ const store=await p.evaluate(()=>({...localStorage}));const rows=[];
+ for(let i=0;i<2;i++)for(let n of [0,1940,3810,5180,8150,9200,10630]){
+  await p.selectOption('#startAt',String(n));
+ await p.waitForTimeout(90);
+  const r=await state();assert.equal(r.s,n);assert.equal(r.phase,'ready');assert.equal(r.elapsed,0);
+  rows.push([n,r.geometries,r.textures]);
+ }
+ await p.selectOption('#startAt','5180');
+ await p.click('#pause');assert.equal((await state()).phase,'paused');
+ await press('Escape');assert.equal((await state()).phase,'ready');
+ await p.keyboard.down('w');
+ await p.waitForTimeout(950);
+ await p.keyboard.down('a');
+ await p.waitForTimeout(190);assert.ok((await state()).m.steering<0);
+ await p.keyboard.up('a');
+ await p.keyboard.up('w');const before=await state();
+ await p.keyboard.down('s');
+ await p.waitForTimeout(250);
+ await p.keyboard.up('s');assert.ok((await state()).m.speed<before.m.speed);
+ await press('r');assert.equal(await p.evaluate(()=>document.activeElement.id),'cancel');const saved=await state();
+ await press('r');
+ await p.waitForTimeout(320);assert.equal((await state()).elapsed,saved.elapsed);
+ await press('Enter');
+ await p.waitForTimeout(100);
+ assert.equal((await state()).s,saved.s);assert.equal((await state()).phase,'paused');
+ await snap('check-pause');
+ await p.click('#resume');
+ await p.keyboard.down('ArrowUp');
+ await p.waitForTimeout(600);
+ await p.keyboard.up('ArrowUp');assert.ok((await state()).elapsed>saved.elapsed);
+ await p.evaluate(()=>window.dispatchEvent(new Event('blur')));assert.equal((await state()).phase,'paused');
+ await p.click('#retry');
+ await p.click('#accept');assert.equal((await state()).s,5180);
+ await p.click('#mute');
+ await p.mouse.move(...await p.locator('[data-control=gas]').evaluate(g=>{const r=g.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}));
+ await p.mouse.down();
+ await p.waitForTimeout(780);
+ await p.mouse.up();
+ assert.ok((await state()).m.speed>2);
+ await press('Escape');
+ await p.click('#reset');
+ await p.click('#accept');assert.equal((await state()).s,0);
+ assert.deepEqual(await p.evaluate(()=>({...localStorage})),store);
+ for(let n of [8150,9200,10630])await nav(n);
+ assert.deepEqual(errors,[]);
+ console.log('Keyboard, mouse pedals, pause/cancel/retry, jumps, direct starts, focus loss and storage passed',rows);
+ await writeFile(folder+'controls.json',JSON.stringify({rows,errors,keyboard:true,mouse:true,pause:true,storage:true}));
+}finally{await browser.close();}

@@ -1,0 +1,263 @@
+import * as T from 'three';
+import {createArcadePlayerCar} from '../car';
+import {preparePlayerCarPresentation} from '../player-car-presentation';
+import {InputController,readSwapped} from '../input';
+import {pedalIcon,steeringFace} from '../driving-control-faces';
+import {GamepadInput} from '../gamepad';
+import {EngineSound} from '../sound';
+import {mountThrottleStart} from '../arcade/race-ready';
+import {freezeControls} from '../arcade/race-phase';
+import {mountSpeedHud} from '../arcade/speed-hud';
+import {brakeSkid} from '../arcade/motion';
+import {ArcadeChaseFeel} from '../arcade/chase-feel';
+import {DynamicChase} from '../arcade/dynamic-chase';
+import {raceHudFullscreenIcon,raceHudPauseIcon} from '../arcade/race-hud-actions';
+import {arcadeChase,arcadeSurfaceRide,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
+import {levelChaseCamera} from '../arcade/tilt-camera';
+import '../arcade/driver-dial.css';
+import '../arcade/race-ready.css';
+import '../touch-pedals.css';
+import '../driving-control-ink.css';
+import {newDrive,tick} from './drive';
+import {buildWorld,marked} from './world';
+import {finish,point,retryAt,road,sample,sectionAt,sections,starts,surface,timeLabel} from './route';
+
+const el=(id:string)=>document.getElementById(id)!;
+const text=(id:string,t:string)=>{if(el(id).textContent!==t)el(id).textContent=t;};
+const {sin,cos}=Math;
+const version='H1  v'+import.meta.env.VITE_GAME_VERSION;
+const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
+async function main(){
+ const session=new AbortController(),signal=session.signal;
+ const canvas=el('drive') as HTMLCanvasElement;
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.28,8250);
+ const car=createArcadePlayerCar();scene.add(car);
+ const pending=preparePlayerCarPresentation(car,signal,'canyon');
+ const world=buildWorld(scene);
+ const shadow=new T.Mesh(new T.CircleGeometry(1,28),new T.MeshBasicMaterial({
+  color:0x121922,transparent:true,opacity:.58,depthWrite:false,side:T.DoubleSide
+ }));
+ shadow.scale.set(1.21,2.65,1);scene.add(shadow);
+ await pending;
+ if(document.documentElement.dataset.playerCar!=='Swallow62-R7')throw Error('海燕 62 載入失敗');
+ el('steering-strip').innerHTML=steeringFace+'<i class="steer-cursor"></i>';
+ el('pause').innerHTML=raceHudPauseIcon;
+ el('full').innerHTML=raceHudFullscreenIcon;
+ document.querySelectorAll<HTMLElement>('#pedals button').forEach(button=>button.innerHTML=pedalIcon);
+ const input=new InputController(document.body,()=>phase==='playing',signal,true);
+ const sound=new EngineSound();
+ sound.configureMusic(0);sound.configureSfx(.63);
+ const touch=el('touch'),choice=el('startAt') as HTMLSelectElement;
+ touch.classList.toggle('swapped',readSwapped());
+ const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});
+ const chase=new ArcadeChaseFeel(),aim=new T.Vector3(),right=new T.Vector3(),normal=new T.Vector3();
+ const dynamic=new DynamicChase(),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const left=new T.Vector3(),front=new T.Vector3(),basis=new T.Matrix4();
+ let phase:'ready'|'playing'|'paused'|'finished'='ready';
+ let pendingStart:number|undefined;
+ let muted=false,previous=performance.now(),d=newDrive(),fps=0,frames=0,report=previous;
+ for(const [s,name] of starts)choice.add(new Option((s/1000).toFixed(2)+'　'+name,String(s)));
+ function menuAction(action:string){
+  const menu=Array.from(el('sheet').querySelectorAll('button')).filter(b=>b.offsetWidth);
+  const index=Math.max(0,menu.findIndex(b=>b===document.activeElement));
+  if(action==='confirm')menu[index]?.click();
+  if(action==='back'||action==='pause')togglePause();
+  if(['left','right','up','down'].includes(action)){
+   const delta=action==='left'||action==='up'?-1:1;
+   menu[(index+menu.length+delta)%menu.length]?.focus();
+  }
+ }
+ const pad=new GamepadInput(input,a=>{
+  if(phase==='paused'||phase==='finished'){
+   menuAction(a);
+   return;
+  }
+  if(a==='fullscreen')void fullscreen();
+  if(a==='pause'||a==='back')togglePause();
+  if(phase==='ready'&&['left','right','up','down'].includes(a)){
+   const offset=a==='left'||a==='up'?-1:1;
+   grid(starts[(choice.selectedIndex+starts.length+offset)%starts.length][0]);
+  }
+ });
+ pad.analogDrive=true;
+ const showLaunch=mountThrottleStart(touch.querySelector<HTMLElement>('[data-control=gas]')!,{
+  tilt:input.tilt,launch:play,signal,audio:()=>sound.cueContext,muted:()=>muted,
+ });
+ function play(){
+  if(phase!=='ready'&&phase!=='paused')return;
+  if(phase==='paused'&&!d.elapsed){grid(d.start);return;}
+  freezeControls(touch,false);
+  focusRoad();phase='playing';showLaunch(false);
+  el('entry').hidden=el('sheet').hidden=true;
+  report=previous=performance.now();frames=0;
+  void sound.unlock(false).catch(()=>setMuted(true));
+ }
+ function grid(s:number){
+  pendingStart=undefined;el('confirm').hidden=true;freezeControls(touch,false);
+  focusRoad();phase='ready';choice.value=String(s);
+  input.clear();pad.neutralize();chase.reset();dynamic.reset();car.userData.motion.reset();
+  sound.pause();d=newDrive(s);previous=performance.now();fps=0;
+  el('sheet').hidden=true;el('entry').hidden=el('hud').hidden=false;
+  showLaunch(true);draw(0,0,0);
+ }
+ function sheet(finished:boolean){
+  pendingStart=undefined;el('confirm').hidden=true;el('entry').hidden=true;
+  phase=finished?'finished':'paused';showLaunch(false);
+  freezeControls(touch,true);
+  input.clear();pad.neutralize();sound.pause();
+  el('sheet').hidden=el('actions').hidden=false;
+  el('resume').hidden=finished;
+  text('title',finished?'抵達茶廠':'暫停試駕');
+  text('summary',((d.s-d.start)/1000).toFixed(2)+' km　'+timeLabel(d.elapsed)+'\n最高 '+Math.round(d.peak*3.6)+' km/h　碰撞 '+d.hits+' 次');
+  text('retry',finished?'再跑一次':'重頭開始');
+  el('checkpoint').hidden=finished||retryAt(d.s)===d.start;
+  el(finished?'retry':'resume').focus();
+ }
+ function togglePause(){
+  if(pendingStart!==undefined)sheet(false);
+  else if(phase==='playing'||phase==='ready')sheet(false);
+  else if(phase==='paused')play();
+ }
+ function requestStart(s:number,choose=false){
+  if(pendingStart!==undefined)return;
+  if(phase==='finished'||!d.elapsed){grid(s);return;}
+  if(phase==='playing')sheet(false);
+  pendingStart=s;
+  el('actions').hidden=true;el('confirm').hidden=false;
+  text('title',choose?'回到起點選段？':'重新開始？');
+  text('summary','本次進度會清除。'+(choose?'':'將回到 '+(s/1000).toFixed(2)+' km 起跑。'));
+  text('accept',choose?'確認換起點':'確認重跑');
+  el('cancel').focus();
+ }
+ function setMuted(value:boolean){
+  muted=value;sound.setMuted(muted);text('mute',muted?'已靜音':'聲音開');
+ }
+ async function fullscreen(){
+  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
+  catch{el('full').hidden=true;}
+ }
+ input.onFocusLoss=()=>{if(phase==='playing')sheet(false);};
+ choice.onchange=()=>grid(Number(choice.value));
+ el('resume').onclick=play;
+ el('retry').onclick=()=>requestStart(d.start);
+ el('checkpoint').onclick=()=>requestStart(retryAt(d.s));
+ el('reset').onclick=()=>requestStart(0,true);
+ el('cancel').onclick=()=>sheet(false);
+ el('accept').onclick=()=>{if(pendingStart!==undefined)grid(pendingStart);};
+ el('pause').onclick=togglePause;
+ el('full').onclick=()=>{focusRoad();void fullscreen();};
+ el('mute').onclick=()=>{focusRoad();setMuted(!muted);};
+ if(!document.fullscreenEnabled)el('full').hidden=true;
+ window.addEventListener('keydown',e=>{
+  if(e.repeat||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.target===choice)return;
+  if(e.code==='Escape'||e.code==='KeyP')togglePause();
+  if(e.code==='KeyR')requestStart(d.start);
+  if(phase==='paused'||phase==='finished'){
+   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code)){
+    e.preventDefault();
+    menuAction(e.code.slice(5).toLowerCase());
+   }
+   return;
+  }
+  if(e.code==='KeyF')void fullscreen();
+  if(e.code==='KeyM')setMuted(!muted);
+ },{signal});
+ function draw(dt:number,ds:number,brake:number){
+  const {s,m}=d,p=sample(s),ground=surface(s,m.lateral),playing=phase==='playing';
+  const yaw=m.heading+m.rotation,h=p.h,lock=brakeSkid(m.speed,brake);
+  normal.set(-p.bank*cos(h)-p.g*sin(h),1,-p.bank*sin(h)+p.g*cos(h)).normalize();
+  front.set(sin(h+yaw),p.g*cos(yaw)+p.bank*sin(yaw),-cos(h+yaw)).normalize();
+  left.crossVectors(normal,front);basis.makeBasis(left,normal,front);
+  point(s,m.lateral,.024,car.position);
+  car.quaternion.setFromRotationMatrix(basis);
+  shadow.position.copy(car.position);shadow.quaternion.copy(car.quaternion);shadow.rotateX(-Math.PI/2);
+  car.rotateZ(-.027*m.steering);
+  car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
+  car.userData.brakeLights?.set(brake>.22);
+  chase.begin(s,m.lateral);
+  const body=chase.step(m.speed,input.arcadeAxis,dt,playing);
+  const ride=arcadeSurfaceRide(s,m.speed,ground.loose*.63+ground.edge*.35,0);
+  car.userData.applyChassisMotion(body.bodyY+ride.heave,body.bodyPitch+ride.pitch);
+  const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation,innerHeight<540||camera.aspect<1);
+  camera.fov=dt?followArcadeFov(camera.fov,rig.fov,dt):rig.fov;
+  camera.updateProjectionMatrix();
+  // Use the mountain adapter's existing safe-frame range on banked switchbacks.
+  const tight=T.MathUtils.smoothstep(Math.abs(p.k),.008,.013);
+  const safe=T.MathUtils.lerp(.78,.59,tight);
+  poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect,safe);
+  if(!reduced.matches)dynamic.adjust(dt,s,m.speed,brake,road,camera.position,aim,car,camera.fov,rig.phone,0);
+  camera.lookAt(aim);
+  if(playing){
+   chase.apply(camera,aim,null,right.set(cos(h),0,sin(h)));
+   camera.rotateZ(.2*Math.atan(p.bank));
+   sound.update(m.speed,Math.abs(m.rotation)*2.3,m.previousGas,dt,{...d.gear,slipAngle:m.rotation,brakeSlip:lock});
+   sound.surface(m.speed,0,dt,ground.loose*.62+ground.edge*.3);
+   sound.fordSplash(m.speed,Math.round(ground.wet*4));
+  }
+  levelChaseCamera(camera,car,playing?input.cameraRoll:0);
+  world(s,camera);renderer.render(scene,camera);
+  hud.update(m.speed*3.6,d.gear);
+  const index=sectionAt(s);
+  text('place','0'+(index+1)+'　'+sections[index][1]);
+  text('station',(s/1000).toFixed(2)+' / 12 km　'+Math.round(p.y)+' m　'+ground.material);
+  el('progress').style.transform='scaleX('+s/finish+')';
+  const dryLeft=s>=4260&&s<4430,dryRight=s>=4550&&s<4730;
+  const bend=marked.find(b=>s<b.entry+18);
+  const show=playing&&bend&&bend.entry-s<=(bend.sharp?286:218);
+  el('ford').hidden=!playing||!(dryLeft||dryRight);
+  if(!el('ford').hidden)text('ford','淺溪　'+(dryLeft?'左側乾線':'右側乾線'));
+  el('turn').hidden=!show;
+  if(show){
+   text('direction',bend.hairpin?bend.right?'↷':'↶':bend.right?'↱':'↰');
+   const lead=Math.ceil((bend.entry-s)/10)*10;
+   text('tip',(bend.hairpin?'髮夾':bend.sharp?'急':'')+(bend.right?'右彎':'左彎')+(lead>0?'　'+lead+' m':''));
+   el('turn').dataset.tight=String(bend.sharp&&lead<=150);
+  }
+  text('readout',version+'　'+timeLabel(d.elapsed)+'　'+(fps||'—')+' FPS');
+ }
+ function resize(){
+  camera.aspect=innerWidth/innerHeight;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,(innerHeight<540?1280:1920)/innerWidth));
+  renderer.setSize(innerWidth,innerHeight,false);draw(0,0,0);
+ }
+ window.addEventListener('resize',resize,{signal});
+ function frame(now:number){
+  const dt=Math.max(0,Math.min(.1,(now-previous)/1000));previous=now;
+  pad.poll(phase==='playing');
+  if(phase==='playing'&&dt>0){
+   const {m,s}=d;
+   input.update(dt,m.speed,m.lateral);
+   const gas=input.pedal('gas',pad.throttle),brake=input.pedal('brake',pad.braking);
+   const steps=Math.ceil(dt*120);
+   for(let i=0;i<steps;i++){
+    const crossed=tick(d,dt/steps,input.arcadeAxis,gas,brake);
+    if(d.impact){
+     chase.kick(d.impact,d.side);sound.impact(d.impact,'guardrail');
+    }
+    if(crossed?.kind==='gate')sound.checkpointCue(false);
+    if(crossed?.kind==='finish')break;
+   }
+   draw(dt,d.s-s,brake);
+   if(d.clock.outcome==='finish')sheet(true);
+   frames++;
+  }
+  if(now-report>800){fps=Math.round(1000*frames/(now-report));frames=0;report=now;}
+  requestAnimationFrame(frame);
+ }
+ const entry=Number(new URL(location.href).searchParams.get('start'));
+ resize();grid(starts.find(([s])=>s===entry)?.[0]??0);
+ Object.defineProperty(window,'ridgeH1',{get:()=>({
+  phase,s:d.s,start:d.start,elapsed:d.elapsed,peak:d.peak,hits:d.hits,wet:d.wet,
+  slides:d.slide,gates:d.clock.next,fps,m:{...d.m},geometries:renderer.info.memory.geometries,
+  textures:renderer.info.memory.textures,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,
+ })});
+ window.addEventListener('pagehide',e=>{
+  if(e.persisted)return;
+  session.abort();pad.dispose();sound.dispose();renderer.dispose();
+ });
+ requestAnimationFrame(frame);
+}
+void main().catch(error=>{
+ console.error(error);text('title','準備失敗');text('summary','請重新整理網頁。'+String(error));
+});

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>野脊線・日光先到 ｜ 極速漫遊 H1</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body id="app">
+<canvas id="drive" aria-label="野脊線追車視角"></canvas>
+<section id="hud" hidden>
+ <div class="location"><strong id="place"></strong><div id="station"></div><i id="progress"></i></div>
+ <div id="ford" hidden></div>
+ <div id="turn" hidden><b id="direction"></b><span id="tip"></span></div>
+ <nav><button id="mute" title="音效 M" aria-label="音效">聲音開</button><button id="full" title="全螢幕 F" aria-label="全螢幕">⛶</button><button id="pause" title="暫停 Esc" aria-label="暫停">Ⅱ</button></nav>
+ <aside id="dial" class="driver-dial" aria-label="時速"><canvas aria-hidden="true"></canvas><div class="speed-reading"><strong id="speed">000</strong><small>km/h</small></div><b class="dial-gear">G<span id="gear">1</span>/6</b></aside>
+ <div id="touch" class="active">
+  <div id="steering-strip" class="steering" role="slider" aria-label="方向" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"></div>
+  <div id="pedals" class="pedals" data-touch-pedals><button data-control="gas" aria-label="油門"></button><button data-control="brake" aria-label="煞車"></button></div>
+ </div>
+ <output id="readout"></output>
+</section>
+<div id="entry" hidden>
+ <div id="launch"><b>踩油門出發</b> <span>W ／ ↑ ／ RT</span></div>
+ <label>起點 <select id="startAt" aria-label="起始位置"></select></label>
+</div>
+<main id="sheet">
+ <article>
+ <header>極速漫遊　 /　野脊線　 H1</header>
+ <h1 id="title">日光先到</h1>
+ <div id="summary">正在準備山谷、道路與海燕 62…</div>
+ <div id="actions" hidden>
+  <button id="resume">繼續駕駛</button>
+  <button id="retry">重頭開始</button>
+  <button id="checkpoint">重跑這段</button>
+  <button id="reset">換起點</button>
+ </div>
+ <div id="confirm" hidden><button id="cancel">取消</button><button id="accept">確認重跑</button></div>
+ </article>
+</main>
+<script type="module" src="./main.ts"></script></body></html>

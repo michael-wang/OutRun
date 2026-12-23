@@ -1,0 +1,76 @@
+// Start npm run trial:ridge first. Real-time desktop smoke drive with simulated analogue inputs.
+import {chromium} from 'playwright';
+import {build} from 'esbuild';
+import {writeFile,mkdir} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+
+const folder='test-results/evidence/ridge-h1/'+(process.argv.includes('--review')?'review':'full');
+await mkdir(folder,{recursive:true});
+const init=await build({stdin:{resolveDir:process.cwd(),contents:`
+ import {sample} from './src/wild-ridge-h1/route';
+ import {pilot} from './tests/wild-ridge-h1.pilot.mjs';
+ const K=Array.from({length:12200},(_,i)=>sample(i).k);
+ const buttons=Array.from({length:17},()=>({pressed:false,touched:false,value:0}));
+ const pad={id:'H1-QA',index:0,mapping:'standard',axes:[0,0,0,0],connected:true,buttons};
+ window.samples=[];window.frames=[];
+ let next=0,previous;
+ Object.defineProperty(navigator,'getGamepads',{value:()=>{
+  const d=window.ridgeH1;
+  if(d?.phase==='finished'){
+   window.go=false;pad.axes[0]=0;
+   for(const i of [6,7])Object.assign(buttons[i],{pressed:false,touched:false,value:0});
+  }else if(d&&window.go){
+   const {axis,gas,brake}=pilot(d.s,d.m,K);
+   pad.axes[0]=axis;
+   for(const [i,value] of [[7,gas],[6,brake]])Object.assign(buttons[i],{pressed:!!value,touched:!!value,value});
+   if(d.s>=next){window.samples.push(d);next+=50;}
+  }
+  return [pad];
+ }});
+ function record(now){
+  if(window.go&&window.ridgeH1?.phase==='playing'){
+   if(previous)window.frames.push(now-previous);
+   previous=now;
+  }
+  requestAnimationFrame(record);
+ }
+ requestAnimationFrame(record);`},format:'iife',bundle:true,write:false});
+const browser=await chromium.launch({channel:'chrome',headless:true});
+const page=await browser.newPage({viewport:{width:1280,height:720}});
+const errors=[];
+page.on('pageerror',e=>errors.push(String(e)));
+page.on('response',r=>{if(!r.ok()&&r.status()!==304)errors.push(r.status()+' '+r.url());});
+page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
+const shot=name=>page.screenshot({path:folder+'/'+name+'.jpg',quality:89});
+try{
+ await page.addInitScript({content:init.outputFiles[0].text});
+ await page.goto('http://127.0.0.1:46174/');
+ await page.waitForFunction(()=>window.ridgeH1?.phase==='ready');
+ assert.equal(await page.evaluate(()=>document.documentElement.dataset.playerCar),'Swallow62-R7');
+ await shot('grid');
+ const start=Date.now();
+ await page.evaluate(()=>window.go=true);
+ for(const s of [190,820,1390,1820,2300,2630,3110,3690,4060,4270,4385,4470,4580,4690,4910,5100,5530,5660,5740,6070,6650,6770,7280,7650,7920,8330,8580,8710,8790,8940,9140,9340,9690,10140,10650,11100,11440,11700,11885,11965]){
+  await page.waitForFunction(x=>window.ridgeH1.s>=x,s,{timeout:35000});
+  await shot(String(s));console.log(s,await page.evaluate(()=>[window.ridgeH1.hits,window.ridgeH1.fps]));
+ }
+ await page.waitForFunction(()=>window.ridgeH1.phase==='finished');
+ const wall=(Date.now()-start)/1000;
+ await shot('finish');
+ const report=await page.evaluate(()=>{
+  const f=window.frames.slice().sort((a,b)=>a-b);
+  return {result:window.ridgeH1,count:f.length,p50:f[Math.floor(f.length*.5)],p95:f[Math.floor(f.length*.95)],
+   p99:f[Math.floor(f.length*.99)],max:f.at(-1),samples:window.samples};
+ });
+ console.log({...report,samples:undefined,wall,errors});
+ await writeFile(folder+'/report.json',JSON.stringify({...report,wall,chrome:browser.version(),errors},null,2));
+ assert.deepEqual(errors,[]);
+ assert.equal(report.result.s,12000);
+ assert.equal(report.result.gates,6);
+ assert.ok(Math.abs(report.result.elapsed-wall)<wall*.04);
+ assert.equal(report.result.hits,0);
+ await page.click('#retry');
+ const after=await page.evaluate(()=>window.ridgeH1);
+ assert.equal(after.s,0);
+ assert.equal(after.phase,'ready');
+}finally{await browser.close();}

@@ -1,0 +1,106 @@
+import {MathUtils,Vector3} from 'three';
+
+// Horizontal station in metres. X east, -Z north. Heading clockwise from north.
+export const finish=12000;
+export const bridge=[8810,9160] as const;
+export const sections=[
+ [0,'果園集貨棚'],[2200,'層岩下切'],[4200,'谷底溯溪'],[5000,'杉林三折'],[8400,'風口吊橋'],[9600,'向陽茶園'],
+] as const;
+export const starts=[
+ [0,'果園集貨棚'],[1940,'岩壁下切'],[3810,'舊橋頭・溯溪'],[5180,'杉林三折'],
+ [8150,'風口吊橋'],[9200,'向陽茶園'],[10630,'茶廠最後兩彎'],
+] as const;
+export const sectionAt=(s:number)=>sections.reduce<number>((n,[at],i)=>s>=at?i:n,0);
+export const retryAt=(s:number)=>starts.reduce<number>((last,[at])=>s>=at?at:last,0);
+export const gates=sections.map((_,i)=>({at:sections[i+1]?.[0]??finish,seconds:0}));
+
+// Centre, length, total angle, optional rate change across the turn.
+// The second switchback tightens; the last opens onto the fast traverse.
+export const turns:[number,number,number,number?][]=[
+ [380,270,33],[895,345,-52],[1520,335,110],[2010,287,64],
+ [2430,232,-99,.14],[2780,206,61],[3200,235,-96],[3680,252,47],[4100,233,-81],
+ [4390,166,26],[4620,175,-49],[4870,180,34],
+ [5240,227,-3],[5740,249,-157],[6220,240,9],[6760,242,166,.23],[7180,224,-9],
+ [7740,290,-161,-.19],[8230,219,18],[8620,202,31],
+ [9360,245,-81],[9780,221,101],[10250,280,108],[10740,198,-54],
+ [11220,270,-123,.12],[11620,225,-36]
+];
+const {smoothstep:sm,clamp,lerp}=MathUtils;
+const {sin,cos,PI}=Math;
+const count=finish+202;
+const X=new Float64Array(count),Z=new Float64Array(count),H=new Float64Array(count);
+const K=new Float64Array(count),B=new Float64Array(count);
+for(const [c,l,deg,skew=0] of turns){
+ const peak=deg*PI/180/(l*.78);
+ const bank=-Math.sign(deg)*Math.min(.157,Math.abs(peak)*13)*(c>4200&&c<5000?.12:1);
+ for(let i=Math.floor(c-l/2)-48;i<=c+l/2+48;i++){
+  const t=(i-c)/l;
+  K[i]+=peak*sm(.5-Math.abs(t),0,.22)*(1+skew*t*2);
+  B[i]+=bank*sm(l/2+44-Math.abs(i-c),0,Math.min(105,l/2));
+ }
+}
+H[0]=PI/2;
+for(let i=1;i<count;i++){
+ H[i]=H[i-1]+(K[i-1]+K[i])/2;
+ X[i]=X[i-1]+(sin(H[i-1])+sin(H[i]))/2;
+ Z[i]=Z[i-1]-(cos(H[i-1])+cos(H[i]))/2;
+}
+// Height and grade at vertical curve boundaries. Straight, level deck and finish apron.
+const profile=[
+ [0,850,0],[250,845,-.03],[720,824,-.047],[1190,814,0],[1550,800,-.073],
+ [2200,760,-.05],[2730,718,-.092],[3170,674,-.083],[3570,644,-.074],
+ [4020,607,-.063],[4200,600,0],[4490,603,.014],[4780,609,.026],[5000,620,.074],
+ [5500,668,.092],[5750,685,.045],[6300,730,.101],[6770,763,.044],[7350,808,.091],
+ [7750,835,.047],[8400,870,.061],[8730,888,0],[9220,888,0],[9600,900,.063],
+ [10050,937,.066],[10500,959,.038],[11000,988,.071],[11520,1015,.035],
+ [11820,1020,0],[12008,1020,0],[12050,1016.5,-.15],[12201,993.85,-.15],
+];
+const Y=new Float64Array(count),G=new Float64Array(count);
+for(let j=1;j<profile.length;j++){
+ const [a,y,g]=profile[j-1],[b,v,w]=profile[j],l=b-a;
+ for(let i=a;i<=b;i++){
+  const t=(i-a)/l;
+  Y[i]=lerp(y,v,t*t*(3-2*t))+l*t*(1-t)*((1-t)*g-t*w);
+  G[i]=6*t*(1-t)*(v-y)/l+g*(1-t)*(1-3*t)+w*t*(3*t-2);
+ }
+}
+export function sample(s:number){
+ s=clamp(s,-30,count-1.01);
+ const i=Math.max(0,Math.floor(s)),t=s-i;
+ const at=(a:Float64Array)=>lerp(a[i],a[i+1],t);
+ return {s,x:at(X),y:at(Y),z:at(Z),h:at(H),g:at(G),k:at(K),bank:at(B)};
+}
+export function point(s:number,x=0,lift=0,out=new Vector3()){
+ const p=sample(s);
+ return out.set(p.x+x*cos(p.h),p.y+p.bank*x+lift,p.z+x*sin(p.h));
+}
+export const road=(s:number,x:number,out:Vector3)=>point(s,x,0,out);
+function band(s:number,a:number,b:number,fade:number){
+ return sm(s,a-fade,a)*(1-sm(s,b,b+fade));
+}
+export const ford=(s:number)=>band(s,4260,4920,56);
+export const deck=(s:number)=>s>=bridge[0]&&s<=bridge[1];
+export function width(s:number){
+ return 5.3+.65*band(s,0,1490,240)+.55*band(s,5320,7940,155)
+       +5.6*band(s,4340,4840,140)-1.5*band(s,8780,9190,145)+1.1*band(s,11700,12200,155);
+}
+// Cut benches on the outside of selected bends. Visible gravel is drivable.
+export function shoulder(s:number,side:number){
+ let extra=.68*(1-band(s,8780,9190,140))*(1-ford(s));
+ for(const [c,dir] of [[1520,-1],[2430,1],[3200,1],[4100,1],[5740,1],[6760,-1],[7740,1],[9780,-1],[11220,1]]){
+  if(dir===side&&Math.abs(s-c)<220)extra+=2.8*band(s,c-66,c+96,112);
+ }
+ return extra;
+}
+export const rim=(s:number,side:number)=>width(s)+shoulder(s,side);
+export function water(s:number,x:number){
+ // Two diagonal tongues; a dry shelf alternates from left to right.
+ const a=1-sm(Math.abs(s-4430-1.65*x),13,21);
+ const b=1-sm(Math.abs(s-4730+1.85*x),15,24);
+ return Math.max(a*sm(x,-6.4,-2),b*(1-sm(x,2,6.4)));
+}
+export function surface(s:number,x:number){
+ const wet=water(s,x),loose=ford(s),edge=sm(Math.abs(x)-width(s),-.95,1.4);
+ return {wet,loose,edge,material:wet>.12?'淺溪':loose>.15?'礫灘':edge>.28?'碎石':deck(s)?'橋面':'柏油'};
+}
+export const timeLabel=(t:number)=>Math.floor(t/60)+'′'+(Math.floor(t*100)%6000/100).toFixed(2).padStart(5,'0')+'″';
