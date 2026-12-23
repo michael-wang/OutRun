@@ -2,7 +2,8 @@ import * as T from 'three';
 import {bendGuides} from '../arcade/bend-guides';
 import {bridge,deck,finish,ford,point,rim,sample,turns,water,width} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
-import {cut,openSide,makeLand,type Land} from './land';
+import {cut,headland,openSide,makeLand,type Land} from './land';
+import {oldRoad,valleyMist} from './old-road';
 import {galleryShade,ranges,rockCuts,shelter,watercourses} from './relief';
 
 const {sin,cos,abs,min,max,PI}=Math;
@@ -57,6 +58,8 @@ function ground(scene:T.Scene,land:Land){
    else if(near[k]<80)tint.lerp(rgb(s<2180?0x849553:s>9400?0xadba56:s>5000?0x476857:0x777c65),1-sm(near[k],26,80));
    stoneTint.copy(rgb(0x44565a)).lerp(rgb(0x968a77),sm(direction,-.13,.67));
    tint.lerp(stoneTint,stone);
+   if(s>9350&&s<9790&&near[k]<44&&y<sample(s).y-3)tint.lerp(rgb(0x574f45),.58);
+   valleyMist(tint,x,y,z,slope);
    // Scale cues on the far slope, broken up at the scree and tree line.
    if(i>gx&&j>gz&&near[k]>82&&y>599&&y<1190&&slope<8&&
     sin(.016*x+.023*z)+cos(.029*x-.008*z)+.54*sin(k*2.17)>1.03){
@@ -119,12 +122,12 @@ function highway(scene:T.Scene,land:Land){
    if(!span){
     strip(a*side,outer,b*side,next,0xbba98d);
     const shelf=point(s,outer+1.8*side,-.22),shelfEnd=point(t,next+1.8*side,-.22);
-    const ledge=side<0&&openSide(s)>.12;
+    const ledge=openSide(s,side)>.12;
     const tint=gravel?0xbdafa0:ledge?0xb6b19f:s>5000&&s<8500?0x686c53:s>1550&&s<4200?0x928c7c:0x95a457;
     f.quad(edge,shelf,end,shelfEnd,tint,.83);
     const retaining=(m:number,edge:number,top:T.Vector3)=>{
-     if(side>0||!openSide(m))return top;
-     return point(m,edge+side*4.6,-.22-10*openSide(m));
+     if(!openSide(m,side))return top;
+     return point(m,edge+side*4.6,-.22-10*openSide(m,side));
     };
     const foot=retaining(s,outer,shelf),footEnd=retaining(t,next,shelfEnd);
     if(foot!==shelf||footEnd!==shelfEnd){
@@ -182,10 +185,14 @@ function crossing(scene:T.Scene,land:Land){
   }
   const cable=(s:number)=>point(s,x,s<a+28?2+(s-a)*.98:s>b-28?2+(b-s)*.98:4.6+24.84*((s-(a+b)/2)/147)**2);
   for(let s=a;s<b;s+=7){
-   p.beam(cable(s),cable(s+7),.32,0x873e2b);
-   p.beam(point(s,x,-1),cable(s),.116,0x633934);
+   p.beam(cable(s),cable(s+7),.51,0x9a3b25);
+   p.beam(point(s,x,-1),cable(s),.205,0x693e32);
    p.beam(point(s,x,.47),point(s+7,x,.47),.24,0xb84f34);
    p.beam(point(s,x,-1),point(s+7,x,-1),1.15,0x543e37);
+   // The lower chord and diagonal bracing keep the silhouette readable from the cedars.
+   p.beam(point(s,x,-4.5),point(s+7,x,-4.5),.62,0x9a3b25);
+   p.beam(point(s,x,-1),point(s+3.5,x,-4.5),.45,0x97361f);
+   p.beam(point(s+3.5,x,-4.5),point(s+7,x,-1),.45,0x97361f);
    if(side>0)p.put(point(s+3.5,0,-.71),10.4,1.36,7.01,0x5f5b50,h);
   }
  }
@@ -221,11 +228,18 @@ function plants(scene:T.Scene,land:Land){
  for(let s=0;s<finish+130;s+=6){
   if(s%480===0)p.flush(scene);
   const grove=s<2100,cedar=s>4990&&s<8470,tea=s>9470;
-  if(s>8520&&s<9210)continue;
+  if(s>8666&&s<9210)continue;
   const h=sample(s).h;
   for(const side of [-1,1]){
    if(s>12000||(s<165||s>11800)&&side>0)continue;
-   if((side<0&&openSide(s)>.05)||(side>0&&cut(s)>.03))continue;
+   if(openSide(s,side)>.05||(side>0&&cut(s)>.03))continue;
+   if(side>0&&headland(s)){
+    const pos=point(s,rim(s,side)+24+3*sin(s*.19));
+    const h=10+4*cos(.15*s);
+    pos.y=land.at(pos.x,pos.z)+h*.31;
+    p.put(pos,8,h,8,0x345440,s,spike);
+    continue;
+   }
    if(s>=2100&&s<=4990){
     const fordZone=ford(s)>.1;
     const d=rand()*16+6,r=2+rand()*4;
@@ -240,9 +254,11 @@ function plants(scene:T.Scene,land:Land){
     if(tea&&row===0){
      for(let k=0;k<7;k++){
       const v=point(s,side*(rim(s,side)+7+3.1*k));
-      if(k<3)v.y-=.2+k*.38;
-      else v.y=land.at(v.x,v.z);
-      p.put(v,2.26,2.52,6.52,k%2?0x6e923a:0x8fa635,h);
+      const soil=land.at(v.x,v.z);
+      const crown=k<3?v.y-.2-k*.38:soil;
+      const root=max(0,crown-1.26-soil+.5);
+      v.y=crown-root*.5;
+      p.put(v,2.26,2.52+root,6.52,k%2?0x6e923a:0x8fa635,h);
      }
      continue;
     }
@@ -251,9 +267,10 @@ function plants(scene:T.Scene,land:Land){
     if(d>25&&!land.clear(v,4))continue;
     const height=cedar?15+rand()*20:grove?4+rand()*3:7+rand()*7;
     const size=cedar?5+rand()*5:grove?5+rand()*2:7+rand()*3;
-    v.y=d<16?v.y-1.8:land.at(v.x,v.z)-.8;
-    const y=v.y;
-    v.y=y+height*.31;p.put(v,.5,height*.78,.5,0x695646,h);
+    const soil=land.at(v.x,v.z),y=d<16?v.y-1.8:soil-.8;
+    // Keep the canopy at the road edge, but root the trunk in the actual slope.
+    const base=min(y-height*.08,soil-.5),top=y+height*.7;
+    v.y=(base+top)/2;p.put(v,.5,top-base,.5,0x695646,h);
     v.y=y+height*.78;
     p.put(v,size,height*(cedar?.89:.72),size,cedar?rand()<.5?0x2e574a:0x355e4b:grove?0x778f40:0x526e43,h,cedar?spike:stone);
     if(cedar&&row<2){v.y-=height*.23;p.put(v,size*1.18,height*.57,size*1.18,0x264d42,h,spike);}
@@ -282,7 +299,7 @@ export function buildWorld(scene:T.Scene){
  const land=makeLand();
  ground(scene,land);watercourses(scene,land);
  highway(scene,land);crossing(scene,land);rockCuts(scene,land);shelter(scene);
- buildings(scene);plants(scene,land);brakeBoards(scene);
+ buildings(scene);plants(scene,land);brakeBoards(scene);oldRoad(scene,land);
  const guides=bendGuides(scene,marked,(s,side)=>point(s,side*(rim(s,side)+.62)));
  return (s:number,camera:T.Camera)=>{sky.position.copy(camera.position);guides.update(s);};
 }

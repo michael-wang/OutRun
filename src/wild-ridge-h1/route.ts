@@ -8,7 +8,7 @@ export const sections=[
 ] as const;
 export const starts=[
  [0,'果園集貨棚'],[1040,'果園急右・明隧道'],[1940,'岩壁下切'],[3810,'舊橋頭・溯溪'],[5180,'杉林三折'],
- [8150,'風口吊橋'],[9200,'向陽茶園'],[10630,'茶廠最後兩彎'],
+ [7900,'杉林出口・遠眺全橋'],[8150,'風口吊橋'],[9200,'向陽茶園'],[10630,'茶廠最後兩彎'],
 ] as const;
 export const sectionAt=(s:number)=>sections.reduce<number>((n,[at],i)=>s>=at?i:n,0);
 export const retryAt=(s:number)=>starts.reduce<number>((last,[at])=>s>=at?at:last,0);
@@ -21,7 +21,9 @@ export const turns:[number,number,number,number?][]=[
  [2430,138,-99,-.12],[2745,182,61],[3200,164,-96,.29],[3680,252,47],[4100,233,-81],
  [4390,166,26],[4620,175,-49],[4870,180,34],
  [5240,227,-3],[5740,249,-157],[6220,240,9],[6760,242,166,.23],[7180,224,-9],
- [7740,290,-161,-.19],[8230,219,18],[8620,202,31],
+ [7740,290,-161,-.19],
+ // See both towers to the right, follow the spur, then turn onto the deck.
+ [8040,267,6],[8360,229,-22],[8642,326,97],
  [9360,245,-81],[9780,158,101,.09],[10250,210,108,-.22],[10740,198,-54],
  [11220,179,-123,.25],[11620,225,-36]
 ];
@@ -39,6 +41,8 @@ for(const [c,l,deg,skew=0] of turns){
   B[i]+=bank*sm(l/2+44-Math.abs(i-c),0,Math.min(105,l/2));
  }
 }
+// Run out the crossfall on the approach. The level deck has a solid underside.
+for(let i=bridge[0]-68;i<=bridge[1];i++)B[i]*=sm(bridge[0]-i,0,68);
 H[0]=PI/2;
 for(let i=1;i<count;i++){
  H[i]=H[i-1]+(K[i-1]+K[i])/2;

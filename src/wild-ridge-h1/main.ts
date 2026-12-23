@@ -25,7 +25,7 @@ import {finish,point,retryAt,road,sample,sectionAt,sections,starts,surface,timeL
 const el=(id:string)=>document.getElementById(id)!;
 const text=(id:string,t:string)=>{if(el(id).textContent!==t)el(id).textContent=t;};
 const {sin,cos}=Math;
-const version='H1 第二版　v'+import.meta.env.VITE_GAME_VERSION;
+const version='H1 第三版　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
  const session=new AbortController(),signal=session.signal;

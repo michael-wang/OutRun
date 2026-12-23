@@ -4,7 +4,7 @@ import {build} from 'esbuild';
 import {writeFile,mkdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
-const folder='test-results/evidence/ridge-h1-02/'+(process.argv.includes('--review')?'review':'full');
+const folder='test-results/evidence/ridge-h1-03/'+(process.argv.includes('--review')?'review':'full');
 await mkdir(folder,{recursive:true});
 const init=await build({stdin:{resolveDir:process.cwd(),contents:`
  import {sample} from './src/wild-ridge-h1/route';
@@ -44,13 +44,13 @@ page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
 const shot=name=>page.screenshot({path:folder+'/'+name+'.jpg',quality:89});
 try{
  await page.addInitScript({content:init.outputFiles[0].text});
- await page.goto('http://127.0.0.1:46175/');
+ await page.goto('http://127.0.0.1:46176/');
  await page.waitForFunction(()=>window.ridgeH1?.phase==='ready');
  assert.equal(await page.evaluate(()=>document.documentElement.dataset.playerCar),'Swallow62-R7');
  await shot('grid');
  const start=Date.now();
  await page.evaluate(()=>window.go=true);
- for(const s of [190,820,1190,1320,1460,1520,1610,1690,1790,1870,1960,2140,2240,2340,2430,2550,2745,2860,3000,3100,3200,3330,3510,3690,3890,4060,4270,4385,4470,4580,4690,4910,5100,5530,5660,5740,6070,6650,6770,7280,7650,7920,8150,8330,8580,8710,8790,8940,9060,9140,9340,9570,9720,9780,9980,10140,10250,10650,10900,11040,11100,11220,11440,11700,11885,11965]){
+ for(const s of [190,820,1190,1320,1460,1520,1610,1690,1790,1870,1960,2140,2240,2340,2430,2550,2745,2860,3000,3100,3200,3330,3510,3690,3890,4060,4270,4385,4470,4580,4690,4910,5100,5530,5660,5740,6070,6650,6770,7280,7650,7740,7880,7940,7990,8040,8090,8140,8190,8240,8280,8320,8370,8440,8520,8580,8640,8710,8760,8800,8850,8900,8940,8985,9020,9070,9120,9160,9220,9340,9400,9500,9570,9720,9780,9980,10140,10250,10650,10900,11040,11100,11220,11440,11700,11885,11965]){
   await page.waitForFunction(x=>window.ridgeH1.s>=x,s,{timeout:35000});
   await shot(String(s));console.log(s,await page.evaluate(()=>[window.ridgeH1.hits,window.ridgeH1.fps]));
  }

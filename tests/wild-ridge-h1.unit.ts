@@ -1,7 +1,10 @@
 import {describe,expect,it} from 'vitest';
+import {PerspectiveCamera,Vector3} from 'three';
+import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
-import {bridge,finish,point,retryAt,rim,sample,sections,starts,surface,width} from '../src/wild-ridge-h1/route';
+import {bridge,finish,point,retryAt,rim,road,sample,sections,starts,surface,width} from '../src/wild-ridge-h1/route';
 import {makeLand} from '../src/wild-ridge-h1/land';
+import {breach,oldRoadPoint} from '../src/wild-ridge-h1/old-road';
 import {wallPoint} from '../src/wild-ridge-h1/relief';
 import {marked} from '../src/wild-ridge-h1/world';
 import {newDrive,tick} from '../src/wild-ridge-h1/drive';
@@ -9,12 +12,34 @@ import {pilot} from './wild-ridge-h1.pilot.mjs';
 
 const K=Array.from({length:finish+200},(_,i)=>sample(i).k);
 const sharp=marked.filter(b=>b.sharp);
+
+// Isolate the authored line of sight. The Chrome drive covers movement, props and HUD.
+function chaseView(s:number,land:ReturnType<typeof makeLand>){
+ const rig=arcadeChase(80,0,0,0),camera=new PerspectiveCamera(rig.fov,16/9,.1,8000),aim=new Vector3();
+ poseArcadeChase(rig,s,road,camera.position,aim,point(s),camera.fov,camera.aspect);
+ camera.lookAt(aim);camera.updateMatrixWorld();
+ return (target:Vector3)=>{
+  let gap=Infinity;
+  const v=new Vector3();
+  for(let i=1;i<=400;i++){
+   v.lerpVectors(camera.position,target,i/400);
+   gap=Math.min(gap,v.y-land.at(v.x,v.z));
+  }
+  expect(gap).toBeGreaterThan(0);
+  const projected=target.clone().project(camera);
+  expect(Math.abs(projected.z)).toBeLessThan(1);
+  expect(Math.abs(projected.y)).toBeLessThan(.8);
+  return projected;
+ };
+}
 function run(start:number,flat=false){
  const d=newDrive(start),apex:number[]=[],braking=new Set<number>(),impacts=new Set<number>();
- let clearance=Infinity;
+ let clearance=Infinity,approachBraking=false,approachSpeed=Infinity;
  while(d.s<finish&&d.elapsed<250){
   const {axis,gas,brake}=pilot(d.s,d.m,K,flat);
   tick(d,1/120,axis,gas,brake);
+  if(d.s>=7900&&d.s<=bridge[1]&&brake)approachBraking=true;
+  if(d.s>=8100&&d.s<=bridge[1])approachSpeed=Math.min(approachSpeed,d.m.speed*3.6);
   const zone=sharp.find(b=>d.s>b.entry-150&&d.s<b.entry+b.length+25);
   if(zone){
    const center=zone.entry+zone.length/2;
@@ -25,7 +50,7 @@ function run(start:number,flat=false){
   clearance=Math.min(clearance,rim(d.s,Math.sign(lateral))-Math.abs(lateral)-playerEdgeReach(heading+rotation));
   if(d.s>=[5740,6760,7740][apex.length])apex.push(d.m.speed*3.6);
  }
- return {d,apex,clearance,braking,impacts};
+ return {d,apex,clearance,braking,impacts,approachBraking,approachSpeed};
 }
 
 describe('Wild Ridge H1',()=>{
@@ -51,6 +76,35 @@ describe('Wild Ridge H1',()=>{
   expect(width(9000)).toBeLessThan(width(8400));
   expect(sections.map(([s])=>sample(s).y)).toEqual([850,760,600,620,870,900]);
   expect(sample(finish).y).toBe(1020);
+ });
+ it('frames both ends and towers across the valley before the turn onto the deck',()=>{
+  const land=makeLand(),[a,b]=bridge;
+  for(let s=7920;s<=8260;s+=20){
+   const view=chaseView(s,land);
+   const targets=[point(a),point(a+28,0,30),point((a+b)/2),point(b-28,0,30),point(b)];
+   const x=targets.map(p=>view(p).x);
+   expect(x).toEqual([...x].sort((u,v)=>u-v));
+   expect(x[0]).toBeGreaterThan(0);
+   expect(x[4]).toBeLessThan(.95);
+   expect(x[4]-x[0]).toBeGreaterThan(.39);
+  }
+  for(let s=a;s<=b;s++)expect(Math.abs(sample(s).bank)).toBe(0);
+ });
+ it('leaves the two broken road ends visible below and left of the crossing',()=>{
+  const land=makeLand(),[a,b]=bridge;
+  const ends=breach.map(u=>oldRoadPoint(u));
+  for(const p of ends){
+   const drop=point(a).y-p.y;
+   expect(drop).toBeGreaterThan(50);
+   expect(drop).toBeLessThan(70);
+  }
+  for(const s of [a,a+80,(a+b)/2,b-100]){
+   const [left,right]=ends.map(chaseView(s,land));
+   expect(left.x).toBeGreaterThan(-.95);
+   expect(right.x).toBeLessThan(-.3);
+   expect(right.x-left.x).toBeGreaterThan(.065);
+   expect(Math.max(left.y,right.y)).toBeLessThan(-.1);
+  }
  });
  it('keeps cut faces beyond the uphill rail and overhead rock above the chase camera',()=>{
   const land=makeLand();
@@ -89,9 +143,11 @@ describe('Wild Ridge H1',()=>{
   }
  });
  it('rewards controlled braking and provides acceleration between the hairpins',()=>{
-  const {d,apex,clearance,braking}=run(0),pinned=run(0,true);
+  const {d,apex,clearance,braking,approachBraking,approachSpeed}=run(0),pinned=run(0,true);
   const targets=[1520,2430,3200,5740,6760,7740,9780,10250,11220];
   expect([...braking]).toEqual(targets);
+  expect(approachBraking).toBe(false);
+  expect(approachSpeed).toBeGreaterThan(270);
   expect([...pinned.impacts]).toEqual(targets);
   expect(d.clock.outcome).toBe('finish');
   expect(d.clock.events.map(e=>e.at)).toEqual([2200,4200,5000,8400,9600,finish]);

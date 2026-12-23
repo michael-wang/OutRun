@@ -8,12 +8,24 @@ const key=(x:number,z:number)=>z*nx+x;
 const ix=(x:number)=>floor((x-x0)/step),iz=(z:number)=>floor((z-z0)/step);
 export const windowAt=(s:number,a:number,b:number,l:number)=>sm(s,a-l,a)*(1-sm(s,b,b+l));
 export const cut=(s:number)=>windowAt(s,1640,3510,110);
-export const openSide=(s:number)=>max(windowAt(s,1550,3490,130),windowAt(s,7940,8720,65),windowAt(s,9300,10200,105));
+export const openSide=(s:number,side:number)=>side>0?windowAt(s,7978,8380,85):
+ max(windowAt(s,1550,3490,130),windowAt(s,8490,8720,65),windowAt(s,9300,10200,105));
+export const headland=(s:number)=>windowAt(s,8500,8610,56);
 export const gallery=[1728,1920] as const;
 export const riverX=(z:number)=>1610+.145*z+52*sin(.006*z)+23*cos(.011*z);
 export const waterY=(z:number)=>412+z*.088;
 const mid=sample((bridge[0]+bridge[1])/2);
+const east=sin(mid.h),north=cos(mid.h);
+// Local to the span: positive along towards the tea fields, across towards the falls.
+export function bridgeFrame(x:number,z:number){
+ return {along:(x-mid.x)*east-(z-mid.z)*north,across:(x-mid.x)*north+(z-mid.z)*east};
+}
+export function bridgePoint(along:number,across:number,lift=0){
+ return new Vector3(mid.x+east*along+north*across,mid.y+lift,mid.z-north*along+east*across);
+}
 export const gorgeZ=(x:number)=>mid.z+Math.tan(mid.h)*(x-mid.x)+16*sin((x-mid.x)*.009);
+const confluence=waterY(gorgeZ(1690))-8;
+export const gorgeBed=(x:number)=>lerp(confluence,mid.y-321,(x-1690)/(mid.x-1690));
 const ridge=(v:number)=>1-abs(sin(v));
 // Vary the length and steepness of the spurs. The west bluff overlooks the
 // lower road; on the opposite wall the bridge cuts across a tributary.
@@ -23,19 +35,47 @@ function mountain(x:number,z:number){
  const peaks=44*fold+24*ridge(x*.011+z*.006+fold)+7*sin(x*.015-z*.023)+1.9*cos(x*.05+z*.043);
  const crag=sm(z,240,710)*(1-sm(z,1530,2220))*(1-sm(x,585,1110+90*fold));
  const west=824-.099*z-.035*x+max(0,-x)*.45+crag*(443+116*fold+141*ridge(x*.005-z*.004));
- const east=968-.157*z+.08*(x-2530)+sm(x,3220,4280)*(333+180*fold+147*ridge(x*.002+z*.004));
+ // Beyond the factory, let the tea fields fall back towards the main valley.
+ const saddle=sm(-z,115,502)*sm(x,1460,1810)*(1-sm(x,2660,3260));
+ const east=968-.157*z+.08*(x-2530)+sm(x,3220,4280)*(333+180*fold+147*ridge(x*.002+z*.004))
+  -saddle*(154+64*sm(-z,420,905));
  const floor=waterY(z)-8;
  const orchard=windowAt(x,0,1020,440)*windowAt(z,-100,260,380);
  const mass=(u<0?west:east)+peaks*(1-.91*orchard);
  const g=gorgeZ(x);
  const gully=abs(z-g),base=lerp(floor,mass,sm(q,20,360+fold*77));
- const bed=waterY(g)-8+.15*(x-1690);
+ const bed=gorgeBed(x);
  const rock=lerp(base,min(base,bed),sm(x,1690,1940)*(1-sm(x,3140,3630))*(1-sm(gully,19,210+fold*30)));
  // The exposed flank above the bridge feeds the falls. Keep the tea road
  // on the far side of the spur and leave a notch for its approach.
- const rim=122+24*sin(.013*x)+15*ridge(.025*x);
- const spur=sm(x,2310+.31*z,2650+.14*z)*(1-sm(x,2890,3650))*sm(z,-167,34)*(1-sm(z,rim,rim+124));
- return lerp(rock,1325+116*fold+67*ridge(.009*x+.002*z),spur);
+ const {along,across}=bridgeFrame(x,z);
+ const crest=212+26*sin(.013*across)+15*ridge(.025*across);
+ const spur=sm(across,20,207)*(1-sm(across,414,878))*sm(along,crest-80,crest+68)*(1-sm(along,411,627));
+ return lerp(rock,1384+86*fold+58*ridge(.009*x+.002*z),spur);
+}
+
+// Keep the terrace carrying the exit road, but recess the slope beneath it.
+// Across the channel, leave the line from the cedar opening to both towers clear.
+function ravine(x:number,y:number,z:number,s:number,d:number,onLand:boolean){
+ const {along,across}=bridgeFrame(x,z);
+ if(along<0&&along>-540&&across>0&&across<840){
+  const opening=windowAt(across,95,580,95)*sm(along,-505,-282)*(1-sm(along,-115,-14));
+  const keep=onLand?sm(d,16,108):1;
+  const shelf=mid.y-219+across*.074+18*cos(across*.03+along*.023);
+  return lerp(y,min(y,shelf),opening*keep);
+ }
+ if(along<12||along>500||across>85||across< -730)return y;
+ const weight=sm(along,12,96)*sm(across,-730,-505)*(1-sm(across,26,85))*(1-sm(along,436,500));
+ const rift=sin(across*.093+along*.027)+.54*cos(across*.143-along*.094)+.27*sin(along*.54+across*.32);
+ const foot=589+along*.145+across*.064+18*rift;
+ let cap=foot;
+ if(onLand&&s>=9140&&s<9820&&d<160){
+  const m=d-rim(s,-1);
+  const depth=sm(m,4,52)*(117+31*rift)+sm(m,5,109+rift*8)*(160+19*cos(along*.018+across*.02));
+  cap=lerp(sample(s).y-2.8-depth,foot,sm(d,132,160));
+ }
+ const gap=max(sm(-across,14,56),1-sm(along,135,180));
+ return lerp(y,min(y,cap),weight*gap);
 }
 
 export function makeLand(){
@@ -60,17 +100,22 @@ export function makeLand(){
    const margin=d-pad;
    const abutment=windowAt(s,bridge[0]+18,bridge[1]-18,33)*(1-sm(d,14,74));
    const bench=p.y+p.bank*side*min(pad,d)-2.95;
-   const drop=side<0?openSide(s):0,bluff=side>0?cut(s):0;
+   const drop=openSide(s,side),bluff=side>0?cut(s):0;
    // Keep the outside lip thin and the inside cut backed by real ground.
    // Taper both back into the continuous height field at adjoining spurs.
    const face=sm(margin,8,64)*bluff*(1-sm(margin,64,155));
-   y=lerp(bench,y,sm(margin,gravel?41:14,gravel?120:113));
+   const factory=s>11600&&side>0?windowAt(s,11853,12012,112):0;
+   y=lerp(bench,y,sm(margin,gravel?41:14+64*factory,gravel?120:113+36*factory));
    y=lerp(y,max(y,bench+92+28*sin(.026*s)),face);
    y=lerp(y,min(y,bench-84-19*sin(s*.019)),drop*sm(margin,1.5,48)*(1-sm(margin,58,152)));
    y=lerp(y,min(y,bench-28),abutment);
+   if(side>0&&headland(s)){
+    const crown=headland(s)*sm(margin,12,25)*(1-sm(margin,25,48));
+    y=lerp(y,bench+16+4*cos(.084*s),crown);
+   }
   }
   if(!stamps[k]&&d<95)y=lerp(y,min(y,sample(s).y-37),1-sm(d,21,95));
-  height[k]=y;
+  height[k]=ravine(x,y,z,s,d,!!stamps[k]);
  }
  function at(x:number,z:number){
   const i=ix(x),j=iz(z),k=key(i,j);

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {cut,gallery,gorgeZ,riverX,waterY,windowAt,type Land} from './land';
+import {bridgePoint,cut,gallery,gorgeBed,gorgeZ,riverX,waterY,windowAt,type Land} from './land';
 import {point,rim,sample} from './route';
 import {Faces,Props,rgb,spike} from './mesh';
 
@@ -138,17 +138,19 @@ export function watercourses(scene:T.Scene,land:Land){
  for(let x=1730;x<3180;x+=5){
   const p=(u:number,side:number)=>{
    const z=gorgeZ(u);
-   return new V(u,waterY(z)-5+.15*(u-1690),z+side*(16+3*sin(.065*u)));
+   return new V(u,gorgeBed(u)+3,z+side*(16+3*sin(.065*u)));
   };
   f.quad(p(x,-1),p(x,1),p(x+5,-1),p(x+5,1),0x579d9b);
  }
- for(const [axis,radius,top] of [[2590,6.8,126],[2604,3.9,127],[2575,1.8,138],[2615,1.4,151]]){
-  for(let z=top;z<465;z+=3){
+ for(const [axis,radius,top] of [[131,6.8,126],[145,3.9,127],[116,1.8,138],[156,1.4,151]]){
+  for(let z=top;z<476;z+=3){
    function edge(u:number,side:number){
     const span=sm(u,top,top+40)+.18*sm(u,188,252)+.25*sm(u,310,442);
-    const x=axis+6*sin(u*.032)+side*radius*span*(1+.045*sin(u*.42+axis));
-    const y=land.at(x,u);
-    return new V(x,y+3.8,u+4+6*sm(u,145,183)*(1-sm(u,205,248)));
+    const x=axis+3*sin(u*.032)+side*radius*span*(1+.045*sin(u*.42+axis));
+    const toe=463-u,rock=bridgePoint(toe,x);
+    const v=bridgePoint(toe-4-6*sm(u,145,183)*(1-sm(u,205,248)),x);
+    v.y=land.at(rock.x,rock.z)+lerp(3.8,.6,sm(u,432,466));
+    return v;
    }
    for(const [lo,hi,tint] of [[-1,-.91,0xdaf2eb],[-.91,-.32,0x92c6ce],[-.32,.28,0xc6e5e4],[.28,.47,0xe6f6ee],[.47,1,0xa8d4d8]]){
     const shade=(u:number)=>.92+.07*cos(u*.19+axis+lo)+.14*sm(u,220,258)*(1-sm(u,275,310));
