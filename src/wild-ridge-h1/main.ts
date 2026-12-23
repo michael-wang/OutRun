@@ -25,7 +25,7 @@ import {finish,point,retryAt,road,sample,sectionAt,sections,starts,surface,timeL
 const el=(id:string)=>document.getElementById(id)!;
 const text=(id:string,t:string)=>{if(el(id).textContent!==t)el(id).textContent=t;};
 const {sin,cos}=Math;
-const version='H1 第四版　v'+import.meta.env.VITE_GAME_VERSION;
+const version='H1 第五版　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
  const session=new AbortController(),signal=session.signal;
@@ -196,7 +196,7 @@ async function main(){
    sound.fordSplash(m.speed,Math.round(ground.wet*4));
   }
   levelChaseCamera(camera,car,playing?input.cameraRoll:0);
-  world(s,camera);renderer.render(scene,camera);
+  world(s,camera,reduced.matches?0:d.elapsed);renderer.render(scene,camera);
   hud.update(m.speed*3.6,d.gear);
   const index=sectionAt(s);
   text('place','0'+(index+1)+'　'+sections[index][1]);

@@ -1,8 +1,9 @@
 import * as T from 'three';
 import {bendGuides} from '../arcade/bend-guides';
-import {bridge,deck,finish,ford,point,rim,sample,turns,water,width} from './route';
+import {bridge,deck,finish,ford,point,rim,sample,turns,fordBed,width} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
 import {cut,headland,openSide,makeLand,type Land} from './land';
+import {floodplain} from './ford';
 import {gorge,valleyMist} from './gorge';
 import {ancientTrail} from './ancient-trail';
 import {galleryShade,ranges,rockCuts,shelter,watercourses} from './relief';
@@ -55,7 +56,7 @@ function ground(scene:T.Scene,land:Land){
    const light=.62+.76*max(0,direction)+.08*Math.tanh(direction*2)+.04*sin(.033*x+.029*z)+
     (.02+stone*.079)*seam;
    tint.copy(rgb(0x234b48)).lerp(rgb(0x738656),sm(direction,.03,1)*sm(y,550,1180));
-   if(near[k]<115&&s>4080&&s<5020)tint.copy(rgb(near[k]<44?0xb5ad94:0x8d9685));
+   if(near[k]<158&&s>4070&&s<5110)tint.lerp(rgb(near[k]<44?0xb5ad94:0x8d9685),(1-sm(near[k],32+12*sin(x*.045),125+23*sin(z*.073)))*sm(s,4072,4200)*(1-sm(s,4950,5070)));
    else if(near[k]<80)tint.lerp(rgb(s<2180?0x849553:s>9400?0xadba56:s>5000?0x476857:0x777c65),1-sm(near[k],26,80));
    stoneTint.copy(rgb(0x44565a)).lerp(rgb(0x968a77),sm(direction,-.13,.67));
    tint.lerp(stoneTint,stone);
@@ -78,48 +79,17 @@ function light(s:number){
  const wood=sm(s,5000,5300)*(1-sm(s,8070,8580));
  return galleryShade(s)*(.78+.24*sm(s,7800,9140)-wood*.17)*(1-(.14+wood*.26)*sm(sin(s*.26)+sin(s*.092),.25,1.21));
 }
-// The drivable shallows and adjacent channel meet at the exact same wetted edge.
-function stream(f:Faces,s:number,side:number){
- const shoreline=(u:number)=>{
-  const wet=water(u,side*width(u));
-  const gap=(1-sm(wet,0,.18))*(9+4*sin(u*.04+side));
-  // The outside of the stream widens into the foot of the stone stair.
-  // Keep the inside shoreline exactly tied to the drivable shallows.
-  const pool=side>0?11*sm(u,4392,4430)*(1-sm(u,4460,4504)):0;
-  const breadth=(15+pool+4*cos(u*.07+side))*sm(u,4204,4300)*(1-sm(u,4840,4976));
-  const land=point(u,side*(width(u)+gap),-.11*gap+.012);
-  const far=point(u,side*(width(u)+gap+breadth),-1.9);
-  const rim=point(u,side*(width(u)+gap+breadth+4),-3.6);
-  return {land,far,rim};
- };
- const a=shoreline(s),b=shoreline(s+1);
- f.quad(a.land,a.far,b.land,b.far,0x5ea9ae,.82+.08*sin(.48*s));
- f.quad(a.far,a.rim,b.far,b.rim,0xa5beb1);
-}
-function gravelBar(f:Faces,s:number){
- const vertex=(u:number,i:number)=>{
-  const x=i*width(u)/11,w=water(u,x);
-  const mixed=rgb(0xd7c6ac).clone().lerp(rgb(0x68b4bb),sm(w,0,.33)).lerp(rgb(0x54a6b5),w);
-  const crest=sm(sin(u*.85+x*.57+.3*sin(x*3)),.84,1);
-  return f.vertex(point(u,x),mixed,.73+.04*sin(u*.26+i)+w*(.12+.41*crest));
- };
- for(let i=-11;i<11;i++)f.pair(vertex(s,i),vertex(s,i+1),vertex(s+1,i),vertex(s+1,i+1));
- stream(f,s,-1);stream(f,s,1);
-}
 function highway(scene:T.Scene,land:Land){
  const f=new Faces(),p=new Props();
  for(let s=-30;s<finish+170;){
-  const gravel=s>=4204&&s<4976,span=deck(s)&&s<bridge[1];
-  const t=s+(gravel?1:2),a=width(s),b=width(t);
+  if(s===fordBed[0])s=fordBed[1];
+  const span=deck(s)&&s<bridge[1];
+  const t=s+2,a=width(s),b=width(t);
   const strip=(x1:number,x2:number,x3:number,x4:number,color:number,y=0,shade=1)=>
    f.quad(point(s,x1,y),point(s,x2,y),point(t,x3,y),point(t,x4,y),color,light(s)*shade,light(t)*shade);
-  if(gravel){
-   gravelBar(f,s);
-  }else{
-   strip(-a,a,-b,b,span?0x797a77:0x737882);
-   if(!span&&s%12>=0&&s%12<6)strip(-.087,.087,-.087,.087,0xffce56,.028,1.35);
-   if(span&&s%10===0)strip(-a,a,-b,b,0x8c8b82,.006);
-  }
+  strip(-a,a,-b,b,span?0x797a77:0x737882);
+  if(!span&&s%12>=0&&s%12<6)strip(-.087,.087,-.087,.087,0xffce56,.028,1.35);
+  if(span&&s%10===0)strip(-a,a,-b,b,0x8c8b82,.006);
   for(const side of [-1,1]){
    const outer=side*rim(s,side),next=side*rim(t,side);
    const edge=point(s,outer),end=point(t,next);
@@ -127,7 +97,7 @@ function highway(scene:T.Scene,land:Land){
     strip(a*side,outer,b*side,next,0xbba98d);
     const shelf=point(s,outer+1.8*side,-.22),shelfEnd=point(t,next+1.8*side,-.22);
     const ledge=openSide(s,side)>.12;
-    const tint=gravel?0xbdafa0:ledge?0xb6b19f:s>5000&&s<8500?0x686c53:s>1550&&s<4200?0x928c7c:0x95a457;
+    const tint=ledge?0xb6b19f:s>5000&&s<8500?0x686c53:s>1550&&s<4200?0x928c7c:0x95a457;
     f.quad(edge,shelf,end,shelfEnd,tint,.83);
     const retaining=(m:number,edge:number,top:T.Vector3)=>{
      if(!openSide(m,side))return top;
@@ -145,16 +115,16 @@ function highway(scene:T.Scene,land:Land){
      p.put(support,1.3,depth,1.25,0x898277,sample(s).h);
     }
    }
-   if(!gravel)strip((a-.31)*side,(a-.105)*side,(b-.31)*side,(b-.105)*side,0xfffcdf,.029,1.48);
+   strip((a-.31)*side,(a-.105)*side,(b-.31)*side,(b-.105)*side,0xfffcdf,.029,1.48);
    const rail=(m:number,x:number,h:number)=>point(m,x,h);
-   const top=span?1.13:gravel?.36:.8;
-   const paint=span?0xba4f32:gravel?0x8b7763:0xd6dfdc;
+   const top=span?1.13:.8;
+   const paint=span?0xba4f32:0xd6dfdc;
    f.quad(rail(s,outer,top-.27),rail(s,outer,top),rail(t,next,top-.27),rail(t,next,top),paint,.81);
-   if(!gravel)f.quad(rail(s,outer,top),rail(s,outer+side*.17,top),rail(t,next,top),rail(t,next+side*.17,top),0xfff0c8);
+   f.quad(rail(s,outer,top),rail(s,outer+side*.17,top),rail(t,next,top),rail(t,next+side*.17,top),0xfff0c8);
    if(s%6===0){
     const h=sample(s).h,post=outer+side*.11;
-    p.put(point(s,post,.36),.2,.94,.21,gravel?0xa67b4f:0x566064,h);
-    if(s%18===0||gravel){
+    p.put(point(s,post,.36),.2,.94,.21,0x566064,h);
+    if(s%18===0){
      p.put(point(s,post,.94),.23,.54,.23,0xfffbe6,h);
      p.put(point(s,post,1.01),.25,.22,.25,side>0?0xf37830:0xffc12c,h);
     }
@@ -251,7 +221,7 @@ function plants(scene:T.Scene,land:Land){
     const high=rand()*r+1;
     v.y=land.at(v.x,v.z)+high*.16;
     const roll=rand()*.22-.11;
-    if(side<0||s<4412||s>4476)p.put(v,r,high,r*1.5,0x95948a,h,stone,roll);
+    if(s<fordBed[0]||s>fordBed[1])p.put(v,r,high,r*1.5,0x95948a,h,stone,roll);
     if(fordZone||rand()<.6)continue;
    }
    for(let row=0;row<(cedar?4:grove?3:2);row++){
@@ -303,8 +273,11 @@ export function buildWorld(scene:T.Scene){
  scene.add(sun,new T.HemisphereLight(0xe7f7ff,0xf5d5b4,1.64));
  const land=makeLand();
  ground(scene,land);watercourses(scene,land);
+ const waterClock=floodplain(scene,land);
  highway(scene,land);crossing(scene,land);rockCuts(scene,land);shelter(scene);
  buildings(scene);plants(scene,land);brakeBoards(scene);gorge(scene,land);ancientTrail(scene,land);
  const guides=bendGuides(scene,marked,(s,side)=>point(s,side*(rim(s,side)+.62)));
- return (s:number,camera:T.Camera)=>{sky.position.copy(camera.position);guides.update(s);};
+ return (s:number,camera:T.Camera,seconds=0)=>{
+  sky.position.copy(camera.position);guides.update(s);waterClock(seconds);
+ };
 }

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {bridgePoint,cut,gallery,gorgeBed,gorgeZ,riverX,waterY,windowAt,type Land} from './land';
 import {point,rim,sample} from './route';
-import {Faces,Props,rgb,spike} from './mesh';
+import {Faces,Props,rgb,spike,stone} from './mesh';
 
 const V=T.Vector3;
 const {cos,sin,abs,max,min,PI}=Math;
@@ -124,17 +124,29 @@ export function shelter(scene:T.Scene){
 // The visible river runs from the ford down the valley. On the north wall
 // overlapping narrow sheets follow the triangulated surface into the tributary.
 export function watercourses(scene:T.Scene,land:Land){
- const f=new Faces();
- for(let z=-1400;z<1930;z+=5){
-  const p=(v:number,side:number)=>{
-   const w=(20+5*sin(.027*v)+1.1*sin(.168*v))*sm(1930-v,0,80);
-   return new V(riverX(v)+side*w,waterY(v)-3,v);
+ const f=new Faces(),p=new Props();
+ for(let z=-1400;z<1945;z+=5){
+  const edge=(v:number,side:number,row:number)=>{
+   const w=(20+5*sin(.027*v)+1.1*sin(.168*v))*sm(1984-v,0,74);
+   const span=w+11+8*sin(.055*v+.8*side)+7*cos(.025*v+1.5*side);
+   const x=riverX(v)+side*[0,w,span,span+12][row];
+   const y=waterY(v)-3;
+   if(row===3)return new V(x,land.at(x,v)-1.3,v);
+   return new V(x,row<2?y:y+.75+.52*cos(.19*v+side),v);
   };
   for(const side of [-1,1]){
-   f.quad(p(z,0),p(z,side),p(z+5,0),p(z+5,side),0x58a4a1,.88+.13*sin(.054*z));
-   f.quad(p(z,side),p(z,side*2.35),p(z+5,side),p(z+5,side*2.35),0xbcb79a,.83);
+   const a=[0,1,2,3].map(i=>edge(z,side,i)),b=[0,1,2,3].map(i=>edge(z+5,side,i));
+   f.quad(a[0],a[1],b[0],b[1],0x459eaa,.88+.13*sin(.054*z));
+   f.quad(a[1],a[2],b[1],b[2],0xaeaa91,.76+.08*sin(.073*z*side));
+   f.quad(a[2],a[3],b[2],b[3],0x898d6e,.75);
+   if(z>1520){
+    const v=a[1].clone().lerp(a[2],.56+.42*cos(z*3+side));
+    const r=3.9+2.4*cos(z+side)+1.2*sin(z*.27);
+    p.put(v,r*1.3,r,1.5*r,0x696f69,z*.3,stone);
+   }
   }
  }
+ p.flush(scene);
  for(let x=1730;x<3180;x+=5){
   const p=(u:number,side:number)=>{
    const z=gorgeZ(u);

@@ -7,9 +7,9 @@ const step=10,x0=-720,z0=-1430,nx=510,nz=450;
 const key=(x:number,z:number)=>z*nx+x;
 const ix=(x:number)=>floor((x-x0)/step),iz=(z:number)=>floor((z-z0)/step);
 export const windowAt=(s:number,a:number,b:number,l:number)=>sm(s,a-l,a)*(1-sm(s,b,b+l));
-export const cut=(s:number)=>windowAt(s,1640,3510,110);
+export const cut=(s:number)=>windowAt(s,1640,3420,96);
 export const openSide=(s:number,side:number)=>side>0?windowAt(s,7978,8380,85):
- max(windowAt(s,1550,3490,130),windowAt(s,8490,8720,65),windowAt(s,9300,10200,105));
+ max(windowAt(s,1550,3815,135),windowAt(s,8490,8720,65),windowAt(s,9300,10200,105));
 export const headland=(s:number)=>windowAt(s,8500,8610,56);
 export const gallery=[1728,1920] as const;
 export const riverX=(z:number)=>1610+.145*z+52*sin(.006*z)+23*cos(.011*z);
@@ -32,26 +32,33 @@ const ridge=(v:number)=>1-abs(sin(v));
 function mountain(x:number,z:number){
  const u=x-riverX(z),q=abs(u);
  const fold=sin(z*.0041+x*.0016+.38*sin(x*.003-z*.003))+.28*sin(.0067*x+.0098*z);
- const peaks=44*fold+24*ridge(x*.011+z*.006+fold)+7*sin(x*.015-z*.023)+1.9*cos(x*.05+z*.043);
- const crag=sm(z,240,710)*(1-sm(z,1530,2220))*(1-sm(x,585,1110+90*fold));
- const west=824-.099*z-.035*x+max(0,-x)*.45+crag*(443+116*fold+141*ridge(x*.005-z*.004));
+ const peaks=37*fold+15*ridge(x*.011+z*.006+fold)+7*sin(x*.015-z*.023)+1.9*cos(x*.05+z*.043);
+ const crag=sm(z,134,790)*(1-sm(z,1190,2270))*(1-sm(x,325,1280+90*fold));
+ const west=824-.099*z-.035*x+max(0,-x)*.45+crag*(357+61*fold+54*ridge(x*.0043-z*.0037));
  // Beyond the factory, let the tea fields fall back towards the main valley.
  const saddle=sm(-z,115,502)*sm(x,1460,1810)*(1-sm(x,2660,3260));
- const east=968-.157*z+.08*(x-2530)+sm(x,3220,4280)*(333+180*fold+147*ridge(x*.002+z*.004))
+ const east=968-.157*z+.08*(x-2530)+sm(x,3080,4380)*(295+103*fold+74*ridge(x*.002+z*.0035))
   -saddle*(154+64*sm(-z,420,905));
  const floor=waterY(z)-8;
  const orchard=windowAt(x,0,1020,440)*windowAt(z,-100,260,380);
  const mass=(u<0?west:east)+peaks*(1-.91*orchard);
  const g=gorgeZ(x);
- const gully=abs(z-g),base=lerp(floor,mass,sm(q,20,360+fold*77));
+ const bench=sm(z,1570,2040)*(1-sm(z,2250,2980))*sm(x,810,1240)*(1-sm(x,1690,2130));
+ const heel=sm(z-x,292,590);
+ const back=650-.021*(z-1740)+76*heel+21*fold+13*sin(.014*x-.016*z);
+ const gully=abs(z-g),base=lerp(floor,max(mass,lerp(mass,back,bench)),sm(q,20,360+fold*77));
  const bed=gorgeBed(x);
  const rock=lerp(base,min(base,bed),sm(x,1690,1940)*(1-sm(x,3140,3630))*(1-sm(gully,19,210+fold*30)));
  // The exposed flank above the bridge feeds the falls. Keep the tea road
  // on the far side of the spur and leave a notch for its approach.
  const {along,across}=bridgeFrame(x,z);
- const crest=212+26*sin(.013*across)+15*ridge(.025*across);
- const spur=sm(across,20,207)*(1-sm(across,414,878))*sm(along,crest-80,crest+68)*(1-sm(along,411,627));
- return lerp(rock,1384+86*fold+58*ridge(.009*x+.002*z),spur);
+ // Keep the steep lip over the water. Run two longer ridges back into the tea country.
+ const crest=285+38*sin(across*.012)+30*ridge(.013*across+.48);
+ const share=sm(across,4,192)*(1-sm(across,720,1460))*sm(along,118,crest)*(1-sm(along,crest,835));
+ const head=1150+83*(1-sm(across,230,570))+29*fold+24*ridge(.018*along+.01*across)+46*sin(across*.009+along*.006);
+ const tail=sm(across,300,950)*(1-sm(across,1030,1830))*sm(along,12,400)*(1-sm(along,420,1140));
+ const hillside=max(rock,lerp(rock,head,share));
+ return max(hillside,lerp(hillside,1184+72*fold+24*ridge(.014*x+.023*z),tail));
 }
 
 // Keep the terrace carrying the exit road, but recess the slope beneath it.
@@ -109,12 +116,24 @@ export function makeLand(){
    y=lerp(y,max(y,bench+92+28*sin(.026*s)),face);
    y=lerp(y,min(y,bench-84-19*sin(s*.019)),drop*sm(margin,1.5,48)*(1-sm(margin,58,152)));
    y=lerp(y,min(y,bench-28),abutment);
+   if(side>0&&s>3380&&s<4090){
+    const foot=windowAt(s,3520,3840,108)*sm(margin,4,52)*(1-sm(margin,61,151));
+    y=lerp(y,max(y,bench+19+9*sin(.038*s)+7*cos(d*.11+s*.052)),foot);
+   }
    if(side>0&&headland(s)){
     const crown=headland(s)*sm(margin,12,25)*(1-sm(margin,25,48));
     y=lerp(y,bench+16+4*cos(.084*s),crown);
    }
   }
   if(!stamps[k]&&d<95)y=lerp(y,min(y,sample(s).y-37),1-sm(d,21,95));
+  // Keep a clear, falling line of sight across the floodplain to the cedar ravine.
+  if(z>1490&&z<2110&&x>1260&&x<2490){
+   const field=(1-sm(z-x,285,380))*sm(z,1490,1700)*(1-sm(z,1965,2090))*sm(x,1260,1530)*(1-sm(x,2240,2490));
+   const fit=d<160&&stamps[k]?sm(d,12,s<4210?64:81):1;
+   const delta=x-riverX(z);
+   const shelf=waterY(z)-5+min(delta*delta*.00071,19+14*sm(x,2160,2450)+5*sin(x*.021+z*.044));
+   y=lerp(y,min(y,shelf),field*fit);
+  }
   height[k]=ravine(x,y,z,s,d,!!stamps[k]);
  }
  function at(x:number,z:number){

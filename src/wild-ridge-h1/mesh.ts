@@ -26,13 +26,15 @@ export class Faces{
   this.pair(n,n+1,n+2,n+3);
  }
  flush(scene:T.Scene){
-  if(!this.xyz.length)return;
+  if(this.xyz.length)scene.add(new T.Mesh(this.geometry(),material));
+ }
+ geometry(){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(this.xyz,3));
   g.setAttribute('color',new T.Float32BufferAttribute(this.tint,3));
   g.setIndex(this.indices);g.computeBoundingSphere();
-  scene.add(new T.Mesh(g,material));
   this.xyz=[];this.tint=[];this.indices=[];
+  return g;
  }
 }
 const up=new T.Vector3(0,1,0);

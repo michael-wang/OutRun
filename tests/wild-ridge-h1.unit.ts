@@ -2,8 +2,9 @@ import {describe,expect,it} from 'vitest';
 import {PerspectiveCamera,Raycaster,Scene,Vector3} from 'three';
 import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
-import {bridge,finish,point,retryAt,rim,road,sample,sections,starts,surface,width} from '../src/wild-ridge-h1/route';
-import {makeLand} from '../src/wild-ridge-h1/land';
+import {bridge,finish,fordBed,point,retryAt,rim,road,sample,sections,starts,surface,width} from '../src/wild-ridge-h1/route';
+import {riverBed,streamAxis} from '../src/wild-ridge-h1/ford';
+import {makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
 import {ancientTrail,creek,gate} from '../src/wild-ridge-h1/ancient-trail';
 import {wallPoint} from '../src/wild-ridge-h1/relief';
 import {marked} from '../src/wild-ridge-h1/world';
@@ -76,6 +77,66 @@ describe('Wild Ridge H1',()=>{
   expect(width(9000)).toBeLessThan(width(8400));
   expect(sections.map(([s])=>sample(s).y)).toEqual([850,760,600,620,870,900]);
   expect(sample(finish).y).toBe(1020);
+ });
+ it('holds the outlet, both crossings and the cedar inlet in view during the descent',()=>{
+  const land=makeLand();
+  expect(retryAt(3600)).toBe(3290);
+  for(let s=3540;s<=3750;s+=10){
+   const view=chaseView(s,land);
+   const stations=[[4278,-106],[4430,0],[4730,0],[4880,streamAxis(4880)]];
+   const [mouth,first,second,head]=stations.map(([at,x])=>{
+    const {v,wet}=riverBed(land,at,x);
+    expect(wet).toBeGreaterThan(.9);
+    const p=view(v);
+    expect(Math.abs(p.x)).toBeLessThan(.88);
+    return p;
+   });
+   expect(head.x).toBeLessThan(second.x);
+   expect(second.x).toBeLessThan(first.x);
+   expect(head.y-mouth.y).toBeGreaterThan(.14);
+   expect(first.y).toBeLessThan(second.y);
+  }
+  const height=(d:number)=>{const p=point(10800,d);return land.at(p.x,p.z);};
+  expect(height(280)-height(80)).toBeLessThan(170);
+ });
+ it('joins the main river, wets the foot of the stair and leaves a usable fan on both banks',()=>{
+  const land=makeLand();
+  const outlet=riverBed(land,4279,-137);
+  expect(outlet.wet).toBe(1);
+  expect(Math.abs(outlet.v.x-riverX(outlet.v.z))).toBeLessThan(4);
+  expect(outlet.v.y-waterY(outlet.v.z)+3).toBeCloseTo(.15,2);
+  const stair=riverBed(land,4446,30.8);
+  expect(stair.wet).toBeGreaterThan(.8);
+  expect(stair.v.y).toBeGreaterThan(creek(0,-.24,0).y);
+  expect(stair.v.y).toBeLessThan(creek(0,.48,0).y);
+  let narrow=Infinity,wide=0,error=0;
+  for(let s=fordBed[0];s<=fordBed[1];s++){
+   if(s>=4340&&s<=4840){
+    const span=rim(s,-1)+rim(s,1);
+    narrow=Math.min(narrow,span);wide=Math.max(wide,span);
+   }
+   for(const side of [-1,1]){
+    const limit=rim(s,side);
+    for(let i=0;i<=18;i++){
+     const x=side*limit*i/18;
+     const {v,wet}=riverBed(land,s,x);
+     error=Math.max(error,v.distanceTo(point(s,x)),Math.abs(wet-surface(s,x).wet));
+    }
+   }
+  }
+  expect(narrow).toBeGreaterThan(26);
+  expect(wide-narrow).toBeGreaterThan(7);
+  expect(error).toBeLessThan(.0001);
+  for(const side of [-1,1]){
+   const d=newDrive(4600);
+   d.m.lateral=side*13;d.m.speed=40;
+   tick(d,1/120,0,1,0);
+   expect(d.hits).toBe(0);
+   d.m.lateral=side*(rim(d.s,side)-.2);
+   tick(d,1/120,side,1,0);
+   expect(d.hits).toBe(1);
+   expect(Math.abs(d.m.lateral)+playerEdgeReach(d.m.heading+d.m.rotation)).toBeLessThanOrEqual(rim(d.s,side));
+  }
  });
  it('frames both ends and towers across the valley before the turn onto the deck',()=>{
   const land=makeLand(),[a,b]=bridge;

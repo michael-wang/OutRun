@@ -7,7 +7,7 @@ export const sections=[
  [0,'果園集貨棚'],[2200,'層岩下切'],[4200,'谷底溯溪'],[5000,'杉林三折'],[8400,'風口吊橋'],[9600,'向陽茶園'],
 ] as const;
 export const starts=[
- [0,'果園集貨棚'],[1040,'果園急右・明隧道'],[1940,'岩壁下切'],[3810,'舊橋頭・溯溪'],[5180,'杉林三折'],
+ [0,'果園集貨棚'],[1040,'果園急右・明隧道'],[1940,'岩壁下切'],[3290,'出岩壁・俯瞰溪床'],[3810,'舊橋頭・溯溪'],[5180,'杉林三折'],
  [7900,'杉林出口・遠眺全橋'],[8150,'風口吊橋'],[9200,'向陽茶園'],[10630,'茶廠最後兩彎'],
 ] as const;
 export const sectionAt=(s:number)=>sections.reduce<number>((n,[at],i)=>s>=at?i:n,0);
@@ -18,7 +18,9 @@ export const gates=sections.map((_,i)=>({at:sections[i+1]?.[0]??finish,seconds:0
 // The second switchback tightens; the last opens onto the fast traverse.
 export const turns:[number,number,number,number?][]=[
  [380,270,33],[895,345,-52],[1520,206,110,.22],[2010,287,64],
- [2430,138,-99,-.12],[2745,182,61],[3200,164,-96,.29],[3680,252,47],[4100,233,-81],
+ [2430,138,-99,-.12],[2745,182,61],[3200,164,-96,.29],
+ // Hold a diagonal view up the entire creek between the two gentle arcs.
+ [3525,178,23.5],[3835,178,23.5],[4100,233,-81],
  [4390,166,26],[4620,175,-49],[4870,180,34],
  [5240,227,-3],[5740,249,-157],[6220,240,9],[6760,242,166,.23],[7180,224,-9],
  [7740,290,-161,-.19],
@@ -52,8 +54,8 @@ for(let i=1;i<count;i++){
 // Height and grade at vertical curve boundaries. Straight, level deck and finish apron.
 const profile=[
  [0,850,0],[250,845,-.03],[720,824,-.047],[1190,814,0],[1550,800,-.073],
- [2200,760,-.05],[2730,718,-.092],[3170,674,-.083],[3570,644,-.074],
- [4020,607,-.063],[4200,600,0],[4490,603,.014],[4780,609,.026],[5000,620,.074],
+ [2200,760,-.05],[2730,718,-.076],[3170,691,-.055],[3470,676,-.079],
+ [3630,659,-.116],[3980,618.4,-.116],[4200,600,0],[4490,603,.014],[4780,609,.026],[5000,620,.074],
  [5500,668,.092],[5750,685,.045],[6300,730,.101],[6770,763,.044],[7350,808,.091],
  [7750,835,.047],[8400,870,.061],[8730,888,0],[9220,888,0],[9600,900,.063],
  [10050,937,.066],[10500,959,.038],[11000,988,.071],[11520,1015,.035],
@@ -82,6 +84,7 @@ export const road=(s:number,x:number,out:Vector3)=>point(s,x,0,out);
 function band(s:number,a:number,b:number,fade:number){
  return sm(s,a-fade,a)*(1-sm(s,b,b+fade));
 }
+export const fordBed=[4204,4976] as const;
 export const ford=(s:number)=>band(s,4260,4920,56);
 export const deck=(s:number)=>s>=bridge[0]&&s<=bridge[1];
 export function width(s:number){
@@ -90,7 +93,11 @@ export function width(s:number){
 }
 // Cut benches on the outside of selected bends. Visible gravel is drivable.
 export function shoulder(s:number,side:number){
- let extra=.68*(1-band(s,8780,9190,140))*(1-ford(s));
+ const flat=band(s,4300,4820,96);
+ // Outside the original envelope, the gravel fans away on alternating banks.
+ const fan=flat*(3.5+2*sin(.023*s+side*1.82)+1.1*sin(.044*s+side*.3)+
+  (side<0?5*band(s,4450,4530,86):4.2*band(s,4678,4770,78)));
+ let extra=fan+.68*(1-band(s,8780,9190,140))*(1-ford(s));
  for(const [c,dir] of [[1520,-1],[2430,1],[3200,1],[4100,1],[5740,1],[6760,-1],[7740,1],[9780,-1],[11220,1]]){
   if(dir===side&&Math.abs(s-c)<220)extra+=2.8*band(s,c-66,c+96,112);
  }
@@ -104,7 +111,10 @@ export function water(s:number,x:number){
  return Math.max(a*sm(x,-6.4,-2),b*(1-sm(x,2,6.4)));
 }
 export function surface(s:number,x:number){
- const wet=water(s,x),loose=ford(s),edge=sm(Math.abs(x)-width(s),-.95,1.4);
+ const wet=water(s,x),loose=ford(s);
+ // Treat the full fan as gravel. Only the outer bank resists lateral movement.
+ const boundary=loose?lerp(width(s),rim(s,Math.sign(x)),loose):width(s);
+ const edge=sm(Math.abs(x)-boundary,-.95,1.4);
  return {wet,loose,edge,material:wet>.12?'淺溪':loose>.15?'礫灘':edge>.28?'碎石':deck(s)?'橋面':'柏油'};
 }
 export const timeLabel=(t:number)=>Math.floor(t/60)+'′'+(Math.floor(t*100)%6000/100).toFixed(2).padStart(5,'0')+'″';
