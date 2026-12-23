@@ -2,6 +2,7 @@ import * as T from 'three';
 import {cloudField,hillMist} from './clouds';
 import {windowAt} from './land';
 import {morningMaterial} from './morning';
+import {gallery,sample} from './route';
 import type {Daybreak} from './daybreak';
 
 // The shared shadow map resolves the trunks. Smaller breaks in the crown
@@ -104,6 +105,23 @@ export function forestMaterials(light:Daybreak,atlas:T.Texture,grain:T.Texture){
  return {wood,green};
 }
 
+// Project a common oblique break in the light onto the paint and the road.
+// The widening across the road is the penumbra of the outer piers.
+const pierLight=/* glsl */`
+ uniform vec4 pierFrame;
+ vec2 underRoof(vec3 world){
+  vec2 delta=world.xz-pierFrame.xy;
+  float s=dot(delta,pierFrame.zw);
+  float d=dot(delta,vec2(-pierFrame.w,pierFrame.z))+14.;
+  float beam=cos((s-.186*d)*.39269908);
+  float slot=1.-smoothstep(.43,.97,beam);
+  float entry=smoothstep(-4.,3.,s)*(1.-smoothstep(188.,196.,s));
+  return vec2(entry,slot*(1.-.73*smoothstep(10.,26.,d)));
+ }
+`;
+const start=sample(gallery[0]);
+const pierFrame=new T.Vector4(start.x,start.z,Math.sin(start.h),-Math.cos(start.h));
+
 // Geometry and strip widths come directly from the H2 road builder. UVs
 // carry metres from the centre, route distance and a paint flag.
 export function cedarPavement(light:Daybreak,grain:T.Texture){
@@ -113,11 +131,12 @@ export function cedarPavement(light:Daybreak,grain:T.Texture){
  m.onBeforeCompile=(shader,renderer)=>{
   base.call(m,shader,renderer);
   shader.uniforms.grainMap={value:grain};
-  shader.vertexShader='attribute vec3 ribbon;varying vec3 worn;\n'+shader.vertexShader
+  shader.uniforms.pierFrame={value:pierFrame};
+  shader.vertexShader='attribute vec4 ribbon;varying vec4 worn;\n'+shader.vertexShader
    .replace('#include <project_vertex>','worn=ribbon;\n#include <project_vertex>');
   // Interpolate the penumbra across the large, grazing-angle shadow
   // texels on this stretch of road. Other surfaces retain the H2 filter.
-  shader.fragmentShader='varying vec3 worn;\n'+openings+shader.fragmentShader
+  shader.fragmentShader='varying vec4 worn;\n'+pierLight+openings+shader.fragmentShader
    .replace('#include <shadowmap_pars_fragment>',`
     #ifdef SHADOWMAP_TYPE_PCF
      #undef SHADOWMAP_TYPE_PCF
@@ -127,12 +146,12 @@ export function cedarPavement(light:Daybreak,grain:T.Texture){
    .replace('#include <opaque_fragment>',`
     float station=worn.y;
     float x=abs(worn.x);
-    float wood=smoothstep(5000.,5175.,station)*(1.-smoothstep(7830.,8110.,station));
+    float wood=smoothstep(1375.,1530.,station)*(1.-smoothstep(7830.,8110.,station));
     float distanceToEye=distance(worldPoint,cameraPosition);
     float near=1.-smoothstep(50.,220.,distanceToEye);
     float cover=throughBranches(worldPoint,sunDirection);
-    float gravel=smoothstep(12.,12.05,x);
-    float rim=smoothstep(8.05,12.,x);
+    float gravel=smoothstep(worn.w,worn.w+.05,x);
+    float rim=smoothstep(worn.w-3.95,worn.w,x);
     float gap=1.-.87*smoothstep(6900.,7100.,station)*(1.-smoothstep(7380.,7565.,station));
     vec4 coarse=texture2D(grainMap,worn.xy*vec2(.091,.013));
     vec4 grit=texture2D(grainMap,worn.xy*vec2(.137,.092));
@@ -144,7 +163,7 @@ export function cedarPavement(light:Daybreak,grain:T.Texture){
     vec3 canopyLight=mix(vec3(.32,.49,.62),vec3(1.34,1.16,.95),cover);
     float breakup=(.065+.83*clearSky)*gap;
     vec3 pools=mix(vec3(1.),canopyLight,breakup);
-    float leaf=smoothstep(.49,.73,grit.g+.36*(coarse.r-.5))*smoothstep(11.45,12.,x);
+    float leaf=smoothstep(.49,.73,grit.g+.36*(coarse.r-.5))*smoothstep(worn.w-.55,worn.w,x);
     vec3 dry=tar*bare*pools;
     dry=mix(dry,vec3(.196,.119,.046)*pools,leaf*.49);
     // A broken glint in the road grain. No change to grip or water coverage.
@@ -153,6 +172,27 @@ export function cedarPavement(light:Daybreak,grain:T.Texture){
     dry+=vec3(.516,.302,.124)*sheen*(.09+run*.58+.47*grit.g)*(1.-.84*gravel);
     dry+=vec3(.015,.022,.026)*(1.-clearSky)*run;
     vec3 stripe=outgoingLight*mix(vec3(1.),pools,.47)*(.86+.27*grit.g);
+    if(station<5000.){
+     vec3 forestTar=dry,forestPaint=stripe;
+     vec2 pier=underRoof(worldPoint);
+     float vault=pier.x;
+     float exposure=smoothstep(3040.,3380.,station);
+     float wet=smoothstep(.46,.72,coarse.r+.18*grit.g);
+     float inner=smoothstep(1.,10.,worn.x);
+     float seep=inner*wet*(1.-exposure);
+     float sand=smoothstep(4070.,4199.,station)*(1.-smoothstep(4976.,5010.,station));
+     vec3 damp=mix(vec3(.9,.95,.99),vec3(.47,.62,.67),seep);
+     vec3 high=mix(vec3(.38,.48,.66),vec3(1.9,1.55,1.19),pier.y);
+     high+=vec3(.47,.27,.081)*inner*(1.-pier.y);
+     vec3 ambient=mix(vec3(1.),high,vault);
+     vec3 shine=vec3(.086,.134,.182)*(.19+seep)*(.27+.73*grit.g);
+     dry=tar*bare*damp*ambient*(1.-.092*inner)+shine*(1.-.65*gravel);
+     dry+=vec3(.27,.18,.076)*(wet+.31*grit.b)*pow(eyeLight,7.)*clearSky;
+     dry=mix(dry,vec3(.251,.224,.188)*(.44+grit.b),sand*smoothstep(.29,.81,grit.g+.35*rim)*.78);
+     stripe=outgoingLight*mix(vec3(1.),ambient,.41)*(.96+.18*grit.g);
+     dry=mix(dry,forestTar,smoothstep(4976.,5000.,station));
+     stripe=mix(stripe,forestPaint,smoothstep(4976.,5000.,station));
+    }
     outgoingLight=mix(outgoingLight,mix(dry,stripe,worn.z),wood*(.74+.26*near));
     #include <opaque_fragment>`);
  };
@@ -173,7 +213,8 @@ export function cedarReflection(light:Daybreak,grain:T.Texture){
    m.onBeforeCompile=(shader,renderer)=>{
     base.call(m,shader,renderer);
     Object.assign(shader.uniforms,{grainMap:{value:grain},pineSun:{value:light.sun},pineSky:{value:light.weather},woodland:weight});
-    shader.fragmentShader=openings+'uniform vec3 pineSun;uniform vec4 pineSky;uniform float woodland;\n'+shader.fragmentShader
+    shader.uniforms.pierFrame={value:pierFrame};
+    shader.fragmentShader=openings+pierLight+'uniform vec3 pineSun;uniform vec4 pineSky;uniform float woodland;\n'+shader.fragmentShader
      .replace('#include <opaque_fragment>',`
       vec3 wEye=normalize(vViewPosition)*mat3(viewMatrix);
       vec3 carN=normal*mat3(viewMatrix);
@@ -183,6 +224,12 @@ export function cedarReflection(light:Daybreak,grain:T.Texture){
       float lit=pineSky.y*woodland;
       outgoingLight*=mix(vec3(1.),vec3(.60,.74,.88),lit*(1.-ray)*(.9-.48*pineSky.w));
       outgoingLight+=vec3(1.,.603,.175)*gild*lit*(.14+.94*pineSky.w)*(.35+ray);
+      if(abs(pos.x-pierFrame.x)<55.){
+       vec2 beam=underRoof(pos);
+       vec3 blue=vec3(.23,.35,.61)+vec3(.94,.70,.38)*beam.y;
+       outgoingLight*=mix(vec3(1.),blue,beam.x);
+       outgoingLight+=beam.x*beam.y*vec3(.22,.135,.075)*max(0.,carN.x+.3*carN.y);
+      }
       #include <opaque_fragment>`);
    };
    m.needsUpdate=true;

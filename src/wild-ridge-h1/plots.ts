@@ -60,11 +60,12 @@ export function fruitTerraces(scene:Scene,land:Land){
  p.flush(scene);
 }
 
-export function ravineGroves(scene:Scene,land:Land){
+export function ravineGroves(scene:Scene,land:Land,detailed=false){
  const p=new Props();
  // On the descent the entire left bank stays open to the creek. Leave
  // the old bridge head, inland stair and the waterfall axis unobstructed.
  for(const [a,b,side] of [[3460,3970,1],[4020,4110,1],[9212,9460,1]]){
+  if(detailed&&a<4200)continue;
   for(let s=a;s<b;s+=6){
    if(sin(s*.058)+.5*cos(.143*s)<-.46)continue;
    for(const r of [9,23,31]){

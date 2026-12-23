@@ -10,6 +10,8 @@ import {cedarRows} from '../src/wild-ridge-h1/cedar-forest';
 import {cedarShapes} from '../src/wild-ridge-h1/cedar-shapes';
 import {daybreak} from '../src/wild-ridge-h1/daybreak';
 import {riverBed,streamAxis} from '../src/wild-ridge-h1/ford';
+import {sprayAmount,wheelSpray} from '../src/wild-ridge-h1/wheel-spray';
+import {whitewater} from '../src/wild-ridge-h1/creek-light';
 import {bridgeFrame,makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
 import {ancientTrail,creek,gate} from '../src/wild-ridge-h1/ancient-trail';
 import {wallPoint} from '../src/wild-ridge-h1/relief';
@@ -71,6 +73,45 @@ function run(start:number,flat=false,controller=pilot){
  }
  return {d,apex,clearance,braking,impacts,approachBraking,approachSpeed,lines};
 }
+
+describe('Wild Ridge H3 ravine',()=>{
+ it('emits only while moving in water, keeping the two dry lines clear',()=>{
+  for(const [s,side] of [[4430,-1],[4730,1]]){
+   expect(sprayAmount(s,0,0)).toBe(0);
+   expect(sprayAmount(s,0,60)).toBe(1);
+   expect(sprayAmount(s,0,25)).toBeLessThan(1);
+   for(let i=-55;i<=55;i++){
+    for(let x=-10;x<=10;x++){
+     const wet=surface(s+i,x).wet;
+     expect(sprayAmount(s+i,x,70)>0).toBe(wet>.12);
+    }
+    expect(sprayAmount(s+i,side*8,70)).toBe(0);
+   }
+  }
+ });
+ it('freezes spray on pause, lets it fall away and clears it on retry',()=>{
+  const scene=new Scene(),update=wheelSpray(scene),mesh=scene.children[0];
+  update(4430,0,0,60,0);expect(mesh.visible).toBe(false);
+  update(4431,0,0,60,.016);expect(mesh.visible).toBe(true);
+  update(4431,0,0,60,.016);expect(mesh.visible).toBe(true);
+  for(let i=1;i<24;i++)update(4431+i,-8,0,60,.016*(1+i));
+  expect(mesh.visible).toBe(false);
+  update(4730,0,0,60,1);update(4731,0,0,60,1.016);expect(mesh.visible).toBe(true);
+  update(3810,0,0,0,0);expect(mesh.visible).toBe(false);
+  expect(scene.children).toHaveLength(1);
+ });
+ it('trails foam downstream from the rock without whitening the whole channel',()=>{
+  const {map,wake}=whitewater();
+  const {data,width:w,height:h}=map.image;
+  const center=(h*w+w)/2;
+  wake(4530,streamAxis(4530),3);
+  expect(data[center]).toBeGreaterThan(200);
+  expect(data[center-9+4*w]).toBeGreaterThan(0);
+  expect(data[center+9+4*w]).toBe(0);
+  expect(data[center+22*w]).toBe(0);
+  map.dispose();
+ });
+});
 
 describe('Wild Ridge H3 cedar forest',()=>{
  it('leaves the H2 sightlines open and attaches the high branches to the shortest trees',()=>{
@@ -443,13 +484,13 @@ describe('Wild Ridge H1 and H2',()=>{
   expect(clear(point(8180,0,2.39),beyond)).toBe(false);
   for(const s of [8800,8860,8900,8950])expect(clear(point(s-6.57,0,2.39),beyond)).toBe(true);
  });
- it.each([false,true])('keeps cut faces beyond the uphill rail and overhead rock above the chase camera, H2 = %s',compose=>{
+ it.each([[false,false],[true,false],[true,true]])('keeps cut faces beyond the uphill rail and overhead rock above the chase camera, H2 = %s H3 = %s',(compose,detailed)=>{
   const land=makeLand();
   let headroom=Infinity,margin=Infinity;
   for(let s=1528;s<=3624;s+=compose?2:4){
    const road=sample(s);
    for(let j=0;j<15;j++){
-    const v=wallPoint(land,s,j,compose);
+    const v=wallPoint(land,s,j,compose,detailed);
     const x=(v.x-road.x)*Math.cos(road.h)+(v.z-road.z)*Math.sin(road.h);
     const clearance=v.y-road.y-x*road.bank;
     if(x<rim(s,1))headroom=Math.min(headroom,clearance);

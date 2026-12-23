@@ -1,4 +1,5 @@
-import {Vector3,type Scene} from 'three';
+import {CylinderGeometry,Vector3,type Material,type Scene} from 'three';
+import type {Grove} from './ravine-grove';
 import {bridgePoint,type Land} from './land';
 import {Faces,Props,stone} from './mesh';
 import {point,sample} from './route';
@@ -56,8 +57,10 @@ function stairs(f:Faces,p:Props,at:Frame,size:number,base:number,front:number){
 
 // Clusters and roots are silhouettes at driving distance. Use the same forms
 // on the two banks, with much more overgrowth around the higher passage.
-function grove(p:Props,at:Frame){
+function grove(p:Props,at:Frame,garden?:Grove){
+ const taper=garden?new CylinderGeometry(.44,.63,1.15,8):undefined;
  function crown(x:number,y:number,z:number,r:number,k:number){
+  if(garden)return garden.crown(at(x,y,z),r,k);
   p.put(at(x,y,z),r*1.83,r*1.48,r*1.61,0x143935,k,stone,.3*sin(k));
   for(let j=0;j<6;j++){
    const a=j*2.39+k,h=.23+.31*sin(a*3),l=.85+.21*cos(a*7);
@@ -69,7 +72,7 @@ function grove(p:Props,at:Frame){
   let last:Vector3|undefined;
   bends.forEach(([x,y,z],i)=>{
    const v=at(x,y,z);
-   if(last)p.beam(last,v,thickness*(1-.74*i/bends.length),tone);
+   if(last)p.beam(last,v,thickness*(1-.74*i/bends.length),tone,taper);
    last=v;
   });
  }
@@ -88,8 +91,8 @@ function ferns(f:Faces,v:Vector3,r:number){
 
 // A shaded pocket on the right bank of the first crossing. The toe of the
 // stair passes through the existing side channel, outside both gravel lines.
-function fordBank(scene:Scene,land:Land){
- const f=new Faces(),p=new Props(),at=creek,{crown,root}=grove(p,at);
+function fordBank(scene:Scene,land:Land,garden?:Grove,finish?:Material){
+ const f=new Faces(),p=new Props(),at=creek,{crown,root}=grove(p,at,garden);
  stairs(f,p,at,1,-.24,0);
  // Rejoin the far gravel bank, below the step edges at the front.
  for(let i=-8;i<14;i++){
@@ -138,10 +141,22 @@ function fordBank(scene:Scene,land:Land){
   v.y=land.at(v.x,v.z);
   const r=5.1+2.2*cos(i*2.6);
   p.put(v,1.6*r,1.54*r,2.1*r,0x405046,i,stone,.24*sin(i));
-  v.y+=r*1.18;p.put(v,2*r,1.7*r,1.8*r,0x255340,i*.69,stone);
+  v.y+=r*1.18;
+  if(garden)garden.crown(v,r,i*.69);
+  else p.put(v,2*r,1.7*r,1.8*r,0x255340,i*.69,stone);
  }
  for(let i=0;i<9;i++)ferns(f,at(2.5+.42*i,3.27+.19*sin(i),8.5+.4*cos(i)),1.4+i*.14);
- f.flush(scene);p.flush(scene);
+ if(garden){
+  root([[-4.2,3.6,6],[-3.5,2,4.4],[-2.8,1.7,3.7],[-2.4,.8,2.3],[-1.7,-.5,1.4]],.42,0x857053);
+  root([[-4.9,1.6,2.2],[-3.9,.87,1.4],[-3.45,.35,.8],[-2.1,-.9,-1.9]],.27,0x726049);
+  for(const side of [-1,1])for(let i=0;i<14;i++){
+   const z=i*.7;
+   garden.fern(at(side*(4.1+.7*sin(i)),z*.42-.15,z),.91+.32*cos(i*2),i+side);
+   garden.scrub(at(side*5.6,z*.46-.46,z),1.64+.8*cos(i*1.37),i);
+  }
+  garden.flush();
+ }
+ f.flush(scene,finish);p.flush(scene);
 }
 
 // An eroded spur projects from the tea-field side. Its front drops through
@@ -229,7 +244,7 @@ function passage(scene:Scene,land:Land){
 }
 // A broken corbel on the forest side of the creek, then a pair of them
 // supporting the surviving lintel. Leave the flight and both apertures open.
-function remnants(scene:Scene){
+function remnants(scene:Scene,finish?:Material){
  const f=new Faces();
  function pier(at:Frame,center:number,z:number,base:number,size:number,broken=false){
   const slab=masonry(f,at);
@@ -246,6 +261,7 @@ function remnants(scene:Scene){
   if(broken)slab(center-3.98*size,base+10.04*size,z-.66*size,5.41*size,1.24*size,2.94*size,0xc9b180,1.28);
  }
  pier(creek,4.37,5.26,1.12,.74,true);
+ if(finish)f.flush(scene,finish);
  pier(gate,-5.61,-1.84,-.29,1.06);
  pier(gate,5.61,-1.84,-.29,1.06);
  const lintel=masonry(f,gate);
@@ -253,8 +269,8 @@ function remnants(scene:Scene){
  lintel(-10.3,12.37,-2.28,20.6,.97,2.6,0xf2d099,1.43);
  f.flush(scene);
 }
-export function ancientTrail(scene:Scene,land:Land,compose=false){
- fordBank(scene,land);
+export function ancientTrail(scene:Scene,land:Land,compose=false,garden?:Grove,finish?:Material){
+ fordBank(scene,land,garden,finish);
  passage(scene,land);
- if(compose)remnants(scene);
+ if(compose)remnants(scene,finish);
 }

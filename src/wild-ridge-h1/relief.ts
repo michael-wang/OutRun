@@ -1,7 +1,10 @@
 import * as T from 'three';
+import type {CliffLight} from './cliff-light';
+import {galleryHardware} from './gallery-hardware';
 import {bridgePoint,cut,gorgeBed,gorgeZ,riverX,waterY,windowAt,type Land} from './land';
 import {gallery,point,rim,sample} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
+import type {Grove} from './ravine-grove';
 
 const V=T.Vector3;
 const {cos,sin,abs,max,min,PI}=Math;
@@ -45,7 +48,7 @@ export function ranges(scene:T.Scene,compose=false){
 
 // Carve alternating seams and ledges into the uphill side. The lower face is
 // always outside the collision envelope. Only high rock may cantilever over it.
-export function wallPoint(land:Land,s:number,j:number,compose=false){
+export function wallPoint(land:Land,s:number,j:number,compose=false,detailed=false){
  const weight=cut(s),foot=rim(s,1),wave=sin(.081*s)+.46*sin(.237*s)+.21*sin(.52*s);
  const wall=windowAt(s,2840,2970,92);
  const rise=weight*(46+14*sin(.024*s)+5*wave+23*windowAt(s,2030,2250,90));
@@ -59,7 +62,12 @@ export function wallPoint(land:Land,s:number,j:number,compose=false){
  const seamS=s+1.25*j+.68*sin(.2*s+.3*j);
  const fissure=compose?weight*sm(s,1910,1965)*(1-sm(j,10,14)):0;
  const slice=1.1-.95*cos(.17*seamS)-.46*sin(.64*seamS)+.28*sin(1.41*s-j*.76);
- const d=foot+(j===14?36:base+(1-weight)*1.8)+fissure*max(.04,slice);
+ // Weather out selected seams into sloping flutes. Material is only
+ // removed on the mountain side, retaining the underside of the overhang.
+ const weathering=detailed&&j>1&&j<11?weight*windowAt(s,1940,3470,36):0;
+ const scar=sm(sin(s*.089+j*.46)+.56*sin(.226*s-.1*j)+.38*cos(.64*s+j*.3),-.33,.97);
+ const erode=weathering*scar*(1.8+.58*cos(s*.131+j))*((j===3||j===5||j===8)?1.51:.72);
+ const d=foot+(j===14?36:base+(1-weight)*1.8)+fissure*max(.04,slice)+erode;
  const p=point(s,d);
  const ground=land.at(p.x,p.z);
  const y=sample(s).y+sample(s).bank*foot;
@@ -67,17 +75,22 @@ export function wallPoint(land:Land,s:number,j:number,compose=false){
  const local=v<=0?v:v+seam*min(1,v/8)+(rise-44)*max(0,(v-20)/24);
  p.y=lerp(min(ground-1,y-3),y+local,weight);
  p.y+=fissure*sm(j,1,6)*(1.18*sin(.097*s)+.75*cos(.203*s)+.42*sin(.61*s+.25*j));
+ if(weathering){
+  const shift=sin(s*.073)+.64*sin(s*.169)+.28*cos(s*.547);
+  const strata=sin(s*.227+j*.12)+.62*cos(s*.613-j*.28);
+  p.y+=weathering*(1.48*shift+.51*strata)*sm(j,1,5)*(1-wall*.94)*(1-sm(j,8,11));
+ }
  if(j>10)p.y=lerp(p.y,ground-3,sm(j,10,14));
  return p;
 }
 
-export function rockCuts(scene:T.Scene,land:Land,compose=false){
+export function rockCuts(scene:T.Scene,land:Land,compose=false,slateFinish?:T.Material,grove?:Grove){
  const f=new Faces(),trees=new Props();
  const seams=[0x514e48,0x867e6f,0x484648,0x99917d,0x696154,0x706454,0x9b937f,0x565146,0xb0a48a,0x615a4f,0xa79d87,0x665f51,0x697458,0x4b6449];
  const slate=[0x465052,0x7b7870,0x394346,0x8f8878,0x605c53,0x707464,0x8d8b7e,0x415054,0xa99a86,0x485047,0x93867a,0x5a625b,0x68684f,0x405439];
  let prev:T.Vector3[]=[];
  for(let s=1528;s<=3624;s+=compose?2:4){
-  const row=Array.from({length:15},(_,j)=>wallPoint(land,s,j,compose));
+  const row=Array.from({length:15},(_,j)=>wallPoint(land,s,j,compose,!!slateFinish));
   if(prev.length){
    for(let j=0;j<14;j++){
     const crinkle=.10*sin(s*.066+j*.21)+.05*cos(s*.32-j*.17);
@@ -88,13 +101,14 @@ export function rockCuts(scene:T.Scene,land:Land,compose=false){
     const value=(j<6?.73:1)*(1-shadow)*light*(1-.35*seep);
     const face=sin(.168*s+.22*j)+.72*sin(.42*s+.76*j);
     const lit=compose?value*(.9+.26*face):value;
-    f.quad(prev[j],prev[j+1],row[j],row[j+1],compose?slate[j]:seams[j],lit,lit*(.94+.12*sin(.39*s+j*.12)));
+    const pigment=slateFinish&&j<11?(face<-.27?0x747069:0x87867b):compose?slate[j]:seams[j];
+    f.quad(prev[j],prev[j+1],row[j],row[j+1],pigment,lit,lit*(.94+.12*sin(.39*s+j*.12)));
    }
   }
-  if(s%12===0&&cut(s)>.85&&sin(.033*s)>.13){
+  if(!slateFinish&&s%12===0&&cut(s)>.85&&sin(.033*s)>.13){
    const x=row[12].clone();x.y+=3;trees.put(x,6,12+3*sin(s),6,0x345440,s*.41,spike);
   }
-  if(compose&&cut(s)>.94&&s%4===0){
+  if(compose&&!slateFinish&&cut(s)>.94&&s%4===0){
    // Pockets in the low seams collect water and trailing plants.
    if(s>1950)for(const j of [3,5,7,10]){
     const t=s+j*1.64,u=sin(t*.073)+.71*sin(t*.245)+.31*cos(.58*s);
@@ -121,17 +135,17 @@ export function rockCuts(scene:T.Scene,land:Land,compose=false){
     }
    }
   }
-  if(s%360===0){f.flush(scene);trees.flush(scene);}
+  if(s%360===0){f.flush(scene,slateFinish);trees.flush(scene);}
   prev=row;
  }
- f.flush(scene);trees.flush(scene);
- if(compose)upperCuts(scene,land);
+ f.flush(scene,slateFinish);trees.flush(scene);
+ if(compose)upperCuts(scene,land,slateFinish,grove);
 }
 
 // Above the cut, a rough upper face catches light when viewed across
 // the next switchback. Sample in the land grid, not along a wide road
 // offset, which would fold inside the small right-hand radius at 2.76 km.
-function upperCuts(scene:T.Scene,land:Land){
+function upperCuts(scene:T.Scene,land:Land,slateFinish?:T.Material,grove?:Grove){
  const f=new Faces(),p=new Props();
  const {step,nx,x0,z0,station,near}=land;
  const veining=(x:number,y:number,z:number)=>sin(.089*x+.163*z-.021*y)+
@@ -169,6 +183,11 @@ function upperCuts(scene:T.Scene,land:Land){
    f.quad(a,b,c,e,tint,light*seam(a),light*seam(c));
    if(a.y<=land.at(a.x,a.z)||side.y<.54||moss<-.66)continue;
    const r=7.8+2.32*cos((a.x+a.z)*.33);
+   if(grove){
+    grove.crown(a,.79*r,a.x);
+    if(g>.23&&moss>.12&&sin(a.x*.25+a.z*.4)>.26)grove.pine(a,2*r,a.z);
+    continue;
+   }
    p.put(a,r*1.9,r,r*2.3,0x264636,a.x,stone,g*.24);
    if(g>.1){
     a.y+=.35*r;
@@ -180,7 +199,7 @@ function upperCuts(scene:T.Scene,land:Land){
    }
   }
  }
- f.flush(scene);p.flush(scene);
+ f.flush(scene,slateFinish);p.flush(scene);grove?.flush();
 }
 
 // A rockfall shelter on the first descent. Use the same stations for the
@@ -195,7 +214,7 @@ export function sunThroughPiers(s:number){
  const slot=sm(cos((s-gallery[0]-6)*PI/8),-.46,.6);
  return 1-inside*(.67-.45*slot)-.44*windowAt(s,2840,2970,60);
 }
-export function shelter(scene:T.Scene,land:Land){
+export function shelter(scene:T.Scene,land:Land,art?:CliffLight){
  const p=new Props(),f=new Faces();
  const [start,stop]=gallery;
  // Reserve an unobstructed sightline to the exit chevrons between
@@ -214,8 +233,10 @@ export function shelter(scene:T.Scene,land:Land){
    // The beams slope with the road, from the outer column into the cut.
    p.beam(point(s,out-.66,7.42),point(s,right(s),7.42),.91,0x8a8577);
    p.beam(point(s,out,5.3),point(s,out+2.4,7.43),.77,0x979481);
-   p.put(point(s,out,1.62),1.1,.38,1.29,0xe1ae50,h);
-   p.put(point(s,rim(s,1)-2.1,6.94),.33,.08,2.74,0xffdda0,h);
+   if(!art){
+    p.put(point(s,out,1.62),1.1,.38,1.29,0xe1ae50,h);
+    p.put(point(s,rim(s,1)-2.1,6.94),.33,.08,2.74,0xffdda0,h);
+   }
   }
   if(s===stop)break;
   const t=s+4;
@@ -228,7 +249,11 @@ export function shelter(scene:T.Scene,land:Land){
  for(const s of [start,stop]){
   f.quad(point(s,left(s),7.8),point(s,right(s),7.8),point(s,left(s),8.85),point(s,right(s),8.85),0xb0a68d);
  }
- p.flush(scene);f.flush(scene);
+ if(art){
+  const shell=new T.Group();shell.name='明隧道';scene.add(shell);
+  p.flush(shell,art.column);f.flush(shell,art.concrete);
+  galleryHardware(scene,column,left,right,art);
+ }else{p.flush(scene);f.flush(scene);}
 }
 
 // The visible river runs from the ford down the valley. On the north wall

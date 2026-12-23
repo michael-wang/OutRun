@@ -28,7 +28,7 @@ const {sin,cos}=Math;
 const params=new URL(location.href).searchParams;
 const compose=params.get('phase')!=='h1';
 const forest=compose&&params.get('phase')!=='h2';
-const stage=forest?'H3 杉林見光':compose?'H2 第五版':'H1 第八版';
+const stage=forest?'H3 出岩入溪':compose?'H2 第五版':'H1 第八版';
 const version=stage+'　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
@@ -56,6 +56,20 @@ async function main(){
  await pending;
  if(document.documentElement.dataset.playerCar!=='Swallow62-R7')throw Error('海燕 62 載入失敗');
  world.finishCar?.(car);
+ if(forest){
+  // A turn at the end of the orchards brings several new materials into
+  // view in one frame. Submit the two vistas once on the small startup
+  // canvas, before accepting throttle. This also warms the driver paths
+  // for instanced foliage and gravel, which shader compilation alone misses.
+  const probe=new T.PerspectiveCamera(75,16/9,.28,8250);
+  renderer.setViewport(0,0,128,72);
+  for(const s of [1580,4380]){
+   probe.position.copy(point(s,0,2.4));probe.lookAt(point(s+64,0,1.4));
+   world(s,probe,0);renderer.render(scene,probe);
+  }
+  renderer.shadowMap.needsUpdate=true;
+  // resize() restores the full viewport and grid() poses the actual car.
+ }
  el('steering-strip').innerHTML=steeringFace+'<i class="steer-cursor"></i>';
  el('pause').innerHTML=raceHudPauseIcon;
  el('full').innerHTML=raceHudFullscreenIcon;
@@ -77,7 +91,7 @@ async function main(){
  // for both looks, without changing game saves or a drive in progress.
  const compare=el('compare');
  compare.hidden=!compose;
- text('compare',forest?'看 H2 對照':'看 H3 杉林');
+ text('compare',forest?'看 H2 對照':'看 H3 溪谷');
  compare.onclick=()=>{
   if(phase!=='ready')return;
   const target=new URL(location.href);
@@ -223,7 +237,7 @@ async function main(){
    sound.fordSplash(m.speed,Math.round(ground.wet*4));
   }
   levelChaseCamera(camera,car,playing?input.cameraRoll:0);
-  if(world(s,camera,reduced.matches?0:d.elapsed))renderer.shadowMap.needsUpdate=true;
+  if(world(s,camera,reduced.matches?0:d.elapsed,m.lateral,yaw,m.speed))renderer.shadowMap.needsUpdate=true;
   renderer.render(scene,camera);
   hud.update(m.speed*3.6,d.gear);
   const index=sectionAt(s);

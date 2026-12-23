@@ -71,10 +71,20 @@ export function riverBed(land:Land,s:number,x:number){
 }
 
 const salt=(s:number,x:number)=>.5+.5*sin(x*17.22+s*4.19+sin(x*7.7+s*.93));
-function gravel(f:Faces,flow:number[],land:Land,s:number,x:number,axis:number){
- const {v,edge,shore,wet,ripples}=riverBed(land,s,x);
+// Unwrap both the spill round the outlet and the two crossings along
+// a single direction of flow. Also used to place wakes around real rocks.
+export function currentAt(s:number,x:number,axis=streamAxis(s)){
  const turn=1-sm(s,4293,4335);
- flow.push(s-4530+min(0,x)*turn,lerp(x-axis,4285-s,turn),wet);
+ return [s-4530+min(0,x)*turn,lerp(x-axis,4285-s,turn)];
+}
+function gravel(f:Faces,flow:number[],land:Land,s:number,x:number,axis:number,shelf?:number[]){
+ const {v,edge,shore,wet,ripples}=riverBed(land,s,x);
+ const [u,vv]=currentAt(s,x,axis);
+ flow.push(u,vv,wet);
+ if(shelf){
+  shelf.push(edge,shore,s);
+  return f.vertex(v,0xffffff);
+ }
  const loam=sm(edge,-1.4,1.4);
  const dry=rgb(0xbbac90).clone().lerp(rgb(0xf1d7b2),.56+.25*sin(s*.03+x*.25)+.13*ripples);
  dry.lerp(rgb(0x8b8f77),loam*(.57+.22*sin(s*.18-x*.42)));
@@ -244,14 +254,15 @@ function current(light?:Daybreak){
  });
 }
 
-export function floodplain(scene:Scene,land:Land,light?:Daybreak){
+export function floodplain(scene:Scene,land:Land,light?:Daybreak,stream?:ShaderMaterial){
  const f=new Faces(),p=new Props();
  // Densest across the drivable shallows. Only the left bank at the inlet
  // and outlet needs enough reach for the creek to leave the road entirely.
- const count=52,material=current(light);
- floodplainTrees(p,land);p.flush(scene);
+ const count=52,material=stream??current(light);
+ if(!stream){floodplainTrees(p,land);p.flush(scene);}
  for(let start=fordBed[0];start<fordBed[1];start+=128){
   const end=min(start+128,fordBed[1]),flow:number[]=[];
+  const shelf=stream?[] as number[]:undefined;
   for(let s=start;s<=end;s++){
    const reach=max(1-sm(s,4320,4380),sm(s,4840,4960));
    const left=rim(s,-1),right=rim(s,1),axis=streamAxis(s);
@@ -259,13 +270,14 @@ export function floodplain(scene:Scene,land:Land,light?:Daybreak){
     const q=abs(i),b=i<0?left:right,t=max(0,q-18);
     const extra=i<0?reach*max(0,q-36)*6.8:0;
     const x=Math.sign(i)*(q<=18?b*q/18:b+t*(.7+.034*t)+extra);
-    const k=gravel(f,flow,land,s,x,axis);
+    const k=gravel(f,flow,land,s,x,axis,shelf);
     if(s!==start&&i!==-count)f.pair(k-2*count-2,k-2*count-1,k-1,k);
    }
-   if(s!==end)bars(p,land,s);
+   if(!stream&&s!==end)bars(p,land,s);
   }
   const g=f.geometry();
   g.setAttribute('flow',new Float32BufferAttribute(flow,3));
+  if(shelf)g.setAttribute('shelf',new Float32BufferAttribute(shelf,3));
   scene.add(new Mesh(g,material));
   p.flush(scene);
  }

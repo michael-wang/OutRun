@@ -71,9 +71,12 @@ function drains(scene:T.Scene){
 
 type Item={transform:T.Matrix4,tint:T.Color};
 type Layer={g:T.BufferGeometry,m:T.Material,range:number,cast:boolean,items:Item[]};
-export function cedarForest(scene:T.Scene,land:Land,light:Daybreak,grain:T.Texture){
+export function forestKit(light:Daybreak,grain:T.Texture){
+ return {art:cedarShapes(),ink:forestMaterials(light,cedarAtlas(),grain)};
+}
+export type ForestKit=ReturnType<typeof forestKit>;
+export function cedarForest(scene:T.Scene,land:Land,{art,ink}:ForestKit){
  drains(scene);
- const art=cedarShapes(),ink=forestMaterials(light,cedarAtlas(),grain);
  const layers:Layer[]=[],forest=new T.Group();
  forest.name='杉林見光';scene.add(forest);
  const details:{mesh:T.InstancedMesh,range:number}[]=[];

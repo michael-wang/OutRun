@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const h1=process.argv.includes('--h1'),h2=process.argv.includes('--h2'),last=process.argv.includes('--finish');
 const recover=process.argv.includes('--recover');
 const attack=process.argv.includes('--line');
-const folder='test-results/evidence/ridge-h3-01/'+(h1?'h1/':h2?'h2/':'')+
+const folder='test-results/evidence/ridge-h3-02/'+(h1?'h1/':h2?'h2/':'')+
  (attack?'line-':'')+(recover?'recovery-':process.argv.includes('--review')?'review-':'')+(last?'arrival':'full');
 // Push onto alternate shoulders under real frame timing, then return to
 // ordinary steering. Only the simulated stick is overridden, never the car.
@@ -16,9 +16,9 @@ const swerves=recover?[[1100,-1],[5320,1],[5990,-1],[6950,1],[7890,-1],[11400,1]
 const points=[
  65,125,190,250,325,400,450,510,560,600,675,725,820,895,980,1035,1110,1190,1320,1370,
  1460,1520,1540,1610,1690,1790,1870,1960,1985,2090,2140,2240,2340,2430,2550,2600,2660,2710,2760,2810,2860,2930,
- 3000,3100,3200,3290,3350,3420,3460,3500,3540,3580,3610,3640,3660,3685,3710,3740,
+ 3000,3100,3200,3290,3350,3420,3460,3500,3540,3580,3610,3620,3640,3660,3685,3710,3740,
  3760,3785,3810,3840,3890,3960,4010,4060,4110,4150,4190,4225,4270,4290,4320,4340,
- 4360,4385,4395,4405,4415,4425,4435,4445,4470,4500,4540,4580,4620,4655,4690,4710,
+ 4360,4385,4395,4405,4415,4425,4430,4435,4445,4470,4500,4540,4580,4620,4655,4690,4710,
  4730,4750,4780,4810,4850,4910,4960,4990,5050,5100,5160,5210,5260,5350,5450,5530,5660,5680,5740,5840,5930,6070,
  5960,6000,6030,6100,6120,6160,6200,6240,6280,6310,6340,6372,6420,6480,6510,6530,6580,6650,
  6720,6770,6810,6840,6870,6900,6940,6990,7030,7060,7110,7140,7180,7220,7280,7390,7440,7540,
@@ -81,10 +81,10 @@ page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
 const shot=name=>page.screenshot({path:folder+'/'+name+'.jpg',quality:89});
 try{
  await page.addInitScript({content:init.outputFiles[0].text});
- await page.goto('http://127.0.0.1:46184/?phase='+(h1?'h1':h2?'h2':'h3')+'&start='+(last?10630:0));
+ await page.goto('http://127.0.0.1:46185/?phase='+(h1?'h1':h2?'h2':'h3')+'&start='+(last?10630:0));
  await page.waitForFunction(()=>window.ridgeH1?.phase==='ready');
  assert.equal(await page.evaluate(()=>document.documentElement.dataset.playerCar),'Swallow62-R7');
- assert.match(await page.title(),h1?/H1 第八版/:h2?/H2 第五版/:/H3 杉林見光/);
+ assert.match(await page.title(),h1?/H1 第八版/:h2?/H2 第五版/:/H3 出岩入溪/);
  await shot('grid');
  const start=Date.now();
  await page.evaluate(()=>window.go=true);

@@ -12,7 +12,12 @@ import {daybreak} from './daybreak';
 import {workYards,feeders} from './hamlets';
 import {fruitTerraces,teaSlopes,ravineGroves} from './plots';
 import {cedars} from './cedars';
-import {cedarForest} from './cedar-forest';
+import {cedarForest,forestKit} from './cedar-forest';
+import {cliffLight} from './cliff-light';
+import {ravineGrove,type Grove} from './ravine-grove';
+import {cliffGarden,valleyTrees,sculptBanks,oldCrossing} from './ravine-banks';
+import {creekLight,fallMist,whitewater} from './creek-light';
+import {wheelSpray} from './wheel-spray';
 import {forestGrain} from './cedar-atlas';
 import {cedarPavement,cedarReflection} from './cedar-light';
 import {cultivated,uplandFarms} from './farms';
@@ -56,7 +61,7 @@ function brakeBoards(scene:T.Scene){
  }
  posts.flush(scene);
 }
-function ground(scene:T.Scene,land:Land,compose:boolean){
+function ground(scene:T.Scene,land:Land,compose:boolean,floor?:T.Material){
  const {height,station,near,nx,nz,x0,z0,step}=land,faces=new Faces();
  const tint=new T.Color(),stoneTint=new T.Color();
  const copses=new Props();
@@ -88,7 +93,8 @@ function ground(scene:T.Scene,land:Land,compose:boolean){
     const strand=sin(.012*x+.024*z+sin(.014*x))+.87*cos(.029*x-.008*z+.039*y)+.51*sin(.048*x+.063*z);
     const damp=sm(strand+.22*cos(k*7.14),-.69,1.6)*(1-sm(slope,7,15));
     tint.lerp(rgb(direction>.45?0x435a33:0x133637),damp*.56);
-    if(i>gx&&j>gz&&strand+.81*sin(k*2.17)>.94&&slope<10.8){
+    const valley=floor&&x>1440&&x<2900&&z>1680&&z<2440;
+    if(!valley&&i>gx&&j>gz&&strand+.81*sin(k*2.17)>.94&&slope<10.8){
      const dx=x+4.5*cos(k*6.83),dz=z+4.5*sin(k*3.64);
      const pine=sin(x*.024-z*.022)+.72*sin(.42*k)>.82;
      const h=(pine?17:13)+6*cos(13.5*k),r=(pine?7:13)+3*sin(5.13*k);
@@ -104,7 +110,9 @@ function ground(scene:T.Scene,land:Land,compose:boolean){
    const n=faces.vertex(new V(x,y,z),tint,light);
    if(i>gx&&j>gz)faces.pair(n-stride-1,n-stride,n-1,n);
   }
-  faces.flush(scene);copses.flush(scene);
+  const a=x0+gx*step,b=z0+gz*step;
+  const nearCreek=a<2700&&a+66*step>1160&&b<2370&&b+66*step>1490;
+  faces.flush(scene,nearCreek?floor:undefined);copses.flush(scene);
  }
  ranges(scene,compose);
 }
@@ -112,19 +120,21 @@ function light(s:number){
  const wood=sm(s,5000,5300)*(1-sm(s,8070,8580));
  return galleryShade(s)*(.78+.24*sm(s,7800,9140)-wood*.17)*(1-(.14+wood*.26)*sm(sin(s*.26)+sin(s*.092),.25,1.21));
 }
-function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material){
+function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material,floor?:T.Material){
  const f=new Faces(),p=new Props();
+ const soil=new Faces();
  const asphalt=new Faces(),ribbon:number[]=[];
  const pavement=compose?sunThroughPiers:light;
  for(let s=-30;s<ridgeEnd;){
   if(s===fordBed[0])s=fordBed[1];
   const span=deck(s)&&s<bridge[1];
   const t=s+2,a=width(s),b=width(t);
-  const cedar=wood&&s>=5000&&s<8110;
+  const textured=wood&&s>=1374&&s<8110;
+  const lit=(at:number)=>textured&&at>1700&&at<1930?.64+.36*pavement(at):pavement(at);
   const strip=(x1:number,x2:number,x3:number,x4:number,color:number,y=0,shade=1)=>{
    const paint=y>0?1:0;
-   if(cedar)ribbon.push(x1,s,paint,x2,s,paint,x3,t,paint,x4,t,paint);
-   (cedar?asphalt:f).quad(point(s,x1,y),point(s,x2,y),point(t,x3,y),point(t,x4,y),color,pavement(s)*shade,pavement(t)*shade);
+   if(textured)ribbon.push(x1,s,paint,a,x2,s,paint,a,x3,t,paint,b,x4,t,paint,b);
+   (textured?asphalt:f).quad(point(s,x1,y),point(s,x2,y),point(t,x3,y),point(t,x4,y),color,lit(s)*shade,lit(t)*shade);
   };
   const from=laneLines(s),to=laneLines(t);
   const dash=(s+36)%12<6;
@@ -157,7 +167,8 @@ function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material){
     if(foot!==shelf||footEnd!==shelfEnd){
      f.quad(shelf,foot,shelfEnd,footEnd,0x736f63,s%12===0?.72:.85);
     }
-    f.quad(foot,land.apron(s,side),footEnd,land.apron(t,side),ledge?0x776f66:tint,.83);
+    const apron=floor&&side>0&&s>=3440&&s<4120?soil:f;
+    apron.quad(foot,land.apron(s,side),footEnd,land.apron(t,side),ledge?0x776f66:tint,.83);
     if(ledge&&s%12===0){
      const support=point(s,outer+side*2.3);
      const depth=max(1,support.y-land.at(support.x,support.z)+5);
@@ -183,7 +194,7 @@ function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material){
    f.flush(scene);p.flush(scene);
    if(wood&&ribbon.length){
     const geometry=asphalt.geometry();
-    geometry.setAttribute('ribbon',new T.Float32BufferAttribute(ribbon,3));
+    geometry.setAttribute('ribbon',new T.Float32BufferAttribute(ribbon,4));
     const mesh=new T.Mesh(geometry,wood);
     mesh.receiveShadow=true;scene.add(mesh);
     ribbon.length=0;
@@ -191,6 +202,7 @@ function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material){
   }
   s=t;
  }
+ soil.flush(scene,floor);
  const half=width(finish),size=half/15,post=half+1.18;
  for(let row=0;row<3;row++)for(let i=-15;i<15;i++){
   const s=finish+row*size;
@@ -233,7 +245,7 @@ function crossing(scene:T.Scene,land:Land){
  }
  p.flush(scene);
 }
-function buildings(scene:T.Scene,compose:boolean){
+function buildings(scene:T.Scene,compose:boolean,land:Land,grove?:Grove,concrete?:T.Material){
  const props=new Props();
  if(compose){workYards(scene);feeders(scene);}
  // One working platform at each end, with space between the shed and the rail.
@@ -251,7 +263,8 @@ function buildings(scene:T.Scene,compose:boolean){
   if(s===11876)box(8,12,13,2.6,26,2.6,0x994630);
  }
  // A truncated, higher approach and its exposed pier overlook the ford.
- for(const s of [4154,4184,4214]){
+ if(grove&&concrete)oldCrossing(scene,land,grove,concrete);
+ else for(const s of [4154,4184,4214]){
   const x=-25-(s-4154)*.54,h=sample(s).h+.43;
   props.put(point(s,x,5),9,1.6,30,0x9c9788,h);
   props.put(point(s,x,-3),4,15,4,0x817b6f,h);
@@ -260,7 +273,7 @@ function buildings(scene:T.Scene,compose:boolean){
 }
 function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean){
  if(compose){
-  fruitTerraces(scene,land);teaSlopes(scene,land);ravineGroves(scene,land);
+  fruitTerraces(scene,land);teaSlopes(scene,land);ravineGroves(scene,land,forest);
   if(!forest)cedars(scene,land);
   uplandFarms(scene,land);
  }
@@ -270,6 +283,8 @@ function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean){
  for(let s=0;s<finish;s+=6){
   if(s%480===0)p.flush(scene);
   const grove=s<2100,cedar=s>4990&&s<8470,tea=s>9470;
+  // Advance the same seed even where the detailed bank replaces these props.
+  const detailed=forest&&s>=2100&&s<5000;
   if(compose&&(grove||tea||cedar||s>=3450&&s<fordBed[0]||s>=9210&&s<9470))continue;
   if(s>8666&&s<9210)continue;
   const h=sample(s).h;
@@ -290,7 +305,7 @@ function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean){
     const high=rand()*r+1;
     v.y=land.at(v.x,v.z)+high*.16;
     const roll=rand()*.22-.11;
-    if(s<fordBed[0]||s>fordBed[1])p.put(v,r,high,r*1.5,0x95948a,h,stone,roll);
+    if(!detailed&&(s<fordBed[0]||s>fordBed[1]))p.put(v,r,high,r*1.5,0x95948a,h,stone,roll);
     if(fordZone||rand()<.6)continue;
    }
    for(let row=0;row<(cedar?4:grove?3:2);row++){
@@ -315,6 +330,7 @@ function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean){
     if(d>25&&!land.clear(v,4))continue;
     const height=cedar?15+rand()*20:grove?4+rand()*3:7+rand()*7;
     const size=cedar?5+rand()*5:grove?5+rand()*2:7+rand()*3;
+    if(detailed)continue;
     const soil=land.at(v.x,v.z),y=d<16?v.y-1.8:soil-.8;
     // Keep the canopy at the road edge, but root the trunk in the actual slope.
     const base=min(y-height*.08,soil-.5),top=y+height*.7;
@@ -375,19 +391,32 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false){
  }
  const first=scene.children.length;
  const land=makeLand();
- ground(scene,land,compose);watercourses(scene,land,compose);
- const waterClock=floodplain(scene,land,morning);
  const grain=forest&&morning?forestGrain():undefined;
+ const cliff=grain&&morning?cliffLight(morning,grain):undefined;
+ ground(scene,land,compose,cliff?.floor);watercourses(scene,land,compose);
+ const foam=grain?whitewater():undefined;
+ const river=grain&&morning&&foam?creekLight(morning,grain,foam.map):undefined;
+ const splash=river?wheelSpray(scene):undefined;
+ const waterClock=floodplain(scene,land,morning,river);
+ if(river)fallMist(scene,land,river);
  const paving=grain&&morning?cedarPavement(morning,grain):undefined;
+ const kit=grain&&morning?forestKit(morning,grain):undefined;
+ const grove=grain&&morning&&kit?ravineGrove(scene,kit,morning,grain):undefined;
+ if(grove&&cliff&&foam){
+  cliffGarden(scene,land,cliff,grove);valleyTrees(land,grove);sculptBanks(land,grove,foam.wake);
+ }
  const paint=grain&&morning?cedarReflection(morning,grain):undefined;
- highway(scene,land,compose,paving);crossing(scene,land);rockCuts(scene,land,compose);shelter(scene,land);
- buildings(scene,compose);plants(scene,land,compose,!!grain);brakeBoards(scene);gorge(scene,land);ancientTrail(scene,land,compose);
- const updateForest=grain&&morning?cedarForest(scene,land,morning,grain):undefined;
+ highway(scene,land,compose,paving,cliff?.floor);crossing(scene,land);
+ rockCuts(scene,land,compose,cliff?.shale,grove);shelter(scene,land,cliff);
+ buildings(scene,compose,land,grove,cliff?.concrete);plants(scene,land,compose,!!grain);brakeBoards(scene);gorge(scene,land);
+ ancientTrail(scene,land,compose,grove,cliff?.stonework);
+ const updateForest=kit?cedarForest(scene,land,kit):undefined;
  const light=morning&&morningLight(scene,first,morning);
  const guides=bendGuides(scene,marked,guidePoint);
- const update=(s:number,camera:T.Camera,seconds=0)=>{
+ const update=(s:number,camera:T.Camera,seconds=0,x=0,yaw=0,speed=0)=>{
   sky.position.copy(camera.position);guides.update(s);waterClock(seconds);
-  updateForest?.(camera);paint?.update(s);
+  splash?.(s,x,yaw,speed,seconds);
+  updateForest?.(camera);grove?.update(camera);paint?.update(s);
   return light?.(s);
  };
  return Object.assign(update,{finishCar:paint?.finishCar});
