@@ -27,7 +27,8 @@ const text=(id:string,t:string)=>{if(el(id).textContent!==t)el(id).textContent=t
 const {sin,cos}=Math;
 const params=new URL(location.href).searchParams;
 const compose=params.get('phase')!=='h1';
-const stage=compose?'H2 第五版':'H1 第八版';
+const forest=compose&&params.get('phase')!=='h2';
+const stage=forest?'H3 杉林見光':compose?'H2 第五版':'H1 第八版';
 const version=stage+'　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
@@ -39,7 +40,7 @@ async function main(){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.28,8250);
  const car=createArcadePlayerCar();scene.add(car);
  const pending=preparePlayerCarPresentation(car,signal,'canyon');
- const world=buildWorld(scene,compose);
+ const world=buildWorld(scene,compose,forest);
  if(compose){
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
@@ -54,6 +55,7 @@ async function main(){
  shadow.scale.set(1.21,2.65,1);scene.add(shadow);
  await pending;
  if(document.documentElement.dataset.playerCar!=='Swallow62-R7')throw Error('海燕 62 載入失敗');
+ world.finishCar?.(car);
  el('steering-strip').innerHTML=steeringFace+'<i class="steer-cursor"></i>';
  el('pause').innerHTML=raceHudPauseIcon;
  el('full').innerHTML=raceHudFullscreenIcon;
@@ -71,6 +73,18 @@ async function main(){
  let pendingStart:number|undefined;
  let muted=false,previous=performance.now(),d=newDrive(),fps=0,frames=0,report=previous;
  for(const [s,name] of starts)choice.add(new Option((s/1000).toFixed(2)+'　'+name,String(s)));
+ // A full reload frees the old WebGL scene. Use the selected practice start
+ // for both looks, without changing game saves or a drive in progress.
+ const compare=el('compare');
+ compare.hidden=!compose;
+ text('compare',forest?'看 H2 對照':'看 H3 杉林');
+ compare.onclick=()=>{
+  if(phase!=='ready')return;
+  const target=new URL(location.href);
+  target.searchParams.set('start',choice.value);
+  target.searchParams.set('phase',forest?'h2':'h3');
+  location.replace(target.href);
+ };
  function menuAction(action:string){
   const menu=Array.from(el('sheet').querySelectorAll('button')).filter(b=>b.offsetWidth);
   const index=Math.max(0,menu.findIndex(b=>b===document.activeElement));

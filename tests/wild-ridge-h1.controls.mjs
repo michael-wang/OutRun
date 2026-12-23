@@ -2,22 +2,23 @@
 import {chromium} from 'playwright';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const h1=process.argv.includes('--h1');
-const url='http://127.0.0.1:46183/'+(h1?'?phase=h1&':'?');
-const folder='test-results/evidence/'+(h1?'ridge-h2-05/h1/':'ridge-h2-05/');
+const h1=process.argv.includes('--h1'),h2=process.argv.includes('--h2');
+const url='http://127.0.0.1:46184/'+(h1?'?phase=h1&':h2?'?phase=h2&':'?');
+const folder='test-results/evidence/ridge-h3-01/'+(h1?'h1/':h2?'h2/':'');
 await mkdir(folder,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const p=await browser.newPage({viewport:{width:1280,height:720}});
 const snap=name=>p.screenshot({path:folder+name+'.jpg',quality:88});
 try{
  const errors=[];
+ p.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
  p.on('pageerror',err=>errors.push(String(err)));
  p.on('response',r=>{if(!r.ok()&&r.status()!==304)errors.push(r.url())});
  const state=()=>p.evaluate(()=>window.ridgeH1);const press=key=>p.keyboard.press(key);
  const nav=async n=>{await p.goto(url+'start='+n);
  await p.waitForFunction(()=>window.ridgeH1?.phase==='ready');assert.equal((await state()).start,n);};
  await nav(3810);
- assert.match(await p.title(),h1?/H1 第八版/:/H2 第五版/);
+ assert.match(await p.title(),h1?/H1 第八版/:h2?/H2 第五版/:/H3 杉林見光/);
  const store=await p.evaluate(()=>({...localStorage}));const rows=[],views=new Map();
  for(let i=0;i<2;i++)for(let n of [0,1040,1940,3290,3810,5180,7900,8150,9200,10630]){
   await p.selectOption('#startAt',String(n));
@@ -34,6 +35,16 @@ try{
  // After visiting every section, cycling the same starts reuses the scene.
  assert.deepEqual(rows[19].slice(1),rows[9].slice(1));
  await p.selectOption('#startAt','5180');
+ if(h1)assert.equal(await p.isVisible('#compare'),false);
+ else for(const phase of (h2?['h3','h2']:['h2','h3'])){
+  await Promise.all([
+   p.waitForURL(u=>u.searchParams.get('phase')===phase&&u.searchParams.get('start')==='5180'),
+   p.click('#compare')
+  ]);
+  await p.waitForFunction(()=>window.ridgeH1?.phase==='ready');
+  assert.match(await p.title(),phase==='h2'?/H2 第五版/:/H3 杉林見光/);
+  assert.equal((await state()).s,5180);
+ }
  await p.click('#pause');assert.equal((await state()).phase,'paused');
  await press('Escape');assert.equal((await state()).phase,'ready');
  await p.keyboard.down('w');
@@ -72,5 +83,5 @@ try{
  for(let n of [1040,1940,3290,7900,8150,9200,10630])await nav(n);
  assert.deepEqual(errors,[]);
  console.log('Keyboard, mouse pedals, pause/cancel/retry, jumps, direct starts, focus loss and storage passed',rows);
- await writeFile(folder+'controls.json',JSON.stringify({rows,errors,keyboard:true,mouse:true,pause:true,storage:true,matchedViews:views.size}));
+ await writeFile(folder+'controls.json',JSON.stringify({rows,errors,keyboard:true,mouse:true,pause:true,storage:true,compare:!h1,matchedViews:views.size}));
 }finally{await browser.close();}

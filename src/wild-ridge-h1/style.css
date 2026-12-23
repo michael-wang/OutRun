@@ -25,6 +25,7 @@ nav svg{display:block;width:62%;margin:auto}
 #launch{color:var(--sun);letter-spacing:.07em}
 #launch span{display:block;font:600 12px/1.6 Arial;color:#edf3de}
 #entry label{font-size:14px;color:#cee5d6}
+#compare{font-size:14px;background:#214343;color:var(--sun)}
 #startAt{margin-left:5px;max-width:39vw;color:white}
 #readout{bottom:6px;right:var(--pad);font:600 12px/1.5 system-ui;color:#fff8df;text-shadow:0 1px 3px #000,0 0 5px #071423}
 main{display:grid;place-items:center;z-index:6;background:#102c2c52}
@@ -45,7 +46,9 @@ article button{flex:1;white-space:nowrap}
  nav button{height:36px;width:35px}#mute{width:52px;font-size:12px}
  article{padding:16px 20px}#summary{font-size:14px}
 }
-@media(max-width:570px){#turn{top:80px}#entry{bottom:auto;top:18%;flex-direction:column}}
+@media(max-width:1060px){#entry{top:92px}}
+@media(max-width:800px),(max-height:520px){#entry{top:68px}#compare{font-size:12px;padding:6px}}
+@media(max-width:570px){#turn{top:80px}#entry{bottom:auto;top:max(70px,16%);flex-direction:column}}
 @media(pointer:coarse) and (orientation:landscape){#entry{bottom:auto;top:19%}}
 /* Leave the outside of a full-lock slide visible on the H1 desktop view. */
 @media(pointer:fine) and (min-width:801px) and (min-height:541px){

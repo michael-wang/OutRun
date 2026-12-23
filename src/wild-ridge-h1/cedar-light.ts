@@ -1,0 +1,192 @@
+import * as T from 'three';
+import {cloudField,hillMist} from './clouds';
+import {windowAt} from './land';
+import {morningMaterial} from './morning';
+import type {Daybreak} from './daybreak';
+
+// The shared shadow map resolves the trunks. Smaller breaks in the crown
+// are projected parallel to the sunlight, in metres. Their phase is fixed
+// in the valley so the bonnet, asphalt and roadside all pass through them.
+const openings=/* glsl */`
+ uniform sampler2D grainMap;
+ float throughBranches(vec3 p,vec3 sun){
+  vec2 q=p.xz+sun.xz*(776.-p.y)/max(.16,sun.y);
+  vec2 uv=vec2(dot(q,vec2(.41,.23)),dot(q,vec2(-.11,1.)))*.023;
+  vec2 a=texture2D(grainMap,uv).rg;
+  vec2 b=texture2D(grainMap,uv*5.12+.61).rg;
+  float light=a.x*.76+a.y*.11+b.x*.16+b.y*.11;
+  return smoothstep(.56,.646,light);
+ }
+`;
+
+export function forestMaterials(light:Daybreak,atlas:T.Texture,grain:T.Texture){
+ const uniforms={grainMap:{value:grain},sunDirection:{value:light.sun},weather:{value:light.weather}};
+ const wood=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+ const green=new T.MeshBasicMaterial({map:atlas,vertexColors:true,side:T.DoubleSide,alphaTest:.45});
+ // The lower side of a bough is much cooler. Keep a trace of transmitted
+ // yellow-green light on the tips when the driver turns towards the east.
+ for(const mat of [green,wood]){
+  const plant=mat===green;
+  mat.customProgramCacheKey=()=>plant?'cedar-fronds':'cedar-bark';
+  mat.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,uniforms);
+   // Needles and thin twigs often cover one MSAA subsample. Sample inside
+   // the triangle so these edges don't extrapolate through the mist.
+   const vars='centroid varying vec3 forestPos; centroid varying vec3 detail; centroid varying vec3 fieldNormal;\n';
+   shader.vertexShader=vars+'attribute vec3 profile;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+    #include <project_vertex>
+    forestPos=cameraPosition+mvPosition.xyz*mat3(viewMatrix);
+    detail=profile;
+    mat3 basis=mat3(instanceMatrix);
+    vec3 scale2=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+    fieldNormal=normalize(basis*(normal/scale2));`);
+   shader.fragmentShader=vars+cloudField+hillMist+openings+shader.fragmentShader
+    .replace('#include <alphatest_fragment>',`
+     #ifdef USE_MAP
+      float reach=distance(forestPos,cameraPosition);
+      float fade=smoothstep(detail.z*.65,detail.z,reach);
+      diffuseColor.a*=1.-fade;
+     #endif
+     #include <alphatest_fragment>`)
+    .replace('#include <opaque_fragment>',`
+     vec3 eye=normalize(forestPos-cameraPosition);
+     float east=max(dot(eye,sunDirection),0.);
+     float back=east*east*east*east;
+     float opening=throughBranches(forestPos,sunDirection);
+     float clear=weather.y;
+     float gold=weather.w;
+     float sunlit=opening*clear;
+     vec3 normalHill=normalize(fieldNormal);
+     #ifdef USE_MAP
+      float tip=detail.x;
+      float tall=detail.y;
+      float warm=clear*(.04+.42*opening+.91*back+.19*gold);
+      // Lighter new shoots have thinner, more translucent tips.
+      float lime=smoothstep(.055,.37,outgoingLight.g);
+      vec3 shade=mix(vec3(.18,.31,.47),vec3(.70,.91,.89),tall);
+      shade+=vec3(.57,.48,.24)*sunlit;
+      outgoingLight*=shade+vec3(1.79,1.12,.42)*warm*(.31+1.27*tip)*(.45+lime);
+      outgoingLight+=vec3(.24,.15,.047)*back*clear*tip*(.13+lime);
+      outgoingLight+=vec3(.01,.024,.033)*(.37+.48*tall);
+     #else
+      // Profile.xy unwraps the flutes of the trunk. Stones use local moss
+      // height and a separate, world-aligned grain across their fractures.
+      float nDot=dot(normalHill,sunDirection);
+      float rim=pow(1.-min(1.,abs(dot(normalHill,eye))),3.);
+      if(detail.z<.5){
+       vec4 noise=texture2D(grainMap,detail.xy);
+       float crack=smoothstep(.22,.61,noise.a);
+       float warmSide=smoothstep(-.48,.89,nDot);
+       vec3 damp=mix(vec3(.12,.23,.39),vec3(.67,.71,.84),noise.r);
+       outgoingLight*=.17+.79*crack+.54*noise.g+.21*noise.b;
+       outgoingLight*=damp+vec3(1.62,1.04,.47)*warmSide*(.09+1.15*opening)*clear;
+       outgoingLight+=vec3(.44,.257,.071)*rim*clear*back*(.12+opening);
+      }else{
+       // Follow each face, including the steep cut sides of the rocks.
+       vec3 uv=forestPos*.32;
+       vec3 blend=normalHill*normalHill;
+       vec4 stone=texture2D(grainMap,uv.zy)*blend.x+texture2D(grainMap,uv.xz)*blend.y
+                 +texture2D(grainMap,uv.xy)*blend.z;
+       vec3 moss=mix(vec3(.036,.062,.02),vec3(.31,.398,.074),stone.g);
+       float top=smoothstep(1.04,1.22,detail.x+.57*stone.r+.24*normalHill.y+.29*(stone.g-.5));
+       outgoingLight=mix(outgoingLight*(.31+stone.r+.33*stone.b),moss,top*detail.y);
+       outgoingLight*=.60+.82*stone.g+.37*(stone.a-.5);
+       outgoingLight*=vec3(.29,.43,.54)+vec3(1.32,1.09,.63)*sunlit*max(0.,nDot);
+      }
+      outgoingLight+=vec3(.005,.013,.016);
+     #endif
+     outgoingLight*=mix(vec3(.73,.82,.97),vec3(1.16,1.05,.96),clear);
+     outgoingLight=clamp(outgoingLight,0.,4.);
+     #include <opaque_fragment>`)
+    .replace('#include <fog_fragment>','gl_FragColor.rgb=ridgeAir(gl_FragColor.rgb,forestPos);');
+  };
+ }
+ return {wood,green};
+}
+
+// Geometry and strip widths come directly from the H2 road builder. UVs
+// carry metres from the centre, route distance and a paint flag.
+export function cedarPavement(light:Daybreak,grain:T.Texture){
+ const m=morningMaterial(true,light);
+ const base=m.onBeforeCompile;
+ m.customProgramCacheKey=()=>'cedar-paving';
+ m.onBeforeCompile=(shader,renderer)=>{
+  base.call(m,shader,renderer);
+  shader.uniforms.grainMap={value:grain};
+  shader.vertexShader='attribute vec3 ribbon;varying vec3 worn;\n'+shader.vertexShader
+   .replace('#include <project_vertex>','worn=ribbon;\n#include <project_vertex>');
+  // Interpolate the penumbra across the large, grazing-angle shadow
+  // texels on this stretch of road. Other surfaces retain the H2 filter.
+  shader.fragmentShader='varying vec3 worn;\n'+openings+shader.fragmentShader
+   .replace('#include <shadowmap_pars_fragment>',`
+    #ifdef SHADOWMAP_TYPE_PCF
+     #undef SHADOWMAP_TYPE_PCF
+     #define SHADOWMAP_TYPE_PCF_SOFT
+    #endif
+    #include <shadowmap_pars_fragment>`)
+   .replace('#include <opaque_fragment>',`
+    float station=worn.y;
+    float x=abs(worn.x);
+    float wood=smoothstep(5000.,5175.,station)*(1.-smoothstep(7830.,8110.,station));
+    float distanceToEye=distance(worldPoint,cameraPosition);
+    float near=1.-smoothstep(50.,220.,distanceToEye);
+    float cover=throughBranches(worldPoint,sunDirection);
+    float gravel=smoothstep(12.,12.05,x);
+    float rim=smoothstep(8.05,12.,x);
+    float gap=1.-.87*smoothstep(6900.,7100.,station)*(1.-smoothstep(7380.,7565.,station));
+    vec4 coarse=texture2D(grainMap,worn.xy*vec2(.091,.013));
+    vec4 grit=texture2D(grainMap,worn.xy*vec2(.137,.092));
+    float run=smoothstep(.24,.65,coarse.r);
+    float track=1.-smoothstep(.12,.53,abs(abs(mod(worn.x,4.)-2.)-.81));
+    float bare=.89+.17*run+.14*(coarse.g-.5)+.88*(grit.b-.5)+.12*(grit.g-.5);
+    bare*=1.-.109*track*(1.-rim)-rim*.135;
+    vec3 tar=outgoingLight*mix(vec3(1.04,.97,.82),vec3(.97,.98,1.),gravel);
+    vec3 canopyLight=mix(vec3(.32,.49,.62),vec3(1.34,1.16,.95),cover);
+    float breakup=(.065+.83*clearSky)*gap;
+    vec3 pools=mix(vec3(1.),canopyLight,breakup);
+    float leaf=smoothstep(.49,.73,grit.g+.36*(coarse.r-.5))*smoothstep(11.45,12.,x);
+    vec3 dry=tar*bare*pools;
+    dry=mix(dry,vec3(.196,.119,.046)*pools,leaf*.49);
+    // A broken glint in the road grain. No change to grip or water coverage.
+    float eyeLight=max(0.,dot(normalize(worldPoint-cameraPosition),sunDirection));
+    float sheen=pow(eyeLight,11.)*burst*(.10+.90*cover);
+    dry+=vec3(.516,.302,.124)*sheen*(.09+run*.58+.47*grit.g)*(1.-.84*gravel);
+    dry+=vec3(.015,.022,.026)*(1.-clearSky)*run;
+    vec3 stripe=outgoingLight*mix(vec3(1.),pools,.47)*(.86+.27*grit.g);
+    outgoingLight=mix(outgoingLight,mix(dry,stripe,worn.z),wood*(.74+.26*near));
+    #include <opaque_fragment>`);
+ };
+ return m;
+}
+
+export function cedarReflection(light:Daybreak,grain:T.Texture){
+ const weight={value:0};
+ function finishCar(car:T.Object3D){
+  const seen=new Set<T.Material>();
+  car.traverse(node=>{
+   if(!(node instanceof T.Mesh))return;
+   const m=node.material;
+   if(!(m instanceof T.MeshStandardMaterial)||!m.name.startsWith('01 |')||seen.has(m))return;
+   seen.add(m);
+   const base=m.onBeforeCompile,key=m.customProgramCacheKey();
+   m.customProgramCacheKey=()=>key+'-forest';
+   m.onBeforeCompile=(shader,renderer)=>{
+    base.call(m,shader,renderer);
+    Object.assign(shader.uniforms,{grainMap:{value:grain},pineSun:{value:light.sun},pineSky:{value:light.weather},woodland:weight});
+    shader.fragmentShader=openings+'uniform vec3 pineSun;uniform vec4 pineSky;uniform float woodland;\n'+shader.fragmentShader
+     .replace('#include <opaque_fragment>',`
+      vec3 wEye=normalize(vViewPosition)*mat3(viewMatrix);
+      vec3 carN=normal*mat3(viewMatrix);
+      vec3 pos=cameraPosition-vViewPosition*mat3(viewMatrix);
+      float ray=throughBranches(pos,pineSun);
+      float gild=pow(max(0.,dot(reflect(-wEye,carN),pineSun)),34.);
+      float lit=pineSky.y*woodland;
+      outgoingLight*=mix(vec3(1.),vec3(.60,.74,.88),lit*(1.-ray)*(.9-.48*pineSky.w));
+      outgoingLight+=vec3(1.,.603,.175)*gild*lit*(.14+.94*pineSky.w)*(.35+ray);
+      #include <opaque_fragment>`);
+   };
+   m.needsUpdate=true;
+  });
+ }
+ return {finishCar,update(s:number){weight.value=windowAt(s,5180,7830,170);}};
+}

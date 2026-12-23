@@ -12,6 +12,9 @@ import {daybreak} from './daybreak';
 import {workYards,feeders} from './hamlets';
 import {fruitTerraces,teaSlopes,ravineGroves} from './plots';
 import {cedars} from './cedars';
+import {cedarForest} from './cedar-forest';
+import {forestGrain} from './cedar-atlas';
+import {cedarPavement,cedarReflection} from './cedar-light';
 import {cultivated,uplandFarms} from './farms';
 
 const {sin,cos,abs,min,max,PI}=Math;
@@ -109,15 +112,20 @@ function light(s:number){
  const wood=sm(s,5000,5300)*(1-sm(s,8070,8580));
  return galleryShade(s)*(.78+.24*sm(s,7800,9140)-wood*.17)*(1-(.14+wood*.26)*sm(sin(s*.26)+sin(s*.092),.25,1.21));
 }
-function highway(scene:T.Scene,land:Land,compose:boolean){
+function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material){
  const f=new Faces(),p=new Props();
+ const asphalt=new Faces(),ribbon:number[]=[];
  const pavement=compose?sunThroughPiers:light;
  for(let s=-30;s<ridgeEnd;){
   if(s===fordBed[0])s=fordBed[1];
   const span=deck(s)&&s<bridge[1];
   const t=s+2,a=width(s),b=width(t);
-  const strip=(x1:number,x2:number,x3:number,x4:number,color:number,y=0,shade=1)=>
-   f.quad(point(s,x1,y),point(s,x2,y),point(t,x3,y),point(t,x4,y),color,pavement(s)*shade,pavement(t)*shade);
+  const cedar=wood&&s>=5000&&s<8110;
+  const strip=(x1:number,x2:number,x3:number,x4:number,color:number,y=0,shade=1)=>{
+   const paint=y>0?1:0;
+   if(cedar)ribbon.push(x1,s,paint,x2,s,paint,x3,t,paint,x4,t,paint);
+   (cedar?asphalt:f).quad(point(s,x1,y),point(s,x2,y),point(t,x3,y),point(t,x4,y),color,pavement(s)*shade,pavement(t)*shade);
+  };
   const from=laneLines(s),to=laneLines(t);
   const dash=(s+36)%12<6;
   // Build separate ribbons so paint follows the banking on either side.
@@ -171,7 +179,16 @@ function highway(scene:T.Scene,land:Land,compose:boolean){
     }
    }
   }
-  if(s%400===0){f.flush(scene);p.flush(scene);}
+  if(s%400===0){
+   f.flush(scene);p.flush(scene);
+   if(wood&&ribbon.length){
+    const geometry=asphalt.geometry();
+    geometry.setAttribute('ribbon',new T.Float32BufferAttribute(ribbon,3));
+    const mesh=new T.Mesh(geometry,wood);
+    mesh.receiveShadow=true;scene.add(mesh);
+    ribbon.length=0;
+   }
+  }
   s=t;
  }
  const half=width(finish),size=half/15,post=half+1.18;
@@ -241,9 +258,10 @@ function buildings(scene:T.Scene,compose:boolean){
  }
  props.flush(scene);
 }
-function plants(scene:T.Scene,land:Land,compose:boolean){
+function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean){
  if(compose){
-  fruitTerraces(scene,land);teaSlopes(scene,land);ravineGroves(scene,land);cedars(scene,land);
+  fruitTerraces(scene,land);teaSlopes(scene,land);ravineGroves(scene,land);
+  if(!forest)cedars(scene,land);
   uplandFarms(scene,land);
  }
  const p=new Props();
@@ -336,7 +354,7 @@ function plants(scene:T.Scene,land:Land,compose:boolean){
  p.flush(scene);
 }
 
-export function buildWorld(scene:T.Scene,compose=false){
+export function buildWorld(scene:T.Scene,compose=false,forest=false){
  const morning=compose?daybreak():undefined;
  const sky=new T.Mesh(new T.SphereGeometry(7800,40,20),morning?morningSky(morning):new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
@@ -359,12 +377,18 @@ export function buildWorld(scene:T.Scene,compose=false){
  const land=makeLand();
  ground(scene,land,compose);watercourses(scene,land,compose);
  const waterClock=floodplain(scene,land,morning);
- highway(scene,land,compose);crossing(scene,land);rockCuts(scene,land,compose);shelter(scene,land);
- buildings(scene,compose);plants(scene,land,compose);brakeBoards(scene);gorge(scene,land);ancientTrail(scene,land,compose);
+ const grain=forest&&morning?forestGrain():undefined;
+ const paving=grain&&morning?cedarPavement(morning,grain):undefined;
+ const paint=grain&&morning?cedarReflection(morning,grain):undefined;
+ highway(scene,land,compose,paving);crossing(scene,land);rockCuts(scene,land,compose);shelter(scene,land);
+ buildings(scene,compose);plants(scene,land,compose,!!grain);brakeBoards(scene);gorge(scene,land);ancientTrail(scene,land,compose);
+ const updateForest=grain&&morning?cedarForest(scene,land,morning,grain):undefined;
  const light=morning&&morningLight(scene,first,morning);
  const guides=bendGuides(scene,marked,guidePoint);
- return (s:number,camera:T.Camera,seconds=0)=>{
+ const update=(s:number,camera:T.Camera,seconds=0)=>{
   sky.position.copy(camera.position);guides.update(s);waterClock(seconds);
+  updateForest?.(camera);paint?.update(s);
   return light?.(s);
  };
+ return Object.assign(update,{finishCar:paint?.finishCar});
 }

@@ -6,6 +6,8 @@ import {bridge,finish,fordBed,isSharp,laneLines,point,retryAt,ridgeEnd,rim,road,
 import {landmark} from '../src/wild-ridge-h1/hamlets';
 import {farmPoint,holdings} from '../src/wild-ridge-h1/farms';
 import {canopy} from '../src/wild-ridge-h1/cedars';
+import {cedarRows} from '../src/wild-ridge-h1/cedar-forest';
+import {cedarShapes} from '../src/wild-ridge-h1/cedar-shapes';
 import {daybreak} from '../src/wild-ridge-h1/daybreak';
 import {riverBed,streamAxis} from '../src/wild-ridge-h1/ford';
 import {bridgeFrame,makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
@@ -69,6 +71,46 @@ function run(start:number,flat=false,controller=pilot){
  }
  return {d,apex,clearance,braking,impacts,approachBraking,approachSpeed,lines};
 }
+
+describe('Wild Ridge H3 cedar forest',()=>{
+ it('leaves the H2 sightlines open and attaches the high branches to the shortest trees',()=>{
+  const land=makeLand(),{branches,stem}=cedarShapes();
+  stem.computeBoundingBox();
+  const top=stem.boundingBox!.max.y;
+  const positions=branches.getAttribute('position');
+  // Each limb starts with a four-sided ring, followed by a second segment.
+  let highest=0;
+  for(let i=0;i<positions.count;i+=20){
+   highest=Math.max(highest,(positions.getY(i)+positions.getY(i+2))*.5);
+  }
+  let count=0,clearance=Infinity,attachment=Infinity;
+  for(let s=5000;s<8420;s+=5)for(const side of [-1,1]){
+   const trees=cedarRows(land,s,side);
+   if(canopy(s,side)<.14)expect(trees.length).toBe(0);
+   for(const tree of trees)if(tree.row===0){
+    count++;
+    clearance=Math.min(clearance,tree.d);
+    attachment=Math.min(attachment,tree.treeY*top-tree.high*highest);
+   }
+  }
+  expect(count).toBeGreaterThan(700);
+  expect(clearance).toBeGreaterThan(4);
+  expect(attachment).toBeGreaterThan(0);
+ });
+ it('supplies complete indexed or unindexed mesh attributes for the forest shaders',()=>{
+  for(const shape of Object.values(cedarShapes()).flat()){
+   const n=shape.getAttribute('position').count;
+   for(const key of ['position','profile','uv','normal','color']){
+    const a=shape.getAttribute(key);
+    expect(a.count).toBe(n);
+    expect(a.array.every(Number.isFinite)).toBe(true);
+   }
+   expect((shape.index?.count??n)%3).toBe(0);
+   if(shape.index)expect(shape.index.array.every(i=>i>=0&&i<n)).toBe(true);
+   expect(shape.boundingSphere!.radius).toBeGreaterThan(0);
+  }
+ });
+});
 
 describe('Wild Ridge H1 and H2',()=>{
  it('restores the same sun and weather at a station after a jump or retry',()=>{

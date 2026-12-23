@@ -37,7 +37,7 @@ export function morningSky(light:Daybreak){
  });
 }
 
-function morningMaterial(painted:boolean,light:Daybreak){
+export function morningMaterial(painted:boolean,light:Daybreak){
  const m=new T.MeshLambertMaterial({vertexColors:painted,flatShading:true,side:painted?T.DoubleSide:T.FrontSide});
  m.customProgramCacheKey=()=>painted?'ridge-ground':'ridge-props';
  m.onBeforeCompile=shader=>{
