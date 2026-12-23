@@ -2,16 +2,16 @@ import {describe,expect,it} from 'vitest';
 import {PerspectiveCamera,Raycaster,Scene,Vector3} from 'three';
 import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
-import {bridge,finish,fordBed,laneLines,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,width} from '../src/wild-ridge-h1/route';
+import {bridge,finish,fordBed,isSharp,laneLines,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,turns,width} from '../src/wild-ridge-h1/route';
 import {landmark} from '../src/wild-ridge-h1/hamlets';
 import {canopy} from '../src/wild-ridge-h1/cedars';
 import {riverBed,streamAxis} from '../src/wild-ridge-h1/ford';
 import {bridgeFrame,makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
 import {ancientTrail,creek,gate} from '../src/wild-ridge-h1/ancient-trail';
 import {wallPoint} from '../src/wild-ridge-h1/relief';
-import {guidePoint,marked,railHeight} from '../src/wild-ridge-h1/world';
+import {bendAt,guidePoint,marked,railHeight} from '../src/wild-ridge-h1/world';
 import {newDrive,tick} from '../src/wild-ridge-h1/drive';
-import {pilot} from './wild-ridge-h1.pilot.mjs';
+import {pilot,racingPilot} from './wild-ridge-h1.pilot.mjs';
 
 const K=Array.from({length:finish+200},(_,i)=>sample(i).k);
 const sharp=marked.filter(b=>b.sharp);
@@ -35,25 +35,37 @@ function chaseView(s:number,land:ReturnType<typeof makeLand>){
   return projected;
  };
 }
-function run(start:number,flat=false){
+function run(start:number,flat=false,controller=pilot){
  const d=newDrive(start),apex:number[]=[],braking=new Set<number>(),impacts=new Set<number>();
+ const lines=new Map<number,{min:number,max:number,slowest:number,at:number}>();
  let clearance=Infinity,approachBraking=false,approachSpeed=Infinity;
  while(d.s<finish&&d.elapsed<250){
-  const {axis,gas,brake}=pilot(d.s,d.m,K,flat);
+  const {axis,gas,brake}=controller(d.s,d.m,K,flat);
   tick(d,1/120,axis,gas,brake);
   if(d.s>=7900&&d.s<=bridge[1]&&brake)approachBraking=true;
   if(d.s>=8100&&d.s<=bridge[1])approachSpeed=Math.min(approachSpeed,d.m.speed*3.6);
-  const zone=sharp.find(b=>d.s>b.entry-150&&d.s<b.entry+b.length+25);
+  // Approach and exit overlap in the tea sequence. Associate each
+  // brake with the upcoming apex, impacts with the turn being driven.
+  const approach=sharp.find(b=>d.s>b.entry-150&&d.s<b.entry+b.length/2);
+  if(approach&&brake)braking.add(approach.entry+approach.length/2);
+  const zone=sharp.find(b=>d.s>b.entry&&d.s<b.entry+b.length+25);
   if(zone){
    const center=zone.entry+zone.length/2;
-   if(brake)braking.add(center);
    if(d.impact)impacts.add(center);
+   const bounds=lines.get(center)??{min:Infinity,max:-Infinity,slowest:Infinity,at:0};
+   bounds.min=Math.min(bounds.min,d.m.lateral);
+   bounds.max=Math.max(bounds.max,d.m.lateral);
+   if(d.s<=zone.entry+zone.length&&d.m.speed*3.6<bounds.slowest){
+    bounds.slowest=d.m.speed*3.6;
+    bounds.at=d.s;
+   }
+   lines.set(center,bounds);
   }
   const {lateral,heading,rotation}=d.m;
   clearance=Math.min(clearance,rim(d.s,Math.sign(lateral))-Math.abs(lateral)-playerEdgeReach(heading+rotation));
   if(d.s>=[5740,6760,7740][apex.length])apex.push(d.m.speed*3.6);
  }
- return {d,apex,clearance,braking,impacts,approachBraking,approachSpeed};
+ return {d,apex,clearance,braking,impacts,approachBraking,approachSpeed,lines};
 }
 
 describe('Wild Ridge H1 and H2',()=>{
@@ -76,7 +88,7 @@ describe('Wild Ridge H1 and H2',()=>{
   expect(narrowest).toBeCloseTo(4,6);
   expect(fastest).toBeLessThan(.03);
   expect(drag).toBe(0);
-  for(const s of [0,1520,2430,3200,5740,6760,7740,9780,10250,11220,finish]){
+  for(const s of [0,...sharp.map(b=>b.entry+b.length/2),finish]){
    expect(laneLines(s)).toEqual({edge:8,shift:0});
    expect(width(s)).toBe(12);
   }
@@ -90,7 +102,8 @@ describe('Wild Ridge H1 and H2',()=>{
  });
  it('recovers from a sustained steering error on either side at race speed',()=>{
   const d=newDrive();
-  for(const at of [1100,5320,5990,6950,7890,11400]){
+  // Allow the slower exits to accelerate past 230 km/h before each test.
+  for(const at of [1140,5320,5990,7010,7890,11430]){
    while(d.s<at&&d.elapsed<240){
     const p=pilot(d.s,d.m,K);tick(d,1/120,p.axis,p.gas,p.brake);
    }
@@ -345,14 +358,26 @@ describe('Wild Ridge H1 and H2',()=>{
    expect(runAt(0).m.speed).toBeLessThan(runAt(side*8.1).m.speed-1);
   }
  });
+ it('holds each linked call until the apex and leaves time for the reversal',()=>{
+  const linked=marked.filter(b=>b.linked);
+  expect(linked.map(b=>b.entry+b.length/2)).toEqual([9780,10010]);
+  for(const bend of linked){
+   const at=bend.entry+bend.length/2;
+   expect(bendAt(at-.01)).toBe(bend);
+   const next=bendAt(at)!;
+   expect(next.right).toBe(!bend.right);
+   expect(next.entry-at).toBeGreaterThan(150);
+  }
+  expect(bendAt(10150)?.linked).toBe(false);
+ });
  it('rewards controlled braking and provides acceleration between the hairpins',()=>{
   const {d,apex,clearance,braking,approachBraking,approachSpeed}=run(0),pinned=run(0,true);
-  const targets=[1520,2430,3200,5740,6760,7740,9780,10250,11220];
-  expect([...braking]).toEqual(targets);
+  const targets=[1520,2430,2760,3200,5740,6760,7740,9780,10250,11220];
+  // The short left between the tea rights can be driven on a lift.
+  expect([...braking].filter(s=>s!==10010)).toEqual(targets);
   expect(approachBraking).toBe(false);
   expect(approachSpeed).toBeGreaterThan(270);
-  // The second tea bend now lets the full-throttle run use the shoulder.
-  expect([...pinned.impacts]).toEqual(targets.filter(s=>s!==10250));
+  expect([...pinned.impacts]).toEqual(targets);
   expect(d.clock.outcome).toBe('finish');
   expect(d.clock.events.map(e=>e.at)).toEqual([2200,4200,5000,8400,9600,finish]);
   expect(d.hits).toBe(0);
@@ -362,6 +387,23 @@ describe('Wild Ridge H1 and H2',()=>{
   expect(pinned.d.hits).toBeGreaterThan(0);
   expect(pinned.d.elapsed).toBeGreaterThan(d.elapsed);
   expect(pinned.clearance).toBeGreaterThanOrEqual(-1e-5);
+ });
+ it('rewards taking a wide line without rewarding full throttle against the barriers',()=>{
+  const line=racingPilot(turns,isSharp),fast=run(0,false,line),pinned=run(0,true,line);
+  expect(fast.d.clock.outcome).toBe('finish');
+  expect(fast.d.hits).toBe(0);
+  expect(fast.clearance).toBeGreaterThan(1);
+  expect(fast.approachBraking).toBe(false);
+  const [first,second,third]=[5740,6760,7740].map(s=>fast.lines.get(s)!);
+  expect(second.slowest).toBeLessThan(first.slowest-15);
+  expect(third.slowest).toBeGreaterThan(second.slowest+20);
+  expect(second.at).toBeGreaterThan(6760+30);
+  expect(third.at).toBeLessThan(7740-30);
+  expect(fast.lines.get(9780)!.max).toBeGreaterThan(5);
+  expect(fast.lines.get(10010)!.min).toBeLessThan(-4);
+  expect(fast.lines.get(10250)!.max).toBeGreaterThan(5);
+  expect(pinned.impacts.size).toBeGreaterThanOrEqual(10);
+  expect(pinned.d.elapsed-fast.d.elapsed).toBeGreaterThan(5);
  });
  it('does not advance a retry past the last visited start',()=>{
   expect(retryAt(5010)).toBe(3810);

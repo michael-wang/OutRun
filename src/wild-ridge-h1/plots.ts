@@ -129,7 +129,10 @@ export function teaSlopes(scene:Scene,land:Land){
   }
   if(start>11500&&side<0)continue;
   for(let i=0;i<4;i++){
-   const v=plot(land,start-5+i*3,side,12+i*7.1);
+   // Look across the inside of the first right to the 100 m board for
+   // the short left. Keep the windbreak behind the tea rows here.
+   const setback=side>0&&start===9820?34:12;
+   const v=plot(land,start-5+i*3,side,setback+i*7.1);
    if(i>1&&!land.clear(v,4))continue;
    crown(p,v,8.1+3*cos(i+end),6.62+i,start+i,false);
   }

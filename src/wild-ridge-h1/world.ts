@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {bendGuides} from '../arcade/bend-guides';
-import {bridge,deck,finish,ford,point,ridgeEnd,rim,sample,turns,fordBed,laneLines,laneWidth,width} from './route';
+import {bridge,deck,finish,ford,isSharp,point,ridgeEnd,rim,sample,turns,fordBed,laneLines,laneWidth,width} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
 import {cut,headland,openSide,makeLand,type Land} from './land';
 import {floodplain} from './ford';
@@ -15,13 +15,18 @@ import {cedars} from './cedars';
 const {sin,cos,abs,min,max,PI}=Math;
 const {smoothstep:sm}=T.MathUtils;
 const V=T.Vector3;
-export const marked=turns.filter(([,l,d])=>abs(d)/l>.14).map(([s,l,d])=>({
- entry:s-l/2,right:d>0,length:l,sharp:abs(d)/l>.4,hairpin:abs(d)>145
-}));
+export const marked=turns.filter(([,l,d])=>abs(d)/l>.14).map(([s,l,d],i,list)=>{
+ const next=list[i+1],entry=s-l/2,sharp=isSharp(l,d);
+ // Announce the reversal together with the first turn. Switch to the
+ // next distance only at the apex, when the driver can see the exit.
+ const linked=sharp&&!!next&&isSharp(next[1],next[2])&&d*next[2]<0&&next[0]-next[1]/2-entry<286;
+ return {entry,right:d>0,length:l,sharp,hairpin:abs(d)>145,linked};
+});
+export const bendAt=(s:number)=>marked.find(b=>s<b.entry+(b.linked?b.length/2:18));
 export const guidePoint=(s:number,side:number)=>point(s,side*(rim(s,side)+1.62));
 export const railHeight=.8;
 // Meter boards use the same entry as the cockpit warning and chevrons.
-// Only the nine braking zones get them. Keep the dry lines in the ford clear.
+// Only sharp turns get them. Keep the dry lines in the ford clear.
 function brakeBoards(scene:T.Scene){
  const zones=marked.filter(b=>b.sharp);
  const panel=new T.PlaneGeometry(2.16,1.29),posts=new Props();
@@ -280,7 +285,11 @@ function plants(scene:T.Scene,land:Land,compose:boolean){
     v.y=(base+top)/2;p.put(v,.5,top-base,.5,0x695646,h);
     v.y=y+height*.78;
     p.put(v,size,height*(cedar?.89:.72),size,cedar?rand()<.5?0x2e574a:0x355e4b:grove?0x778f40:0x526e43,h,cedar?spike:stone);
-    if(cedar&&row<2){v.y-=height*.23;p.put(v,size*1.18,height*.57,size*1.18,0x264d42,h,spike);}
+    if(cedar&&row<2){
+     // Leave clearance for the low tier above the outside shoulder.
+     v.x+=side*.55*cos(h);v.z+=side*.55*sin(h);
+     v.y-=height*.23;p.put(v,size*1.18,height*.57,size*1.18,0x264d42,h,spike);
+    }
    }
   }
  }

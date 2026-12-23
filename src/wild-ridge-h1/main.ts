@@ -19,7 +19,7 @@ import '../arcade/race-ready.css';
 import '../touch-pedals.css';
 import '../driving-control-ink.css';
 import {newDrive,tick} from './drive';
-import {buildWorld,marked} from './world';
+import {bendAt,buildWorld} from './world';
 import {finish,point,retryAt,road,sample,sectionAt,sections,starts,surface,timeLabel} from './route';
 
 const el=(id:string)=>document.getElementById(id)!;
@@ -27,7 +27,7 @@ const text=(id:string,t:string)=>{if(el(id).textContent!==t)el(id).textContent=t
 const {sin,cos}=Math;
 const params=new URL(location.href).searchParams;
 const compose=params.get('phase')!=='h1';
-const stage=compose?'H2 第二版':'H1 第七版';
+const stage=compose?'H2 第三版':'H1 第八版';
 const version=stage+'　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
@@ -216,7 +216,7 @@ async function main(){
   text('station',(s/1000).toFixed(2)+' / 12 km　'+Math.round(p.y)+' m　'+ground.material);
   el('progress').style.transform='scaleX('+s/finish+')';
   const dryLeft=s>=4260&&s<4430,dryRight=s>=4550&&s<4730;
-  const bend=marked.find(b=>s<b.entry+18);
+  const bend=bendAt(s);
   const show=playing&&bend&&bend.entry-s<=(bend.sharp?286:218);
   el('ford').hidden=!playing||!(dryLeft||dryRight);
   if(!el('ford').hidden)text('ford','淺溪　'+(dryLeft?'左側乾線':'右側乾線'));
@@ -224,7 +224,8 @@ async function main(){
   if(show){
    text('direction',bend.hairpin?bend.right?'↷':'↶':bend.right?'↱':'↰');
    const lead=Math.ceil((bend.entry-s)/10)*10;
-   text('tip',(bend.hairpin?'髮夾':bend.sharp?'急':'')+(bend.right?'右彎':'左彎')+(lead>0?'　'+lead+' m':''));
+   const turn=bend.linked?(bend.right?'右接左':'左接右'):(bend.right?'右彎':'左彎');
+   text('tip',(bend.hairpin?'髮夾':bend.sharp?'急':'')+turn+(lead>0?'　'+lead+' m':''));
    el('turn').dataset.tight=String(bend.sharp&&lead<=150);
   }
   text('readout',version+'　'+timeLabel(d.elapsed)+'　'+(fps||'—')+' FPS');

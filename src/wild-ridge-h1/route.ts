@@ -15,20 +15,26 @@ export const retryAt=(s:number)=>starts.reduce<number>((last,[at])=>s>=at?at:las
 export const gates=sections.map((_,i)=>({at:sections[i+1]?.[0]??finish,seconds:0}));
 
 // Centre, length, total angle, optional rate change across the turn.
-// The second switchback tightens; the last opens onto the fast traverse.
+// Resolve the angle of each group back onto the existing valley, bridge
+// and mill tangents. Leave the creek and the long bridge approach intact.
 export const turns:[number,number,number,number?][]=[
- [380,270,33],[895,345,-52],[1520,206,110,.22],[2010,287,64],
- [2430,138,-99,-.12],[2745,182,61],[3200,164,-96,.29],
+ [380,270,36.312],[895,345,-50.679],[1520,164,109.889,.28],[2010,284,50.359],
+ // Back off the first left early to set up the right under the rock shelf.
+ [2430,132,-109.007,-.16],[2760,128,94.48,-.11],[3200,156,-110.354,.14],
  // Hold a diagonal view up the entire creek between the two gentle arcs.
  [3525,178,23.5],[3835,178,23.5],[4100,233,-81],
  [4390,166,26],[4620,175,-49],[4870,180,34],
- [5240,227,-3],[5740,249,-157],[6220,240,9],[6760,242,166,.23],[7180,224,-9],
- [7740,290,-161,-.19],
+ // The second switchback tightens; the last opens onto the fast traverse.
+ [5240,227,-3.369],[5740,219,-155.482,.09],[6220,240,8.862],
+ [6760,203,163.335,.29],[7180,224,-9.105],[7740,253,-159.242,-.23],
  // See both towers to the right, follow the spur, then turn onto the deck.
  [8040,267,6],[8360,229,-22],[8642,326,97],
- [9360,245,-81],[9780,158,101,.09],[10250,210,108,-.22],[10740,198,-54],
- [11220,179,-123,.25],[11620,225,-36]
+ [9360,245,-81],
+ // Cross the tea spur via a short left between the two sweeping rights.
+ [9780,151,124.174,.10],[10010,106,-60.191,-.11],[10250,168,134.599,-.18],
+ [10740,184,-32.572],[11220,163,-131.484,.21],[11620,225,-38.526]
 ];
+export const isSharp=(length:number,angle:number)=>Math.abs(angle)/length>.4;
 const {smoothstep:sm,clamp,lerp}=MathUtils;
 const {sin,cos,PI}=Math;
 // The service road carries on up the ridge, beyond the timed course. Keep
@@ -127,7 +133,7 @@ export function width(s:number){
 }
 // Gravel catch areas are additional to the paved shoulder. Match the
 // outside of every marked braking turn and the last turn into the creek.
-const benches=turns.filter(([s,l,d])=>Math.abs(d)/l>.4||s===4100)
+const benches=turns.filter(([s,l,d])=>isSharp(l,d)||s===4100)
  .map(([s,,d])=>({s,side:-Math.sign(d)}));
 function gravel(s:number,side:number){
  const flat=band(s,4300,4820,96);
