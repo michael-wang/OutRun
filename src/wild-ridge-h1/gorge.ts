@@ -24,12 +24,6 @@ export function valleyMist(tint:Color,x:number,y:number,z:number,slope:number){
 }
 
 const shelf=(u:number)=>344-.162*u+2.3*cos(.036*u)+.9*cos(.086*u);
-export const breach=[-275,-230] as const;
-export function oldRoadPoint(u:number,h=0,inset=0){
- const along=shelf(u)+140*sm(-u,314,460)+74*(1-sm(-u,78,153));
- return bridgePoint(along+inset,u,h-59-.065*(u+220)-3*sin(u*.02));
-}
-
 // Locate the bank at each layer. All of this rock stays below the active road.
 function slate(faces:Faces,land:Land){
  const levels=[5,10,19,21,27,35,38,47,54,63,74,78,98,111,137,164,203,241];
@@ -46,7 +40,7 @@ function slate(faces:Faces,land:Land){
  let last:Vector3[]|undefined;
  for(let u=-460;u<=-58;u+=3){
   const fold=6.1*sin(.027*u)+1.1*sin(.102*u)+2.1*cos(.012*u);
-  const fallLine=(breach[0]+breach[1])*.5;
+  const fallLine=-252;
   const scar=(d:number)=>sm(d,14,38)*(1-sm(Math.abs(u-fallLine+6*sin(d*.053)),d*.1,10+d*.29));
   const row=levels.map((d,i)=>{
    const wave=fold+1.45*sin(u*.116+i*.25)+.4*cos(u*.45+i*.14);
@@ -74,7 +68,7 @@ function slate(faces:Faces,land:Land){
  }
 }
 
-// Let the piers sink into a bank of mist. The overlapping layers also work
+// Let the cliffs sink into a bank of mist. The overlapping layers also work
 // from the early side view. They never reach bridge level or the main road.
 function mistBanks(scene:Scene,land:Land){
  const xyz:number[]=[],colors:number[]=[],indices:number[]=[];
@@ -100,10 +94,9 @@ function mistBanks(scene:Scene,land:Land){
  scene.add(bank);
 }
 
-// A closed service road interrupted by a slide. Its two fragments and snapped
-// utility line are scenery only. Both ends disappear into the mountainside.
-export function oldRoad(scene:Scene,land:Land){
- const props=new Props(),faces=new Faces(),v=oldRoadPoint;
+// Retain the high, active road out to the tea fields above the gorge.
+export function gorge(scene:Scene,land:Land){
+ const props=new Props(),faces=new Faces();
  mistBanks(scene,land);
  slate(faces,land);
  for(let s=9350;s<9770;s+=4){
@@ -114,45 +107,6 @@ export function oldRoad(scene:Scene,land:Land){
    props.beam(point(s,x,-3),point(s,x-10,-68),3.3,0x958c77);
    props.beam(point(s,x-1,-4.5),point(s,x-4,-22),5.7,0x736953);
   }
- }
- for(let u=-400;u<-95;u+=5){
-  if(u>=breach[0]&&u<breach[1])continue;
-  const t=u+5;
-  faces.quad(v(u),v(u,0,21),v(t),v(t,0,21),0x636b69);
-  faces.quad(v(u),v(u,-3),v(t),v(t,-3),0xbea881);
-  faces.quad(v(u,-3),v(u,-5,1),v(t,-3),v(t,-5,1),0x363a39);
-  props.beam(v(u,.7),v(t,.7),.62,0xecdbb8);
-  if(u%20===0){
-   props.beam(v(u,-2,2),v(u,-16,3),5.3,0x596668);
-   props.beam(v(u,-16,3),v(u,-44,6),3.2,0x657982);
-   props.beam(v(u,-44,6),v(u,-68,8),3.7,0x718e9a);
-   const base=v(u,0,18);
-   base.y=min(land.at(base.x,base.z),v(u,-89).y)-4;
-   props.beam(v(u,-68,8),base,4.2,0x9db9bf);
-   props.beam(v(u,-17,4),v(u+8,-3,3),2.1,0x465057);
-   props.beam(v(u,-17,4),v(u-8,-3,3),2.1,0x465057);
-  }
-  if(sin(u*.061)+.31*sin(u*.248)>.25&&u>-360&&u<-145){
-   props.put(v(u,4,10),6,11+3*sin(u),6,0x274a3c,u,spike);
-  }
- }
- for(const [a,b] of [[-349,-281],[-224,-122]]){
-  for(let u=a;u<=b;u+=34){
-   props.beam(v(u),v(u,9),.85,0x393e36);
-   props.beam(v(u,7.2,-1.9),v(u,7.2,1.9),.73,0x393e36);
-   if(u+34<=b){
-    props.beam(v(u,7.2),v(u+17,5.2),.24,0x47473a);
-    props.beam(v(u+17,5.2),v(u+34,7.2),.24,0x47473a);
-   }
-  }
- }
- for(const u of breach){
-  const end=u===breach[0]?1:-1;
-  props.beam(v(u-end*6,7.2),v(u+end*2,-1),.33,0x444038);
-  props.beam(v(u+end*2,-1),v(u+end*4,-17),.33,0x444038);
-  faces.quad(v(u),v(u,0,20),v(u+end,-5,1),v(u,-5,20),0x615a48);
-  props.beam(v(u,.7),v(u+end*7,-4),.68,0x796b4b);
-  props.beam(v(u,-2,2),v(u+end*9,-11,3),2.3,0x60574d);
  }
  faces.flush(scene);props.flush(scene);
 }

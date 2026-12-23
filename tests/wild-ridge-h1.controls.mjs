@@ -2,8 +2,8 @@
 import {chromium} from 'playwright';
 import {writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const url='http://127.0.0.1:46176/';
-const folder='test-results/evidence/ridge-h1-03/';
+const url='http://127.0.0.1:46177/';
+const folder='test-results/evidence/ridge-h1-04/';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const p=await browser.newPage({viewport:{width:1280,height:720}});
 const snap=name=>p.screenshot({path:folder+name+'.jpg',quality:88});

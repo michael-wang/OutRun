@@ -3,7 +3,8 @@ import {bendGuides} from '../arcade/bend-guides';
 import {bridge,deck,finish,ford,point,rim,sample,turns,water,width} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
 import {cut,headland,openSide,makeLand,type Land} from './land';
-import {oldRoad,valleyMist} from './old-road';
+import {gorge,valleyMist} from './gorge';
+import {ancientTrail} from './ancient-trail';
 import {galleryShade,ranges,rockCuts,shelter,watercourses} from './relief';
 
 const {sin,cos,abs,min,max,PI}=Math;
@@ -82,7 +83,10 @@ function stream(f:Faces,s:number,side:number){
  const shoreline=(u:number)=>{
   const wet=water(u,side*width(u));
   const gap=(1-sm(wet,0,.18))*(9+4*sin(u*.04+side));
-  const breadth=(15+4*cos(u*.07+side))*sm(u,4204,4300)*(1-sm(u,4840,4976));
+  // The outside of the stream widens into the foot of the stone stair.
+  // Keep the inside shoreline exactly tied to the drivable shallows.
+  const pool=side>0?11*sm(u,4392,4430)*(1-sm(u,4460,4504)):0;
+  const breadth=(15+pool+4*cos(u*.07+side))*sm(u,4204,4300)*(1-sm(u,4840,4976));
   const land=point(u,side*(width(u)+gap),-.11*gap+.012);
   const far=point(u,side*(width(u)+gap+breadth),-1.9);
   const rim=point(u,side*(width(u)+gap+breadth+4),-3.6);
@@ -246,7 +250,8 @@ function plants(scene:T.Scene,land:Land){
     const v=point(s,(rim(s,side)+d)*side);
     const high=rand()*r+1;
     v.y=land.at(v.x,v.z)+high*.16;
-    p.put(v,r,high,r*1.5,0x95948a,h,stone,rand()*.22-.11);
+    const roll=rand()*.22-.11;
+    if(side<0||s<4412||s>4476)p.put(v,r,high,r*1.5,0x95948a,h,stone,roll);
     if(fordZone||rand()<.6)continue;
    }
    for(let row=0;row<(cedar?4:grove?3:2);row++){
@@ -299,7 +304,7 @@ export function buildWorld(scene:T.Scene){
  const land=makeLand();
  ground(scene,land);watercourses(scene,land);
  highway(scene,land);crossing(scene,land);rockCuts(scene,land);shelter(scene);
- buildings(scene);plants(scene,land);brakeBoards(scene);oldRoad(scene,land);
+ buildings(scene);plants(scene,land);brakeBoards(scene);gorge(scene,land);ancientTrail(scene,land);
  const guides=bendGuides(scene,marked,(s,side)=>point(s,side*(rim(s,side)+.62)));
  return (s:number,camera:T.Camera)=>{sky.position.copy(camera.position);guides.update(s);};
 }

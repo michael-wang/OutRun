@@ -1,10 +1,10 @@
 import {describe,expect,it} from 'vitest';
-import {PerspectiveCamera,Vector3} from 'three';
+import {PerspectiveCamera,Raycaster,Scene,Vector3} from 'three';
 import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
 import {bridge,finish,point,retryAt,rim,road,sample,sections,starts,surface,width} from '../src/wild-ridge-h1/route';
 import {makeLand} from '../src/wild-ridge-h1/land';
-import {breach,oldRoadPoint} from '../src/wild-ridge-h1/old-road';
+import {ancientTrail,creek,gate} from '../src/wild-ridge-h1/ancient-trail';
 import {wallPoint} from '../src/wild-ridge-h1/relief';
 import {marked} from '../src/wild-ridge-h1/world';
 import {newDrive,tick} from '../src/wild-ridge-h1/drive';
@@ -90,21 +90,48 @@ describe('Wild Ridge H1',()=>{
   }
   for(let s=a;s<=b;s++)expect(Math.abs(sample(s).bank)).toBe(0);
  });
- it('leaves the two broken road ends visible below and left of the crossing',()=>{
-  const land=makeLand(),[a,b]=bridge;
-  const ends=breach.map(u=>oldRoadPoint(u));
-  for(const p of ends){
-   const drop=point(a).y-p.y;
-   expect(drop).toBeGreaterThan(50);
-   expect(drop).toBeLessThan(70);
+ it('frames the ford stair on the right and the same motif below the deck on the left',()=>{
+  const land=makeLand();
+  for(let s=4300;s<=4410;s+=10){
+   const view=chaseView(s,land),a=view(creek(-4,2,4)),b=view(creek(4,2,4));
+   expect(a.x).toBeGreaterThan(.2);
+   expect(b.x).toBeLessThan(.95);
+   expect(b.x-a.x).toBeGreaterThan(.05);
   }
-  for(const s of [a,a+80,(a+b)/2,b-100]){
-   const [left,right]=ends.map(chaseView(s,land));
-   expect(left.x).toBeGreaterThan(-.95);
-   expect(right.x).toBeLessThan(-.3);
-   expect(right.x-left.x).toBeGreaterThan(.065);
-   expect(Math.max(left.y,right.y)).toBeLessThan(-.1);
+  for(const s of [7900,8100,8250,8800,8850,8900,8950,9000]){
+   const view=chaseView(s,land);
+   const a=view(gate(-10,10,0)),b=view(gate(10,10,0)),toe=view(gate(0,-7.5,-17.8));
+   if(s<bridge[0]-100){
+    expect(a.x).toBeGreaterThan(0);
+    expect(b.x).toBeLessThan(.85);
+   }else{
+    expect(a.x).toBeGreaterThan(-.95);
+    expect(b.x).toBeLessThan(-.32);
+    expect(b.x-a.x).toBeGreaterThan(.05);
+   }
+   expect(toe.y).toBeLessThan(a.y);
+   expect(a.y).toBeLessThan(0);
   }
+ });
+ it('keeps the next four chevrons clear and reveals the rear opening by parallax',()=>{
+  const scene=new Scene(),ray=new Raycaster();
+  ancientTrail(scene,makeLand());scene.updateMatrixWorld(true);
+  function clear(eye:Vector3,target:Vector3){
+   ray.set(eye,target.clone().sub(eye).normalize());
+   ray.far=eye.distanceTo(target)-.01;
+   return !ray.intersectObjects(scene.children,false).length;
+  }
+  const entry=marked.find(b=>Math.round(b.entry)===4533)!.entry;
+  for(const s of [4340,4360,4380,4400])for(const x of [-8,0,8]){
+   const eye=point(s-6.57,x*.95,2.39);
+   for(const delta of [-24,-3,19,43]){
+    const at=entry+delta;
+    expect(clear(eye,point(at,rim(at,1)+.62,2.35))).toBe(true);
+   }
+  }
+  const beyond=gate(0,3.8,21);
+  expect(clear(point(8180,0,2.39),beyond)).toBe(false);
+  for(const s of [8800,8860,8900,8950])expect(clear(point(s-6.57,0,2.39),beyond)).toBe(true);
  });
  it('keeps cut faces beyond the uphill rail and overhead rock above the chase camera',()=>{
   const land=makeLand();
