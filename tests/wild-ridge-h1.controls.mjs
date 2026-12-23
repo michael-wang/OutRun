@@ -2,8 +2,8 @@
 import {chromium} from 'playwright';
 import {writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const url='http://127.0.0.1:46174/';
-const folder='test-results/evidence/ridge-h1/';
+const url='http://127.0.0.1:46175/';
+const folder='test-results/evidence/ridge-h1-02/';
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const p=await browser.newPage({viewport:{width:1280,height:720}});
 const snap=name=>p.screenshot({path:folder+name+'.jpg',quality:88});
@@ -16,7 +16,7 @@ try{
  await p.waitForFunction(()=>window.ridgeH1?.phase==='ready');assert.equal((await state()).start,n);};
  await nav(3810);
  const store=await p.evaluate(()=>({...localStorage}));const rows=[];
- for(let i=0;i<2;i++)for(let n of [0,1940,3810,5180,8150,9200,10630]){
+ for(let i=0;i<2;i++)for(let n of [0,1040,1940,3810,5180,8150,9200,10630]){
   await p.selectOption('#startAt',String(n));
  await p.waitForTimeout(90);
   const r=await state();assert.equal(r.s,n);assert.equal(r.phase,'ready');assert.equal(r.elapsed,0);
@@ -58,7 +58,7 @@ try{
  await p.click('#reset');
  await p.click('#accept');assert.equal((await state()).s,0);
  assert.deepEqual(await p.evaluate(()=>({...localStorage})),store);
- for(let n of [8150,9200,10630])await nav(n);
+ for(let n of [1040,1940,8150,9200,10630])await nav(n);
  assert.deepEqual(errors,[]);
  console.log('Keyboard, mouse pedals, pause/cancel/retry, jumps, direct starts, focus loss and storage passed',rows);
  await writeFile(folder+'controls.json',JSON.stringify({rows,errors,keyboard:true,mouse:true,pause:true,storage:true}));

@@ -2,21 +2,30 @@ import {describe,expect,it} from 'vitest';
 import {playerEdgeReach} from '../src/player-footprint';
 import {bridge,finish,point,retryAt,rim,sample,sections,starts,surface,width} from '../src/wild-ridge-h1/route';
 import {makeLand} from '../src/wild-ridge-h1/land';
+import {wallPoint} from '../src/wild-ridge-h1/relief';
+import {marked} from '../src/wild-ridge-h1/world';
 import {newDrive,tick} from '../src/wild-ridge-h1/drive';
 import {pilot} from './wild-ridge-h1.pilot.mjs';
 
 const K=Array.from({length:finish+200},(_,i)=>sample(i).k);
+const sharp=marked.filter(b=>b.sharp);
 function run(start:number,flat=false){
- const d=newDrive(start),apex:number[]=[];
+ const d=newDrive(start),apex:number[]=[],braking=new Set<number>(),impacts=new Set<number>();
  let clearance=Infinity;
  while(d.s<finish&&d.elapsed<250){
   const {axis,gas,brake}=pilot(d.s,d.m,K,flat);
   tick(d,1/120,axis,gas,brake);
+  const zone=sharp.find(b=>d.s>b.entry-150&&d.s<b.entry+b.length+25);
+  if(zone){
+   const center=zone.entry+zone.length/2;
+   if(brake)braking.add(center);
+   if(d.impact)impacts.add(center);
+  }
   const {lateral,heading,rotation}=d.m;
   clearance=Math.min(clearance,rim(d.s,Math.sign(lateral))-Math.abs(lateral)-playerEdgeReach(heading+rotation));
   if(d.s>=[5740,6760,7740][apex.length])apex.push(d.m.speed*3.6);
  }
- return {d,apex,clearance};
+ return {d,apex,clearance,braking,impacts};
 }
 
 describe('Wild Ridge H1',()=>{
@@ -35,13 +44,36 @@ describe('Wild Ridge H1',()=>{
   }
   expect(clear).toBeGreaterThan(1.5);
   expect(span).toBeGreaterThan(20);
+  const middle=point((bridge[0]+bridge[1])/2);
+  expect(middle.y-land.at(middle.x,middle.z)).toBeGreaterThan(300);
   expect(grade).toBeLessThan(.12);
   expect(step).toBeLessThan(1.01);
   expect(width(9000)).toBeLessThan(width(8400));
   expect(sections.map(([s])=>sample(s).y)).toEqual([850,760,600,620,870,900]);
   expect(sample(finish).y).toBe(1020);
  });
+ it('keeps cut faces beyond the uphill rail and overhead rock above the chase camera',()=>{
+  const land=makeLand();
+  let headroom=Infinity,margin=Infinity;
+  for(let s=1528;s<=3624;s+=4){
+   const road=sample(s);
+   for(let j=0;j<15;j++){
+    const v=wallPoint(land,s,j);
+    const x=(v.x-road.x)*Math.cos(road.h)+(v.z-road.z)*Math.sin(road.h);
+    const clearance=v.y-road.y-x*road.bank;
+    if(x<rim(s,1))headroom=Math.min(headroom,clearance);
+    if(clearance<4)margin=Math.min(margin,x-rim(s,1));
+   }
+  }
+  expect(headroom).toBeGreaterThan(6);
+  expect(headroom).toBeLessThan(15);
+  expect(margin).toBeGreaterThan(1);
+ });
  it('keeps both dry shelves wide enough for the entire car and models a wet crossing',()=>{
+  for(let s=4200;s<=5000;s++){
+   const t=Math.max(0,Math.min(1,(s-4200)/140,(4980-s)/140));
+   expect(width(s)).toBeCloseTo(5.3+5.6*t*t*(3-2*t),8);
+  }
   for(const [s,side] of [[4430,-1],[4730,1]]){
    expect(surface(s,0).wet).toBe(1);
    for(let i=-40;i<=40;i++){
@@ -57,7 +89,10 @@ describe('Wild Ridge H1',()=>{
   }
  });
  it('rewards controlled braking and provides acceleration between the hairpins',()=>{
-  const {d,apex,clearance}=run(0),pinned=run(0,true);
+  const {d,apex,clearance,braking}=run(0),pinned=run(0,true);
+  const targets=[1520,2430,3200,5740,6760,7740,9780,10250,11220];
+  expect([...braking]).toEqual(targets);
+  expect([...pinned.impacts]).toEqual(targets);
   expect(d.clock.outcome).toBe('finish');
   expect(d.clock.events.map(e=>e.at)).toEqual([2200,4200,5000,8400,9600,finish]);
   expect(d.hits).toBe(0);

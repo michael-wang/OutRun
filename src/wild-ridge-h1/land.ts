@@ -6,19 +6,36 @@ const {lerp,smoothstep:sm}=MathUtils;
 const step=10,x0=-720,z0=-1430,nx=510,nz=450;
 const key=(x:number,z:number)=>z*nx+x;
 const ix=(x:number)=>floor((x-x0)/step),iz=(z:number)=>floor((z-z0)/step);
-const valley=(x:number,z:number)=>abs(x-1740-.165*z);
+export const windowAt=(s:number,a:number,b:number,l:number)=>sm(s,a-l,a)*(1-sm(s,b,b+l));
+export const cut=(s:number)=>windowAt(s,1640,3510,110);
+export const openSide=(s:number)=>max(windowAt(s,1550,3490,130),windowAt(s,7940,8720,65),windowAt(s,9300,10200,105));
+export const gallery=[1728,1920] as const;
+export const riverX=(z:number)=>1610+.145*z+52*sin(.006*z)+23*cos(.011*z);
+export const waterY=(z:number)=>412+z*.088;
+const mid=sample((bridge[0]+bridge[1])/2);
+export const gorgeZ=(x:number)=>mid.z+Math.tan(mid.h)*(x-mid.x)+16*sin((x-mid.x)*.009);
+const ridge=(v:number)=>1-abs(sin(v));
+// Vary the length and steepness of the spurs. The west bluff overlooks the
+// lower road; on the opposite wall the bridge cuts across a tributary.
 function mountain(x:number,z:number){
- const q=valley(x,z);
- const peaks=48*sin(.004*x+.001*z)*cos(z*.005)+14*sin(x*.018+z*.013)+8*cos(x*.025-z*.033);
- const west=826-.106*z-.041*x+max(0,-x)*.51;
- const east=976-.157*z+.09*(x-2550);
- const floor=536+z*.021+3*sin(.026*z);
- const open=sm(x,-270,0)*(1-sm(x,1030,1560))*(1-sm(abs(z),240,700));
- const mass=lerp(west,east,sm(x-1740-.165*z,-80,80))+peaks*(1-.91*open);
- const rock=lerp(floor,mass,sm(q,15,525));
- // The second ravine runs down towards the main stream. Do not stamp the deck into it.
- const gorge=abs(z-545+.25*(x-2540));
- return rock-158*(1-sm(gorge,15,176))*sm(x,1900,2260)*(1-sm(x,3120,3700));
+ const u=x-riverX(z),q=abs(u);
+ const fold=sin(z*.0041+x*.0016+.38*sin(x*.003-z*.003))+.28*sin(.0067*x+.0098*z);
+ const peaks=44*fold+24*ridge(x*.011+z*.006+fold)+7*sin(x*.015-z*.023)+1.9*cos(x*.05+z*.043);
+ const crag=sm(z,240,710)*(1-sm(z,1530,2220))*(1-sm(x,585,1110+90*fold));
+ const west=824-.099*z-.035*x+max(0,-x)*.45+crag*(443+116*fold+141*ridge(x*.005-z*.004));
+ const east=968-.157*z+.08*(x-2530)+sm(x,3220,4280)*(333+180*fold+147*ridge(x*.002+z*.004));
+ const floor=waterY(z)-8;
+ const orchard=windowAt(x,0,1020,440)*windowAt(z,-100,260,380);
+ const mass=(u<0?west:east)+peaks*(1-.91*orchard);
+ const g=gorgeZ(x);
+ const gully=abs(z-g),base=lerp(floor,mass,sm(q,20,360+fold*77));
+ const bed=waterY(g)-8+.15*(x-1690);
+ const rock=lerp(base,min(base,bed),sm(x,1690,1940)*(1-sm(x,3140,3630))*(1-sm(gully,19,210+fold*30)));
+ // The exposed flank above the bridge feeds the falls. Keep the tea road
+ // on the far side of the spur and leave a notch for its approach.
+ const rim=122+24*sin(.013*x)+15*ridge(.025*x);
+ const spur=sm(x,2310+.31*z,2650+.14*z)*(1-sm(x,2890,3650))*sm(z,-167,34)*(1-sm(z,rim,rim+124));
+ return lerp(rock,1325+116*fold+67*ridge(.009*x+.002*z),spur);
 }
 
 export function makeLand(){
@@ -41,13 +58,18 @@ export function makeLand(){
    const p=sample(s),side=Math.sign((x-p.x)*cos(p.h)+(z-p.z)*sin(p.h));
    const pad=rim(s,side),gravel=s>4120&&s<4990;
    const margin=d-pad;
-   const abutment=sm(s,bridge[0]-49,bridge[0]+11)*(1-sm(s,bridge[1]-11,bridge[1]+49));
+   const abutment=windowAt(s,bridge[0]+18,bridge[1]-18,33)*(1-sm(d,14,74));
    const bench=p.y+p.bank*side*min(pad,d)-2.95;
-   y=lerp(bench,y,sm(margin,gravel?41:14,gravel?120:117));
-   if(margin>14&&!gravel)y+=min(9,max(-18,(y-bench)*.5))*sm(margin,14,39)*(1-sm(margin,39,145));
-   y=lerp(y,min(y,bench-72),abutment);
+   const drop=side<0?openSide(s):0,bluff=side>0?cut(s):0;
+   // Keep the outside lip thin and the inside cut backed by real ground.
+   // Taper both back into the continuous height field at adjoining spurs.
+   const face=sm(margin,8,64)*bluff*(1-sm(margin,64,155));
+   y=lerp(bench,y,sm(margin,gravel?41:14,gravel?120:113));
+   y=lerp(y,max(y,bench+92+28*sin(.026*s)),face);
+   y=lerp(y,min(y,bench-84-19*sin(s*.019)),drop*sm(margin,1.5,48)*(1-sm(margin,58,152)));
+   y=lerp(y,min(y,bench-28),abutment);
   }
-  if(!stamps[k]&&d<45)y=min(y,860);
+  if(!stamps[k]&&d<95)y=lerp(y,min(y,sample(s).y-37),1-sm(d,21,95));
   height[k]=y;
  }
  function at(x:number,z:number){

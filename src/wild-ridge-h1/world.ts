@@ -2,7 +2,8 @@ import * as T from 'three';
 import {bendGuides} from '../arcade/bend-guides';
 import {bridge,deck,finish,ford,point,rim,sample,turns,water,width} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
-import {makeLand,type Land} from './land';
+import {cut,openSide,makeLand,type Land} from './land';
+import {galleryShade,ranges,rockCuts,shelter,watercourses} from './relief';
 
 const {sin,cos,abs,min,max,PI}=Math;
 const {smoothstep:sm}=T.MathUtils;
@@ -10,41 +11,68 @@ const V=T.Vector3;
 export const marked=turns.filter(([,l,d])=>abs(d)/l>.14).map(([s,l,d])=>({
  entry:s-l/2,right:d>0,length:l,sharp:abs(d)/l>.4,hairpin:abs(d)>145
 }));
+// Meter boards use the same entry as the cockpit warning and chevrons.
+// Only the nine braking zones get them. Keep the dry lines in the ford clear.
+function brakeBoards(scene:T.Scene){
+ const zones=marked.filter(b=>b.sharp);
+ const panel=new T.PlaneGeometry(2.16,1.29),posts=new Props();
+ for(const lead of [150,100,50]){
+  const c=document.createElement('canvas');c.width=192;c.height=115;
+  const ink=c.getContext('2d')!;
+  ink.fillStyle='#ffefca';ink.fillRect(0,0,192,115);
+  ink.fillStyle='#222e33';ink.fillRect(4,4,184,107);
+  ink.fillStyle='#f6b13a';ink.fillRect(4,4,184,15);
+  ink.textAlign='center';ink.font='bold 94px Arial';ink.fillStyle='#fff7da';
+  ink.fillText(String(lead),96,99);
+  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
+  const signs=new T.InstancedMesh(panel,new T.MeshBasicMaterial({map}),zones.length);
+  zones.forEach(({entry,right},i)=>{
+   const s=entry-lead,side=right?-1:1,x=side*(rim(s,side)+.55);
+   const obj=new T.Object3D(),eye=point(s-44);
+   obj.position.copy(point(s,x,2.1));obj.lookAt(eye.x,obj.position.y,eye.z);
+   obj.updateMatrix();signs.setMatrixAt(i,obj.matrix);
+   posts.put(point(s,x,.67),.14,1.76,.14,0x6a6c64,sample(s).h);
+  });
+  signs.computeBoundingSphere();scene.add(signs);
+ }
+ posts.flush(scene);
+}
 function ground(scene:T.Scene,land:Land){
  const {height,station,near,nx,nz,x0,z0,step}=land,faces=new Faces();
+ const tint=new T.Color(),stoneTint=new T.Color();
+ const copses=new Props();
  for(let gz=0;gz<nz-1;gz+=66)for(let gx=0;gx<nx-1;gx+=66){
   const stride=min(66,nx-1-gx)+1;
   // Preserve the exact surface around the road. Each tile shares its boundaries.
   for(let j=gz;j<=min(gz+66,nz-1);j++)for(let i=gx;i<gx+stride;i++){
    const k=j*nx+i,s=station[k],y=height[k],x=x0+step*i,z=z0+step*j;
-   const dx=(height[k+1]??y)-y,dz=(height[k+nx]??y)-y;
-   const light=.85+.32*Math.tanh((dx-dz)/9)+.10*sin(.029*x+.014*z);
-   let tint=y<660?0x638679:y>940?0x9caf6f:0x587d67;
-   if(near[k]<115&&s>4080&&s<5020)tint=near[k]<44?0xb5ad94:0x8d9685;
-   else if(max(abs(dx),abs(dz))>7)tint=s>=2100&&s<4170?0x847e71:0x667673;
-   else if(near[k]<80)tint=s<2180?0x849553:s>9400?0xadba56:s>5000?0x476857:0x777c65;
+   const dx=i<nx-1?height[k+1]-y:y-height[k-1],dz=j<nz-1?height[k+nx]-y:y-height[k-nx];
+   const slope=Math.hypot(dx,dz),direction=(6.8-.88*dx+.26*dz)/Math.hypot(dx,10,dz);
+   const seam=sin(.16*y+.025*x+.044*z)+.51*sin(.27*y-.068*z);
+   const stone=sm(slope,6,17);
+   const light=.62+.76*max(0,direction)+.08*Math.tanh(direction*2)+.04*sin(.033*x+.029*z)+
+    (.02+stone*.079)*seam;
+   tint.copy(rgb(0x234b48)).lerp(rgb(0x738656),sm(direction,.03,1)*sm(y,550,1180));
+   if(near[k]<115&&s>4080&&s<5020)tint.copy(rgb(near[k]<44?0xb5ad94:0x8d9685));
+   else if(near[k]<80)tint.lerp(rgb(s<2180?0x849553:s>9400?0xadba56:s>5000?0x476857:0x777c65),1-sm(near[k],26,80));
+   stoneTint.copy(rgb(0x44565a)).lerp(rgb(0x968a77),sm(direction,-.13,.67));
+   tint.lerp(stoneTint,stone);
+   // Scale cues on the far slope, broken up at the scree and tree line.
+   if(i>gx&&j>gz&&near[k]>82&&y>599&&y<1190&&slope<8&&
+    sin(.016*x+.023*z)+cos(.029*x-.008*z)+.54*sin(k*2.17)>1.03){
+    const h=14+7*cos(13.5*k),r=8+2*sin(5.13*k);
+    copses.put(new V(x,y+h*.28,z),r,h,r,direction>.6?0x40613f:0x254540,k,spike);
+   }
    const n=faces.vertex(new V(x,y,z),tint,light);
    if(i>gx&&j>gz)faces.pair(n-stride-1,n-stride,n-1,n);
   }
-  faces.flush(scene);
+  faces.flush(scene);copses.flush(scene);
  }
- // Distant folds outside the driveable valley.
- for(let ring=0;ring<3;ring++){
-  const r=3750+ring*990;
-  for(let i=0;i<240;i++){
-   const ridge=(j:number,h:number)=>{
-    const a=j*PI/120;
-    const y=1510+ring*325+214*sin(7*a+ring)+137*sin(21*a+ring*3)+49*sin(53*a);
-    return new V(1680+r*sin(a),h?y:260,420+r*cos(a));
-   };
-   faces.quad(ridge(i,0),ridge(i,1),ridge(i+1,0),ridge(i+1,1),[0x56737c,0x688397,0x8d9eac][ring],.82+.09*sin(i),.9);
-  }
-  faces.flush(scene);
- }
+ ranges(scene);
 }
 function light(s:number){
  const wood=sm(s,5000,5300)*(1-sm(s,8070,8580));
- return (.72+.28*sm(s,7800,9140)-wood*.17)*(1-(.14+wood*.26)*sm(sin(s*.26)+sin(s*.092),.25,1.21));
+ return galleryShade(s)*(.78+.24*sm(s,7800,9140)-wood*.17)*(1-(.14+wood*.26)*sm(sin(s*.26)+sin(s*.092),.25,1.21));
 }
 // The drivable shallows and adjacent channel meet at the exact same wetted edge.
 function stream(f:Faces,s:number,side:number){
@@ -91,9 +119,24 @@ function highway(scene:T.Scene,land:Land){
    if(!span){
     strip(a*side,outer,b*side,next,0xbba98d);
     const shelf=point(s,outer+1.8*side,-.22),shelfEnd=point(t,next+1.8*side,-.22);
-    const tint=gravel?0xbdafa0:s>5000&&s<8500?0x686c53:s>2050&&s<4200?0x928c7c:0x95a457;
+    const ledge=side<0&&openSide(s)>.12;
+    const tint=gravel?0xbdafa0:ledge?0xb6b19f:s>5000&&s<8500?0x686c53:s>1550&&s<4200?0x928c7c:0x95a457;
     f.quad(edge,shelf,end,shelfEnd,tint,.83);
-    f.quad(shelf,land.apron(s,side),shelfEnd,land.apron(t,side),tint,.83);
+    const retaining=(m:number,edge:number,top:T.Vector3)=>{
+     if(side>0||!openSide(m))return top;
+     return point(m,edge+side*4.6,-.22-10*openSide(m));
+    };
+    const foot=retaining(s,outer,shelf),footEnd=retaining(t,next,shelfEnd);
+    if(foot!==shelf||footEnd!==shelfEnd){
+     f.quad(shelf,foot,shelfEnd,footEnd,0x736f63,s%12===0?.72:.85);
+    }
+    f.quad(foot,land.apron(s,side),footEnd,land.apron(t,side),ledge?0x776f66:tint,.83);
+    if(ledge&&s%12===0){
+     const support=point(s,outer+side*2.3);
+     const depth=max(1,support.y-land.at(support.x,support.z)+5);
+     support.y-=depth*.5+.28;
+     p.put(support,1.3,depth,1.25,0x898277,sample(s).h);
+    }
    }
    if(!gravel)strip((a-.31)*side,(a-.105)*side,(b-.31)*side,(b-.105)*side,0xfffcdf,.029,1.48);
    const rail=(m:number,x:number,h:number)=>point(m,x,h);
@@ -123,13 +166,18 @@ function highway(scene:T.Scene,land:Land){
  for(let i=-8;i<=8;i++)p.put(point(finish,i*.87,7.35),.65,.68,1.03,i%2?0xfff9da:0x303c40,sample(finish).h);
  f.flush(scene);p.flush(scene);
 }
-function crossing(scene:T.Scene){
+function crossing(scene:T.Scene,land:Land){
  const [a,b]=bridge,p=new Props(),h=sample(a).h;
+ for(const s of bridge){
+  const abutment=point(s),height=abutment.y-land.at(abutment.x,abutment.z)+13;
+  p.put(point(s,0,-height/2-.25),11,height,6,0x898578,h);
+ }
  for(const side of [-1,1]){
   const x=side*5.15;
   for(const s of [a+28,b-28]){
    p.put(point(s,x,4),2.05,53,2.52,0xc2553a,h);
-   p.put(point(s,x,-16),3.6,29,5,0xa29c8b,h);
+   const v=point(s,x),deep=v.y-land.at(v.x,v.z)+12;
+   p.put(point(s,x,-(deep+2)/2),3.6,deep-2,5,0xa29c8b,h);
    if(side>0)for(const y of [8.7,26.7])p.put(point(s,0,y),12.6,1.75,2.6,0x9b3828,h);
   }
   const cable=(s:number)=>point(s,x,s<a+28?2+(s-a)*.98:s>b-28?2+(b-s)*.98:4.6+24.84*((s-(a+b)/2)/147)**2);
@@ -173,18 +221,19 @@ function plants(scene:T.Scene,land:Land){
  for(let s=0;s<finish+130;s+=6){
   if(s%480===0)p.flush(scene);
   const grove=s<2100,cedar=s>4990&&s<8470,tea=s>9470;
-  if(s>8775&&s<9210)continue;
+  if(s>8520&&s<9210)continue;
   const h=sample(s).h;
   for(const side of [-1,1]){
    if(s>12000||(s<165||s>11800)&&side>0)continue;
+   if((side<0&&openSide(s)>.05)||(side>0&&cut(s)>.03))continue;
    if(s>=2100&&s<=4990){
-    const fordZone=ford(s)>.1,cliff=!fordZone&&side>0&&s<3970&&sin(.011*s)>.08;
-    const d=cliff?7:rand()*16+6,r=cliff?9+rand()*5:2+rand()*4;
+    const fordZone=ford(s)>.1;
+    const d=rand()*16+6,r=2+rand()*4;
     const v=point(s,(rim(s,side)+d)*side);
-    const high=cliff?14+rand()*13:rand()*r+1;
-    v.y=(cliff?v.y-1.9:land.at(v.x,v.z))+high*.16;
-    p.put(v,r,high,cliff?20:r*1.5,cliff?0x736f68:0x95948a,h,stone,rand()*.22-.11);
-    if(fordZone||cliff||rand()<.6)continue;
+    const high=rand()*r+1;
+    v.y=land.at(v.x,v.z)+high*.16;
+    p.put(v,r,high,r*1.5,0x95948a,h,stone,rand()*.22-.11);
+    if(fordZone||rand()<.6)continue;
    }
    for(let row=0;row<(cedar?4:grove?3:2);row++){
     if(tea&&side===1&&s<11520)continue;
@@ -221,17 +270,19 @@ export function buildWorld(scene:T.Scene){
   fragmentShader:`varying vec3 ray;void main(){
    vec3 n=normalize(ray);float v=clamp(n.y*1.7,0.,1.);
    float d=distance(n,normalize(vec3(.94,.26,-.24)));
-   vec3 sky=mix(vec3(1.,.88,.68),vec3(.19,.56,.84),pow(v,.55));
+   vec3 sky=mix(vec3(.79,.86,.84),vec3(.095,.39,.68),pow(v,.58));
    gl_FragColor=vec4(mix(sky,vec3(1.25,1.07,.78),.57*exp(-d*5.)+.43*(1.-smoothstep(.026,.029,d))),1.);
    #include <colorspace_fragment>
   }`
  }));
  sky.renderOrder=10;scene.add(sky);
- scene.fog=new T.FogExp2(0xd9e1ce,.00043);
+ scene.fog=new T.FogExp2(0xc4d8dd,.000326);
  const sun=new T.DirectionalLight(0xffecc9,2.25);sun.position.set(.94,.65,-.24);
  scene.add(sun,new T.HemisphereLight(0xe7f7ff,0xf5d5b4,1.64));
  const land=makeLand();
- ground(scene,land);highway(scene,land);crossing(scene);buildings(scene);plants(scene,land);
+ ground(scene,land);watercourses(scene,land);
+ highway(scene,land);crossing(scene,land);rockCuts(scene,land);shelter(scene);
+ buildings(scene);plants(scene,land);brakeBoards(scene);
  const guides=bendGuides(scene,marked,(s,side)=>point(s,side*(rim(s,side)+.62)));
  return (s:number,camera:T.Camera)=>{sky.position.copy(camera.position);guides.update(s);};
 }
