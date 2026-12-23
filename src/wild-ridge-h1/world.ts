@@ -11,6 +11,7 @@ import {morningLight,morningSky} from './morning';
 import {workYards,feeders} from './hamlets';
 import {fruitTerraces,teaSlopes,ravineGroves} from './plots';
 import {cedars} from './cedars';
+import {cultivated,uplandFarms} from './farms';
 
 const {sin,cos,abs,min,max,PI}=Math;
 const {smoothstep:sm}=T.MathUtils;
@@ -63,22 +64,35 @@ function ground(scene:T.Scene,land:Land,compose:boolean){
    const dx=i<nx-1?height[k+1]-y:y-height[k-1],dz=j<nz-1?height[k+nx]-y:y-height[k-nx];
    const slope=Math.hypot(dx,dz),direction=(6.8-.88*dx+.26*dz)/Math.hypot(dx,10,dz);
    const seam=sin(.16*y+.025*x+.044*z)+.51*sin(.27*y-.068*z);
-   const stone=sm(slope,6,17);
+   const rock=sm(slope,6,17);
    const light=.62+.76*max(0,direction)+.08*Math.tanh(direction*2)+.04*sin(.033*x+.029*z)+
-    (.02+stone*.079)*seam;
+    (.02+rock*.079)*seam;
    tint.copy(rgb(0x234b48)).lerp(rgb(0x738656),sm(direction,.03,1)*sm(y,550,1180));
    if(near[k]<158&&s>4070&&s<5110)tint.lerp(rgb(near[k]<44?0xb5ad94:0x8d9685),(1-sm(near[k],32+12*sin(x*.045),125+23*sin(z*.073)))*sm(s,4072,4200)*(1-sm(s,4950,5070)));
    else if(near[k]<80)tint.lerp(rgb(s<2180?0x849553:s>9400?(compose?0x748448:0xadba56):s>5000?0x476857:0x777c65),1-sm(near[k],26,80));
    stoneTint.copy(rgb(0x44565a)).lerp(rgb(0x968a77),sm(direction,-.13,.67));
-   tint.lerp(stoneTint,stone);
-   if(compose&&stone>0){
+   tint.lerp(stoneTint,rock);
+   if(compose&&rock>0){
     const split=sin(.091*x+.135*z+.042*y)+.44*sin(.187*y-.35*z+.29*x);
-    tint.lerp(rgb(split<-.55?0x313f3b:0x495658),stone*(.38+.21*cos(y*.109+.053*x)+.13*split));
+    tint.lerp(rgb(split<-.55?0x313f3b:0x495658),rock*(.38+.21*cos(y*.109+.053*x)+.13*split));
    }
    if(s>9350&&s<9790&&near[k]<44&&y<sample(s).y-3)tint.lerp(rgb(0x574f45),.58);
    valleyMist(tint,x,y,z,slope);
-   // Scale cues on the far slope, broken up at the scree and tree line.
-   if(i>gx&&j>gz&&near[k]>82&&y>599&&y<1190&&slope<8&&
+   // Mixed broadleaf stands trace the gullies. Break up the regular grid
+   // with a second crown profile and seat each clump in the actual slope.
+   if(compose&&near[k]>73&&y>604&&y<1300&&!cultivated(x,z)){
+    const strand=sin(.012*x+.024*z+sin(.014*x))+.87*cos(.029*x-.008*z+.039*y)+.51*sin(.048*x+.063*z);
+    const damp=sm(strand+.22*cos(k*7.14),-.69,1.6)*(1-sm(slope,7,15));
+    tint.lerp(rgb(direction>.45?0x435a33:0x133637),damp*.56);
+    if(i>gx&&j>gz&&strand+.81*sin(k*2.17)>.94&&slope<10.8){
+     const dx=x+4.5*cos(k*6.83),dz=z+4.5*sin(k*3.64);
+     const pine=sin(x*.024-z*.022)+.72*sin(.42*k)>.82;
+     const h=(pine?17:13)+6*cos(13.5*k),r=(pine?7:13)+3*sin(5.13*k);
+     const c=direction<.22?0x1d3e37:sin(k*2.86)>.23?0x4b6739:0x32543c;
+     copses.put(new V(dx,land.at(dx,dz)+h*.22,dz),r,h,r*1.18,c,k,pine?spike:stone,.19*sin(k));
+    }
+   }
+   if(!compose&&i>gx&&j>gz&&near[k]>82&&y>599&&y<1190&&slope<8&&
     sin(.016*x+.023*z)+cos(.029*x-.008*z)+.54*sin(k*2.17)>1.03){
     const h=14+7*cos(13.5*k),r=8+2*sin(5.13*k);
     copses.put(new V(x,y+h*.28,z),r,h,r,direction>.6?0x40613f:0x254540,k,spike);
@@ -88,7 +102,7 @@ function ground(scene:T.Scene,land:Land,compose:boolean){
   }
   faces.flush(scene);copses.flush(scene);
  }
- ranges(scene);
+ ranges(scene,compose);
 }
 function light(s:number){
  const wood=sm(s,5000,5300)*(1-sm(s,8070,8580));
@@ -227,14 +241,17 @@ function buildings(scene:T.Scene,compose:boolean){
  props.flush(scene);
 }
 function plants(scene:T.Scene,land:Land,compose:boolean){
- if(compose){fruitTerraces(scene,land);teaSlopes(scene,land);ravineGroves(scene,land);cedars(scene,land);}
+ if(compose){
+  fruitTerraces(scene,land);teaSlopes(scene,land);ravineGroves(scene,land);cedars(scene,land);
+  uplandFarms(scene,land);
+ }
  const p=new Props();
  let seed=6341;
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  for(let s=0;s<finish;s+=6){
   if(s%480===0)p.flush(scene);
   const grove=s<2100,cedar=s>4990&&s<8470,tea=s>9470;
-  if(compose&&(grove||tea||cedar&&s<7890||s>=3450&&s<fordBed[0]||s>=9210&&s<9470))continue;
+  if(compose&&(grove||tea||cedar||s>=3450&&s<fordBed[0]||s>=9210&&s<9470))continue;
   if(s>8666&&s<9210)continue;
   const h=sample(s).h;
   for(const side of [-1,1]){
@@ -338,10 +355,10 @@ export function buildWorld(scene:T.Scene,compose=false){
  }
  const first=scene.children.length;
  const land=makeLand();
- ground(scene,land,compose);watercourses(scene,land);
- const waterClock=floodplain(scene,land);
+ ground(scene,land,compose);watercourses(scene,land,compose);
+ const waterClock=floodplain(scene,land,compose);
  highway(scene,land,compose);crossing(scene,land);rockCuts(scene,land,compose);shelter(scene,land);
- buildings(scene,compose);plants(scene,land,compose);brakeBoards(scene);gorge(scene,land);ancientTrail(scene,land);
+ buildings(scene,compose);plants(scene,land,compose);brakeBoards(scene);gorge(scene,land);ancientTrail(scene,land,compose);
  if(compose)morningLight(scene,first);
  const guides=bendGuides(scene,marked,guidePoint);
  return (s:number,camera:T.Camera,seconds=0)=>{

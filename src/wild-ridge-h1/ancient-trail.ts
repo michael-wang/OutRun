@@ -227,7 +227,34 @@ function passage(scene:Scene,land:Land){
  }
  f.flush(scene);p.flush(scene);
 }
-export function ancientTrail(scene:Scene,land:Land){
+// A broken corbel on the forest side of the creek, then a pair of them
+// supporting the surviving lintel. Leave the flight and both apertures open.
+function remnants(scene:Scene){
+ const f=new Faces();
+ function pier(at:Frame,center:number,z:number,base:number,size:number,broken=false){
+  const slab=masonry(f,at);
+  for(let j=0;j<4;j++){
+   const w=(j===0?3.2:j===3?2.6:2.25)*size;
+   const x=center-w/2+.19*size*sin(j*4);
+   slab(x,base+(1.8*j+1.76)*size,z,w,1.83*size,2.65*size,j%2?0x98805c:0xb6a077,1.26);
+  }
+  for(let j=0;j<3;j++){
+   const w=(3.12+j*.59)*size;
+   slab(center-w/2,base+(7.71+j*.58)*size,z-(.23+j*.24)*size,w,.63*size,3.42*size,
+    j===1?0x5f6646:0xebcd91,1.43);
+  }
+  if(broken)slab(center-3.98*size,base+10.04*size,z-.66*size,5.41*size,1.24*size,2.94*size,0xc9b180,1.28);
+ }
+ pier(creek,4.37,5.26,1.12,.74,true);
+ pier(gate,-5.61,-1.84,-.29,1.06);
+ pier(gate,5.61,-1.84,-.29,1.06);
+ const lintel=masonry(f,gate);
+ lintel(-8.7,11.47,-1.92,17.4,2.23,1.6,0xe3c18e,1.6);
+ lintel(-10.3,12.37,-2.28,20.6,.97,2.6,0xf2d099,1.43);
+ f.flush(scene);
+}
+export function ancientTrail(scene:Scene,land:Land,compose=false){
  fordBank(scene,land);
  passage(scene,land);
+ if(compose)remnants(scene);
 }

@@ -22,11 +22,11 @@ export function morningSky(){
    void main(){
     vec3 n=normalize(ray);
     float d=distance(n,sun),rise=smoothstep(-.09,.72,n.y);
-    vec3 sky=mix(vec3(1.,.78,.52),vec3(.055,.29,.57),pow(rise,.49));
+    vec3 sky=mix(vec3(1.,.77,.49),vec3(.046,.263,.575),pow(rise,.445));
     float high=smoothstep(.02,.32,n.y);
     vec2 p=n.xz/max(.07,n.y)*vec2(1.1,3.1);
     float wisps=.58*vapour(p)+.27*vapour(p*2.6+14.)+.15*vapour(p*6.4);
-    sky=mix(sky,vec3(.99,.93,.85),.53*high*smoothstep(.49,.81,wisps));
+    sky=mix(sky,vec3(.99,.93,.85),.61*high*smoothstep(.49,.81,wisps));
     sky=mix(sky,vec3(1.,.76,.46),.9*exp(-4.*d));
     sky+=vec3(.42,.27,.105)*exp(-11.*d);
     sky+=vec3(.86,.71,.44)*exp(-42.*d);
@@ -46,16 +46,20 @@ const air=`
  float folds=sin(worldPoint.x*.009+worldPoint.z*.014)+.47*sin(worldPoint.z*.027-worldPoint.x*.023);
  float altitude=worldPoint.y+folds*14.;
  float valley=1.-smoothstep(640.,955.,altitude);
- float lowBand=1.-smoothstep(0.,142.,abs(altitude-736.));
+ float lowBand=1.-smoothstep(12.,138.,abs(altitude-728.));
  float forest=smoothstep(2250.,2480.,worldPoint.x)*smoothstep(1150.,1310.,worldPoint.z)
        *(1.-smoothstep(1910.,2150.,worldPoint.z))*(1.-smoothstep(815.,907.,altitude));
  // A ray crossing the whole valley passes through a finite patch of
  // cedar fog. Don't extrapolate that density over the entire distance.
- float fogDepth=dist*(.00022+.0004*valley+.00013*lowBand)+min(dist,320.)*forest*.00094;
+ float pocket=clamp(.58+.29*folds+.12*sin(worldPoint.z*.065),0.,1.);
+ float fogDepth=dist*(.000205+.00033*valley+.00019*lowBand)+min(dist,315.)*forest*(.00112+.00128*pocket);
  float haze=1.-exp(-fogDepth*(fogDepth+.44));
  vec3 vapour=mix(vec3(.68,.792,.845),vec3(.97,.82,.659),glow);
  vapour=mix(vapour,vec3(.84,.895,.887),lowBand*.42);
- vapour=mix(vapour,mix(vec3(.38,.61,.605),vec3(.96,.845,.555),glow),.51*forest);
+ vapour=mix(vapour,mix(vec3(.4,.635,.65),vec3(1.,.87,.56),glow),.71*forest);
+ // A brighter veil where the lower forest faces the sun. Never lift
+ // contrast on the foreground, even at the darkest part of the switchback.
+ haze+=.25*forest*pocket*glow*smoothstep(38.,230.,dist)*(1.-haze);
  gl_FragColor.rgb=mix(gl_FragColor.rgb,vapour,haze);
 `;
 
@@ -78,8 +82,15 @@ function morningMaterial(painted:boolean){
     float orchard=(1.-smoothstep(380.,1480.,worldPoint.x))*smoothstep(580.,800.,worldPoint.y);
     float shade=max(orchard,1.-smoothstep(700.,945.,worldPoint.y));
     float lightLine=smoothstep(920.,1015.,worldPoint.y)*smoothstep(1850.,2420.,worldPoint.x);
-    outgoingLight*=mix(vec3(1.),vec3(.60,.75,.91),shade);
-    outgoingLight*=mix(vec3(1.),vec3(1.17,1.045,.94),lightLine);
+    outgoingLight*=mix(vec3(1.),vec3(.54,.72,.94),shade);
+    outgoingLight*=mix(vec3(1.),vec3(1.26,1.085,.92),lightLine);
+    // The same broken cloud shadow continues down the spurs and across
+    // the fields regardless of which side of the valley the player is on.
+    vec2 projected=worldPoint.xz-worldPoint.y*sunDirection.xz/sunDirection.y;
+    float cloud=sin(projected.x*.008+projected.y*.012+.68*sin(projected.y*.024))
+      +.78*sin(projected.y*.023+.41*sin(projected.x*.011))+.24*cos(projected.x*.012-projected.y*.018);
+    float local=1.-smoothstep(460.,1500.,distance(cameraPosition,worldPoint));
+    outgoingLight*=mix(vec3(1.065,1.032,1.),vec3(.59,.72,.84),smoothstep(-.69,1.55,cloud)*local);
     #include <opaque_fragment>`)
    .replace('#include <fog_fragment>',air);
  };
@@ -117,14 +128,14 @@ export function morningLight(scene:T.Scene,first:number){
 function forestLight(scene:T.Scene){
  const pos:number[]=[],colors:number[]=[],indices:number[]=[];
  const gold=new T.Color(0xffdf98),blue=new T.Color(0xbae1df);
- for(const [s,x] of [[5090,5],[5255,7],[5440,-8],[5600,7],[5905,-6],[6060,8],
-  [6485,-7],[6810,7],[6960,-5],[7155,7],[7380,-7],[7530,7],[7800,-6]]){
-  const origin=point(s,x,.4);
+ for(const [s,x] of [[5070,5],[5220,7],[5390,-8],[5475,7],[5905,-6],[6030,8],
+  [6485,-7],[6825,7],[6960,-5],[7155,7],[7380,-7],[7530,7],[7800,-6]]){
+  const origin=point(s,x,.85);
   for(let i=0;i<5;i++){
    const drift=13*Math.sin(i*1.37+s),reach=65+14*Math.cos(s+i);
-   const tint=i===0?blue:gold,opacity=i===0?.11:.061+.034*Math.sin(3.7*i+s);
+   const tint=i===0?blue:gold,opacity=i===0?.15:.158+.082*Math.sin(3.7*i+s);
    for(let j=0;j<=8;j++){
-    const t=j/8,rad=(i===0?14:1.8+1.3*Math.cos(s*i))*(1.54-t);
+    const t=j/8,rad=(i===0?14:2.82+1.64*Math.cos(s*i))*(1.54-t);
     for(let l=-2;l<=2;l++){
      const v=origin.clone().addScaledVector(bearing,reach*t);
      const d=drift+rad*.5*l;
@@ -143,5 +154,13 @@ function forestLight(scene:T.Scene){
  g.setIndex(indices);
  const m=new T.MeshBasicMaterial({vertexColors:true,blending:T.AdditiveBlending,transparent:true,
   depthWrite:false,side:T.DoubleSide,fog:false});
+ // Keep overlapping shafts from burning out the vanishing point. Fade
+ // them at the camera as well, especially when looking into the sun.
+ m.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+   #include <project_vertex>
+   float range=length(mvPosition.xyz);
+   vColor.a*=smoothstep(4.,30.,range)*(1.-smoothstep(135.,305.,range));`);
+ };
  m.forceSinglePass=true;scene.add(new T.Mesh(g,m));
 }

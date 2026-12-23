@@ -164,8 +164,9 @@ function floodplainTrees(p:Props,land:Land){
 
 // In metres along and across the creek. Increasing phase moves the fine
 // white crests towards smaller stations, opposite the direction of travel.
-function current(){
+function current(compose:boolean){
  return new ShaderMaterial({
+  defines:compose?{RIDGE_SHALLOWS:1}:{},
   side:DoubleSide,vertexColors:true,fog:true,
   uniforms:{...UniformsUtils.clone(UniformsLib.fog),seconds:{value:0}},
   vertexShader:`
@@ -173,9 +174,11 @@ function current(){
    attribute vec3 flow;
    varying vec3 creek;
    varying vec3 bed;
+   varying vec3 bank;
    void main(){
     creek=flow;
     bed=color;
+    bank=position;
     vec4 mvPosition=modelViewMatrix*vec4(position,1.);
     gl_Position=projectionMatrix*mvPosition;
     #include <fog_vertex>
@@ -185,6 +188,21 @@ function current(){
    uniform float seconds;
    varying vec3 creek;
    varying vec3 bed;
+   varying vec3 bank;
+   #ifdef RIDGE_SHALLOWS
+   // Flattened shingle in the same world coordinates on both sides of a
+   // tile join. Fade sub-pixel stones before they start to shimmer.
+   float fleck(vec2 uv){
+    vec2 k=floor(uv),t=fract(uv)-.5;
+    vec3 q=fract(k.xyx*vec3(.1031,.1030,.0973));
+    q+=dot(q,q.yzx+33.33);
+    vec2 h=fract((q.xx+q.yz)*q.zy);
+    t+=(h-.5)*.36;
+    float grain=length(t*vec2(.97,1.27));
+    float mask=1.-smoothstep(.12,.24+.19*h.x,grain);
+    return mask*(h.y-.5+.6*t.y)*(1.-smoothstep(.17,.78,max(fwidth(uv.x),fwidth(uv.y))));
+   }
+   #endif
    void main(){
     float s=creek.x+3.7*seconds;
     float x=creek.y;
@@ -194,6 +212,20 @@ function current(){
     float white=smoothstep(.68,.99,ripple)*smoothstep(.51,1.6,patchiness);
     float water=fade*creek.z;
     vec3 tone=mix(bed*(1.+.083*water*ripple),vec3(.84,.98,.95),.47*water*white);
+    #ifdef RIDGE_SHALLOWS
+     vec2 uv=mat2(.84,.54,-.54,.84)*bank.xz;
+     float scatter=fleck(uv*vec2(1.9,2.3))+.86*fleck(uv.yx*5.7);
+     float fan=sin(uv.y*.23+sin(uv.x*.086))+.62*sin(.48*uv.y+.1*uv.x);
+     vec3 beach=mix(tone,tone.bgr*.94,.37)*(1.+.104*fan+.94*scatter);
+     vec3 toEye=normalize(cameraPosition-bank);
+     float glint=pow(max(dot(normalize(vec2(.96,-.182)),normalize(-toEye.xz)),0.),8.);
+     float streak=sin(1.6*s+.42*x+.31*sin(1.3*x)+.43*ripple);
+     float sky=smoothstep(.13,.95,streak)*(.24+.76*glint);
+     vec3 stream=tone*vec3(.49,.8,.83)+vec3(.074,.14,.168)*(1.-abs(toEye.y));
+     stream+=water*(sky*vec3(.65,.51,.29)+.27*white);
+     float edge=smoothstep(.02,.18,creek.z)*(1.-smoothstep(.18,.6,creek.z));
+     tone=mix(beach,stream,smoothstep(.02,.56,creek.z))*(1.-edge*.32);
+    #endif
     gl_FragColor=vec4(tone,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -202,11 +234,11 @@ function current(){
  });
 }
 
-export function floodplain(scene:Scene,land:Land){
+export function floodplain(scene:Scene,land:Land,compose=false){
  const f=new Faces(),p=new Props();
  // Densest across the drivable shallows. Only the left bank at the inlet
  // and outlet needs enough reach for the creek to leave the road entirely.
- const count=52,material=current();
+ const count=52,material=current(compose);
  floodplainTrees(p,land);p.flush(scene);
  for(let start=fordBed[0];start<fordBed[1];start+=128){
   const end=min(start+128,fordBed[1]),flow:number[]=[];

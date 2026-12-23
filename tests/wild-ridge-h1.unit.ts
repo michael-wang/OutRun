@@ -4,6 +4,7 @@ import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
 import {bridge,finish,fordBed,isSharp,laneLines,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,turns,width} from '../src/wild-ridge-h1/route';
 import {landmark} from '../src/wild-ridge-h1/hamlets';
+import {farmPoint,holdings} from '../src/wild-ridge-h1/farms';
 import {canopy} from '../src/wild-ridge-h1/cedars';
 import {riverBed,streamAxis} from '../src/wild-ridge-h1/ford';
 import {bridgeFrame,makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
@@ -172,6 +173,30 @@ describe('Wild Ridge H1 and H2',()=>{
   expect(canopy(6180,1)).toBeGreaterThan(.4);
   expect(canopy(7240,1)).toBeLessThan(.1);
   expect(canopy(7240,-1)).toBeGreaterThan(.3);
+  expect(canopy(8000,1)).toBe(0);
+  expect(canopy(8000,-1)).toBeGreaterThan(.5);
+ });
+ it('reveals the orchard and the high farmyards beyond the linked turns, keeping crops uphill of the road',()=>{
+  const land=makeLand();
+  const viewRoof=(s:number,field:number)=>{
+   const q=farmPoint(land,holdings[field],0,0);
+   q.y+=10;
+   return chaseView(s,land)(q);
+  };
+  for(const s of [430,475,525,570]){
+   const cabin=viewRoof(s,0);
+   expect(cabin.x).toBeGreaterThan(.2);
+   expect(cabin.x).toBeLessThan(.85);
+  }
+  for(const s of [10720,10800,10860,10900]){
+   const yard=viewRoof(s,3);
+   expect(Math.abs(yard.x)).toBeLessThan(.42);
+   expect(yard.y).toBeGreaterThan(.09);
+  }
+  for(const f of holdings){
+   for(let u=-f.half;u<=f.half;u+=10)for(let v=-f.depth;v<=f.depth;v+=10)
+    expect(land.clear(farmPoint(land,f,u,v),26)).toBe(true);
+  }
  });
  it('keeps the route, both recoverable edges and the deck above the same valley',()=>{
   const land=makeLand();
@@ -301,9 +326,9 @@ describe('Wild Ridge H1 and H2',()=>{
    expect(atRail.y-sample(8890).y).toBeGreaterThan(railHeight+.1);
   }
  });
- it('keeps the next four chevrons clear and reveals the rear opening by parallax',()=>{
+ it.each([false,true])('keeps chevrons clear and reveals the rear opening by parallax, H2 = %s',compose=>{
   const scene=new Scene(),ray=new Raycaster();
-  ancientTrail(scene,makeLand());scene.updateMatrixWorld(true);
+  ancientTrail(scene,makeLand(),compose);scene.updateMatrixWorld(true);
   function clear(eye:Vector3,target:Vector3){
    ray.set(eye,target.clone().sub(eye).normalize());
    ray.far=eye.distanceTo(target)-.01;
@@ -322,13 +347,13 @@ describe('Wild Ridge H1 and H2',()=>{
   expect(clear(point(8180,0,2.39),beyond)).toBe(false);
   for(const s of [8800,8860,8900,8950])expect(clear(point(s-6.57,0,2.39),beyond)).toBe(true);
  });
- it('keeps cut faces beyond the uphill rail and overhead rock above the chase camera',()=>{
+ it.each([false,true])('keeps cut faces beyond the uphill rail and overhead rock above the chase camera, H2 = %s',compose=>{
   const land=makeLand();
   let headroom=Infinity,margin=Infinity;
-  for(let s=1528;s<=3624;s+=4){
+  for(let s=1528;s<=3624;s+=compose?2:4){
    const road=sample(s);
    for(let j=0;j<15;j++){
-    const v=wallPoint(land,s,j);
+    const v=wallPoint(land,s,j,compose);
     const x=(v.x-road.x)*Math.cos(road.h)+(v.z-road.z)*Math.sin(road.h);
     const clearance=v.y-road.y-x*road.bank;
     if(x<rim(s,1))headroom=Math.min(headroom,clearance);
