@@ -3,8 +3,8 @@ import {chromium} from 'playwright';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const h1=process.argv.includes('--h1');
-const url='http://127.0.0.1:46182/'+(h1?'?phase=h1&':'?');
-const folder='test-results/evidence/'+(h1?'ridge-h2-04/h1/':'ridge-h2-04/');
+const url='http://127.0.0.1:46183/'+(h1?'?phase=h1&':'?');
+const folder='test-results/evidence/'+(h1?'ridge-h2-05/h1/':'ridge-h2-05/');
 await mkdir(folder,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const p=await browser.newPage({viewport:{width:1280,height:720}});
@@ -17,13 +17,19 @@ try{
  const nav=async n=>{await p.goto(url+'start='+n);
  await p.waitForFunction(()=>window.ridgeH1?.phase==='ready');assert.equal((await state()).start,n);};
  await nav(3810);
- assert.match(await p.title(),h1?/H1 第八版/:/H2 第四版/);
- const store=await p.evaluate(()=>({...localStorage}));const rows=[];
+ assert.match(await p.title(),h1?/H1 第八版/:/H2 第五版/);
+ const store=await p.evaluate(()=>({...localStorage}));const rows=[],views=new Map();
  for(let i=0;i<2;i++)for(let n of [0,1040,1940,3290,3810,5180,7900,8150,9200,10630]){
   await p.selectOption('#startAt',String(n));
  await p.waitForTimeout(90);
   const r=await state();assert.equal(r.s,n);assert.equal(r.phase,'ready');assert.equal(r.elapsed,0);
   rows.push([n,r.geometries,r.textures]);
+  if(!h1){
+   // Revisit the same sky, slopes and road, excluding the HUD and car.
+   const view=await p.screenshot({clip:{x:350,y:95,width:580,height:275}});
+   if(i)assert.ok(views.get(n).equals(view),'Light changed on returning to '+n);
+   else views.set(n,view);
+  }
  }
  // After visiting every section, cycling the same starts reuses the scene.
  assert.deepEqual(rows[19].slice(1),rows[9].slice(1));
@@ -66,5 +72,5 @@ try{
  for(let n of [1040,1940,3290,7900,8150,9200,10630])await nav(n);
  assert.deepEqual(errors,[]);
  console.log('Keyboard, mouse pedals, pause/cancel/retry, jumps, direct starts, focus loss and storage passed',rows);
- await writeFile(folder+'controls.json',JSON.stringify({rows,errors,keyboard:true,mouse:true,pause:true,storage:true}));
+ await writeFile(folder+'controls.json',JSON.stringify({rows,errors,keyboard:true,mouse:true,pause:true,storage:true,matchedViews:views.size}));
 }finally{await browser.close();}

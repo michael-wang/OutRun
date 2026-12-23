@@ -6,6 +6,7 @@ import {bridge,finish,fordBed,isSharp,laneLines,point,retryAt,ridgeEnd,rim,road,
 import {landmark} from '../src/wild-ridge-h1/hamlets';
 import {farmPoint,holdings} from '../src/wild-ridge-h1/farms';
 import {canopy} from '../src/wild-ridge-h1/cedars';
+import {daybreak} from '../src/wild-ridge-h1/daybreak';
 import {riverBed,streamAxis} from '../src/wild-ridge-h1/ford';
 import {bridgeFrame,makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
 import {ancientTrail,creek,gate} from '../src/wild-ridge-h1/ancient-trail';
@@ -70,6 +71,59 @@ function run(start:number,flat=false,controller=pilot){
 }
 
 describe('Wild Ridge H1 and H2',()=>{
+ it('restores the same sun and weather at a station after a jump or retry',()=>{
+  const light=daybreak(),other=daybreak();
+  for(const at of [6160,8900,4405,7110,0,finish,...starts.map(([s])=>s)]){
+   light.at(at);
+   const sun=light.sun.clone(),weather=light.weather.clone();
+   expect(light.at(at)).toBe(false);
+   light.at(2950);
+   light.at(at);
+   expect(light.sun.equals(sun)&&light.weather.equals(weather)).toBe(true);
+   other.at(at);
+   expect(other.sun.equals(sun)&&other.weather.equals(weather)).toBe(true);
+  }
+  expect(light.at(0)).toBe(true);
+  for(let s=0;s<=1150;s+=7.75)expect(light.at(s)).toBe(false);
+  expect(light.at(bridge[0])).toBe(true);
+  for(let s=bridge[0];s<=bridge[1];s+=3.5)expect(light.at(s)).toBe(false);
+  expect(light.at(bridge[1])).toBe(false);
+ });
+ it('crosses the cloud between hairpins and clears before the second braking call',()=>{
+  const light=daybreak(),[first,second,third]=marked.filter(b=>b.hairpin);
+  let core=0,steepest=0,angle=0;
+  const last=light.sun.clone(),previous=light.weather.clone();
+  for(let s=0;s<=finish;s++){
+   light.at(s);
+   if(light.weather.z>.8)core++;
+   if(light.weather.z>.15){
+    expect(s).toBeGreaterThan(first.entry+first.length);
+    expect(s).toBeLessThan(second.entry-286);
+   }
+   steepest=Math.max(steepest,previous.sub(light.weather).manhattanLength());
+   angle=Math.max(angle,last.angleTo(light.sun));
+   last.copy(light.sun);previous.copy(light.weather);
+  }
+  expect(core).toBeGreaterThan(160);
+  expect(steepest).toBeLessThan(.02);
+  expect(angle).toBeLessThan(.002);
+  for(const turn of sharp){
+   for(const lead of [286,150,100,50,0]){
+    light.at(turn.entry-lead);
+    expect(light.weather.z).toBeLessThan(.15);
+   }
+  }
+  const forward=(s:number)=>{
+   light.at(s);
+   const {h}=sample(s);
+   return light.sun.dot(new Vector3(Math.sin(h),0,-Math.cos(h)));
+  };
+  expect(forward(6160)).toBeLessThan(-.75);
+  expect(forward(7110)).toBeGreaterThan(.90);
+  expect(light.weather.w).toBeGreaterThan(.7);
+  light.at(third.entry-150);
+  expect(light.weather.w).toBeLessThan(.65);
+ });
  it('keeps four full lanes through the braking zones and powered shoulders through both merges',()=>{
   const metres={four:0,three:0,two:0,taper:0,creek:0};
   let narrowest=Infinity,fastest=0,drag=0;

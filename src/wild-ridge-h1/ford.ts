@@ -2,6 +2,8 @@ import {DoubleSide,Float32BufferAttribute,MathUtils,Mesh,ShaderMaterial,
  UniformsLib,UniformsUtils,Vector3,type Scene} from 'three';
 import {point,rim,sample,water,fordBed} from './route';
 import {riverX,waterY,type Land} from './land';
+import type {Daybreak} from './daybreak';
+import {cloudField,hillMist} from './clouds';
 import {Faces,Props,rgb,spike,stone} from './mesh';
 
 const {sin,cos,abs,min,max}=Math;
@@ -164,11 +166,12 @@ function floodplainTrees(p:Props,land:Land){
 
 // In metres along and across the creek. Increasing phase moves the fine
 // white crests towards smaller stations, opposite the direction of travel.
-function current(compose:boolean){
+function current(light?:Daybreak){
  return new ShaderMaterial({
-  defines:compose?{RIDGE_SHALLOWS:1}:{},
+  defines:light?{RIDGE_SHALLOWS:1}:{},
   side:DoubleSide,vertexColors:true,fog:true,
-  uniforms:{...UniformsUtils.clone(UniformsLib.fog),seconds:{value:0}},
+  uniforms:{...UniformsUtils.clone(UniformsLib.fog),seconds:{value:0},
+   ...(light&&{sunDirection:{value:light.sun},weather:{value:light.weather}})},
   vertexShader:`
    #include <fog_pars_vertex>
    attribute vec3 flow;
@@ -190,6 +193,8 @@ function current(compose:boolean){
    varying vec3 bed;
    varying vec3 bank;
    #ifdef RIDGE_SHALLOWS
+   ${cloudField}
+   ${hillMist}
    // Flattened shingle in the same world coordinates on both sides of a
    // tile join. Fade sub-pixel stones before they start to shimmer.
    float fleck(vec2 uv){
@@ -218,27 +223,32 @@ function current(compose:boolean){
      float fan=sin(uv.y*.23+sin(uv.x*.086))+.62*sin(.48*uv.y+.1*uv.x);
      vec3 beach=mix(tone,tone.bgr*.94,.37)*(1.+.104*fan+.94*scatter);
      vec3 toEye=normalize(cameraPosition-bank);
-     float glint=pow(max(dot(normalize(vec2(.96,-.182)),normalize(-toEye.xz)),0.),8.);
+     float glint=pow(max(dot(normalize(sunDirection.xz),normalize(-toEye.xz)),0.),8.);
      float streak=sin(1.6*s+.42*x+.31*sin(1.3*x)+.43*ripple);
      float sky=smoothstep(.13,.95,streak)*(.24+.76*glint);
      vec3 stream=tone*vec3(.49,.8,.83)+vec3(.074,.14,.168)*(1.-abs(toEye.y));
-     stream+=water*(sky*vec3(.65,.51,.29)+.27*white);
+     stream+=water*(sky*vec3(.75,.56,.31)*weather.y+.27*white);
+     beach*=mix(vec3(.66,.78,.88),vec3(1.08,1.,.93),weather.y);
      float edge=smoothstep(.02,.18,creek.z)*(1.-smoothstep(.18,.6,creek.z));
      tone=mix(beach,stream,smoothstep(.02,.56,creek.z))*(1.-edge*.32);
     #endif
     gl_FragColor=vec4(tone,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    #include <fog_fragment>
+    #ifdef RIDGE_SHALLOWS
+     gl_FragColor.rgb=ridgeAir(gl_FragColor.rgb,bank);
+    #else
+     #include <fog_fragment>
+    #endif
    }`
  });
 }
 
-export function floodplain(scene:Scene,land:Land,compose=false){
+export function floodplain(scene:Scene,land:Land,light?:Daybreak){
  const f=new Faces(),p=new Props();
  // Densest across the drivable shallows. Only the left bank at the inlet
  // and outlet needs enough reach for the creek to leave the road entirely.
- const count=52,material=current(compose);
+ const count=52,material=current(light);
  floodplainTrees(p,land);p.flush(scene);
  for(let start=fordBed[0];start<fordBed[1];start+=128){
   const end=min(start+128,fordBed[1]),flow:number[]=[];

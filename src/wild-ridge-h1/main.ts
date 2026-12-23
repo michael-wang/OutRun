@@ -27,7 +27,7 @@ const text=(id:string,t:string)=>{if(el(id).textContent!==t)el(id).textContent=t
 const {sin,cos}=Math;
 const params=new URL(location.href).searchParams;
 const compose=params.get('phase')!=='h1';
-const stage=compose?'H2 第四版':'H1 第八版';
+const stage=compose?'H2 第五版':'H1 第八版';
 const version=stage+'　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
@@ -43,7 +43,7 @@ async function main(){
  if(compose){
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
-  // Only fixed scenery casts in the trial. The car keeps its contact shadow.
+  // Reuse the static scenery map while the sun holds still over a vista.
   renderer.shadowMap.autoUpdate=false;
   renderer.shadowMap.needsUpdate=true;
   canvas.addEventListener('webglcontextrestored',()=>{renderer.shadowMap.needsUpdate=true;resize();},{signal});
@@ -209,7 +209,8 @@ async function main(){
    sound.fordSplash(m.speed,Math.round(ground.wet*4));
   }
   levelChaseCamera(camera,car,playing?input.cameraRoll:0);
-  world(s,camera,reduced.matches?0:d.elapsed);renderer.render(scene,camera);
+  if(world(s,camera,reduced.matches?0:d.elapsed))renderer.shadowMap.needsUpdate=true;
+  renderer.render(scene,camera);
   hud.update(m.speed*3.6,d.gear);
   const index=sectionAt(s);
   text('place','0'+(index+1)+'　'+sections[index][1]);

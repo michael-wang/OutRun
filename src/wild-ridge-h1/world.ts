@@ -8,6 +8,7 @@ import {gorge,valleyMist} from './gorge';
 import {ancientTrail} from './ancient-trail';
 import {galleryShade,ranges,rockCuts,shelter,sunThroughPiers,watercourses} from './relief';
 import {morningLight,morningSky} from './morning';
+import {daybreak} from './daybreak';
 import {workYards,feeders} from './hamlets';
 import {fruitTerraces,teaSlopes,ravineGroves} from './plots';
 import {cedars} from './cedars';
@@ -336,7 +337,8 @@ function plants(scene:T.Scene,land:Land,compose:boolean){
 }
 
 export function buildWorld(scene:T.Scene,compose=false){
- const sky=new T.Mesh(new T.SphereGeometry(7800,40,20),compose?morningSky():new T.ShaderMaterial({
+ const morning=compose?daybreak():undefined;
+ const sky=new T.Mesh(new T.SphereGeometry(7800,40,20),morning?morningSky(morning):new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
   vertexShader:'varying vec3 ray; void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader:`varying vec3 ray;void main(){
@@ -356,12 +358,13 @@ export function buildWorld(scene:T.Scene,compose=false){
  const first=scene.children.length;
  const land=makeLand();
  ground(scene,land,compose);watercourses(scene,land,compose);
- const waterClock=floodplain(scene,land,compose);
+ const waterClock=floodplain(scene,land,morning);
  highway(scene,land,compose);crossing(scene,land);rockCuts(scene,land,compose);shelter(scene,land);
  buildings(scene,compose);plants(scene,land,compose);brakeBoards(scene);gorge(scene,land);ancientTrail(scene,land,compose);
- if(compose)morningLight(scene,first);
+ const light=morning&&morningLight(scene,first,morning);
  const guides=bendGuides(scene,marked,guidePoint);
  return (s:number,camera:T.Camera,seconds=0)=>{
   sky.position.copy(camera.position);guides.update(s);waterClock(seconds);
+  return light?.(s);
  };
 }
