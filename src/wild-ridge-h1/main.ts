@@ -25,16 +25,29 @@ import {finish,point,retryAt,road,sample,sectionAt,sections,starts,surface,timeL
 const el=(id:string)=>document.getElementById(id)!;
 const text=(id:string,t:string)=>{if(el(id).textContent!==t)el(id).textContent=t;};
 const {sin,cos}=Math;
-const version='H1 第五版　v'+import.meta.env.VITE_GAME_VERSION;
+const params=new URL(location.href).searchParams;
+const compose=params.get('phase')!=='h1';
+const stage=compose?'H2 第一版':'H1 第六版';
+const version=stage+'　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
+ document.title='野脊線・日光先到 ｜ 極速漫遊 '+stage;
+ text('edition','極速漫遊　 /　野脊線　 '+stage);
  const session=new AbortController(),signal=session.signal;
  const canvas=el('drive') as HTMLCanvasElement;
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.28,8250);
  const car=createArcadePlayerCar();scene.add(car);
  const pending=preparePlayerCarPresentation(car,signal,'canyon');
- const world=buildWorld(scene);
+ const world=buildWorld(scene,compose);
+ if(compose){
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFShadowMap;
+  // Only fixed scenery casts in the trial. The car keeps its contact shadow.
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
+  canvas.addEventListener('webglcontextrestored',()=>{renderer.shadowMap.needsUpdate=true;resize();},{signal});
+ }
  const shadow=new T.Mesh(new T.CircleGeometry(1,28),new T.MeshBasicMaterial({
   color:0x121922,transparent:true,opacity:.58,depthWrite:false,side:T.DoubleSide
  }));
@@ -245,7 +258,7 @@ async function main(){
   if(now-report>800){fps=Math.round(1000*frames/(now-report));frames=0;report=now;}
   requestAnimationFrame(frame);
  }
- const entry=Number(new URL(location.href).searchParams.get('start'));
+ const entry=Number(params.get('start'));
  resize();grid(starts.find(([s])=>s===entry)?.[0]??0);
  Object.defineProperty(window,'ridgeH1',{get:()=>({
   phase,s:d.s,start:d.start,elapsed:d.elapsed,peak:d.peak,hits:d.hits,wet:d.wet,

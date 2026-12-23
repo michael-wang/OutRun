@@ -1,5 +1,5 @@
 import {MathUtils,Vector3} from 'three';
-import {bridge,finish,point,rim,sample} from './route';
+import {bridge,finish,point,ridgeEnd,rim,sample} from './route';
 
 const {sin,cos,abs,sqrt,floor,max,min}=Math;
 const {lerp,smoothstep:sm}=MathUtils;
@@ -88,7 +88,7 @@ function ravine(x:number,y:number,z:number,s:number,d:number,onLand:boolean){
 export function makeLand(){
  const height=new Float32Array(nx*nz),station=new Int16Array(nx*nz),near=new Float32Array(nx*nz).fill(Infinity);
  const stamps=new Float32Array(nx*nz);
- for(let s=-30;s<=finish+200;s+=4){
+ for(let s=-30;s<=ridgeEnd;s+=4){
   const {x,z}=sample(s),gx=ix(x),gz=iz(z);
   const onDeck=s>bridge[0]+10&&s<bridge[1]-10;
   for(let j=gz-16;j<=gz+16;j++)for(let i=gx-16;i<=gx+16;i++){
@@ -113,6 +113,13 @@ export function makeLand(){
    const face=sm(margin,8,64)*bluff*(1-sm(margin,64,155));
    const factory=s>11600&&side>0?windowAt(s,11853,12012,112):0;
    y=lerp(bench,y,sm(margin,gravel?41:14+64*factory,gravel?120:113+36*factory));
+   if(s>finish){
+    // Keep the valley open on the left and lift the terraces on the right.
+    const turn=s-finish;
+    const flank=side>0?.46+.16*sin(turn*.041):-.23+.09*sin(turn*.037);
+    const field=bench+margin*flank*sm(margin,5,37)+sm(margin,21,75)*5*sin(x*.031+z*.021);
+    y=lerp(y,field,sm(turn,10,84)*(1-sm(margin,54,150)));
+   }
    y=lerp(y,max(y,bench+92+28*sin(.026*s)),face);
    y=lerp(y,min(y,bench-84-19*sin(s*.019)),drop*sm(margin,1.5,48)*(1-sm(margin,58,152)));
    y=lerp(y,min(y,bench-28),abutment);

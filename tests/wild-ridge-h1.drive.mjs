@@ -4,7 +4,23 @@ import {build} from 'esbuild';
 import {writeFile,mkdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
-const folder='test-results/evidence/ridge-h1-05/'+(process.argv.includes('--review')?'review':'full');
+const h1=process.argv.includes('--h1'),last=process.argv.includes('--finish');
+const folder='test-results/evidence/'+(h1?'ridge-h1-06':'ridge-h2-01')+'/'+
+ (process.argv.includes('--review')?'review-':'')+(last?'arrival':'full');
+const points=[
+ 65,125,190,250,325,450,600,725,820,895,980,1035,1110,1190,1320,1370,
+ 1460,1520,1540,1610,1690,1790,1870,1960,1985,2140,2240,2340,2430,2550,2745,2860,
+ 3000,3100,3200,3290,3350,3420,3460,3500,3540,3580,3610,3640,3660,3685,3710,3740,
+ 3760,3785,3810,3840,3890,3960,4010,4060,4110,4150,4190,4225,4270,4290,4320,4340,
+ 4360,4385,4395,4405,4415,4425,4435,4445,4470,4500,4540,4580,4620,4655,4690,4710,
+ 4730,4750,4780,4810,4850,4910,4960,4990,5100,5530,5660,5680,5740,5840,5930,6070,
+ 6120,6200,6340,6420,6510,6580,6650,6720,6770,6810,6990,7140,7280,7390,7440,7540,
+ 7650,7740,7800,7880,7910,7940,7990,8040,8090,8140,8190,8240,8280,8320,8370,8440,
+ 8520,8580,8640,8710,8760,8780,8800,8820,8850,8870,8900,8920,8940,8965,8985,9020,
+ 9050,9070,9120,9160,9220,9240,9300,9340,9400,9500,9570,9630,9720,9780,9900,9980,10050,
+ 10140,10200,10250,10300,10395,10460,10500,10650,10800,10900,11040,11100,11180,11220,11290,11360,
+ 11440,11490,11580,11620,11680,11700,11760,11810,11860,11885,11900,11935,11965,11985,
+];
 await mkdir(folder,{recursive:true});
 const init=await build({stdin:{resolveDir:process.cwd(),contents:`
  import {sample} from './src/wild-ridge-h1/route';
@@ -13,7 +29,7 @@ const init=await build({stdin:{resolveDir:process.cwd(),contents:`
  const buttons=Array.from({length:17},()=>({pressed:false,touched:false,value:0}));
  const pad={id:'H1-QA',index:0,mapping:'standard',axes:[0,0,0,0],connected:true,buttons};
  window.samples=[];window.frames=[];
- let next=0,previous;
+ let next=${last?10630:0},previous;
  Object.defineProperty(navigator,'getGamepads',{value:()=>{
   const d=window.ridgeH1;
   if(d?.phase==='finished'){
@@ -44,14 +60,14 @@ page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
 const shot=name=>page.screenshot({path:folder+'/'+name+'.jpg',quality:89});
 try{
  await page.addInitScript({content:init.outputFiles[0].text});
- await page.goto('http://127.0.0.1:46178/');
+ await page.goto('http://127.0.0.1:46179/?phase='+(h1?'h1':'h2')+'&start='+(last?10630:0));
  await page.waitForFunction(()=>window.ridgeH1?.phase==='ready');
  assert.equal(await page.evaluate(()=>document.documentElement.dataset.playerCar),'Swallow62-R7');
- assert.match(await page.title(),/H1 第五版/);
+ assert.match(await page.title(),h1?/H1 第六版/:/H2 第一版/);
  await shot('grid');
  const start=Date.now();
  await page.evaluate(()=>window.go=true);
- for(const s of [190,820,1190,1320,1460,1520,1610,1690,1790,1870,1960,2140,2240,2340,2430,2550,2745,2860,3000,3100,3200,3290,3350,3420,3460,3500,3540,3580,3610,3640,3660,3685,3710,3740,3760,3785,3810,3840,3890,3960,4010,4060,4110,4150,4190,4225,4270,4290,4320,4340,4360,4385,4395,4405,4415,4425,4435,4445,4470,4500,4540,4580,4620,4655,4690,4710,4730,4750,4780,4810,4850,4910,4960,4990,5100,5530,5660,5740,6070,6650,6770,7280,7650,7740,7880,7940,7990,8040,8090,8140,8190,8240,8280,8320,8370,8440,8520,8580,8640,8710,8760,8780,8800,8820,8850,8870,8900,8920,8940,8965,8985,9020,9070,9120,9160,9220,9340,9400,9500,9570,9720,9780,9980,10140,10250,10300,10395,10500,10650,10800,10900,11040,11100,11220,11440,11700,11885,11965]){
+ for(const s of points.filter(s=>!last||s>10630)){
   await page.waitForFunction(x=>window.ridgeH1.s>=x,s,{timeout:35000});
   await shot(String(s));console.log(s,await page.evaluate(()=>[window.ridgeH1.hits,window.ridgeH1.fps]));
  }
@@ -68,10 +84,11 @@ try{
  assert.deepEqual(errors,[]);
  assert.equal(report.result.s,12000);
  assert.equal(report.result.gates,6);
+ assert.equal(report.result.start,last?10630:0);
  assert.ok(Math.abs(report.result.elapsed-wall)<wall*.04);
  assert.equal(report.result.hits,0);
  await page.click('#retry');
  const after=await page.evaluate(()=>window.ridgeH1);
- assert.equal(after.s,0);
+ assert.equal(after.s,last?10630:0);
  assert.equal(after.phase,'ready');
 }finally{await browser.close();}

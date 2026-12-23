@@ -62,7 +62,7 @@ export function wallPoint(land:Land,s:number,j:number){
  return p;
 }
 
-export function rockCuts(scene:T.Scene,land:Land){
+export function rockCuts(scene:T.Scene,land:Land,compose=false){
  const f=new Faces(),trees=new Props();
  const seams=[0x514e48,0x867e6f,0x484648,0x99917d,0x696154,0x706454,0x9b937f,0x565146,0xb0a48a,0x615a4f,0xa79d87,0x665f51,0x697458,0x4b6449];
  let prev:T.Vector3[]=[];
@@ -74,12 +74,27 @@ export function rockCuts(scene:T.Scene,land:Land){
     const slant=row[j].clone().sub(prev[j]).normalize();
     const light=.79+.26*slant.z+crinkle;
     const shadow=windowAt(s,gallery[0],gallery[1],6)*(1-sm(j,2,6))*.67;
-    const value=(j<6?.73:1)*(1-shadow)*light;
+    const seep=compose?sm(sin(.057*s-.16*j)+.63*sin(.18*s+.57*j)+.4*cos(.43*s+.15*j),.5,1.75):0;
+    const value=(j<6?.73:1)*(1-shadow)*light*(1-.35*seep);
     f.quad(prev[j],prev[j+1],row[j],row[j+1],seams[j],value,value*(.94+.12*sin(.39*s+j*.12)));
    }
   }
   if(s%12===0&&cut(s)>.85&&sin(.033*s)>.13){
    const x=row[12].clone();x.y+=3;trees.put(x,6,12+3*sin(s),6,0x345440,s*.41,spike);
+  }
+  if(compose&&cut(s)>.94){
+   // Exposed strata break up above the gallery and the camera.
+   for(const j of [9,11,12]){
+    const a=.022*s+j*2.23;
+    if(sin(a)+.64*cos(s*.12+j)<.03||s<1938&&j===9)continue;
+    const v=row[j].clone(),h=sample(s).h,k=sin(.62*s-j);
+    const r=(j===9?2.2:4.4)+k;
+    trees.put(v,1.77*r,r,3.34*r,k>0?0x78766b:0x605d52,h+.12*k,stone,.45*k);
+    if(k<.36){
+     v.y+=.51*r;
+     trees.put(v,r*1.14,r*.73,r*2.15,0x3e5735,h,stone,-.37);
+    }
+   }
   }
   if(s%360===0){f.flush(scene);trees.flush(scene);}
   prev=row;
@@ -93,6 +108,11 @@ export function galleryShade(s:number){
  const inside=windowAt(s,gallery[0],gallery[1],4);
  const stripe=sm(Math.cos((s-gallery[0])*PI/8),.46,.94);
  return 1-inside*(.54+.13*stripe)-.36*windowAt(s,2840,2970,60);
+}
+export function sunThroughPiers(s:number){
+ const inside=windowAt(s,gallery[0],gallery[1],4);
+ const slot=sm(cos((s-gallery[0]-6)*PI/8),-.46,.6);
+ return 1-inside*(.67-.45*slot)-.44*windowAt(s,2840,2970,60);
 }
 export function shelter(scene:T.Scene){
  const p=new Props(),f=new Faces();

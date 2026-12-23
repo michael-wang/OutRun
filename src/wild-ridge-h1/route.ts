@@ -31,7 +31,10 @@ export const turns:[number,number,number,number?][]=[
 ];
 const {smoothstep:sm,clamp,lerp}=MathUtils;
 const {sin,cos,PI}=Math;
-const count=finish+202;
+// The service road carries on up the ridge, beyond the timed course. Keep
+// these bends out of the driving turn list, HUD, gates and braking zones.
+export const ridgeEnd=finish+476;
+const count=ridgeEnd+2;
 const X=new Float64Array(count),Z=new Float64Array(count),H=new Float64Array(count);
 const K=new Float64Array(count),B=new Float64Array(count);
 for(const [c,l,deg,skew=0] of turns){
@@ -46,8 +49,18 @@ for(const [c,l,deg,skew=0] of turns){
 // Run out the crossfall on the approach. The level deck has a solid underside.
 for(let i=bridge[0]-68;i<=bridge[1];i++)B[i]*=sm(bridge[0]-i,0,68);
 H[0]=PI/2;
+const beyond=[[40,0],[102,19],[151,7],[229,-32],[314,2],[411,41],[478,52]];
 for(let i=1;i<count;i++){
  H[i]=H[i-1]+(K[i-1]+K[i])/2;
+ if(i>finish){
+  const d=i-finish;
+  const j=beyond.findIndex(([m])=>m>=d);
+  if(j>0){
+   const [a,u]=beyond[j-1],[b,v]=beyond[j];
+   H[i]=H[finish]+lerp(u,v,sm(d,a,b))*PI/180;
+   K[i]=H[i]-H[i-1];
+  }
+ }
  X[i]=X[i-1]+(sin(H[i-1])+sin(H[i]))/2;
  Z[i]=Z[i-1]-(cos(H[i-1])+cos(H[i]))/2;
 }
@@ -59,7 +72,8 @@ const profile=[
  [5500,668,.092],[5750,685,.045],[6300,730,.101],[6770,763,.044],[7350,808,.091],
  [7750,835,.047],[8400,870,.061],[8730,888,0],[9220,888,0],[9600,900,.063],
  [10050,937,.066],[10500,959,.038],[11000,988,.071],[11520,1015,.035],
- [11820,1020,0],[12008,1020,0],[12050,1016.5,-.15],[12201,993.85,-.15],
+ [11820,1020,0],[12008,1020,0],[12088,1022.3,.018],[12156,1022.8,.021],
+ [12216,1027.1,.108],[12296,1035.7,.084],[12477,1048,.046],
 ];
 const Y=new Float64Array(count),G=new Float64Array(count);
 for(let j=1;j<profile.length;j++){
@@ -89,7 +103,8 @@ export const ford=(s:number)=>band(s,4260,4920,56);
 export const deck=(s:number)=>s>=bridge[0]&&s<=bridge[1];
 export function width(s:number){
  return 5.3+.65*band(s,0,1490,240)+.55*band(s,5320,7940,155)
-       +5.6*band(s,4340,4840,140)-1.5*band(s,8780,9190,145)+1.1*band(s,11700,12200,155);
+       +5.6*band(s,4340,4840,140)-1.5*band(s,8780,9190,145)+1.1*band(s,11700,ridgeEnd,155)
+       -2.55*sm(s,finish+50,finish+168);
 }
 // Cut benches on the outside of selected bends. Visible gravel is drivable.
 export function shoulder(s:number,side:number){

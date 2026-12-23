@@ -2,7 +2,9 @@ import {describe,expect,it} from 'vitest';
 import {PerspectiveCamera,Raycaster,Scene,Vector3} from 'three';
 import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
-import {bridge,finish,fordBed,point,retryAt,rim,road,sample,sections,starts,surface,width} from '../src/wild-ridge-h1/route';
+import {bridge,finish,fordBed,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,width} from '../src/wild-ridge-h1/route';
+import {landmark} from '../src/wild-ridge-h1/hamlets';
+import {canopy} from '../src/wild-ridge-h1/cedars';
 import {riverBed,streamAxis} from '../src/wild-ridge-h1/ford';
 import {makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
 import {ancientTrail,creek,gate} from '../src/wild-ridge-h1/ancient-trail';
@@ -54,7 +56,55 @@ function run(start:number,flat=false){
  return {d,apex,clearance,braking,impacts,approachBraking,approachSpeed};
 }
 
-describe('Wild Ridge H1',()=>{
+describe('Wild Ridge H1 and H2',()=>{
+ it('takes the upper road around the tea fields without another timed bend',()=>{
+  const land=makeLand();
+  expect(marked.every(b=>b.entry+b.length<finish)).toBe(true);
+  expect(sample(finish).g).toBe(0);
+  for(let s=finish;s<=ridgeEnd;s+=2){
+   for(const x of [-width(s),0,width(s)]){
+    const v=point(s,x);
+    expect(v.y-land.at(v.x,v.z)).toBeGreaterThan(1);
+   }
+   expect(Math.abs(sample(s).g)).toBeLessThan(.13);
+  }
+  for(let s=11860;s<=11980;s+=10){
+   const view=chaseView(s,land);
+   const first=view(point(finish+145)),hill=view(point(finish+297));
+   expect(first.x).toBeGreaterThan(.06);
+   expect(hill.x).toBeLessThan(-.03);
+   expect(hill.y).toBeGreaterThan(first.y+.04);
+   if(s>=11965){
+    expect(first.x).toBeLessThan(view(point(finish,7)).x);
+    expect(hill.y).toBeLessThan(view(point(finish,0,6.65)).y);
+   }
+  }
+ });
+ it('keeps the same chimney in the opening, bridge and arrival sightlines',()=>{
+  const land=makeLand();
+  for(let s=0;s<=270;s+=15){
+   const target=chaseView(s,land)(landmark);
+   expect(target.x).toBeGreaterThan(-.32);
+   expect(target.x).toBeLessThan(-.1);
+  }
+  for(let s=9010;s<=9070;s+=10){
+   const view=chaseView(s,land),target=view(landmark);
+   expect(Math.abs(target.x)).toBeLessThan(.02);
+   expect(target.x).toBeGreaterThan(view(point(bridge[1]-28,-4)).x);
+   expect(target.x).toBeLessThan(view(point(bridge[1]-28,4)).x);
+  }
+  for(let s=11410;s<=11780;s+=10)expect(Math.abs(chaseView(s,land)(landmark).x)).toBeLessThan(.43);
+ });
+ it('opens alternate sides of the cedar climb between the hairpins',()=>{
+  for(const side of [-1,1]){
+   expect(canopy(5300,side)).toBeGreaterThan(.8);
+   expect(canopy(6730,side)).toBeGreaterThan(.64);
+  }
+  expect(canopy(6180,-1)).toBeLessThan(.1);
+  expect(canopy(6180,1)).toBeGreaterThan(.4);
+  expect(canopy(7240,1)).toBeLessThan(.1);
+  expect(canopy(7240,-1)).toBeGreaterThan(.3);
+ });
  it('keeps the route, both recoverable edges and the deck above the same valley',()=>{
   const land=makeLand();
   let clear=Infinity,span=Infinity,grade=0,step=0;
