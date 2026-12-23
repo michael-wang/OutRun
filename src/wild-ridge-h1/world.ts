@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {bendGuides} from '../arcade/bend-guides';
-import {bridge,deck,finish,ford,point,ridgeEnd,rim,sample,turns,fordBed,width} from './route';
+import {bridge,deck,finish,ford,point,ridgeEnd,rim,sample,turns,fordBed,laneLines,laneWidth,width} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
 import {cut,headland,openSide,makeLand,type Land} from './land';
 import {floodplain} from './ford';
@@ -18,6 +18,8 @@ const V=T.Vector3;
 export const marked=turns.filter(([,l,d])=>abs(d)/l>.14).map(([s,l,d])=>({
  entry:s-l/2,right:d>0,length:l,sharp:abs(d)/l>.4,hairpin:abs(d)>145
 }));
+export const guidePoint=(s:number,side:number)=>point(s,side*(rim(s,side)+1.62));
+export const railHeight=.8;
 // Meter boards use the same entry as the cockpit warning and chevrons.
 // Only the nine braking zones get them. Keep the dry lines in the ford clear.
 function brakeBoards(scene:T.Scene){
@@ -34,11 +36,11 @@ function brakeBoards(scene:T.Scene){
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
   const signs=new T.InstancedMesh(panel,new T.MeshBasicMaterial({map}),zones.length);
   zones.forEach(({entry,right},i)=>{
-   const s=entry-lead,side=right?-1:1,x=side*(rim(s,side)+.55);
+   const s=entry-lead,side=right?-1:1,x=side*(rim(s,side)+1.22);
    const obj=new T.Object3D(),eye=point(s-44);
-   obj.position.copy(point(s,x,2.1));obj.lookAt(eye.x,obj.position.y,eye.z);
+   obj.position.copy(point(s,x,2.35));obj.lookAt(eye.x,obj.position.y,eye.z);
    obj.updateMatrix();signs.setMatrixAt(i,obj.matrix);
-   posts.put(point(s,x,.67),.14,1.76,.14,0x6a6c64,sample(s).h);
+   posts.put(point(s,x,.72),.14,2.15,.14,0x6a6c64,sample(s).h);
   });
   signs.computeBoundingSphere();scene.add(signs);
  }
@@ -96,14 +98,25 @@ function highway(scene:T.Scene,land:Land,compose:boolean){
   const t=s+2,a=width(s),b=width(t);
   const strip=(x1:number,x2:number,x3:number,x4:number,color:number,y=0,shade=1)=>
    f.quad(point(s,x1,y),point(s,x2,y),point(t,x3,y),point(t,x4,y),color,pavement(s)*shade,pavement(t)*shade);
-  strip(-a,a,-b,b,span?0x797a77:0x737882);
-  if(!span&&s%12>=0&&s%12<6)strip(-.087,.087,-.087,.087,0xffce56,.028,1.35);
-  if(span&&s%10===0)strip(-a,a,-b,b,0x8c8b82,.006);
+  const from=laneLines(s),to=laneLines(t);
+  const dash=(s+36)%12<6;
+  // Build separate ribbons so paint follows the banking on either side.
+  // Warm yellow picks out the same through line as each passing lane ends.
+  const line=(u:number,v:number,r:number,color:number,light:number)=>
+   strip(u-r,u+r,v-r,v+r,color,.029,light);
+  const joint=span&&s%10===0;
+  if(dash)line(from.shift,to.shift,.092,0xffcb52,1.38);
   for(const side of [-1,1]){
+   const u=from.edge*side,v=to.edge*side;
+   strip(0,u,0,v,span?joint?0x89887f:0x787a78:0x6e757e);
+   strip(u,a*side,v,b*side,span?joint?0x797971:0x696d6c:0x606770);
+   line(u,v,.105,0xfffbea,1.43);
+   const l=from.shift+side*laneWidth,r=to.shift+side*laneWidth;
+   if(dash&&side*(u-l)>.48&&side*(v-r)>.48)line(l,r,.087,0xfffae7,1.33);
    const outer=side*rim(s,side),next=side*rim(t,side);
    const edge=point(s,outer),end=point(t,next);
    if(!span){
-    strip(a*side,outer,b*side,next,0xbba98d);
+    if(abs(outer)>a||abs(next)>b)strip(a*side,outer,b*side,next,0xbba98d);
     const shelf=point(s,outer+1.8*side,-.22),shelfEnd=point(t,next+1.8*side,-.22);
     const ledge=openSide(s,side)>.12;
     const tint=ledge?0xb6b19f:s>5000&&s<8500?0x686c53:s>1550&&s<4200?0x928c7c:0x95a457;
@@ -124,9 +137,8 @@ function highway(scene:T.Scene,land:Land,compose:boolean){
      p.put(support,1.3,depth,1.25,0x898277,sample(s).h);
     }
    }
-   strip((a-.31)*side,(a-.105)*side,(b-.31)*side,(b-.105)*side,0xfffcdf,.029,1.48);
    const rail=(m:number,x:number,h:number)=>point(m,x,h);
-   const top=span?1.13:.8;
+   const top=railHeight;
    const paint=span?0xba4f32:0xd6dfdc;
    f.quad(rail(s,outer,top-.27),rail(s,outer,top),rail(t,next,top-.27),rail(t,next,top),paint,.81);
    f.quad(rail(s,outer,top),rail(s,outer+side*.17,top),rail(t,next,top),rail(t,next+side*.17,top),0xfff0c8);
@@ -142,29 +154,32 @@ function highway(scene:T.Scene,land:Land,compose:boolean){
   if(s%400===0){f.flush(scene);p.flush(scene);}
   s=t;
  }
- for(let row=0;row<3;row++)for(let i=-8;i<8;i++){
-  const s=finish+row*.78;
-  f.quad(point(s,i*.78,.035),point(s,(i+1)*.78,.035),point(s+.78,i*.78,.035),point(s+.78,(i+1)*.78,.035),
+ const half=width(finish),size=half/15,post=half+1.18;
+ for(let row=0;row<3;row++)for(let i=-15;i<15;i++){
+  const s=finish+row*size;
+  f.quad(point(s,i*size,.045),point(s,(i+1)*size,.045),point(s+size,i*size,.045),point(s+size,(i+1)*size,.045),
    (i+row)%2?0xfff6e1:0x233035);
  }
- for(const side of [-1,1])p.put(point(finish,side*7.55,3.7),1,8,1,0xb54631,sample(finish).h);
- p.put(point(finish,0,7.35),16.2,1.4,1,0xb54631,sample(finish).h);
- for(let i=-8;i<=8;i++)p.put(point(finish,i*.87,7.35),.65,.68,1.03,i%2?0xfff9da:0x303c40,sample(finish).h);
+ const h=sample(finish).h;
+ for(const side of [-1,1])p.put(point(finish,side*post,3.35),1.28,10.2,1.25,0xb54631,h);
+ p.put(point(finish,0,8.35),post*2+1.28,1.8,1.25,0xb54631,h);
+ for(let i=-12;i<=12;i++)p.put(point(finish,i*half/12,8.35),.79,.81,1.3,i%2?0xfff9da:0x303c40,h);
  f.flush(scene);p.flush(scene);
 }
 function crossing(scene:T.Scene,land:Land){
  const [a,b]=bridge,p=new Props(),h=sample(a).h;
+ const offset=rim(a,1)+1.56;
  for(const s of bridge){
   const abutment=point(s),height=abutment.y-land.at(abutment.x,abutment.z)+13;
-  p.put(point(s,0,-height/2-.25),11,height,6,0x898578,h);
+  p.put(point(s,0,-height/2-.25),2*offset+1,height,6,0x898578,h);
  }
  for(const side of [-1,1]){
-  const x=side*5.15;
+  const x=side*offset;
   for(const s of [a+28,b-28]){
    p.put(point(s,x,4),2.05,53,2.52,0xc2553a,h);
    const v=point(s,x),deep=v.y-land.at(v.x,v.z)+12;
    p.put(point(s,x,-(deep+2)/2),3.6,deep-2,5,0xa29c8b,h);
-   if(side>0)for(const y of [8.7,26.7])p.put(point(s,0,y),12.6,1.75,2.6,0x9b3828,h);
+   if(side>0)for(const y of [8.7,26.7])p.put(point(s,0,y),2*offset+2.24,1.75,2.6,0x9b3828,h);
   }
   const cable=(s:number)=>point(s,x,s<a+28?2+(s-a)*.98:s>b-28?2+(b-s)*.98:4.6+24.84*((s-(a+b)/2)/147)**2);
   for(let s=a;s<b;s+=7){
@@ -176,7 +191,7 @@ function crossing(scene:T.Scene,land:Land){
    p.beam(point(s,x,-4.5),point(s+7,x,-4.5),.62,0x9a3b25);
    p.beam(point(s,x,-1),point(s+3.5,x,-4.5),.45,0x97361f);
    p.beam(point(s+3.5,x,-4.5),point(s+7,x,-1),.45,0x97361f);
-   if(side>0)p.put(point(s+3.5,0,-.71),10.4,1.36,7.01,0x5f5b50,h);
+   if(side>0)p.put(point(s+3.5,0,-.71),2*offset,1.36,7.01,0x5f5b50,h);
   }
  }
  p.flush(scene);
@@ -187,7 +202,8 @@ function buildings(scene:T.Scene,compose:boolean){
  // One working platform at each end, with space between the shed and the rail.
  if(!compose)for(const [s,x,w,l] of [[85,24,12,27],[128,31,15,22],[11876,31,24,52],[11941,30,22,35],[11980,38,15,22],[11932,70,33,85]]){
   const h=sample(s).h,scale=s<500?1:1.5;
-  const base=point(s,x);base.y=sample(s).y+(x===70?14:0);
+  const base=point(s,Math.max(x,rim(s,1)+w*.5+12));
+  base.y=sample(s).y+(x===70?14:0);
   const box=(dx:number,dy:number,dz:number,a:number,b:number,c:number,tint:number,roll=0)=>
    props.put(new V(base.x+dx*cos(h)+dz*sin(h),base.y+dy,base.z+dx*sin(h)-dz*cos(h)),a,b,c,tint,h,undefined,roll);
   const depth=x===70?36:12;
@@ -250,7 +266,11 @@ function plants(scene:T.Scene,land:Land,compose:boolean){
      continue;
     }
     if(!cedar&&!grove&&rand()<.72||grove&&s<520&&side<0&&row>0||cedar&&sin(s*.022+side*2)>.76&&row<2)continue;
-    const at=s+rand()*4,d=rim(at,side)+5+row*(grove?10:14)+rand()*4,v=point(at,d*side);
+    const at=s+rand()*4;
+    // H1's low conical crowns need extra setback behind the hairpin boards.
+    const behindGuide=cedar&&!row&&marked.some(b=>b.hairpin&&side===(b.right?-1:1)
+      &&at>b.entry-35&&at<b.entry+52);
+    const d=rim(at,side)+(behindGuide?9:5)+row*(grove?10:14)+rand()*4,v=point(at,d*side);
     if(d>25&&!land.clear(v,4))continue;
     const height=cedar?15+rand()*20:grove?4+rand()*3:7+rand()*7;
     const size=cedar?5+rand()*5:grove?5+rand()*2:7+rand()*3;
@@ -311,10 +331,10 @@ export function buildWorld(scene:T.Scene,compose=false){
  const land=makeLand();
  ground(scene,land,compose);watercourses(scene,land);
  const waterClock=floodplain(scene,land);
- highway(scene,land,compose);crossing(scene,land);rockCuts(scene,land,compose);shelter(scene);
+ highway(scene,land,compose);crossing(scene,land);rockCuts(scene,land,compose);shelter(scene,land);
  buildings(scene,compose);plants(scene,land,compose);brakeBoards(scene);gorge(scene,land);ancientTrail(scene,land);
  if(compose)morningLight(scene,first);
- const guides=bendGuides(scene,marked,(s,side)=>point(s,side*(rim(s,side)+.62)));
+ const guides=bendGuides(scene,marked,guidePoint);
  return (s:number,camera:T.Camera,seconds=0)=>{
   sky.position.copy(camera.position);guides.update(s);waterClock(seconds);
  };

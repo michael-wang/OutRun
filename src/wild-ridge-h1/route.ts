@@ -101,24 +101,44 @@ function band(s:number,a:number,b:number,fade:number){
 export const fordBed=[4204,4976] as const;
 export const ford=(s:number)=>band(s,4260,4920,56);
 export const deck=(s:number)=>s>=bridge[0]&&s<=bridge[1];
-export function width(s:number){
- return 5.3+.65*band(s,0,1490,240)+.55*band(s,5320,7940,155)
-       +5.6*band(s,4340,4840,140)-1.5*band(s,8780,9190,145)+1.1*band(s,11700,ridgeEnd,155)
-       -2.55*sm(s,finish+50,finish+168);
+export const gallery=[1728,1920] as const;
+export const laneWidth=4,pavedShoulder=4;
+// A lane ends on the right before the gallery and the wind gap. Only the
+// span drops a second lane, on the left. Tapers move both rails symmetrically.
+const taper=(s:number,a:number,b:number,c:number,d:number)=>sm(s,a,b)-sm(s,c,d);
+export function laneEdge(s:number){
+ const galleryDrop=taper(s,1624,gallery[0],gallery[1],2056);
+ const approach=taper(s,8400,8560,9400,9560);
+ const span=taper(s,8620,bridge[0],bridge[1],9340);
+ const beyond=sm(s,finish+46,finish+126)+sm(s,finish+132,finish+220);
+ return laneWidth*.5*(4-galleryDrop-approach-span-beyond);
 }
-// Cut benches on the outside of selected bends. Visible gravel is drivable.
-export function shoulder(s:number,side:number){
+// Keep the through lanes 4 m wide while the outermost lane tapers out.
+// The creek has no paint, posts or lane assignments.
+export function laneLines(s:number){
+ const edge=laneEdge(s),shift=Math.min(2*laneWidth-edge,edge-laneWidth);
+ return {edge,shift};
+}
+// Half of the paved cross-section, including the full powered shoulders.
+// At the ford this becomes the core gravel shelf under the two shingle fans.
+export function width(s:number){
+ const paved=laneEdge(s)+pavedShoulder;
+ return lerp(paved,10.9,band(s,4340,4840,76));
+}
+// Gravel catch areas are additional to the paved shoulder. Match the
+// outside of every marked braking turn and the last turn into the creek.
+const benches=turns.filter(([s,l,d])=>Math.abs(d)/l>.4||s===4100)
+ .map(([s,,d])=>({s,side:-Math.sign(d)}));
+function gravel(s:number,side:number){
  const flat=band(s,4300,4820,96);
- // Outside the original envelope, the gravel fans away on alternating banks.
  const fan=flat*(3.5+2*sin(.023*s+side*1.82)+1.1*sin(.044*s+side*.3)+
   (side<0?5*band(s,4450,4530,86):4.2*band(s,4678,4770,78)));
- let extra=fan+.68*(1-band(s,8780,9190,140))*(1-ford(s));
- for(const [c,dir] of [[1520,-1],[2430,1],[3200,1],[4100,1],[5740,1],[6760,-1],[7740,1],[9780,-1],[11220,1]]){
-  if(dir===side&&Math.abs(s-c)<220)extra+=2.8*band(s,c-66,c+96,112);
+ for(const b of benches){
+  if(side===b.side&&Math.abs(s-b.s)<220)return fan+2.8*band(s,b.s-66,b.s+96,112);
  }
- return extra;
+ return fan;
 }
-export const rim=(s:number,side:number)=>width(s)+shoulder(s,side);
+export const rim=(s:number,side:number)=>width(s)+gravel(s,side);
 export function water(s:number,x:number){
  // Two diagonal tongues; a dry shelf alternates from left to right.
  const a=1-sm(Math.abs(s-4430-1.65*x),13,21);

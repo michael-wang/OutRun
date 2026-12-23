@@ -2,14 +2,14 @@ import {describe,expect,it} from 'vitest';
 import {PerspectiveCamera,Raycaster,Scene,Vector3} from 'three';
 import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
-import {bridge,finish,fordBed,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,width} from '../src/wild-ridge-h1/route';
+import {bridge,finish,fordBed,laneLines,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,width} from '../src/wild-ridge-h1/route';
 import {landmark} from '../src/wild-ridge-h1/hamlets';
 import {canopy} from '../src/wild-ridge-h1/cedars';
 import {riverBed,streamAxis} from '../src/wild-ridge-h1/ford';
-import {makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
+import {bridgeFrame,makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
 import {ancientTrail,creek,gate} from '../src/wild-ridge-h1/ancient-trail';
 import {wallPoint} from '../src/wild-ridge-h1/relief';
-import {marked} from '../src/wild-ridge-h1/world';
+import {guidePoint,marked,railHeight} from '../src/wild-ridge-h1/world';
 import {newDrive,tick} from '../src/wild-ridge-h1/drive';
 import {pilot} from './wild-ridge-h1.pilot.mjs';
 
@@ -57,6 +57,61 @@ function run(start:number,flat=false){
 }
 
 describe('Wild Ridge H1 and H2',()=>{
+ it('keeps four full lanes through the braking zones and powered shoulders through both merges',()=>{
+  const metres={four:0,three:0,two:0,taper:0,creek:0};
+  let narrowest=Infinity,fastest=0,drag=0;
+  for(let i=0;i<finish;i++){
+   const s=i+.5;
+   if(s>fordBed[0]&&s<fordBed[1]){metres.creek++;continue;}
+   const {edge}=laneLines(s);
+   metres[edge===8?'four':edge===6?'three':edge===4?'two':'taper']++;
+   narrowest=Math.min(narrowest,width(s)-edge);
+   fastest=Math.max(fastest,Math.abs(width(i+1)-width(i)));
+   for(const side of [-1,1]){
+    const x=side*(edge+4-playerEdgeReach(0));
+    drag=Math.max(drag,surface(s,x).edge,surface(s,x).loose);
+   }
+  }
+  expect(metres).toEqual({four:9636,three:312,two:350,taper:930,creek:772});
+  expect(narrowest).toBeCloseTo(4,6);
+  expect(fastest).toBeLessThan(.03);
+  expect(drag).toBe(0);
+  for(const s of [0,1520,2430,3200,5740,6760,7740,9780,10250,11220,finish]){
+   expect(laneLines(s)).toEqual({edge:8,shift:0});
+   expect(width(s)).toBe(12);
+  }
+  expect(laneLines(1800)).toEqual({edge:6,shift:2});
+  expect(laneLines(9000)).toEqual({edge:4,shift:0});
+  for(const b of sharp){
+   const s=b.entry+b.length/2,side=b.right?-1:1;
+   expect(rim(s,side)).toBeCloseTo(14.8,6);
+   expect(surface(s,side*13).edge).toBeGreaterThan(.8);
+  }
+ });
+ it('recovers from a sustained steering error on either side at race speed',()=>{
+  const d=newDrive();
+  for(const at of [1100,5320,5990,6950,7890,11400]){
+   while(d.s<at&&d.elapsed<240){
+    const p=pilot(d.s,d.m,K);tick(d,1/120,p.axis,p.gas,p.brake);
+   }
+   expect(d.m.speed*3.6).toBeGreaterThan(230);
+   for(const side of [-1,1]){
+    const test=structuredClone(d);
+    let furthest=0;
+    // Replay 1.25 s of full lock, then let the normal controller correct.
+    // No resets, lateral teleports or speed overrides.
+    for(let i=0;i<520;i++){
+     const p=pilot(test.s,test.m,K);
+     tick(test,1/120,i<150?side:p.axis,p.gas,p.brake);
+     furthest=Math.max(furthest,side*test.m.lateral);
+    }
+    expect(furthest).toBeGreaterThan(8);
+    expect(test.hits).toBe(0);
+    expect(test.gravel).toBe(0);
+    expect(Math.abs(test.m.lateral)).toBeLessThan(4);
+   }
+  }
+ });
  it('takes the upper road around the tea fields without another timed bend',()=>{
   const land=makeLand();
   expect(marked.every(b=>b.entry+b.length<finish)).toBe(true);
@@ -223,6 +278,15 @@ describe('Wild Ridge H1 and H2',()=>{
    expect(toe.y).toBeLessThan(a.y);
    expect(a.y).toBeLessThan(0);
   }
+  // A screen projection alone misses a portal hidden behind the near rail.
+  for(const x of [-2,0,2]){
+   const rig=arcadeChase(80,x,0,0),eye=new Vector3();
+   poseArcadeChase(rig,8890,road,eye,new Vector3(),point(8890,x),rig.fov,16/9);
+   const target=gate(0,4,0);
+   const u=bridgeFrame(eye.x,eye.z).across,v=bridgeFrame(target.x,target.z).across;
+   const atRail=eye.lerp(target,(-rim(8890,-1)-u)/(v-u));
+   expect(atRail.y-sample(8890).y).toBeGreaterThan(railHeight+.1);
+  }
  });
  it('keeps the next four chevrons clear and reveals the rear opening by parallax',()=>{
   const scene=new Scene(),ray=new Raycaster();
@@ -237,7 +301,8 @@ describe('Wild Ridge H1 and H2',()=>{
    const eye=point(s-6.57,x*.95,2.39);
    for(const delta of [-24,-3,19,43]){
     const at=entry+delta;
-    expect(clear(eye,point(at,rim(at,1)+.62,2.35))).toBe(true);
+    const board=guidePoint(at,1);board.y+=2.35;
+    expect(clear(eye,board)).toBe(true);
    }
   }
   const beyond=gate(0,3.8,21);
@@ -263,8 +328,8 @@ describe('Wild Ridge H1 and H2',()=>{
  });
  it('keeps both dry shelves wide enough for the entire car and models a wet crossing',()=>{
   for(let s=4200;s<=5000;s++){
-   const t=Math.max(0,Math.min(1,(s-4200)/140,(4980-s)/140));
-   expect(width(s)).toBeCloseTo(5.3+5.6*t*t*(3-2*t),8);
+   expect(rim(s,-1)+rim(s,1)).toBeGreaterThanOrEqual(24);
+   if(s>=4340&&s<=4840)expect(width(s)).toBeCloseTo(10.9,8);
   }
   for(const [s,side] of [[4430,-1],[4730,1]]){
    expect(surface(s,0).wet).toBe(1);
@@ -286,7 +351,8 @@ describe('Wild Ridge H1 and H2',()=>{
   expect([...braking]).toEqual(targets);
   expect(approachBraking).toBe(false);
   expect(approachSpeed).toBeGreaterThan(270);
-  expect([...pinned.impacts]).toEqual(targets);
+  // The second tea bend now lets the full-throttle run use the shoulder.
+  expect([...pinned.impacts]).toEqual(targets.filter(s=>s!==10250));
   expect(d.clock.outcome).toBe('finish');
   expect(d.clock.events.map(e=>e.at)).toEqual([2200,4200,5000,8400,9600,finish]);
   expect(d.hits).toBe(0);

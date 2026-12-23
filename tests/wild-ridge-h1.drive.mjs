@@ -5,8 +5,13 @@ import {writeFile,mkdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
 const h1=process.argv.includes('--h1'),last=process.argv.includes('--finish');
-const folder='test-results/evidence/'+(h1?'ridge-h1-06':'ridge-h2-01')+'/'+
- (process.argv.includes('--review')?'review-':'')+(last?'arrival':'full');
+const recover=process.argv.includes('--recover');
+const folder='test-results/evidence/'+(h1?'ridge-h1-07':'ridge-h2-02')+'/'+
+ (recover?'recovery-':process.argv.includes('--review')?'review-':'')+(last?'arrival':'full');
+// Push onto alternate shoulders under real frame timing, then return to
+// ordinary steering. Only the simulated stick is overridden, never the car.
+const swerves=recover?[[1100,-1],[5320,1],[5990,-1],[6950,1],[7890,-1],[11400,1]]
+ .filter(([at])=>!last||at>=10630):[];
 const points=[
  65,125,190,250,325,450,600,725,820,895,980,1035,1110,1190,1320,1370,
  1460,1520,1540,1610,1690,1790,1870,1960,1985,2140,2240,2340,2430,2550,2745,2860,
@@ -21,6 +26,8 @@ const points=[
  10140,10200,10250,10300,10395,10460,10500,10650,10800,10900,11040,11100,11180,11220,11290,11360,
  11440,11490,11580,11620,11680,11700,11760,11810,11860,11885,11900,11935,11965,11985,
 ];
+for(const [at] of swerves)for(const x of [at+100,at+132])if(!points.includes(x))points.push(x);
+points.sort((a,b)=>a-b);
 await mkdir(folder,{recursive:true});
 const init=await build({stdin:{resolveDir:process.cwd(),contents:`
  import {sample} from './src/wild-ridge-h1/route';
@@ -29,6 +36,7 @@ const init=await build({stdin:{resolveDir:process.cwd(),contents:`
  const buttons=Array.from({length:17},()=>({pressed:false,touched:false,value:0}));
  const pad={id:'H1-QA',index:0,mapping:'standard',axes:[0,0,0,0],connected:true,buttons};
  window.samples=[];window.frames=[];
+ const swerves=${JSON.stringify(swerves)};window.corrections=[];
  let next=${last?10630:0},previous;
  Object.defineProperty(navigator,'getGamepads',{value:()=>{
   const d=window.ridgeH1;
@@ -38,6 +46,16 @@ const init=await build({stdin:{resolveDir:process.cwd(),contents:`
   }else if(d&&window.go){
    const {axis,gas,brake}=pilot(d.s,d.m,K);
    pad.axes[0]=axis;
+   if(swerves.length&&d.s>=swerves[0][0]){
+    const [at,side]=swerves.shift();
+    window.corrections.push({at,side,start:d.elapsed,peak:0,kmh:d.m.speed*3.6});
+   }
+   const turn=window.corrections.at(-1);
+   if(turn&&d.elapsed-turn.start<4){
+    if(d.elapsed-turn.start<1.16)pad.axes[0]=turn.side;
+    turn.peak=Math.max(turn.peak,turn.side*d.m.lateral);
+    turn.returnX=d.m.lateral;
+   }
    for(const [i,value] of [[7,gas],[6,brake]])Object.assign(buttons[i],{pressed:!!value,touched:!!value,value});
    if(d.s>=next){window.samples.push(d);next+=50;}
   }
@@ -60,10 +78,10 @@ page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
 const shot=name=>page.screenshot({path:folder+'/'+name+'.jpg',quality:89});
 try{
  await page.addInitScript({content:init.outputFiles[0].text});
- await page.goto('http://127.0.0.1:46179/?phase='+(h1?'h1':'h2')+'&start='+(last?10630:0));
+ await page.goto('http://127.0.0.1:46180/?phase='+(h1?'h1':'h2')+'&start='+(last?10630:0));
  await page.waitForFunction(()=>window.ridgeH1?.phase==='ready');
  assert.equal(await page.evaluate(()=>document.documentElement.dataset.playerCar),'Swallow62-R7');
- assert.match(await page.title(),h1?/H1 第六版/:/H2 第一版/);
+ assert.match(await page.title(),h1?/H1 第七版/:/H2 第二版/);
  await shot('grid');
  const start=Date.now();
  await page.evaluate(()=>window.go=true);
@@ -76,7 +94,7 @@ try{
  await shot('finish');
  const report=await page.evaluate(()=>{
   const f=window.frames.slice().sort((a,b)=>a-b);
-  return {result:window.ridgeH1,count:f.length,p50:f[Math.floor(f.length*.5)],p95:f[Math.floor(f.length*.95)],
+  return {result:window.ridgeH1,corrections:window.corrections,count:f.length,p50:f[Math.floor(f.length*.5)],p95:f[Math.floor(f.length*.95)],
    p99:f[Math.floor(f.length*.99)],max:f.at(-1),samples:window.samples};
  });
  console.log({...report,samples:undefined,wall,errors});
@@ -87,6 +105,11 @@ try{
  assert.equal(report.result.start,last?10630:0);
  assert.ok(Math.abs(report.result.elapsed-wall)<wall*.04);
  assert.equal(report.result.hits,0);
+ assert.equal(report.corrections.length,swerves.length);
+ for(const turn of report.corrections){
+  assert.ok(turn.peak>8,'Did not reach the shoulder at '+turn.at);
+  assert.ok(Math.abs(turn.returnX)<6.8,'Did not recover at '+turn.at);
+ }
  await page.click('#retry');
  const after=await page.evaluate(()=>window.ridgeH1);
  assert.equal(after.s,last?10630:0);

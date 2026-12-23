@@ -1,6 +1,6 @@
 import {Color,CylinderGeometry,DoubleSide,Float32BufferAttribute,BufferGeometry,Mesh,MeshBasicMaterial,Vector3,type Scene} from 'three';
 import {Props} from './mesh';
-import {point,sample} from './route';
+import {point,rim,sample} from './route';
 
 const {sin,cos}=Math;
 const cylinder=new CylinderGeometry(.5,.5,1,12);
@@ -8,8 +8,8 @@ const oxide=0xcc4623,cream=0xffe9b3,steel=0x375151,trim=0x247373;
 export const kilnStation=11932;
 // Rigid pads use one tangent, so the volumes don't follow the crossfall.
 // In both yards the access lane and the working apron stay behind the rail.
-function pad(s:number){
- const h=sample(s).h,o=point(s);
+function pad(s:number,offset=0){
+ const h=sample(s).h,o=point(s,offset);
  return (x:number,y:number,z:number)=>new Vector3(o.x+x*cos(h)+z*sin(h),o.y+y,o.z+x*sin(h)-z*cos(h));
 }
 const kiln=pad(kilnStation);
@@ -41,8 +41,8 @@ function steam(scene:Scene){
  m.forceSinglePass=true;scene.add(new Mesh(g,m));
 }
 
-function yard(p:Props,s:number){
- const h=sample(s).h,at=pad(s);
+function yard(p:Props,s:number,offset=0){
+ const h=sample(s).h,at=pad(s,offset);
  const box=(x:number,y:number,z:number,w:number,t:number,l:number,c:number,tilt=0)=>
   p.put(at(x,y,z),w,t,l,c,h,undefined,tilt);
  const drum=(x:number,y:number,z:number,w:number,t:number,c:number)=>
@@ -95,7 +95,7 @@ function yard(p:Props,s:number){
 export function workYards(scene:Scene){
  steam(scene);
  const p=new Props();
- const fruit=yard(p,94);
+ const fruit=yard(p,94,rim(94,1)-6);
  fruit.box(28,-6,3,38,12,89,0x948676);
  fruit.shed(33,0,23,14,6.2,27,0x478585);
  // A low open packing shed with room to meet beside the crates.
@@ -114,7 +114,8 @@ export function workYards(scene:Scene){
  p.flush(scene);
 
  const {at,box,drum,shed,produce,pickup}=yard(p,kilnStation);
- box(30,-7,-19,42,14,172,0xb19876);
+ const apron=rim(kilnStation,1)+3;
+ box((apron+51)/2,-7,-19,51-apron,14,172,0xb19876);
  box(77,-2,-3,54,32,139,0x968772);
  box(77,13,-3,55,2,140,0xd6ae79);
  for(let i=-1;i<2;i++){
@@ -129,12 +130,12 @@ export function workYards(scene:Scene){
   for(const f of [.72,.87,.97])drum(x,14+t*f,z,w+.24,1.48,cream);
   drum(x,14+t,z,w+.48,1.1,0x713f2e);
  }
- shed(32,0,-62,22,9.1,48,oxide);
+ shed(35,0,-62,22,9.1,48,oxide);
  shed(34,0,-12,20,8,32,0xa63322);
  shed(37,0,41,17,7.1,32,oxide);
  for(const z of [-32,-26,-20])drum(47,6,z,4.45,12.3,0x8a9e9c);
  for(const z of [-78,-66,-54,-30,-13,34])produce(17,0,z,5);
- pickup(14,0,-42);pickup(21,0,51);
+ pickup(apron+2,0,-42);pickup(21,0,51);
  // Stairs to the roasting floor, leaving the front apron open for a future stop.
  for(let i=0;i<35;i++)box(48,i*.2,8+i*.64,4,.4*(i+1),.66,0xba9c76);
  p.beam(at(46,1,8),at(46,15,30),.19,steel);
@@ -148,7 +149,7 @@ export function feeders(scene:Scene){
  for(const [a,b,side] of [[-8,693,1],[982,1330,1],[11460,11980,1]]){
   let last:Vector3[]=[];
   for(let s=a;s<=b;s+=43){
-   const h=sample(s).h,x=side*10.45;
+   const h=sample(s).h,x=side*(rim(s,side)+1.86);
    p.put(point(s,x,3.5),.36,15,.36,0x918674,h,cylinder);
    p.put(point(s,x,10.35),2.87,.19,.23,steel,h);
    if(s===a+86||s===a+344)p.put(point(s,x+.65,8.45),.94,1.61,1.03,0x8f9a98,h,cylinder);

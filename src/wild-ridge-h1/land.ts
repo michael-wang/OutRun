@@ -11,7 +11,6 @@ export const cut=(s:number)=>windowAt(s,1640,3420,96);
 export const openSide=(s:number,side:number)=>side>0?windowAt(s,7978,8380,85):
  max(windowAt(s,1550,3815,135),windowAt(s,8490,8720,65),windowAt(s,9300,10200,105));
 export const headland=(s:number)=>windowAt(s,8500,8610,56);
-export const gallery=[1728,1920] as const;
 export const riverX=(z:number)=>1610+.145*z+52*sin(.006*z)+23*cos(.011*z);
 export const waterY=(z:number)=>412+z*.088;
 const mid=sample((bridge[0]+bridge[1])/2);

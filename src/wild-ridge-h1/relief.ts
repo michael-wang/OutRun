@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {bridgePoint,cut,gallery,gorgeBed,gorgeZ,riverX,waterY,windowAt,type Land} from './land';
-import {point,rim,sample} from './route';
+import {bridgePoint,cut,gorgeBed,gorgeZ,riverX,waterY,windowAt,type Land} from './land';
+import {gallery,point,rim,sample} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
 
 const V=T.Vector3;
@@ -51,7 +51,7 @@ export function wallPoint(land:Land,s:number,j:number){
  const offsets=[1,1.4,2.8,1.9,3.1,2.25,1.1-lip,3.4-lip,2.7-lip,5.8-lip*.7,5.1-lip*.72,10,17,26,33];
  const heights=[-4,.2,4,4.35,7.5,7.95,10.5,13.5,14,19,19.7,25,32,39,44];
  const base=offsets[j]+(1.7+sin(.16*s+j*.07))*(1+.39*wave);
- const d=j===14?41:foot+base+(1-weight)*1.8;
+ const d=foot+(j===14?36:base+(1-weight)*1.8);
  const p=point(s,d);
  const ground=land.at(p.x,p.z);
  const y=sample(s).y+sample(s).bank*foot;
@@ -114,29 +114,38 @@ export function sunThroughPiers(s:number){
  const slot=sm(cos((s-gallery[0]-6)*PI/8),-.46,.6);
  return 1-inside*(.67-.45*slot)-.44*windowAt(s,2840,2970,60);
 }
-export function shelter(scene:T.Scene){
+export function shelter(scene:T.Scene,land:Land){
  const p=new Props(),f=new Faces();
  const [start,stop]=gallery;
+ // Reserve an unobstructed sightline to the exit chevrons between
+ // the rail and the outer columns, even from the left shoulder.
+ const column=(s:number)=>-rim(s,-1)-3.9;
+ const left=(s:number)=>column(s)-1.45;
+ const right=(s:number)=>rim(s,1)+6;
  for(let s:number=start;s<=stop;s+=4){
   const h=sample(s).h;
-  const out=-rim(s,-1)-1.35;
+  const out=column(s);
   if((s-start)%16===0){
+   const foot=point(s,out),depth=Math.max(3,foot.y-land.at(foot.x,foot.z)+3);
+   p.put(point(s,out,-depth*.5),1.8,depth,2.1,0x777666,h);
    p.put(point(s,out,3.65),1.03,8.4,1.21,0xb1aa97,h);
    p.put(point(s,out,.48),1.5,2.3,1.67,0x878474,h);
-   p.put(point(s,0,7.42),18.8,.81,1.15,0x8a8577,h);
+   // The beams slope with the road, from the outer column into the cut.
+   p.beam(point(s,out-.66,7.42),point(s,right(s),7.42),.91,0x8a8577);
    p.beam(point(s,out,5.3),point(s,out+2.4,7.43),.77,0x979481);
    p.put(point(s,out,1.62),1.1,.38,1.29,0xe1ae50,h);
-   p.put(point(s,4.7,6.88),.33,.08,2.74,0xffdda0,h);
+   p.put(point(s,rim(s,1)-2.1,6.94),.33,.08,2.74,0xffdda0,h);
   }
   if(s===stop)break;
-  const top=(t:number,x:number,y:number)=>point(t,x,y);
   const t=s+4;
-  f.quad(top(s,-9.5,7.8),top(s,13,7.8),top(t,-9.5,7.8),top(t,13,7.8),0x4b4944);
-  f.quad(top(s,-9.5,8.85),top(s,13,8.85),top(t,-9.5,8.85),top(t,13,8.85),0xa8a081);
-  f.quad(top(s,-9.5,7.8),top(s,-9.5,8.85),top(t,-9.5,7.8),top(t,-9.5,8.85),0xddd6c3);
+  const top=(at:number,y:number)=>point(at,left(at),y);
+  for(const y of [7.8,8.85]){
+   f.quad(top(s,y),point(s,right(s),y),top(t,y),point(t,right(t),y),y===7.8?0x4b4944:0xa8a081);
+  }
+  f.quad(top(s,7.8),top(s,8.85),top(t,7.8),top(t,8.85),0xddd6c3);
  }
  for(const s of [start,stop]){
-  f.quad(point(s,-9.5,7.8),point(s,13,7.8),point(s,-9.5,8.85),point(s,13,8.85),0xb0a68d);
+  f.quad(point(s,left(s),7.8),point(s,right(s),7.8),point(s,left(s),8.85),point(s,right(s),8.85),0xb0a68d);
  }
  p.flush(scene);f.flush(scene);
 }

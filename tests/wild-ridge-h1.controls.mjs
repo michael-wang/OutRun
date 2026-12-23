@@ -3,8 +3,8 @@ import {chromium} from 'playwright';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const h1=process.argv.includes('--h1');
-const url='http://127.0.0.1:46179/'+(h1?'?phase=h1&':'?');
-const folder='test-results/evidence/'+(h1?'ridge-h1-06/':'ridge-h2-01/');
+const url='http://127.0.0.1:46180/'+(h1?'?phase=h1&':'?');
+const folder='test-results/evidence/'+(h1?'ridge-h1-07/':'ridge-h2-02/');
 await mkdir(folder,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const p=await browser.newPage({viewport:{width:1280,height:720}});
@@ -17,7 +17,7 @@ try{
  const nav=async n=>{await p.goto(url+'start='+n);
  await p.waitForFunction(()=>window.ridgeH1?.phase==='ready');assert.equal((await state()).start,n);};
  await nav(3810);
- assert.match(await p.title(),h1?/H1 第六版/:/H2 第一版/);
+ assert.match(await p.title(),h1?/H1 第七版/:/H2 第二版/);
  const store=await p.evaluate(()=>({...localStorage}));const rows=[];
  for(let i=0;i<2;i++)for(let n of [0,1040,1940,3290,3810,5180,7900,8150,9200,10630]){
   await p.selectOption('#startAt',String(n));

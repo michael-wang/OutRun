@@ -7,7 +7,9 @@ const {sin,cos,min,max,hypot}=Math;
 type Frame=(x:number,y:number,z:number)=>Vector3;
 // Local right, height and depth into the forest. Nothing moves with the eye.
 const bend=.57,unit=1/hypot(1,bend);
-export const gate:Frame=(x,y,z)=>bridgePoint(226+(z+bend*x)*unit,-181+(x-bend*z)*unit,y-36);
+// A bench below the tea road, high enough to see through the bridge
+// cables from both lanes of the wider deck.
+export const gate:Frame=(x,y,z)=>bridgePoint(226+(z+bend*x)*unit,-181+(x-bend*z)*unit,y-28);
 const landing=point(4446,30.8,-1.42);
 const heading=sample(4446).h+.56;
 export const creek:Frame=(x,y,z)=>new Vector3(landing.x+x*cos(heading)+z*sin(heading),

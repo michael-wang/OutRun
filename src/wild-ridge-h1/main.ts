@@ -27,7 +27,7 @@ const text=(id:string,t:string)=>{if(el(id).textContent!==t)el(id).textContent=t
 const {sin,cos}=Math;
 const params=new URL(location.href).searchParams;
 const compose=params.get('phase')!=='h1';
-const stage=compose?'H2 第一版':'H1 第六版';
+const stage=compose?'H2 第二版':'H1 第七版';
 const version=stage+'　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
