@@ -3,8 +3,8 @@ import {chromium} from 'playwright';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const h1=process.argv.includes('--h1'),h2=process.argv.includes('--h2');
-const url='http://127.0.0.1:46192/'+(h1?'?phase=h1&':h2?'?phase=h2&':'?');
-const folder='test-results/evidence/ridge-h3-04-creek/'+(h1?'h1/':h2?'h2/':'');
+const url='http://127.0.0.1:46193/'+(h1?'?phase=h1&':h2?'?phase=h2&':'?');
+const folder='test-results/evidence/ridge-h3-05/'+(h1?'h1/':h2?'h2/':'');
 await mkdir(folder,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const p=await browser.newPage({viewport:{width:1280,height:720}});
@@ -18,7 +18,7 @@ try{
  const nav=async n=>{await p.goto(url+'start='+n);
  await p.waitForFunction(()=>window.ridgeH1?.phase==='ready');assert.equal((await state()).start,n);};
  await nav(3810);
- assert.match(await p.title(),h1?/H1 第八版/:h2?/H2 第五版/:/H3 山上人家/);
+ assert.match(await p.title(),h1?/H1 第八版/:h2?/H2 第五版/:/H3 依山築路/);
  const store=await p.evaluate(()=>({...localStorage}));const rows=[],views=new Map();
  for(let i=0;i<2;i++)for(let n of [0,1040,1940,3290,3810,5180,7900,8150,9200,10630]){
   await p.selectOption('#startAt',String(n));
@@ -42,7 +42,7 @@ try{
    p.click('#compare')
   ]);
   await p.waitForFunction(()=>window.ridgeH1?.phase==='ready');
-  assert.match(await p.title(),phase==='h2'?/H2 第五版/:/H3 山上人家/);
+  assert.match(await p.title(),phase==='h2'?/H2 第五版/:/H3 依山築路/);
   assert.equal((await state()).s,9200);
  }
  await p.click('#pause');assert.equal((await state()).phase,'paused');

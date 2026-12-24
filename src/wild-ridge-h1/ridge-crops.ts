@@ -5,6 +5,7 @@ import {plot} from './plots';
 import {sample} from './route';
 import {seed,type Grove} from './ravine-grove';
 import type {OrchardLight} from './orchard-light';
+import {inTeaSpur} from './tea-spur';
 
 const {sin,cos,max,PI}=Math;
 const fresh=[0x709d3c,0x7a9837,0x86a542,0x92af44,0x60953e];
@@ -139,7 +140,7 @@ export function grow(scene:T.Scene,land:Land,grove:Grove,art:OrchardLight){
     for(const d of [45,62,84]){
      const t=k+1.04*d,root=plot(land,s,side,d+6*cos(t));
      const delta=root.y-sample(s).y;
-     if(delta>46||delta< -94||!land.clear(root,8))continue;
+     if(delta>46||delta< -94||!land.clear(root,8)||inTeaSpur(root.x,root.z))continue;
      if(s<12000&&(delta< -8||sin(.034*s+side)+.67*cos(.074*s)+seed(t)<.53))continue;
      if(s>=12000&&d>65&&s<12390)continue;
      const h=8+9.5*seed(t+76);

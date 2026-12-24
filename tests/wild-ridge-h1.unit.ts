@@ -1,5 +1,5 @@
 import {describe,expect,it,vi} from 'vitest';
-import {Mesh,MeshLambertMaterial,PerspectiveCamera,Raycaster,Scene,Texture,Vector3} from 'three';
+import {MathUtils,Mesh,MeshLambertMaterial,PerspectiveCamera,Raycaster,Scene,Texture,Vector3} from 'three';
 import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
 import {bridge,finish,fordBed,isSharp,laneLines,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,turns,width} from '../src/wild-ridge-h1/route';
@@ -8,6 +8,9 @@ import {mountainYards} from '../src/wild-ridge-h1/mountain-yards';
 import {orchardLight} from '../src/wild-ridge-h1/orchard-light';
 import {teaSlopes} from '../src/wild-ridge-h1/plots';
 import {grow,railPoint,railStops} from '../src/wild-ridge-h1/ridge-crops';
+import {cliffLight} from '../src/wild-ridge-h1/cliff-light';
+import {footingSection,hasFooting,roadFootings} from '../src/wild-ridge-h1/road-footing';
+import {shapeTeaSpur,upperTeaGarden} from '../src/wild-ridge-h1/tea-spur';
 import type {Grove} from '../src/wild-ridge-h1/ravine-grove';
 import {farmPoint,holdings} from '../src/wild-ridge-h1/farms';
 import {canopy} from '../src/wild-ridge-h1/cedars';
@@ -87,6 +90,44 @@ function run(start:number,flat=false,controller=pilot){
 
 describe('Wild Ridge H3 orchards and tea country',()=>{
  const land=makeLand();
+ it('keeps the tea windbreak off the continuation behind the finish',()=>{
+  const hill=makeLand(),scene=new Scene(),dawn=daybreak(),grain=new Texture();
+  shapeTeaSpur(hill);
+  for(let s=12000;s<=ridgeEnd;s+=2){
+   for(const offset of [-rim(s,-1),0,rim(s,1)]){
+    const p=point(s,offset);
+    expect(hill.at(p.x,p.z)).toBe(land.at(p.x,p.z));
+   }
+  }
+  const roots:Vector3[]=[];
+  const plant=(p:Vector3)=>{roots.push(p);};
+  const grove={flush(){},tree:plant,pine:plant,crown(){}} as Grove;
+  upperTeaGarden(scene,hill,grove,grow(scene,hill,grove,orchardLight(dawn,grain)),cliffLight(dawn,grain));
+  expect(roots.length).toBeGreaterThan(0);
+  expect(roots.every(p=>hill.clear(p,5))).toBe(true);
+ });
+ it('joins every retaining panel to the highway lip, including after ribs and drains',()=>{
+  const scene=new Scene(),art=cliffLight(daybreak(),new Texture());
+  roadFootings(scene,land,art,{flush(){},fern(){},crown(){},scrub(){}} as Grove);
+  const key=(p:Vector3)=>p.toArray().map(Math.fround).join(',');
+  const links=new Set<string>();
+  for(const mesh of scene.children){
+   if(!(mesh instanceof Mesh)||mesh.material!==art.concrete)continue;
+   const pos=mesh.geometry.getAttribute('position'),ix=mesh.geometry.index!;
+   const vertex=(i:number)=>key(new Vector3().fromBufferAttribute(pos,ix.getX(i)));
+   for(let i=0;i<ix.count;i+=3)for(let j=0;j<3;j++){
+    const a=vertex(i+j),b=vertex(i+(j+1)%3);
+    links.add(a+';'+b);links.add(b+';'+a);
+   }
+  }
+  const cap=(s:number)=>key(point(s,-rim(s,-1)-1.8,-.22));
+  for(let s=0;s<finish;s+=2)if(hasFooting(s)){
+   expect(links.has(cap(s)+';'+cap(s+2)),String(s)).toBe(true);
+  }
+  // The apron crosses a hollow as it returns to the existing bank.
+  const end=footingSection(land,3482,MathUtils.smoothstep(8,0,18)).crag.at(-1)!;
+  expect(end.y).toBeLessThanOrEqual(land.at(end.x,end.z)-.49);
+ });
  it('keeps the same chimney and leaves overhead clearance through both edges of the finish',()=>{
   const scene=new Scene(),up=new Vector3(0,1,0);
   // Only the sign paint needs a canvas. Intersect the actual instanced volumes.

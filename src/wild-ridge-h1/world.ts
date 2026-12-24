@@ -2,7 +2,7 @@ import * as T from 'three';
 import {bendGuides} from '../arcade/bend-guides';
 import {bridge,deck,finish,ford,isSharp,point,ridgeEnd,rim,sample,turns,fordBed,laneLines,laneWidth,width} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
-import {cut,headland,openSide,makeLand,type Land} from './land';
+import {cut,headland,openSide,makeLand,windowAt,type Land} from './land';
 import {floodplain} from './ford';
 import {gorge,valleyMist} from './gorge';
 import {ancientTrail} from './ancient-trail';
@@ -15,11 +15,13 @@ import {windCliff} from './wind-cliff';
 import {mountainYards} from './mountain-yards';
 import {orchardLight,type OrchardLight} from './orchard-light';
 import {grow,teaRail} from './ridge-crops';
+import {inTeaSpur,shapeTeaSpur,upperTeaGarden} from './tea-spur';
+import {hasFooting,roadFootings} from './road-footing';
 import {workYards,feeders} from './hamlets';
 import {fruitTerraces,teaSlopes,ravineGroves} from './plots';
 import {cedars} from './cedars';
 import {cedarForest,forestKit} from './cedar-forest';
-import {cliffLight} from './cliff-light';
+import {cliffLight,type CliffLight} from './cliff-light';
 import {ravineGrove,type Grove} from './ravine-grove';
 import {cliffGarden,valleyTrees,sculptBanks,oldCrossing} from './ravine-banks';
 import {creekLight,fallMist,whitewater} from './creek-light';
@@ -92,6 +94,12 @@ function ground(scene:T.Scene,land:Land,compose:boolean,floor?:T.Material,bluff?
     tint.lerp(rgb(split<-.55?0x313f3b:0x495658),rock*(.38+.21*cos(y*.109+.053*x)+.13*split));
    }
    if(s>9350&&s<9790&&near[k]<44&&y<sample(s).y-3)tint.lerp(rgb(0x574f45),.58);
+   // Exposed gaps between shelves are fractured stone like the ledges,
+   // including where the coarse hillside meets the back of the cutting.
+   if(grove&&near[k]<155&&slope>5){
+    const weight=max(windowAt(s,2200,3460,80),windowAt(s,9750,10275,84));
+    tint.lerp(rgb(0x414c49),weight*sm(slope,5,16)*(1-sm(near[k],95,155))*.82);
+   }
    valleyMist(tint,x,y,z,slope);
    // Mixed broadleaf stands trace the gullies. Break up the regular grid
    // with a second crown profile and seat each clump in the actual slope.
@@ -100,7 +108,7 @@ function ground(scene:T.Scene,land:Land,compose:boolean,floor?:T.Material,bluff?
     const damp=sm(strand+.22*cos(k*7.14),-.69,1.6)*(1-sm(slope,7,15));
     tint.lerp(rgb(direction>.45?0x435a33:0x133637),damp*.56);
     const valley=floor&&x>1440&&x<2900&&z>1680&&z<2440;
-    if(!valley&&i>gx&&j>gz&&strand+.81*sin(k*2.17)>.94&&slope<10.8){
+    if(!valley&&i>gx&&j>gz&&strand+.81*sin(k*2.17)>.94&&slope<10.8&&!(grove&&inTeaSpur(x,z))){
      const dx=x+4.5*cos(k*6.83),dz=z+4.5*sin(k*3.64);
      const pine=sin(x*.024-z*.022)+.72*sin(.42*k)>.82;
      const h=(pine?17:13)+6*cos(13.5*k),r=(pine?7:13)+3*sin(5.13*k);
@@ -173,21 +181,23 @@ function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material,floor?
     const tint=ledge?0xb6b19f:s>5000&&s<8500?0x686c53:s>1550&&s<4200?0x928c7c:0x95a457;
     const field=loam&&(s<1550||s>9550)?bank:f;
     field.quad(edge,shelf,end,shelfEnd,tint,.83);
-    const retaining=(m:number,edge:number,top:T.Vector3)=>{
-     if(!openSide(m,side))return top;
-     return point(m,edge+side*4.6,-.22-10*openSide(m,side));
-    };
-    const foot=retaining(s,outer,shelf),footEnd=retaining(t,next,shelfEnd);
-    if(foot!==shelf||footEnd!==shelfEnd){
-     f.quad(shelf,foot,shelfEnd,footEnd,0x736f63,s%12===0?.72:.85);
-    }
-    const apron=floor&&side>0&&s>=3440&&s<4120?soil:field;
-    apron.quad(foot,land.apron(s,side),footEnd,land.apron(t,side),ledge?0x776f66:tint,.83);
-    if(ledge&&s%12===0){
-     const support=point(s,outer+side*2.3);
-     const depth=max(1,support.y-land.at(support.x,support.z)+5);
-     support.y-=depth*.5+.28;
-     p.put(support,1.3,depth,1.25,0x898277,sample(s).h);
+    if(!(textured&&side<0&&hasFooting(s))){
+     const retaining=(m:number,edge:number,top:T.Vector3)=>{
+      if(!openSide(m,side))return top;
+      return point(m,edge+side*4.6,-.22-10*openSide(m,side));
+     };
+     const foot=retaining(s,outer,shelf),footEnd=retaining(t,next,shelfEnd);
+     if(foot!==shelf||footEnd!==shelfEnd){
+      f.quad(shelf,foot,shelfEnd,footEnd,0x736f63,s%12===0?.72:.85);
+     }
+     const apron=floor&&side>0&&s>=3440&&s<4120?soil:field;
+     apron.quad(foot,land.apron(s,side),footEnd,land.apron(t,side),ledge?0x776f66:tint,.83);
+     if(ledge&&s%12===0){
+      const support=point(s,outer+side*2.3);
+      const depth=max(1,support.y-land.at(support.x,support.z)+5);
+      support.y-=depth*.5+.28;
+      p.put(support,1.3,depth,1.25,0x898277,sample(s).h);
+     }
     }
    }
    const rail=(m:number,x:number,h:number)=>point(m,x,h);
@@ -287,10 +297,11 @@ function buildings(scene:T.Scene,compose:boolean,land:Land,grove?:Grove,concrete
  }
  props.flush(scene);
 }
-function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean,grove?:Grove,estate?:OrchardLight){
+function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean,grove?:Grove,estate?:OrchardLight,cliff?:CliffLight){
  const crops=grove&&estate?grow(scene,land,grove,estate):undefined;
  if(compose){
   fruitTerraces(scene,land,crops);teaSlopes(scene,land,forest,crops);
+  if(grove&&crops&&cliff)upperTeaGarden(scene,land,grove,crops,cliff);
   if(!forest){ravineGroves(scene,land);cedars(scene,land);}
   uplandFarms(scene,land,crops);
   crops?.verge();
@@ -411,6 +422,7 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false){
  }
  const first=scene.children.length;
  const land=makeLand();
+ if(forest)shapeTeaSpur(land);
  const grain=forest&&morning?forestGrain():undefined;
  const shower=grain&&morning?mountainShower(scene,morning):undefined;
  const cliff=grain&&morning?cliffLight(morning,grain):undefined;
@@ -430,11 +442,12 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false){
  }
  const paint=grain&&morning?cedarReflection(morning,grain):undefined;
  highway(scene,land,compose,paving,cliff?.floor,estate?.soil);
+ if(cliff&&grove)roadFootings(scene,land,cliff,grove);
  const wind=grain&&morning&&cliff?windBridge(scene,land,morning,grain,cliff.column):undefined;
  if(!wind)crossing(scene,land);
  rockCuts(scene,land,compose,cliff?.shale,grove);shelter(scene,land,cliff);
  buildings(scene,compose,land,grove,cliff?.concrete);
- const updateCrops=plants(scene,land,compose,!!grain,grove,estate);
+ const updateCrops=plants(scene,land,compose,!!grain,grove,estate,cliff);
  brakeBoards(scene);gorge(scene,land);
  if(estate)mountainYards(scene,estate);
  ancientTrail(scene,land,compose,grove,cliff?.stonework);

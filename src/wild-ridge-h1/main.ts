@@ -33,7 +33,7 @@ const {sin,cos}=Math;
 const params=new URL(location.href).searchParams;
 const compose=params.get('phase')!=='h1';
 const forest=compose&&params.get('phase')!=='h2';
-const stage=forest?'H3 山上人家':compose?'H2 第五版':'H1 第八版';
+const stage=forest?'H3 依山築路':compose?'H2 第五版':'H1 第八版';
 const version=stage+'　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
