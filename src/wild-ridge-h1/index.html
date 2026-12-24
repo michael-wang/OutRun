@@ -11,7 +11,16 @@
  <div class="location"><strong id="place"></strong><div id="station"></div><i id="progress"></i></div>
  <div id="ford" hidden></div>
  <div id="turn" hidden><b id="direction"></b><span id="tip"></span></div>
- <nav><button id="mute" title="音效 M" aria-label="音效">聲音開</button><button id="full" title="全螢幕 F" aria-label="全螢幕">⛶</button><button id="pause" title="暫停 Esc" aria-label="暫停">Ⅱ</button></nav>
+ <nav>
+  <button id="photo-button" title="截圖 F8 ／ 按下手把觸控板" aria-label="截圖" data-photo-ignore>
+   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+    <path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/>
+   </svg>
+  </button>
+  <button id="mute" title="音效 M" aria-label="音效">聲音開</button>
+  <button id="full" title="全螢幕 F" aria-label="全螢幕">⛶</button>
+  <button id="pause" title="暫停 Esc" aria-label="暫停">Ⅱ</button>
+ </nav>
  <aside id="dial" class="driver-dial" aria-label="時速"><canvas aria-hidden="true"></canvas><div class="speed-reading"><strong id="speed">000</strong><small>km/h</small></div><b class="dial-gear">G<span id="gear">1</span>/6</b></aside>
  <div id="touch" class="active">
   <div id="steering-strip" class="steering" role="slider" aria-label="方向" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"></div>
@@ -34,6 +43,11 @@
   <button id="retry">重頭開始</button>
   <button id="checkpoint">重跑這段</button>
   <button id="reset">換起點</button>
+  <button id="photo-help">截圖設定</button>
+ </div>
+ <div id="photo-options" hidden>
+  <p>按下手把觸控板或 F8，即可儲存含儀表的 PNG。手把未提供觸控板按鍵時，請按左搖桿 L3。</p>
+  <button id="tp-help-back" type="button">返回</button>
  </div>
  <div id="confirm" hidden><button id="cancel">取消</button><button id="accept">確認重跑</button></div>
  </article>

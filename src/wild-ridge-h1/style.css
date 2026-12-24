@@ -37,6 +37,11 @@ h1{margin:10px 0 8px;font-size:clamp(1.5rem,5vw,2.5rem);letter-spacing:.07em}
 article button{flex:1;white-space:nowrap}
 #resume{flex-basis:100%!important}
 #resume,#cancel{background:var(--sun);color:#192e2b}
+#photo-help{flex-basis:100%;color:#c4e0d5;font-size:.88em}
+#photo-options{display:grid;gap:8px}
+#photo-options p{color:#c4e0d5;margin:14px 0 6px}
+#tp-photo-folder{white-space:normal;overflow-wrap:anywhere}
+@media(max-height:510px){article{max-height:93vh;overflow-y:auto;touch-action:pan-y}article *{touch-action:pan-y}}
 @media(max-width:800px),(max-height:520px){
  :root{--pad:10px}
  .location{padding:6px 9px;min-width:0}#place{font-size:14px}#station{font-size:11px}

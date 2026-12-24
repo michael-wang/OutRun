@@ -5,6 +5,8 @@ import {InputController,readSwapped} from '../input';
 import {pedalIcon,steeringFace} from '../driving-control-faces';
 import {GamepadInput} from '../gamepad';
 import {EngineSound} from '../sound';
+import {mountRacePhoto} from '../race-photo';
+import {photoFolderSettings} from '../photo-storage';
 import {mountThrottleStart} from '../arcade/race-ready';
 import {freezeControls} from '../arcade/race-phase';
 import {mountSpeedHud} from '../arcade/speed-hud';
@@ -85,6 +87,22 @@ async function main(){
  let phase:'ready'|'playing'|'paused'|'finished'='ready';
  let pendingStart:number|undefined;
  let muted=false,previous=performance.now(),d=newDrive(),fps=0,frames=0,report=previous;
+ // Gamepad polling runs before the next physics tick. Redraw only what
+ // the player just saw, including a frozen camera in the pause menu.
+ const photograph=mountRacePhoto({stage:'野脊線',signal,distance:()=>d.s,render:()=>{
+  renderer.render(scene,camera);return canvas;
+ }});
+ el('photo-button').onclick=()=>{focusRoad();void photograph();};
+ const photoOptions=el('photo-options');
+ photoFolderSettings(photoOptions);
+ // Keep the selected folder name private even in a settings screenshot.
+ photoOptions.querySelector('#tp-photo-folder')?.setAttribute('data-photo-ignore','');
+ function photoHelp(open:boolean){
+  photoOptions.hidden=!open;el('actions').hidden=open;
+  el(open?'tp-help-back':'photo-help').focus();
+ }
+ el('photo-help').onclick=()=>photoHelp(true);
+ el('tp-help-back').onclick=()=>photoHelp(false);
  for(const [s,name] of starts)choice.add(new Option((s/1000).toFixed(2)+'　'+name,String(s)));
  // A full reload frees the old WebGL scene. Use the selected practice start
  // for both looks, without changing game saves or a drive in progress.
@@ -109,6 +127,7 @@ async function main(){
   }
  }
  const pad=new GamepadInput(input,a=>{
+  if(a==='photo'){void photograph();return;}
   if(phase==='paused'||phase==='finished'){
    menuAction(a);
    return;
@@ -142,6 +161,7 @@ async function main(){
   showLaunch(true);draw(0,0,0);
  }
  function sheet(finished:boolean){
+  photoOptions.hidden=true;
   pendingStart=undefined;el('confirm').hidden=true;el('entry').hidden=true;
   phase=finished?'finished':'paused';showLaunch(false);
   freezeControls(touch,true);
@@ -155,12 +175,14 @@ async function main(){
   el(finished?'retry':'resume').focus();
  }
  function togglePause(){
+  if(!photoOptions.hidden){photoHelp(false);return;}
   if(pendingStart!==undefined)sheet(false);
   else if(phase==='playing'||phase==='ready')sheet(false);
   else if(phase==='paused')play();
  }
  function requestStart(s:number,choose=false){
   if(pendingStart!==undefined)return;
+  photoOptions.hidden=true;
   if(phase==='finished'||!d.elapsed){grid(s);return;}
   if(phase==='playing')sheet(false);
   pendingStart=s;
@@ -173,23 +195,31 @@ async function main(){
  // A controller can launch the car without granting Web Audio permission.
  // Reuse the pending context inside the next gesture, even during a drive.
  // A touch can become a browser activation on release, after throttle starts.
- let requested=false;
+ let requested=false,triedActivation=false;
  function waitingForSound(){return requested&&!muted&&sound.contextState!=='running';}
  function showSound(){
   if(signal.aborted)return;
   const pending=waitingForSound();
   text('mute',muted?'已靜音':pending?'點此開聲':'聲音開');
-  el('mute').title=pending?'按任一鍵或點一下開啟音效':'音效 M';
+  el('mute').title=pending?'把 R2 扣到底、按鍵或點一下開啟音效':'音效 M';
   el('mute').setAttribute('aria-label',pending?'點此啟用音效':muted?'開啟音效':'靜音');
  }
  function unlockSound(){
   if(muted||sound.contextState==='running')return;
-  requested=true;
-  void sound.unlock(false).then(showSound,showSound);
+  requested=true;triedActivation=navigator.userActivation?.isActive===true;
+  void sound.unlock(false,triedActivation).then(showSound,showSound);
   showSound();
  }
- function toggleSound(){
-  if(!waitingForSound()){
+ // RT can launch at 12% travel. Chrome may only grant activation later,
+ // inside getGamepads(), with no DOM event and no new button-down edge.
+ // Retry once on that transition, never on every frame of a held trigger.
+ function afterPadPoll(){
+  if(!waitingForSound())return;
+  if(!navigator.userActivation?.isActive)triedActivation=false;
+  else if(!triedActivation)unlockSound();
+ }
+ function toggleSound(wakeOnly=false){
+  if(!wakeOnly&&!waitingForSound()){
    muted=!muted;
    sound.setMuted(muted);
   }
@@ -219,7 +249,19 @@ async function main(){
  el('accept').onclick=()=>{if(pendingStart!==undefined)grid(pendingStart);};
  el('pause').onclick=togglePause;
  el('full').onclick=()=>{focusRoad();void fullscreen();};
- el('mute').onclick=()=>{focusRoad();toggleSound();};
+ // The press itself can grant activation. A frame may resume audio before
+ // click fires on release, so preserve what the player pressed.
+ const muteButton=el('mute');
+ let wakePress=false;
+ muteButton.onpointerdown=()=>{wakePress=waitingForSound();};
+ muteButton.onkeydown=e=>{
+  if(!e.repeat&&(e.code==='Space'||e.code==='Enter'))wakePress=waitingForSound();
+ };
+ muteButton.onpointercancel=muteButton.onblur=()=>{wakePress=false;};
+ muteButton.onclick=()=>{
+  const wake=wakePress;wakePress=false;
+  focusRoad();toggleSound(wake);
+ };
  if(!document.fullscreenEnabled)el('full').hidden=true;
  window.addEventListener('keydown',e=>{
   if(e.repeat||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.target===choice)return;
@@ -299,6 +341,7 @@ async function main(){
  function frame(now:number){
   const dt=Math.max(0,Math.min(.1,(now-previous)/1000));previous=now;
   pad.poll(phase==='playing');
+  afterPadPoll();
   if(phase==='playing'&&dt>0){
    const {m,s}=d;
    input.update(dt,m.speed,m.lateral);
