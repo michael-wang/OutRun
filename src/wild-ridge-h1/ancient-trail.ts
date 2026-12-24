@@ -225,14 +225,14 @@ function spur(f:Faces,p:Props,land:Land,gate:Frame,garden?:Grove){
 // Two physical apertures. The sunlit stone and leaves behind the second
 // frame appear by parallax; no billboard, marker or timed light.
 function passage(scene:Scene,land:Land,gate:Frame,garden?:Grove,finish?:Material){
- const f=new Faces(),p=new Props(),slab=masonry(f,gate),{root,crown}=grove(p,gate,garden,1.8);
+ const k=garden?1.8:1;
+ const f=new Faces(),p=new Props(),slab=masonry(f,gate),{root,crown}=grove(p,gate,garden,k);
  spur(f,p,land,garden?highSpur:gate,garden);
  if(garden)f.flush(scene);
  stairs(f,p,gate,1.93,-7.62,-17.8);
  // Fractured layers beneath the surviving stair, narrowing into the mist.
  for(let i=0;i<5;i++){
   const a=gate(-14-i*1.3,-10-i*4.3,-18-i);
-  const k=garden?1.8:1;
   p.put(a,(27-i*1.7)*k,8*k,17*k,0x455453,.14*i,stone,-.12);
   p.put(gate(3,-14-i*6,-17),(24-i)*k,12*k,14*k,0x3c4a51,i*.62,stone,-.19);
   if(i%2===0)crown(-10-i*2,-9-i*4.2,-23,3.5,i);
