@@ -141,6 +141,6 @@ export function ravineGrove(scene:T.Scene,kit:ForestKit,light:Daybreak,grain:T.T
    mesh.visible=b.center.distanceToSquared(camera.position)<(range+b.radius)**2;
   }
  }
- return {tree,crown,scrub,fern,reed,cobble,ledge,pine,flush,update};
+ return {tree,crown,scrub,fern,reed,cobble,ledge,pine,flush,update,leafy};
 }
 export type Grove=ReturnType<typeof ravineGrove>;

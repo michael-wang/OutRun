@@ -3,8 +3,8 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
-const baseline=process.argv.includes('--baseline'),port=baseline?46189:46193;
-const dir='test-results/evidence/ridge-h3-05/';
+const baseline=process.argv.includes('--baseline'),port=baseline?46189:46194;
+const dir='test-results/evidence/ridge-h3-05-ranges/';
 await mkdir(dir,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--autoplay-policy=document-user-activation-required']});
 const errors=[],runs=[];

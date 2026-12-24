@@ -15,7 +15,8 @@ import {windCliff} from './wind-cliff';
 import {mountainYards} from './mountain-yards';
 import {orchardLight,type OrchardLight} from './orchard-light';
 import {grow,teaRail} from './ridge-crops';
-import {inTeaSpur,shapeTeaSpur,upperTeaGarden} from './tea-spur';
+import {shapeTeaSpur,upperTeaGarden} from './tea-spur';
+import {uplandForest} from './upland-forest';
 import {hasFooting,roadFootings} from './road-footing';
 import {workYards,feeders} from './hamlets';
 import {fruitTerraces,teaSlopes,ravineGroves} from './plots';
@@ -69,7 +70,7 @@ function brakeBoards(scene:T.Scene){
  }
  posts.flush(scene);
 }
-function ground(scene:T.Scene,land:Land,compose:boolean,floor?:T.Material,bluff?:T.Material,soil?:T.Material,grove?:Grove){
+function ground(scene:T.Scene,land:Land,compose:boolean,floor?:T.Material,bluff?:T.Material,soil?:T.Material,forest?:ReturnType<typeof uplandForest>){
  const {height,station,near,nx,nz,x0,z0,step}=land,faces=new Faces();
  const tint=new T.Color(),stoneTint=new T.Color();
  const copses=new Props();
@@ -96,28 +97,23 @@ function ground(scene:T.Scene,land:Land,compose:boolean,floor?:T.Material,bluff?
    if(s>9350&&s<9790&&near[k]<44&&y<sample(s).y-3)tint.lerp(rgb(0x574f45),.58);
    // Exposed gaps between shelves are fractured stone like the ledges,
    // including where the coarse hillside meets the back of the cutting.
-   if(grove&&near[k]<155&&slope>5){
+   if(forest&&near[k]<155&&slope>5){
     const weight=max(windowAt(s,2200,3460,80),windowAt(s,9750,10275,84));
     tint.lerp(rgb(0x414c49),weight*sm(slope,5,16)*(1-sm(near[k],95,155))*.82);
    }
+   forest?.paint(k,x,y,z,slope,direction,tint,i>gx&&j>gz);
    valleyMist(tint,x,y,z,slope);
-   // Mixed broadleaf stands trace the gullies. Break up the regular grid
-   // with a second crown profile and seat each clump in the actual slope.
-   if(compose&&near[k]>73&&y>604&&y<1300&&!cultivated(x,z)){
+   // Retain the H2 study for the in-game comparison.
+   if(compose&&!forest&&near[k]>73&&y>604&&y<1300&&!cultivated(x,z)){
     const strand=sin(.012*x+.024*z+sin(.014*x))+.87*cos(.029*x-.008*z+.039*y)+.51*sin(.048*x+.063*z);
     const damp=sm(strand+.22*cos(k*7.14),-.69,1.6)*(1-sm(slope,7,15));
     tint.lerp(rgb(direction>.45?0x435a33:0x133637),damp*.56);
-    const valley=floor&&x>1440&&x<2900&&z>1680&&z<2440;
-    if(!valley&&i>gx&&j>gz&&strand+.81*sin(k*2.17)>.94&&slope<10.8&&!(grove&&inTeaSpur(x,z))){
+    if(i>gx&&j>gz&&strand+.81*sin(k*2.17)>.94&&slope<10.8){
      const dx=x+4.5*cos(k*6.83),dz=z+4.5*sin(k*3.64);
      const pine=sin(x*.024-z*.022)+.72*sin(.42*k)>.82;
      const h=(pine?17:13)+6*cos(13.5*k),r=(pine?7:13)+3*sin(5.13*k);
      const c=direction<.22?0x1d3e37:sin(k*2.86)>.23?0x4b6739:0x32543c;
-     if(grove&&near[k]<168&&(s<1430||s>9730)){
-      const base=new V(dx,land.at(dx,dz),dz);
-      if(pine)grove.pine(base,h,k);
-      else grove.tree(base,h,k);
-     }else copses.put(new V(dx,land.at(dx,dz)+h*.22,dz),r,h,r*1.18,c,k,pine?spike:stone,.19*sin(k));
+     copses.put(new V(dx,land.at(dx,dz)+h*.22,dz),r,h,r*1.18,c,k,pine?spike:stone,.19*sin(k));
     }
    }
    if(!compose&&i>gx&&j>gz&&near[k]>82&&y>599&&y<1190&&slope<8&&
@@ -132,8 +128,8 @@ function ground(scene:T.Scene,land:Land,compose:boolean,floor?:T.Material,bluff?
   const nearCreek=a<2700&&a+66*step>1160&&b<2370&&b+66*step>1490;
   const nearSpan=a<3310&&a+66*step>1890&&b<1020&&b+66*step>0;
   const garden=b<550&&b+66*step> -920&&(a<1550||a+66*step>1990);
-  faces.flush(scene,nearCreek?floor:nearSpan?bluff:garden?soil:undefined);
-  copses.flush(scene);grove?.flush();
+  if(forest)forest.flush(faces,nearCreek?floor:nearSpan?bluff:garden?soil:undefined);
+  else {faces.flush(scene);copses.flush(scene);}
  }
  ranges(scene,compose);
 }
@@ -429,7 +425,8 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false){
  const estate=grain&&morning?orchardLight(morning,grain):undefined;
  const kit=grain&&morning?forestKit(morning,grain):undefined;
  const grove=grain&&morning&&kit?ravineGrove(scene,kit,morning,grain):undefined;
- ground(scene,land,compose,cliff?.floor,cliff?.bluff,estate?.soil,grove);watercourses(scene,land,compose,!!grain);
+ const upland=grove&&morning&&grain?uplandForest(scene,land,grove,morning,grain):undefined;
+ ground(scene,land,compose,cliff?.floor,cliff?.bluff,estate?.soil,upland);watercourses(scene,land,compose,!!grain);
  const foam=grain?whitewater():undefined;
  const river=grain&&morning&&foam?creekLight(morning,grain,foam.map):undefined;
  const splash=river?wheelSpray(scene):undefined;

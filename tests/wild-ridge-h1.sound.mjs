@@ -4,8 +4,8 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 
-const url='http://127.0.0.1:46193/?start=';
-const folder='test-results/evidence/ridge-h3-05/';
+const url='http://127.0.0.1:46194/?start=';
+const folder='test-results/evidence/ridge-h3-05-ranges/';
 await mkdir(folder,{recursive:true});
 const b=await chromium.launch({headless:true,channel:'chrome',args:['--autoplay-policy=document-user-activation-required']});
 const p=await b.newPage({viewport:{width:1280,height:720},hasTouch:true});

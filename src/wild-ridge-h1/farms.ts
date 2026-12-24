@@ -116,7 +116,16 @@ function hillside(scene:Scene,land:Land,f:Farm,crops?:Crops){
       !land.clear(q,48)){last=undefined;continue;}
    const lower=ground(u,v-span),upper=ground(u,v+span);
    const rise=upper.y-lower.y;
-   if(abs(rise)>2.14*span){last=undefined;continue;}
+   if(abs(rise)>2.14*span){
+    // Pockets of growth on the scarps where a tea bench cannot fit.
+    // Use the actual break in the row, clear of the stair and the yard.
+    if(crops&&!f.orchard&&abs(lane(v)-u)>9&&(abs(u)>39||abs(v)>23)){
+     const t=q.x*.18+q.z*.26;
+     const patch=sin(t*.39+cos(v*.061))+.74*cos(q.x*.21-q.y*.13)+.61*sin(t*31.8);
+     if(patch>.33)crops.shelter(q,4.7+2.3*cos(t*11),t);
+    }
+    last=undefined;continue;
+   }
    const y=q.y+min(1.7,.28*max(0,rise));
    const lip=lower.clone();lip.y=y+.1;
    lower.y-=1.15;
