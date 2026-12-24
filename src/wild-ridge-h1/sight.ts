@@ -35,26 +35,39 @@ export function behindRidge(grid:Grid,eye:T.Vector3,box:T.Box3){
  return false;
 }
 
-// Only static, opaque world geometry. Keep casters in the light's view even
-// when the player's view is blocked. Road, water and traffic updates are independent.
-export function hillsideView(land:Land,roots:T.Object3D[]){
+// Keep the whole shadow silhouette. The shadow pass has its own camera
+// and takes place before onBeforeRender for the main view. Static casters
+// can omit their main instances while still casting onto the next bend.
+export function hillsideView(land:Grid & Pick<Land,'at'>,roots:T.Object3D[]){
  const rows:{mesh:T.Mesh;box:T.Box3}[]=[];
+ const view=new T.Frustum(),matrix=new T.Matrix4(),eye=new T.Vector3();
+ let above=false,active:T.Camera|undefined;
+ const visible=(box:T.Box3)=>view.intersectsBox(box)&&(!above||!behindRidge(land,eye,box));
  for(const root of roots)root.traverse(mesh=>{
-  if(!(mesh instanceof T.Mesh)||mesh.castShadow||mesh.material.transparent)return;
+  if(!(mesh instanceof T.Mesh)||mesh.material.transparent||!mesh.frustumCulled)return;
   const box=new T.Box3().setFromObject(mesh);
+  if(mesh.castShadow){
+   if(mesh instanceof T.InstancedMesh){
+    const count=mesh.count;
+    mesh.onBeforeRender=(_renderer,_scene,camera)=>{if(camera===active&&!visible(box))mesh.count=0;};
+    mesh.onAfterRender=()=>{mesh.count=count;};
+   }
+   return;
+  }
   rows.push({mesh,box});
  });
- const hidden:T.Mesh[]=[],view=new T.Frustum(),matrix=new T.Matrix4();
+ const hidden:T.Mesh[]=[];
  return {
-  restore(){for(const mesh of hidden)mesh.visible=true;hidden.length=0;},
+  restore(){active=undefined;for(const mesh of hidden)mesh.visible=true;hidden.length=0;},
   update(camera:T.Camera){
-   const eye=camera.position;
+   active=camera;
+   eye.copy(camera.position);
    camera.updateMatrixWorld();
    view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-   const above=eye.y>land.at(eye.x,eye.z)+1;
+   above=eye.y>land.at(eye.x,eye.z)+1;
    for(const {mesh,box} of rows){
     if(!mesh.visible)continue;
-    if(!view.intersectsBox(box)||above&&behindRidge(land,eye,box)){
+    if(!visible(box)){
      mesh.visible=false;hidden.push(mesh);
     }
    }

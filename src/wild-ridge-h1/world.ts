@@ -443,8 +443,12 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false,handset=fals
   cliffGarden(scene,land,cliff,grove);valleyTrees(land,grove);sculptBanks(land,grove,foam.wake);
  }
  const paint=grain&&morning?cedarReflection(morning,grain):undefined;
+ // Include the static carriageway and supports. Traffic, bend guides and
+ // moving structures have their own visibility and are never in this list.
+ const roadAt=scene.children.length;
  highway(scene,land,compose,paving,cliff?.floor,estate?.soil);
  if(cliff&&grove)roadFootings(scene,land,cliff,grove);
+ hills.push(...scene.children.slice(roadAt));
  const wind=grain&&morning&&cliff?windBridge(scene,land,morning,grain,cliff.column):undefined;
  if(!wind)crossing(scene,land);
  rockCuts(scene,land,compose,cliff?.shale,grove);shelter(scene,land,cliff);
