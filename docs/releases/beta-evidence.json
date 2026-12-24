@@ -1,16 +1,16 @@
 {
-  "version": "0.12.73",
+  "version": "0.12.100",
   "channel": "open",
-  "sourceDigest": "a7344fc4c9fd9efaac0aa001996a442bed164ea420283bfe39d256a2a1d171c1",
-  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/b4a9f1d780a8a90125283e0f40ea8a151e57e02f/docs/releases/harbor-0.12.73.md#L3",
-  "rights": "https://github.com/michael-wang/OutRun/blob/b4a9f1d780a8a90125283e0f40ea8a151e57e02f/docs/releases/harbor-0.12.73.md#L5",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/ffe5a94b07be097506e41ceb7aa09346be5513c3",
+  "sourceDigest": "bc484e5c2e8ec120ed14e2a96a123ba36919c4f72fe972c8c6dd72e3f3588304",
+  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/30532cc7f2dce23f62c9b701f969d62296b53653/docs/releases/wild-ridge-0.12.100.md#L3",
+  "rights": "https://github.com/michael-wang/OutRun/blob/30532cc7f2dce23f62c9b701f969d62296b53653/docs/releases/wild-ridge-0.12.100.md#L5",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/29c9b1472dd5b9fe44de5240faa7cf76eaa5f72a",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "The owner accepted the two recorded in-game finishes and explicitly requested the Homeward finish music on the existing public site. This approval covers only the two selected mixes and their playback. No new owner driving session or device performance claim is implied."
+    "notes": "The owner accepted the Wild Ridge drive and the observed phone performance, required the crew fix in v0.12.98 and explicitly approved v0.12.100 with both cars’ driving music and final volume adjustment for the existing public Pages site after checks. No claim of a separate owner listening test or a new device benchmark."
   },
-  "candidate": "b4a9f1d780a8a90125283e0f40ea8a151e57e02f",
-  "publication": "Homeward finish music for Swallow 62 and Mandarin, with attribution and offline support. Only the OpenTracks game package is distributed for the Mandarin finish. No Wild Ridge edits or other development changes.",
-  "technicalChecks": "Node 22 locked install, production project-site build, 999 unit tests, 47 P0, 52 P1 and 36 asset tests passed for the source candidate. The accepted mixes were checked on the final straight in desktop Chrome. No full-route, iOS or new Blender restoration claim.",
-  "rollbackPlan": "Restore the approved v0.12.72 contents with a new patch through the release workflow. Keep version tags intact."
+  "candidate": "30532cc7f2dce23f62c9b701f969d62296b53653",
+  "publication": "Wild Ridge 12 km race and touring with the approved driving mix for each car, the v0.12.98 mobile crew fix, and the existing Homeward release including its finish music. Only converted Wild Ridge game cues are included.",
+  "technicalChecks": "Node 22 locked install, production project-site build, 1078 unit and 36 asset tests passed on the source commit. Pixel 8 full drives on the v0.12.98 baseline were not used as performance measurements for the audio update.",
+  "rollbackPlan": "Restore the approved v0.12.73 contents in a new patch through the release workflow, keeping tags intact."
 }
