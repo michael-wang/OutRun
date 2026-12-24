@@ -1,5 +1,4 @@
 import * as T from 'three';
-import {cloudField} from './clouds';
 import type {Daybreak} from './daybreak';
 import {bridgePoint,windowAt} from './land';
 
@@ -24,7 +23,7 @@ export function mountainShower(scene:T.Scene,light:Daybreak){
  const veil={value:0};
  const material=new T.ShaderMaterial({
   depthWrite:false,transparent:true,side:T.DoubleSide,forceSinglePass:true,
-  uniforms:{sunDirection:{value:light.sun},weather:{value:light.weather},veil},
+  uniforms:{...light.uniforms,veil},
   vertexShader:`
    attribute vec2 field;
    varying vec2 bank;
@@ -33,7 +32,7 @@ export function mountainShower(scene:T.Scene,light:Daybreak){
     bank=field;sight=position-cameraPosition;
     gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
    }`,
-  fragmentShader:cloudField+`
+  fragmentShader:light.clouds+`
    varying vec2 bank;
    varying vec3 sight;
    uniform float veil;

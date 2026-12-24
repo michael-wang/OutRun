@@ -15,7 +15,7 @@ async function enter(page:Page,stage:'coast'|'homeward'|'canyon',navigate=true){
  return root;
 }
 
-test('Wild Ridge can reopen in the same tab without recompiling duplicate fog declarations',async({page})=>{
+async function reopenRidge(page:Page){
  test.setTimeout(300000);
  const errors:string[]=[];
  page.on('pageerror',err=>errors.push(err.message));
@@ -32,6 +32,18 @@ test('Wild Ridge can reopen in the same tab without recompiling duplicate fog de
   await expect(page.locator('#start-race')).toBeVisible();
  }
  expect(errors).toEqual([]);
+}
+
+test('Wild Ridge can reopen in the same tab without recompiling duplicate fog declarations',async({page})=>{
+ await reopenRidge(page);
+});
+
+test.describe('Wild Ridge mobile fog',()=>{
+ test.use({hasTouch:true,isMobile:true,viewport:{width:732,height:329},deviceScaleFactor:3});
+ test('compiles the lookup path and restores it after leaving the stage',async({page})=>{
+  await reopenRidge(page);
+  expect(await page.evaluate(()=>matchMedia('(pointer:coarse)').matches)).toBe(true);
+ });
 });
 
 test('Homeward production settings cannot silently change the starting gate',async({page})=>{

@@ -1,4 +1,5 @@
-import {MathUtils,Vector3,Vector4} from 'three';
+import {MathUtils,Vector3,Vector4,type Texture} from 'three';
+import {cloudField} from './clouds';
 
 // The same bend always sees the same morning, even after a jump or retry.
 // Station (m), solar bearing clockwise from north, elevation (degrees),
@@ -25,7 +26,7 @@ const keys=[
  [11640,129,23,0,1,0,.41],[12000,129,24,0,1,0,.41]
 ] as const;
 
-export function daybreak(){
+export function daybreak(noise?:Texture){
  const sun=new Vector3(),weather=new Vector4();
  function at(s:number){
   let i=1;
@@ -42,6 +43,10 @@ export function daybreak(){
   return moved;
  }
  at(0);
- return {sun,weather,at};
+ // All surfaces in one scene see the same field, even across practice
+ // jumps. The sky owns a uniform reference for normal scene disposal.
+ const clouds=noise?'\n#define RIDGE_CLOUD_LUT\n'+cloudField:cloudField;
+ const uniforms={sunDirection:{value:sun},weather:{value:weather},cloudNoise:{value:noise}};
+ return {sun,weather,at,clouds,uniforms};
 }
 export type Daybreak=ReturnType<typeof daybreak>;

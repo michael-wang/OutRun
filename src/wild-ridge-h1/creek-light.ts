@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {cloudField,hillMist} from './clouds';
+import {hillMist} from './clouds';
 import type {Daybreak} from './daybreak';
 import {shingle} from './river-shingle';
 import {currentAt,riverBed,streamAxis} from './ford';
@@ -38,7 +38,7 @@ export function creekLight(light:Daybreak,grain:T.Texture,wakes:T.Texture){
  return new T.ShaderMaterial({
   side:T.DoubleSide,uniforms:{
    seconds:{value:0},grainMap:{value:grain},pebbles:{value:shingle()},wakes:{value:wakes},
-   weather:{value:light.weather},sunDirection:{value:light.sun}
+   ...light.uniforms
   },
   vertexShader:`
    attribute vec3 flow;
@@ -58,7 +58,7 @@ export function creekLight(light:Daybreak,grain:T.Texture,wakes:T.Texture){
    uniform sampler2D pebbles;
    uniform sampler2D wakes;
    uniform sampler2D grainMap;
-   ${cloudField}
+   ${light.clouds}
    ${hillMist}
    void main(){
     vec3 eye=normalize(cameraPosition-bank);

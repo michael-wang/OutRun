@@ -9,6 +9,7 @@ import {gorge,valleyMist} from './gorge';
 import {ancientTrail} from './ancient-trail';
 import {galleryShade,ranges,rockCuts,shelter,sunThroughPiers,watercourses} from './relief';
 import {morningLight,morningSky} from './morning';
+import {cloudNoise} from './clouds';
 import {daybreak} from './daybreak';
 import {mountainShower} from './rainbow';
 import {windBridge} from './wind-bridge';
@@ -399,7 +400,7 @@ function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean,grove?:Gr
 }
 
 export function buildWorld(scene:T.Scene,compose=false,forest=false,handset=false){
- const morning=compose?daybreak():undefined;
+ const morning=compose?daybreak(handset?cloudNoise():undefined):undefined;
  const sky=new T.Mesh(new T.SphereGeometry(7800,40,20),morning?morningSky(morning):new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
   vertexShader:'varying vec3 ray; void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',

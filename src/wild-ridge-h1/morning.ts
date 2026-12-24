@@ -1,15 +1,15 @@
 import * as T from 'three';
 import {point} from './route';
 import type {Daybreak} from './daybreak';
-import {cloudField,hillMist} from './clouds';
+import {hillMist} from './clouds';
 
 export function morningSky(light:Daybreak){
  return new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{sunDirection:{value:light.sun},weather:{value:light.weather}},
+  side:T.BackSide,depthWrite:false,uniforms:light.uniforms,
   vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:/* glsl */`
    varying vec3 ray;
-   ${cloudField}
+   ${light.clouds}
    void main(){
     vec3 n=normalize(ray);
     float dawn=weather.x, clear=weather.y;
@@ -41,15 +41,14 @@ export function morningMaterial(painted:boolean,light:Daybreak){
  const m=new T.MeshLambertMaterial({vertexColors:painted,flatShading:true,side:painted?T.DoubleSide:T.FrontSide});
  m.customProgramCacheKey=()=>painted?'ridge-ground':'ridge-props';
  m.onBeforeCompile=shader=>{
-  shader.uniforms.sunDirection={value:light.sun};
-  shader.uniforms.weather={value:light.weather};
+  Object.assign(shader.uniforms,light.uniforms);
   shader.vertexShader='varying vec3 worldPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',`
    #include <project_vertex>
    worldPoint=cameraPosition+mvPosition.xyz*mat3(viewMatrix);`);
   // The ground and road use authored vertex shading. They only need the
   // amount of light that reaches them, not a second pass of slope lighting.
   if(painted)shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);');
-  shader.fragmentShader='varying vec3 worldPoint;\n'+cloudField+hillMist+shader.fragmentShader
+  shader.fragmentShader='varying vec3 worldPoint;\n'+light.clouds+hillMist+shader.fragmentShader
    .replace('#include <opaque_fragment>',`
     #if ${painted?1:0} && NUM_DIR_LIGHTS > 0
      outgoingLight=diffuseColor.rgb*(vec3(.31,.44,.6)+directLight.color*vec3(.44,.37,.31));

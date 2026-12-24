@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {cloudField,hillMist} from './clouds';
+import {hillMist} from './clouds';
 import {windowAt} from './land';
 import {morningMaterial} from './morning';
 import {gallery,sample} from './route';
@@ -22,7 +22,7 @@ const openings=/* glsl */`
 `;
 
 export function forestMaterials(light:Daybreak,atlas:T.Texture,grain:T.Texture){
- const uniforms={grainMap:{value:grain},sunDirection:{value:light.sun},weather:{value:light.weather}};
+ const uniforms={grainMap:{value:grain},...light.uniforms};
  const wood=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
  const green=new T.MeshBasicMaterial({map:atlas,vertexColors:true,side:T.DoubleSide,alphaTest:.45});
  // The lower side of a bough is much cooler. Keep a trace of transmitted
@@ -42,7 +42,7 @@ export function forestMaterials(light:Daybreak,atlas:T.Texture,grain:T.Texture){
     mat3 basis=mat3(instanceMatrix);
     vec3 scale2=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
     fieldNormal=normalize(basis*(normal/scale2));`);
-   shader.fragmentShader=vars+cloudField+hillMist+openings+shader.fragmentShader
+   shader.fragmentShader=vars+light.clouds+hillMist+openings+shader.fragmentShader
     .replace('#include <alphatest_fragment>',`
      #ifdef USE_MAP
       float reach=distance(forestPos,cameraPosition);

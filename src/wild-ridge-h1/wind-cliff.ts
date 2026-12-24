@@ -5,7 +5,7 @@ import {Faces} from './mesh';
 import {seed,type Grove} from './ravine-grove';
 import type {CliffLight} from './cliff-light';
 import type {Daybreak} from './daybreak';
-import {cloudField,hillMist} from './clouds';
+import {hillMist} from './clouds';
 import {point,rim,sample} from './route';
 import {plot} from './plots';
 
@@ -88,7 +88,7 @@ function cataract(scene:T.Scene,land:Land,light:Daybreak,grain:T.Texture,clock:{
  geo.setAttribute('flow',new T.Float32BufferAttribute(flow,4));geo.setIndex(ix);
  const material=new T.ShaderMaterial({
   side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
-  uniforms:{sunDirection:{value:light.sun},weather:{value:light.weather},grainMap:{value:grain},clock},
+  uniforms:{...light.uniforms,grainMap:{value:grain},clock},
   vertexShader:`
    attribute vec4 flow;
    varying vec4 ribbon;
@@ -97,7 +97,7 @@ function cataract(scene:T.Scene,land:Land,light:Daybreak,grain:T.Texture,clock:{
     ribbon=flow;bank=position;
     gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
    }`,
-  fragmentShader:cloudField+hillMist+`
+  fragmentShader:light.clouds+hillMist+`
    uniform sampler2D grainMap;
    uniform float clock;
    varying vec4 ribbon;

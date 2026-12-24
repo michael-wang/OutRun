@@ -1,8 +1,43 @@
+import * as T from 'three';
+
+// Cache the integer corner values of stratus, NOT a view of the clouds.
+// Hardware interpolation at the original smoothed sub-cell coordinates
+// replaces four hashes per sample. One R8 lattice is shared by the mountain,
+// trees and sky. Remain in world space as the car and the sun move.
+export function cloudNoise(){
+ // The negative side includes the valley west of the origin. Leave
+ // additional space to the east for the smallest cloud folds.
+ const side=2048,values=new Uint8Array(side*side);
+ const xs=new Float32Array(side),zs=new Float32Array(side);
+ const f=Math.fround,fract=(a:number)=>a-Math.floor(a),bias=f(33.33);
+ // Match the highp shader's single-precision hash, including at negative cells.
+ for(let i=0;i<side;i++){
+  xs[i]=fract(f((i-512)*f(.1031)));
+  zs[i]=fract(f((i-512)*f(.0973)));
+ }
+ for(let j=0;j<side;j++){
+  const y=fract(f((j-512)*f(.1030)));
+  for(let i=0;i<side;i++){
+   const x=xs[i],z=zs[i];
+   const d=f(f(f(x*f(y+bias))+f(y*f(z+bias)))+f(z*f(x+bias)));
+   values[j*side+i]=Math.round(255*fract(f(f(f(x+d)+f(y+d))*f(z+d))));
+  }
+ }
+ const field=new T.DataTexture(values,side,side,T.RedFormat);
+ field.minFilter=field.magFilter=T.LinearFilter;
+ field.wrapS=field.wrapT=T.RepeatWrapping;
+ field.needsUpdate=true;
+ return field;
+}
+
 // Shared by the sky, terrain, vegetation and ford. Haze is composited in
 // output space, at the same point as Three's built-in fog.
 export const cloudField=/* glsl */`
  uniform vec3 sunDirection;
  uniform vec4 weather;
+ #ifdef RIDGE_CLOUD_LUT
+ uniform sampler2D cloudNoise;
+ #endif
  float cell(vec2 p){
   vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
   a+=dot(a,a.yzx+33.33);
@@ -10,7 +45,12 @@ export const cloudField=/* glsl */`
  }
  float stratus(vec2 p){
   vec2 k=floor(p),t=fract(p);t=t*t*(3.-2.*t);
-  return mix(mix(cell(k),cell(k+vec2(1.,0.)),t.x),mix(cell(k+vec2(0.,1.)),cell(k+1.),t.x),t.y);
+  #ifdef RIDGE_CLOUD_LUT
+   // One filtered read at texel centres gives the same four corner weights.
+   return texture2D(cloudNoise,(k+t+512.5)/2048.).r;
+  #else
+   return mix(mix(cell(k),cell(k+vec2(1.,0.)),t.x),mix(cell(k+vec2(0.,1.)),cell(k+1.),t.x),t.y);
+  #endif
  }
  float billows(vec2 p){
   return stratus(p)+.43*stratus(2.83*p+3.)+.19*stratus(7.4*p-4.)-.81;
@@ -103,6 +143,9 @@ export const hillMist=/* glsl */`
      float cap=771.+gorge*56.+roll*85.;
      float depth=1.-smoothstep(cap-30.,cap+18.,p.y);
      float edge=smoothstep(0.,.34*reach,dist-reach);
+     #ifdef RIDGE_CLOUD_LUT
+      if(depth<=0.)continue;
+     #endif
      float light=clamp(.28+roll*.57+smoothstep(cap-49.,cap,p.y)*.76
                   +.37*billows(3.4*uv+19.),0.,1.);
      vec3 foam=mix(vec3(.555,.687,.787),vec3(1.,.983,.911),light);
