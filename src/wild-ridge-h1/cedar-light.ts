@@ -229,6 +229,11 @@ export function cedarReflection(light:Daybreak,grain:T.Texture){
   const seen=new Set<T.Material>();
   car.traverse(node=>{
    if(!(node instanceof T.Mesh))return;
+   // The scenery shadow map can stay cached for the next draw. A skinned
+   // caster in that pass can leave Three's bone cache one frame ahead of
+   // the main camera. Keep the moving cabin out of that map. It still
+   // receives shadows, and the shell and ground contact keep their shade.
+   if(node instanceof T.SkinnedMesh)node.castShadow=false;
    const m=node.material;
    if(!(m instanceof T.MeshStandardMaterial)||!m.name.startsWith('01 |')||seen.has(m))return;
    seen.add(m);

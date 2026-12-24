@@ -35,6 +35,26 @@ export function behindRidge(grid:Grid,eye:T.Vector3,box:T.Box3){
  return false;
 }
 
+// Three updates even hidden subtrees. Keep parked vehicles in the scene
+// for disposal, then update the whole rig again on its first visible frame.
+export function skipHiddenRig(root:T.Group){
+ const update=root.updateMatrixWorld;
+ root.updateMatrixWorld=function(force){if(this.visible)update.call(this,force);};
+}
+
+// A distinct geometry identity lets Three keep one vertex array binding
+// per static batch. The vertex and index buffers still belong to all
+// batches together and are released together on exit.
+function bindBatch(shape:T.BufferGeometry){
+ const view=new T.BufferGeometry();
+ view.attributes={...shape.attributes};
+ view.setDrawRange(shape.drawRange.start,shape.drawRange.count);
+ view.index=shape.index;
+ view.boundingBox=shape.boundingBox;
+ view.boundingSphere=shape.boundingSphere;
+ return view;
+}
+
 // Keep the whole shadow silhouette. The shadow pass has its own camera
 // and takes place before onBeforeRender for the main view. Static casters
 // can omit their main instances while still casting onto the next bend.
@@ -43,9 +63,18 @@ export function hillsideView(land:Grid & Pick<Land,'at'>,roots:T.Object3D[]){
  const view=new T.Frustum(),matrix=new T.Matrix4(),eye=new T.Vector3();
  let above=false,active:T.Camera|undefined;
  const visible=(box:T.Box3)=>view.intersectsBox(box)&&(!above||!behindRidge(land,eye,box));
+ // All of these roots stand still for the whole drive. Bake their world
+ // transforms once, including descendants before visibility is tested.
+ for(const root of roots)root.updateWorldMatrix(true,true);
  for(const root of roots)root.traverse(mesh=>{
+  mesh.matrixAutoUpdate=false;
+  mesh.matrixWorldAutoUpdate=false;
   if(!(mesh instanceof T.Mesh)||mesh.material.transparent||!mesh.frustumCulled)return;
   const box=new T.Box3().setFromObject(mesh);
+  // Profiled plants and rocks use one material, no groups or morphs.
+  if(mesh instanceof T.InstancedMesh&&mesh.geometry.hasAttribute('profile')&&!mesh.geometry.groups.length){
+   mesh.geometry=bindBatch(mesh.geometry);
+  }
   if(mesh.castShadow){
    if(mesh instanceof T.InstancedMesh){
     const count=mesh.count;

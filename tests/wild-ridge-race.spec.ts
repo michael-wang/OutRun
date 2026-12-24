@@ -1,3 +1,4 @@
+import type {Scene,SkinnedMesh} from 'three';
 import {test,expect} from '@playwright/test';
 
 const site=new URL(process.env.OUTRUN_SITE_BASE??'/','http://127.0.0.1:4173');
@@ -51,3 +52,59 @@ for(const mode of ['race','tour']){
   await pause();expect(await slot()).toEqual(parked);
  });
 }
+
+test.describe('Wild Ridge on a phone',()=>{
+ test.use({hasTouch:true,isMobile:true,viewport:{width:732,height:329},deviceScaleFactor:3});
+ test('the cabin skin follows the car when the sun alternates between shadow updates',async({page})=>{
+  await page.addInitScript(()=>{
+   const observer=new EventTarget(),scenes:Scene[]=[];
+   observer.addEventListener('observe',event=>{
+    const item=(event as CustomEvent).detail;
+    if(item.isScene)scenes.push(item);
+   });
+   Object.assign(window,{__THREE_DEVTOOLS__:observer,scenes});
+  });
+  await page.goto(site.href+'#canyon');
+  await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
+  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
+  await page.locator('#start-race').click();
+  await page.locator('[data-gas-ready]').waitFor({timeout:90000});
+  await page.locator('#game-loading').waitFor({state:'hidden'});
+  for(const id of ['#mountain-pause','#tp-end','#tp-jump','#tp-stations button[data-at="1040"]','#tp-accept']){
+   await page.locator(id).click();
+  }
+  await page.locator('[data-gas-ready]').waitFor();
+  await page.evaluate(()=>{
+   const {scenes}=window as unknown as {scenes:Scene[]};
+   const scene=scenes.find(s=>s.getObjectByName('Pair'))!;
+   const pair=scene.getObjectByName('Pair') as SkinnedMesh;
+   const rig=pair.skeleton,expected=pair.matrix.clone(),draw=pair.onBeforeRender;
+   const samples={frames:0,worst:0,reused:0};
+   const before=scene.onBeforeRender;
+   let previous=false;
+   scene.onBeforeRender=function(...args){
+    before.apply(this,args);
+    const map=args[0].shadowMap;
+    if(previous&&!map.autoUpdate&&!map.needsUpdate)samples.reused++;
+    previous=map.needsUpdate;
+   };
+   Object.assign(window,{samples});
+   pair.onBeforeRender=function(...args){
+    draw.apply(this,args);
+    const m=rig.boneMatrices;
+    for(let i=0;i<rig.bones.length;i++){
+     const v=expected.multiplyMatrices(rig.bones[i].matrixWorld,rig.boneInverses[i]).elements;
+     samples.worst=Math.max(samples.worst,Math.hypot(v[12]-m[16*i+12],v[13]-m[16*i+13],v[14]-m[16*i+14]));
+    }
+    samples.frames++;
+   };
+  });
+  await page.keyboard.down('ArrowUp');
+  await page.waitForFunction(()=>parseFloat(document.querySelector('#ridge-station')!.textContent!)>=1.40,null,{timeout:28000});
+  await page.keyboard.up('ArrowUp');
+  const {worst,frames,reused}=await page.evaluate(()=>(window as unknown as {samples:{worst:number;frames:number;reused:number}}).samples);
+  expect(frames).toBeGreaterThan(30);
+  expect(reused).toBeGreaterThan(0);
+  expect(worst).toBeLessThan(.01);
+ });
+});

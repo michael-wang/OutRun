@@ -6,6 +6,7 @@ import {MobileTrafficCue} from '../mobile-traffic-cue';
 import {trafficModel,restoreBike,poseBikeCrash,cyclingRigs,cueTraffic,setTrafficOpacity} from '../mountain/mountain-fleet';
 import {cyclistCrashFlight} from '../mountain/wild-ridge-cyclist';
 import {markMountainBus} from './mountain-bus';
+import {skipHiddenRig} from './sight';
 import {point,sample,width} from './route';
 import {driverYaw,newDriver,roster,type Driver,type Fleet} from './traffic';
 
@@ -50,6 +51,7 @@ export function fleetView(scene:T.Scene,phone:boolean){
   const a=newDriver(i);
   const gt=a.rival?ridgeFalcon(paint):undefined;
   const car=gt?.car??trafficModel(a.kind,paint);
+  if(phone)skipHiddenRig(car);
   if(gt){
    const tag=new T.Sprite(label);
    tag.center.set(.5,0);tag.position.y=1.57;car.add(tag);
