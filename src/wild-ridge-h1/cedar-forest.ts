@@ -75,7 +75,7 @@ export function forestKit(light:Daybreak,grain:T.Texture){
  return {art:cedarShapes(),ink:forestMaterials(light,cedarAtlas(),grain)};
 }
 export type ForestKit=ReturnType<typeof forestKit>;
-export function cedarForest(scene:T.Scene,land:Land,{art,ink}:ForestKit){
+export function cedarForest(scene:T.Scene,land:Land,{art,ink}:ForestKit,handset=false){
  drains(scene);
  const layers:Layer[]=[],forest=new T.Group();
  forest.name='杉林見光';scene.add(forest);
@@ -109,7 +109,7 @@ export function cedarForest(scene:T.Scene,land:Land,{art,ink}:ForestKit){
   }
  }
  for(let s=5000;s<8420;s+=5){
-  if(s%205===0)flush();
+  if(s%(handset?65:205)===0)flush();
   for(const side of [-1,1]){
    const cd=canopy(s,side);
    if(s>=7890&&cd<.12)continue;

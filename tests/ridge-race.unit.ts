@@ -1,6 +1,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {newRace,restoreRace,saveRace,raceStep,type Race} from '../src/wild-ridge-h1/race-session';
-import {driverYaw,lane,newDriver,roster} from '../src/wild-ridge-h1/traffic';
+import {advanceFleet,driverYaw,lane,newDriver,roster} from '../src/wild-ridge-h1/traffic';
+import {rivalHalf} from '../src/homeward/rival';
 import {resolveTraffic} from '../src/wild-ridge-h1/contact';
 import {ridgeArrival,rollToStop} from '../src/wild-ridge-h1/finish';
 import {finish,fordBed,point,rim,sample,starts} from '../src/wild-ridge-h1/route';
@@ -22,6 +23,26 @@ function step(r:Race,control=pilot){
 afterEach(()=>selectTouring(false));
 
 describe('12 km Wild Ridge race',()=>{
+ it('uses the Homeward GT footprint for every duel',()=>{
+  const rivals=roster.map((_,i)=>newDriver(i)).filter(a=>a.rival);
+  expect(rivals).toHaveLength(3);
+  for(const a of rivals)expect([a.halfX,a.halfZ]).toEqual([rivalHalf.x,rivalHalf.z]);
+ });
+ it('warns before a close pass even after yielding, but not on a safe line or a bicycle',()=>{
+  for(const [id,x,shouldWarn] of [[2,-3.5,true],[6,-5,true],[12,-5,true],[6,2,false],[4,-6,false]] as const){
+   const d=newRace().drive,a=newDriver(id),f={next:roster.length,cars:[a],decision:0};
+   d.m.speed=65;d.m.lateral=x;d.s=a.s-150;
+   a.x-=1.2;
+   advanceFleet(f,d,dt,false);
+   expect(a.hornAt).toBeUndefined();
+   d.s=a.s-32;d.elapsed=1.6;
+   advanceFleet(f,d,dt,false);
+   expect(a.hornAt).toBe(shouldWarn?1.6:undefined);
+   d.elapsed+=.1;d.s+=6.5;
+   advanceFleet(f,d,dt,false);
+   expect(a.hornAt).toBe(shouldWarn?1.6:undefined);
+  }
+ });
  it('uses the same painted lanes for two-way traffic through both tapers',()=>{
   for(const a of [newDriver(17),newDriver(18)]){
    for(let s=8300;s<9620;s+=5){
@@ -46,16 +67,23 @@ describe('12 km Wild Ridge race',()=>{
   selectTouring(tour);
   const r=newRace(),d=r.drive,control=tour?pilot:fast;
   const signs=new Set<number>(),kinds=new Set<string>();
+  const climbing=new Set<number>(),oncoming=new Set<string>();
   let unsafe=0;
   for(let i=0;i<120*355&&d.clock.outcome==='racing';i++){
    step(r,control);
    if(i%10)continue;
    for(const a of r.fleet.cars){
     if(Math.abs(a.s-d.s)<120){signs.add(a.dir);kinds.add(a.rival?'rival':a.kind);}
+    if(a.s>=d.s&&a.s-d.s<45){
+     if(a.dir<0)oncoming.add(a.kind);
+     if(a.kind==='bus'&&a.speed>5&&a.speed<=11&&sample(a.s).g*a.dir>.04)climbing.add(a.id);
+    }
     if((a.s>fordBed[0]&&a.s<fordBed[1])||Math.abs(a.x)+a.halfX>rim(a.s,a.dir))unsafe++;
    }
   }
   expect(unsafe).toBe(0);expect(signs.size).toBe(2);
+  expect(oncoming).toEqual(new Set(['car','bus','bicycle','motorcycle']));
+  expect(climbing.size).toBe(3);
   expect(kinds.has('bicycle')&&kinds.has('motorcycle')&&kinds.has('car')).toBe(true);
   expect(kinds.has('rival')).toBe(!tour);
   expect(d.clock.events.map(e=>e.at)).toEqual(raceGates.map(g=>g.at));
@@ -116,7 +144,7 @@ describe('12 km Wild Ridge race',()=>{
    playerHalf.x,playerHalf.z,-sample(d.s).h-d.m.heading-d.m.rotation,
    a.halfX,a.halfZ,-sample(a.s).h-driverYaw(a))).toBeUndefined();
  });
- it.each([7,14])('keeps a struck two-wheeler off the moving collision list (%i)',id=>{
+ it.each([4,7,12,14])('keeps a struck two-wheeler off the moving collision list (%i)',id=>{
   const r=newRace(),d=r.drive,a=newDriver(id);
   d.s=a.s;d.m.speed=48;d.m.lateral=a.x;r.fleet.cars=[a];
   const hit=resolveTraffic(d,d.s-6,a.x,r.fleet,dt,1);

@@ -46,11 +46,14 @@ function broadleaf(){
 
 // Each folded fan attaches at its lower centre. The sheets face fixed
 // directions, so a clump keeps its volume when passing the inside of a bend.
-function fan(){
+function fan(handset:boolean){
  const g=new T.BufferGeometry(),xyz:number[]=[],data:number[]=[],uv:number[]=[],color:number[]=[],ix:number[]=[];
+ // The middle row lies exactly halfway along each rib. Keep every fold,
+ // the silhouette and the five orientations on the smaller screen.
+ const step=handset?2:1;
  for(let i=0;i<5;i++){
   const a=i*PI*.4;
-  for(let j=0;j<3;j++)for(let u=-1;u<=1;u++){
+  for(let j=0;j<3;j+=step)for(let u=-1;u<=1;u++){
    const t=j*.5,z=.29+.34*Math.abs(u)-.24*t+sin(19*i)*.18;
    const x=u*(1.15-.15*t),y=-1+t*(1.86+.19*cos(i*13))-.22*Math.abs(u);
    const n=xyz.length/3;
@@ -84,21 +87,27 @@ function waterStone(){
  g.computeVertexNormals();return g;
 }
 
-export function ravineGrove(scene:T.Scene,kit:ForestKit,light:Daybreak,grain:T.Texture){
+export function ravineGrove(scene:T.Scene,kit:ForestKit,light:Daybreak,grain:T.Texture,handset=false){
  const {art,ink}=kit;
  const group=new T.Group();group.name='岩壁與溪岸';scene.add(group);
- const leafy=forestMaterials(light,broadleaf(),grain).green,foliage=fan(),rounded=waterStone();
+ const leafy=forestMaterials(light,broadleaf(),grain).green,foliage=fan(handset),rounded=waterStone();
  const stands=new Props(),brush=new Props(),roots=new Props(),under=new Props(),rocks=new Props();
  const small:{mesh:T.InstancedMesh,range:number}[]=[];
  const flush=()=>{
   const first=group.children.length;
-  stands.flush(group,leafy);
-  // At 0.88 of the fan's fade range even a fully opaque texel is below
+  stands.flush(group,leafy,handset?340:0);
+  brush.flush(group,ink.green,handset?190:0);
+  under.flush(group,ink.green,handset?65:0);
+  // At 0.88 of the leaf shader's fade range even a fully opaque texel is below
   // the 0.45 alpha test. Only skip batches entirely beyond that distance.
-  for(let i=first;i<group.children.length;i++)small.push({mesh:group.children[i] as T.InstancedMesh,range:2910*.88});
-  brush.flush(group,ink.green);roots.flush(group,ink.wood);
+  // All vertices of each of these shapes carry the same profile.z.
+  for(let i=first;i<group.children.length;i++){
+   const mesh=group.children[i] as T.InstancedMesh;
+   small.push({mesh,range:mesh.geometry.getAttribute('profile').getZ(0)*.88});
+  }
+  roots.flush(group,ink.wood);
   const at=group.children.length;
-  under.flush(group,ink.green);rocks.flush(group,ink.wood);
+  rocks.flush(group,ink.wood);
   for(let i=at;i<group.children.length;i++){
    const mesh=group.children[i] as T.InstancedMesh;
    small.push({mesh,range:mesh.geometry===rounded?810:480});

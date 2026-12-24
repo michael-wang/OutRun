@@ -381,14 +381,14 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
    for(const a of race.fleet.cars){
     const gap=a.s-s;
     if(Math.abs(gap)>90||a.crash)continue;
-    if(!a.rival&&a.hornAt!==undefined)sound.warnTraffic(time,a.hornAt,gap,a.x-m.lateral,false);
+    if(!a.rival&&a.hornAt!==undefined)sound.warnTraffic(time,a.hornAt,gap,a.x-m.lateral,a.kind==='bus');
     if(Math.abs(a.x-m.lateral)<10)passActors.push({id:a.id,type:0,width:a.halfX*2,distance:a.s,lateral:a.x,visible:true,rival:a.rival});
    }
    if(arrival)sound.suspendPassBy();
    else sound.spatialPass(time,s,m.lateral,playerProjectedHalfWidth(yaw),passActors,passImpactId);
   }
   showCheckpoints(s);
-  traffic.present(race.fleet,s,time,dt,camera,timerBounds);
+  traffic.present(race.fleet,s,time,camera,timerBounds);
   sparks.update(time,sparkOrigin,right,forward,0,m.speed);
   if(world(s,camera,rig.reduced.matches?0:time,m.lateral,yaw,m.speed))renderer.shadowMap.needsUpdate=true;
   renderer.render(scene,camera);
@@ -418,7 +418,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
     if(light)sound.bicycleImpactCue(id,force,side);
     else{
      burst(side,force,hit.rear);
-     if(!hit.rival)sound.warnTraffic(drive.elapsed,drive.elapsed,0,side*2,false,true);
+     if(!hit.rival)sound.warnTraffic(drive.elapsed,drive.elapsed,0,side*2,hit.heavy,true);
     }
    }
    if(pass){
@@ -479,7 +479,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
   await loadingStep(24,'正在準備車輛','載入座車與旅伴');
   await Promise.all([preparePlayerCarPresentation(car,signal,'canyon'),tiresReady]);
   await loadingStep(44,'正在鋪設山路','明隧道、谷底溯溪與風口吊橋');
-  world=buildWorld(scene,true,true);world.finishCar?.(car);
+  world=buildWorld(scene,true,true,handset);world.finishCar?.(car);
   traffic=fleetView(scene,handset);
   showCheckpoints=checkpointMarkers(scene,raceGates.slice(0,-1).map(g=>g.at),{label:true,frame(at,side){
    return {position:point(at,side*(rim(at,side)+1.22),-.13),heading:-sample(at).h};
@@ -491,7 +491,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
   renderer.setViewport(0,0,128,72);
   for(const s of [52,1580,4380,8060,8840,10710,11810]){
    probe.position.copy(point(s,0,2.4));probe.lookAt(point(s+64,0,1.4));
-   world(s,probe,0);showCheckpoints(s);traffic.present(newRace(s).fleet,s,0,0,probe,null);
+   world(s,probe,0);showCheckpoints(s);traffic.present(newRace(s).fleet,s,0,probe,null);
    renderer.render(scene,probe);
   }
   traffic.reset();renderer.shadowMap.needsUpdate=true;

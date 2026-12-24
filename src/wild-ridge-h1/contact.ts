@@ -7,7 +7,7 @@ import {point,sample} from './route';
 import {constrain,driverYaw,roadLimit,type Driver,type Fleet} from './traffic';
 import type {Drive} from './drive';
 
-export type Strike={id:number;force:number;side:number;light:boolean;rear:boolean;rival:boolean};
+export type Strike={id:number;force:number;side:number;light:boolean;heavy:boolean;rear:boolean;rival:boolean};
 const relative=(s:number,x:number,at:number,lane:number)=>point(s,x).sub(point(at,lane));
 
 // Use world-space oriented boxes even on the tight tea turns. Station is only
@@ -35,9 +35,9 @@ export function resolveTraffic(d:Drive,oldS:number,oldX:number,f:Fleet,dt:number
   if(!a.locked&&d.elapsed-a.hitAt>.85){
    const speed=a.speed,closing=Math.abs(m.speed-a.dir*speed);
    const force=mountVehicleImpact(m,{kind:a.kind,side,speed,oncoming:a.dir<0,contactKind:face.kind,playerIsTrailing:trailing},a.rival);
-   const kick=a.rival?trafficVehicleContactResponse(face.kind,trailing,force):civilianContact(face.kind,trailing,force);
+   const kick=a.rival?trafficVehicleContactResponse(face.kind,trailing,force):civilianContact(face.kind,trailing,force,a.kind==='bus'?1.4:1);
    a.hitAt=d.elapsed;a.locked=true;
-   d.hits++;hit={id:a.id,force,side,light,rear,rival:a.rival};
+   d.hits++;hit={id:a.id,force,side,light,heavy:a.kind==='bus',rear,rival:a.rival};
    if(light){
     // A fallen bike is no longer an invisible moving blocker.
     a.crash={time:d.elapsed,push:side,closing,speed};a.speed=a.vx=0;continue;

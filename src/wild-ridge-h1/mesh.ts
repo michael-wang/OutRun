@@ -61,11 +61,23 @@ export class Props{
   if(!this.batches.has(shape))this.batches.set(shape,[]);
   this.batches.get(shape)!.push({matrix:this.object.matrix.clone(),color:rgb(color)});
  }
- flush(scene:T.Object3D,finish:T.Material=lit){
-  for(const [shape,items] of this.batches){
+ flush(scene:T.Object3D,finish:T.Material=lit,cell=0){
+  const add=(shape:T.BufferGeometry,items:{matrix:T.Matrix4;color:T.Color}[])=>{
    const set=new T.InstancedMesh(shape,finish,items.length);
    items.forEach(({matrix,color},i)=>{set.setMatrixAt(i,matrix);set.setColorAt(i,color);});
    set.computeBoundingSphere();scene.add(set);
+  };
+  for(const [shape,items] of this.batches){
+   if(!cell||items.length<80){add(shape,items);continue;}
+   // Group by position in the valley. A long row across a switchback can
+   // otherwise keep an entire hidden slope in the camera's frustum.
+   const tiles=new Map<number,typeof items>();
+   for(const item of items){
+    const m=item.matrix.elements,key=Math.floor(m[12]/cell)*1024+Math.floor(m[14]/cell);
+    const tile=tiles.get(key);
+    if(tile)tile.push(item);else tiles.set(key,[item]);
+   }
+   for(const tile of tiles.values())add(shape,tile);
   }
   this.batches.clear();
  }

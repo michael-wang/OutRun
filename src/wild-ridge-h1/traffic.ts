@@ -1,4 +1,4 @@
-import {approachRisk,laneConflict,protest,type DriverSignals,type Obstacle} from '../civilian-driving';
+import {approachRisk,laneConflict,predictX,protest,type DriverSignals,type Obstacle} from '../civilian-driving';
 import {approachTrafficSpeed} from '../traffic-flow';
 import {playerHalf,playerProjectedHalfWidth} from '../player-footprint';
 import {VEHICLE,type Kind} from '../mountain/fleet-dimensions';
@@ -10,13 +10,13 @@ type Entry=[at:number,kind:Kind|'rival',cruise:number,paint:number];
 // Leave both shingle fans, the fog exit and the first sight of the rainbow open.
 export const roster:Entry[]=[
  [68,'rival',62,0],[445,'car',22,3],[818,'car',-20,2],[1130,'motorcycle',19,0],
- [1590,'car',-17,4],[1960,'car',21,1],[2360,'car',-19,7],[2780,'bicycle',7,2],
+ [1690,'bicycle',-6.5,4],[1960,'car',21,1],[2360,'bus',-10,7],[2780,'bicycle',7,2],
  [3070,'car',-18,5],[3350,'motorcycle',18,6],
- [5410,'rival',60,1],[5600,'car',21,6],[5980,'car',-17,5],[6340,'bicycle',7,4],
+ [5410,'rival',60,1],[5600,'car',21,6],[5980,'motorcycle',-16,5],[6280,'bus',9,4],
  [6660,'motorcycle',19,1],[7060,'car',-19,4],[7390,'car',22,2],
  [8530,'car',20,5],[9250,'car',-18,7],
- [9790,'rival',64,2],[10085,'car',20,3],[10430,'car',-19,2],
- [10790,'bicycle',7,5],[11110,'car',22,0],[11520,'car',-17,6],
+ [9790,'rival',64,2],[10085,'car',20,3],[10590,'bicycle',-8,2],
+ [10790,'bicycle',7,5],[10980,'bus',10,0],[11520,'car',-17,6],
 ];
 const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,x));
 const mix=(a:number,b:number,u:number)=>a+(b-a)*u;
@@ -35,7 +35,8 @@ export function newFleet(start:number,tour:boolean):Fleet{
 }
 export function newDriver(id:number){
  const [s,type,v]=roster[id],rival=type==='rival',kind=rival?'car':type,dir=Math.sign(v);
- const {width:w,length:l}=rival?{width:2.16,length:4.74}:VEHICLE[kind];
+ // Same contact allowance as Homeward's Falcon GT, excluding the mirrors.
+ const {width:w,length:l}=rival?{width:2.08,length:4.56}:VEHICLE[kind];
  const speed=id===0?16:Math.abs(v);
  const a:Driver={id,kind,rival,dir,halfX:w/2,halfZ:l/2,cruise:Math.abs(v),
   s,x:0,speed,vx:0,from:s,fromX:0,target:speed,yieldX:0,line:rival?0:1,braking:false,mergeUntil:0,
@@ -119,14 +120,27 @@ function plan(a:Driver,bodies:Obstacle[],time:number){
    a.line=other;a.mergeUntil=time+2.3;
   }
  }
- if(blocked&&!a.rival&&a.kind!=='bicycle'&&limit<desired-3)protest(a,time,a.speed);
+ if(d>0&&blocked&&!a.rival&&a.kind!=='bicycle'&&limit<desired-3)protest(a,time,a.speed);
  a.target=limit;
+}
+// Warn late enough to hear the horn just before meeting. Include the lane
+// being vacated: an early, successful dodge can already be on the shoulder.
+function warnOncoming(a:Driver,player:Obstacle,time:number){
+ if(a.dir>0||a.kind==='bicycle')return;
+ const gap=a.s-player.s,room=gap-a.halfZ-player.halfZ;
+ if(room<0||gap>42)return;
+ const t=room/Math.max(1,a.speed+player.speed);
+ if(t>.55)return;
+ const x=predictX(player,t),line=lane(a,a.s-a.speed*t);
+ if(Math.min(Math.abs(a.x-x),Math.abs(line-x))<a.halfX+player.halfX+.85)
+  protest(a,time,a.speed);
 }
 function decide(f:Fleet,p:Drive){
  const {m,s}=p,yaw=m.heading+m.rotation;
  const player={s,x:m.lateral,speed:m.speed,vx:m.sideSpeed,halfX:playerProjectedHalfWidth(yaw),halfZ:playerHalf.z};
  for(const a of f.cars){
   if(a.crash)continue;
+  warnOncoming(a,player,p.elapsed);
   const d=a.dir,near:Obstacle[]=[];
   if(Math.abs(s-a.s)<370)near.push({...player,s:d*s,speed:d*m.speed});
   for(const b of f.cars)if(b!==a&&Math.abs(a.s-b.s)<370)

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {hillsideView} from './sight';
 import {bendGuides} from '../arcade/bend-guides';
 import {bridge,deck,finish,ford,isSharp,point,ridgeEnd,rim,sample,turns,fordBed,laneLines,laneWidth,width} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
@@ -397,7 +398,7 @@ function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean,grove?:Gr
  return crops?.update;
 }
 
-export function buildWorld(scene:T.Scene,compose=false,forest=false){
+export function buildWorld(scene:T.Scene,compose=false,forest=false,handset=false){
  const morning=compose?daybreak():undefined;
  const sky=new T.Mesh(new T.SphereGeometry(7800,40,20),morning?morningSky(morning):new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
@@ -424,9 +425,12 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false){
  const cliff=grain&&morning?cliffLight(morning,grain):undefined;
  const estate=grain&&morning?orchardLight(morning,grain):undefined;
  const kit=grain&&morning?forestKit(morning,grain):undefined;
- const grove=grain&&morning&&kit?ravineGrove(scene,kit,morning,grain):undefined;
+ const hillsAt=scene.children.length;
+ const grove=grain&&morning&&kit?ravineGrove(scene,kit,morning,grain,handset):undefined;
  const upland=grove&&morning&&grain?uplandForest(scene,land,grove,morning,grain):undefined;
- ground(scene,land,compose,cliff?.floor,cliff?.bluff,estate?.soil,upland);watercourses(scene,land,compose,!!grain);
+ ground(scene,land,compose,cliff?.floor,cliff?.bluff,estate?.soil,upland);
+ const hills=scene.children.slice(hillsAt);
+ watercourses(scene,land,compose,!!grain);
  const foam=grain?whitewater():undefined;
  const river=grain&&morning&&foam?creekLight(morning,grain,foam.map):undefined;
  const splash=river?wheelSpray(scene):undefined;
@@ -448,14 +452,20 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false){
  brakeBoards(scene);gorge(scene,land);
  if(estate)mountainYards(scene,estate);
  ancientTrail(scene,land,compose,grove,cliff?.stonework);
- const updateForest=kit?cedarForest(scene,land,kit):undefined;
+ const cedarsAt=scene.children.length;
+ const updateForest=kit?cedarForest(scene,land,kit,handset):undefined;
+ hills.push(...scene.children.slice(cedarsAt));
  const light=morning&&morningLight(scene,first,morning);
+ const sight=handset&&forest?hillsideView(land,hills):undefined;
  const guides=bendGuides(scene,marked,guidePoint);
  const update=(s:number,camera:T.Camera,seconds=0,x=0,yaw=0,speed=0)=>{
   sky.position.copy(camera.position);guides.update(s);waterClock(seconds);
   shower?.(s);falls?.(seconds);wind?.(seconds);
   splash?.(s,x,yaw,speed,seconds);
-  updateForest?.(camera);grove?.update(camera);updateCrops?.(camera);paint?.update(s);
+  sight?.restore();
+  updateForest?.(camera);grove?.update(camera);
+  sight?.update(camera);
+  updateCrops?.(camera);paint?.update(s);
   return light?.(s);
  };
  return Object.assign(update,{finishCar:paint?.finishCar});
