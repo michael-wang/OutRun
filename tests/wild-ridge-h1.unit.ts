@@ -13,7 +13,7 @@ import {riverBed,streamAxis} from '../src/wild-ridge-h1/ford';
 import {sprayAmount,wheelSpray} from '../src/wild-ridge-h1/wheel-spray';
 import {whitewater} from '../src/wild-ridge-h1/creek-light';
 import {bridgeFrame,makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
-import {ancientTrail,creek,gate} from '../src/wild-ridge-h1/ancient-trail';
+import {ancientTrail,colonnade,creek,gate,highGate} from '../src/wild-ridge-h1/ancient-trail';
 import {wallPoint} from '../src/wild-ridge-h1/relief';
 import {bendAt,guidePoint,marked,railHeight} from '../src/wild-ridge-h1/world';
 import {newDrive,tick} from '../src/wild-ridge-h1/drive';
@@ -23,9 +23,9 @@ const K=Array.from({length:finish+200},(_,i)=>sample(i).k);
 const sharp=marked.filter(b=>b.sharp);
 
 // Isolate the authored line of sight. The Chrome drive covers movement, props and HUD.
-function chaseView(s:number,land:ReturnType<typeof makeLand>){
- const rig=arcadeChase(80,0,0,0),camera=new PerspectiveCamera(rig.fov,16/9,.1,8000),aim=new Vector3();
- poseArcadeChase(rig,s,road,camera.position,aim,point(s),camera.fov,camera.aspect);
+function chaseView(s:number,land:ReturnType<typeof makeLand>,x=0){
+ const rig=arcadeChase(80,x,0,0),camera=new PerspectiveCamera(rig.fov,16/9,.1,8000),aim=new Vector3();
+ poseArcadeChase(rig,s,road,camera.position,aim,point(s,x),camera.fov,camera.aspect);
  camera.lookAt(aim);camera.updateMatrixWorld();
  return (target:Vector3)=>{
   let gap=Infinity;
@@ -461,6 +461,30 @@ describe('Wild Ridge H1 and H2',()=>{
    const u=bridgeFrame(eye.x,eye.z).across,v=bridgeFrame(target.x,target.z).across;
    const atRail=eye.lerp(target,(-rim(8890,-1)-u)/(v-u));
    expect(atRail.y-sample(8890).y).toBeGreaterThan(railHeight+.1);
+  }
+ });
+ it('keeps three H3 ruins in the chase view from both sides of the road',()=>{
+  const land=makeLand(),arcade=colonnade(land);
+  for(const x of [-6,0,6]){
+   for(const s of [4320,4360,4400,10800,10860,10920]){
+    const view=chaseView(s,land,x);
+    const left=view(s<4500?creek(0,10,4.6):arcade(-12,11,-.9));
+    const right=view(s<4500?creek(6,10,4.6):arcade(6,11,-.9));
+    expect(left.x).toBeGreaterThan(.1);
+    expect(right.x).toBeLessThan(.95);
+    expect(right.x-left.x).toBeGreaterThan(.045);
+   }
+   for(let s=8820;s<=9020;s+=40){
+    const view=chaseView(s,land,x);
+    const a=view(highGate(-10,10,-2)),b=view(highGate(10,10,-2));
+    const old=view(gate(10,10,-2)).x-view(gate(-10,10,-2)).x;
+    expect(a.x).toBeGreaterThan(-.85);
+    expect(b.x).toBeLessThan(-.24);
+    expect(b.x-a.x).toBeGreaterThan(1.48*old);
+    // The step and lintel straddle the middle of the picture above the near rail.
+    expect(a.y).toBeGreaterThan(.04);
+    expect(view(highGate(0,0,0)).y).toBeLessThan(0);
+   }
   }
  });
  it.each([false,true])('keeps chevrons clear and reveals the rear opening by parallax, H2 = %s',compose=>{

@@ -28,7 +28,7 @@ const {sin,cos}=Math;
 const params=new URL(location.href).searchParams;
 const compose=params.get('phase')!=='h1';
 const forest=compose&&params.get('phase')!=='h2';
-const stage=forest?'H3 出岩入溪':compose?'H2 第五版':'H1 第八版';
+const stage=forest?'H3 古道三跡':compose?'H2 第五版':'H1 第八版';
 const version=stage+'　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
@@ -91,7 +91,7 @@ async function main(){
  // for both looks, without changing game saves or a drive in progress.
  const compare=el('compare');
  compare.hidden=!compose;
- text('compare',forest?'看 H2 對照':'看 H3 溪谷');
+ text('compare',forest?'看 H2 對照':'看 H3 古道');
  compare.onclick=()=>{
   if(phase!=='ready')return;
   const target=new URL(location.href);

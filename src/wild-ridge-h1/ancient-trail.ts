@@ -7,17 +7,32 @@ import {point,sample} from './route';
 const {sin,cos,min,max,hypot}=Math;
 type Frame=(x:number,y:number,z:number)=>Vector3;
 // Local right, height and depth into the forest. Nothing moves with the eye.
-const bend=.57,unit=1/hypot(1,bend);
-// A bench below the tea road, high enough to see through the bridge
-// cables from both lanes of the wider deck.
-export const gate:Frame=(x,y,z)=>bridgePoint(226+(z+bend*x)*unit,-181+(x-bend*z)*unit,y-28);
-const landing=point(4446,30.8,-1.42);
-const heading=sample(4446).h+.56;
-export const creek:Frame=(x,y,z)=>new Vector3(landing.x+x*cos(heading)+z*sin(heading),
- landing.y+y,landing.z+x*sin(heading)-z*cos(heading));
+function bench(along:number,across:number,lift:number,bend:number):Frame{
+ const unit=1/hypot(1,bend);
+ return (x,y,z)=>bridgePoint(along+(z+bend*x)*unit,across+(x-bend*z)*unit,y+lift);
+}
+export const gate=bench(226,-181,-28,.57);
+// Lift the H3 lintel into the gap between the deck and the suspension
+// cable, turning the two openings towards the middle of the crossing.
+const shelf=bench(248,-136,-11,.41);
+export const highGate:Frame=(x,y,z)=>shelf(x*1.96,y*1.92,z*1.52);
+// Broaden the central ledge but keep the spur's flanks clear of the next bend.
+const highSpur:Frame=(x,y,z)=>{
+ const extra=min(Math.abs(x),22*max(0,114-Math.abs(x))/92);
+ return shelf(x+.96*Math.sign(x)*extra,y+max(-16,min(9,y*.92)),z+.52*min(0,z));
+};
+function bank(landing:Vector3,heading:number):Frame{
+ return (x,y,z)=>new Vector3(landing.x+x*cos(heading)+z*sin(heading),
+  landing.y+y,landing.z+x*sin(heading)-z*cos(heading));
+}
+export const creek=bank(point(4446,30.8,-1.42),sample(4446).h+.56);
+export function colonnade(land:Land){
+ const v=point(10983,45.5);
+ v.y=land.at(v.x,v.z)+1.72;
+ return bank(v,sample(10983).h+.55);
+}
 
-// Two different remnants of the same path. A wide split tread, three shorter
-// steps and a landing repeat at both scales. Warm edges show against wet slate.
+// A split tread, three short steps and a landing recur along the path.
 function masonry(f:Faces,at:Frame){
  function slab(x:number,y:number,z:number,w:number,h:number,d:number,tone:number,light=1){
   const a=at(x,y,z),b=at(x+w,y,z),c=at(x,y,z+d),e=at(x+w,y,z+d);
@@ -55,12 +70,12 @@ function stairs(f:Faces,p:Props,at:Frame,size:number,base:number,front:number){
  }
 }
 
-// Clusters and roots are silhouettes at driving distance. Use the same forms
-// on the two banks, with much more overgrowth around the higher passage.
-function grove(p:Props,at:Frame,garden?:Grove){
- const taper=garden?new CylinderGeometry(.44,.63,1.15,8):undefined;
+// Clusters and roots are silhouettes at driving distance.
+const figRoot=new CylinderGeometry(.44,.63,1.15,8);
+function grove(p:Props,at:Frame,garden?:Grove,scale=1){
+ const taper=garden?figRoot:undefined;
  function crown(x:number,y:number,z:number,r:number,k:number){
-  if(garden)return garden.crown(at(x,y,z),r,k);
+  if(garden)return garden.crown(at(x,y,z),r*scale,k);
   p.put(at(x,y,z),r*1.83,r*1.48,r*1.61,0x143935,k,stone,.3*sin(k));
   for(let j=0;j<6;j++){
    const a=j*2.39+k,h=.23+.31*sin(a*3),l=.85+.21*cos(a*7);
@@ -72,7 +87,7 @@ function grove(p:Props,at:Frame,garden?:Grove){
   let last:Vector3|undefined;
   bends.forEach(([x,y,z],i)=>{
    const v=at(x,y,z);
-   if(last)p.beam(last,v,thickness*(1-.74*i/bends.length),tone,taper);
+   if(last)p.beam(last,v,scale*thickness*(1-.74*i/bends.length),tone,taper);
    last=v;
   });
  }
@@ -137,7 +152,9 @@ function fordBank(scene:Scene,land:Land,garden?:Grove,finish?:Material){
  crown(-5,12.5,9,6,1);crown(4,10.3,11,4.4,2);
  crown(4.9,6,8.5,2.32,2);crown(2.1,7,9.5,1.67,3);
  for(let i=0;i<13;i++){
-  const v=point(4398+i*6,48+7*cos(i*.54));
+  // Recess the overhanging crowns behind the broken pier on approach.
+  const offset=48+7*cos(i*.54);
+  const v=point(4398+i*6,garden?max(offset,49):offset);
   v.y=land.at(v.x,v.z);
   const r=5.1+2.2*cos(i*2.6);
   p.put(v,1.6*r,1.54*r,2.1*r,0x405046,i,stone,.24*sin(i));
@@ -147,6 +164,11 @@ function fordBank(scene:Scene,land:Land,garden?:Grove,finish?:Material){
  }
  for(let i=0;i<9;i++)ferns(f,at(2.5+.42*i,3.27+.19*sin(i),8.5+.4*cos(i)),1.4+i*.14);
  if(garden){
+  // Keep one broken end of the beam exposed above the water.
+  crown(6.7,7.1,5.2,1.84,12);
+  crown(6.1,4.3,4,1.22,13);
+  crown(5.9,10.1,5.6,1.13,11);
+  root([[6.8,8,6],[6,7,5],[5.6,6.4,4.9],[5.8,3.6,4.4],[5,2,4],[5.2,.5,2]],.41,0x6c5d39);
   root([[-4.2,3.6,6],[-3.5,2,4.4],[-2.8,1.7,3.7],[-2.4,.8,2.3],[-1.7,-.5,1.4]],.42,0x857053);
   root([[-4.9,1.6,2.2],[-3.9,.87,1.4],[-3.45,.35,.8],[-2.1,-.9,-1.9]],.27,0x726049);
   for(const side of [-1,1])for(let i=0;i<14;i++){
@@ -162,8 +184,8 @@ function fordBank(scene:Scene,land:Land,garden?:Grove,finish?:Material){
 // An eroded spur projects from the tea-field side. Its front drops through
 // the fog to solid ground. Leave a level bench for the footpath, with an
 // irregular break through the tree line above the lintel.
-function spur(f:Faces,p:Props,land:Land){
- const {crown}=grove(p,gate);
+function spur(f:Faces,p:Props,land:Land,gate:Frame,garden?:Grove){
+ const {crown}=grove(p,gate,garden,1.24);
  let prev:Vector3[]=[];
  for(let i=-30;i<=30;i++){
   const x=i*3.8,t=Math.abs(x),q=t/114;
@@ -202,15 +224,17 @@ function spur(f:Faces,p:Props,land:Land){
 
 // Two physical apertures. The sunlit stone and leaves behind the second
 // frame appear by parallax; no billboard, marker or timed light.
-function passage(scene:Scene,land:Land){
- const f=new Faces(),p=new Props(),slab=masonry(f,gate),{root,crown}=grove(p,gate);
- spur(f,p,land);
+function passage(scene:Scene,land:Land,gate:Frame,garden?:Grove,finish?:Material){
+ const f=new Faces(),p=new Props(),slab=masonry(f,gate),{root,crown}=grove(p,gate,garden,1.8);
+ spur(f,p,land,garden?highSpur:gate,garden);
+ if(garden)f.flush(scene);
  stairs(f,p,gate,1.93,-7.62,-17.8);
  // Fractured layers beneath the surviving stair, narrowing into the mist.
  for(let i=0;i<5;i++){
   const a=gate(-14-i*1.3,-10-i*4.3,-18-i);
-  p.put(a,27-i*1.7,8,17,0x455453,.14*i,stone,-.12);
-  p.put(gate(3,-14-i*6,-17),24-i,12,14,0x3c4a51,i*.62,stone,-.19);
+  const k=garden?1.8:1;
+  p.put(a,(27-i*1.7)*k,8*k,17*k,0x455453,.14*i,stone,-.12);
+  p.put(gate(3,-14-i*6,-17),(24-i)*k,12*k,14*k,0x3c4a51,i*.62,stone,-.19);
   if(i%2===0)crown(-10-i*2,-9-i*4.2,-23,3.5,i);
  }
  for(const side of [-1,1]){
@@ -231,46 +255,130 @@ function passage(scene:Scene,land:Land){
  slab(-3.8,6,21,7.6,6.1,1.5,0xffd77a,1.48);
  crown(-2.5,1.5,20,2.2,1);
  crown(3.35,4,20,2.12,3);
- for(let i=-4;i<=4;i++)crown(i*4,15.8+sin(i*3),5.6+2.3*cos(i),4.2+1.5*cos(i),i);
+ for(let i=-4;i<=4;i++){
+  if(garden&&Math.abs(i)<2)continue;
+  crown(i*4,15.8+sin(i*3),5.6+2.3*cos(i),4.2+1.5*cos(i),i);
+ }
  root([[-14,24,4],[-12,13,-1],[-10,9,-3],[-11,3,-3],[-9,-2,-5],[-13,-7,-9]],3.9,0x756747);
  root([[-11,15,1],[-8,12,-1],[-6.2,11,-1],[-7,6,-2],[-5,2,-2],[-6,-2,-7],[-11,-5,-13]],1.86,0xaa945f);
  root([[-11,10,-3],[-14,7,-3],[-16,2,-5],[-15,-3,-11],[-17,-8,-14]],1.77,0x736944);
  crown(-14,24,7,10,1);crown(13,12,4,7,2);
+ if(garden){
+  // A fig straddling the fractured left wing, with a fork above the lintel.
+  root([[-13,18,1],[-10,20,1],[-8,22,2],[-5,23,2]],2.2,0x605638);
+  root([[-13,19,2],[-16,17,1],[-18,17,-2],[-20,18,-3]],2,0x675e40);
+  root([[-12,12,-2],[-13,9,-2],[-12,5,-4],[-13,2,-4],[-10,-4,-11]],1.4,0x625638);
+  root([[-10,10,-2],[-8,9,-2],[-7.6,5,-3],[-6,2,-3],[-8,-4,-9]],.88,0x988055);
+  crown(-7.5,23,2,5.8,21);crown(-18,18,-1,6.3,22);
+  for(const side of [-1,1])for(let i=0;i<12;i++){
+   const x=side*(9+i*1.1),z=-2+2*cos(i*2);
+   crown(x,10+sin(i),z,1.96+sin(i*3.6),i+side);
+   garden.scrub(gate(x,7.9,z),3.5+cos(i),i+3);
+   garden.scrub(gate(side*(8.9+cos(i)),.41-i*.74,-i*1.61),3+.7*sin(i),i);
+  }
+ }
  for(let i=0;i<6;i++){
   crown(11+i*2,1+2*cos(i),-3-i,4.5+sin(i),i);
   ferns(f,gate(-8-i*1.6,-2,-7-i),3.1+i*.72);
  }
- f.flush(scene);p.flush(scene);
+ garden?.flush();
+ f.flush(scene,finish);p.flush(scene);
 }
-// A broken corbel on the forest side of the creek, then a pair of them
-// supporting the surviving lintel. Leave the flight and both apertures open.
-function remnants(scene:Scene,finish?:Material){
- const f=new Faces();
- function pier(at:Frame,center:number,z:number,base:number,size:number,broken=false){
-  const slab=masonry(f,at);
-  for(let j=0;j<4;j++){
-   const w=(j===0?3.2:j===3?2.6:2.25)*size;
-   const x=center-w/2+.19*size*sin(j*4);
-   slab(x,base+(1.8*j+1.76)*size,z,w,1.83*size,2.65*size,j%2?0x98805c:0xb6a077,1.26);
-  }
-  for(let j=0;j<3;j++){
-   const w=(3.12+j*.59)*size;
-   slab(center-w/2,base+(7.71+j*.58)*size,z-(.23+j*.24)*size,w,.63*size,3.42*size,
-    j===1?0x5f6646:0xebcd91,1.43);
-  }
-  if(broken)slab(center-3.98*size,base+10.04*size,z-.66*size,5.41*size,1.24*size,2.94*size,0xc9b180,1.28);
+// Successive courses project out over the gap. Leave daylight under the corbels.
+function pier(f:Faces,at:Frame,center:number,z:number,base:number,size:number,shade=1){
+ const slab=masonry(f,at);
+ for(let j=0;j<4;j++){
+  const w=(j===0?3.2:j===3?2.6:2.25)*size;
+  const x=center-w/2+.19*size*sin(j*4);
+  slab(x,base+(1.8*j+1.76)*size,z,w,1.83*size,2.65*size,j%2?0x98805c:0xb6a077,1.26*shade);
  }
- pier(creek,4.37,5.26,1.12,.74,true);
- if(finish)f.flush(scene,finish);
- pier(gate,-5.61,-1.84,-.29,1.06);
- pier(gate,5.61,-1.84,-.29,1.06);
+ for(let j=0;j<3;j++){
+  const w=(3.12+j*.59)*size;
+  slab(center-w/2,base+(7.71+j*.58)*size,z-(.23+j*.24)*size,w,.63*size,3.42*size,
+   j===1?0x5f6646:0xebcd91,1.43*shade);
+ }
+}
+
+// Three narrow recesses between four blocks, below a projecting cap.
+function frieze(f:Faces,at:Frame,x:number,y:number,z:number,k:number){
+ const block=masonry(f,at);
+ block(x-4*k,y+1.58*k,z+.4*k,8*k,1.6*k,3.52*k,0x332e20);
+ for(let i=0;i<4;i++)block(x+(2.2*i-4)*k,y+1.58*k,z,1.4*k,1.61*k,.54*k,0xdab577);
+ block(x-4.7*k,y+2.16*k,z-.35*k,9.4*k,.62*k,4.6*k,0xedcb91);
+}
+function remnants(scene:Scene,gate:Frame,finish?:Material){
+ const f=new Faces();
+ const k=finish ? .98 : .74;
+ pier(f,creek,4.37,5.26,1.12,k);
+ masonry(f,creek)(4.37-3.98*k,1.12+10.04*k,5.26-.66*k,5.41*k,1.24*k,2.94*k,0xc9b180,1.28);
+ if(finish){
+  frieze(f,creek,3.48,10.92,4.82,.51);
+  f.flush(scene,finish);
+ }
+ pier(f,gate,-5.61,-1.84,-.29,1.06);
+ pier(f,gate,5.61,-1.84,-.29,1.06);
  const lintel=masonry(f,gate);
  lintel(-8.7,11.47,-1.92,17.4,2.23,1.6,0xe3c18e,1.6);
  lintel(-10.3,12.37,-2.28,20.6,.97,2.6,0xf2d099,1.43);
- f.flush(scene);
+ if(finish){
+  lintel(-6.4,13.52,-1.82,12.8,1.23,3.7,0x796345);
+  frieze(f,gate,0,13.52,-1.96,1);
+ }
+ f.flush(scene,finish);
+}
+// An old colonnade crosses the gap between two strips of tea. Its far
+// end is lost in the bank. The steps only lead up to the first two bays.
+function hillside(scene:Scene,land:Land,garden:Grove,finish:Material){
+ const at=colonnade(land),f=new Faces(),p=new Props(),slab=masonry(f,at);
+ const {root,crown}=grove(p,at,garden);
+ stairs(f,p,at,1.14,-4.53,-10.43);
+ for(let i=-3;i<3;i++){
+  const x=i*4.12;
+  slab(x,0,.16*sin(i),4.15,9,9,0x545444);
+  slab(x-.12,.26,-.46,4.37,.61,6,0xb09b6a);
+  for(let j=0;j<3;j++)slab(x,2.2*j+2.44,6.1+.18*cos(i),4.1,2.25,4,0x3c493e);
+  crown(x,6.8+.65*sin(i),8.4,3.66+.9*cos(i),i);
+ }
+ for(const x of [-9.9,-3.3,3.3])pier(f,at,x,0,.23,1.18,x===-3.3 ? .56 : .37);
+ slab(-12.1,11.96,-.9,8.6,1.31,5.5,0x94845e);
+ slab(-3.5,11.86,-.86,9.37,1.26,4.9,0x756c4e);
+ slab(-11,12.47,-1.21,16.12,.63,5.21,0xb69f74);
+ frieze(f,at,-6.4,12.44,-1,.82);
+ // A smaller fragment has fallen into the roots at the uphill end.
+ slab(7.9,3.93,0,3.93,4,3.1,0x655d49);
+ const fallen:Frame=(x,y,z)=>at(4.7+.92*x+.39*y,6.42-.39*x+.92*y,z);
+ masonry(f,fallen)(0,0,-.3,8.3,1.71,4.6,0x938461);
+ root([[6,19,4],[7,15,2],[6,11,0],[5,9,-1],[6,6,-1],[6,2,-2],[5,-3,-6]],3.05,0x665837);
+ root([[6,16,2],[4,14,1],[3,13,-1],[2,10,-1],[3,5,-1],[2,2,-1],[3,0,-2]],1.02,0x9a8053);
+ root([[6,11,0],[7,8,-1],[9,6,-1],[10,1,-3]],1.32,0x756142);
+ root([[7,16,3],[4,17,1],[2,18,0],[-2,18,1]],1.62,0x67583f);
+ crown(6.3,19,3,7.2,8);crown(.3,18,.7,5.2,3);crown(10,13.1,1,5.6,9);
+ // Let the planted windbreak reclaim the outer bays and the broken cornice.
+ root([[-14,11,-1],[-12,9,-2],[-13,4,-3],[-12,-2,-3],[-14,-9,-4]],1.13,0x564932);
+ crown(-14,10,-1,3.51,17);crown(-13,4,-2,3.39,21);crown(-9,1,-2,2.54,23);
+ crown(4,13,-.72,3.04,2);crown(5.5,7,-1,2.48,5);crown(4,2,-2,2.04,3);
+ for(let i=0;i<10;i++){
+  const x=-.38+.47*i,y=12.37+.3*sin(i*1.38);
+  crown(x,y,-1.1,.91+.34*sin(i*2.1),i);
+  root([[x,y,-1.36],[x+.12,11,-1.42],[x-.1,9.9+1.07*cos(i),-1.28]],.15,0x394329);
+  if(i%2)crown(x,10.74+cos(i),-1.35,.68,i);
+ }
+ const base=at(0,0,0).y;
+ for(let i=0;i<18;i++){
+  const side=i%2?1:-1,x=side*(5.3+.37*i),z=-9+.6*i;
+  const v=at(x,0,z);
+  v.y=land.at(v.x,v.z);
+  garden.ledge(v,2.7+cos(i),2.24+sin(i),2.65,i,.25*sin(i));
+  garden.scrub(v,1.96+.71*cos(i*2),i);garden.fern(v,1.78+.6*sin(i),i);
+  if(i%3===0)crown(x,v.y-base+2,z,2.71+sin(i),i);
+  garden.scrub(at(-11+i*.92,12.23,.8+.5*cos(i)),.96+.65*sin(i),i+1);
+ }
+ garden.flush();f.flush(scene,finish);p.flush(scene);
 }
 export function ancientTrail(scene:Scene,land:Land,compose=false,garden?:Grove,finish?:Material){
  fordBank(scene,land,garden,finish);
- passage(scene,land);
- if(compose)remnants(scene,finish);
+ const portal=garden?highGate:gate;
+ passage(scene,land,portal,garden,finish);
+ if(compose)remnants(scene,portal,finish);
+ if(garden&&finish)hillside(scene,land,garden,finish);
 }
