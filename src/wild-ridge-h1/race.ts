@@ -336,7 +336,10 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,(innerHeight<540?1280:1920)/innerWidth));
   renderer.setSize(innerWidth,innerHeight,false);
-  if(readyToDrive)renderer.render(scene,camera);
+  if(readyToDrive){
+   world?.reframe?.(camera);
+   renderer.render(scene,camera);
+  }
  }
  function hud(){
   const {s,m,elapsed}=drive,index=sectionAt(s);

@@ -483,5 +483,8 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false,handset=fals
   }
   return moved;
  };
- return Object.assign(update,{finishCar:paint?.finishCar});
+ // A viewport change also redraws the grid or paused view. Keep distance
+ // limits from the same eye and recompute just the camera-dependent mask.
+ const reframe=sight?(camera:T.Camera)=>{sight.restore();sight.update(camera);}:undefined;
+ return Object.assign(update,{finishCar:paint?.finishCar,reframe});
 }
