@@ -35,6 +35,8 @@ for(const mode of ['race','tour']){
   }
   await page.reload();
   await expect(stage).toHaveAttribute('data-race-phase','paused',{timeout:80000});
+  // The session is restored before the loading screen reveals the HUD.
+  await expect(page.locator('#game-loading')).toBeHidden();
   if(mode==='tour')await context.setOffline(false);
   expect((await slot()).session).toEqual(saved.session);
   expect(await stage.locator('#mountain-speed strong').textContent()).toBe(speed);
