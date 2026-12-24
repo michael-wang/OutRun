@@ -28,7 +28,7 @@ const {sin,cos}=Math;
 const params=new URL(location.href).searchParams;
 const compose=params.get('phase')!=='h1';
 const forest=compose&&params.get('phase')!=='h2';
-const stage=forest?'H3 風口吊橋':compose?'H2 第五版':'H1 第八版';
+const stage=forest?'H3 山上人家':compose?'H2 第五版':'H1 第八版';
 const version=stage+'　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
@@ -62,7 +62,7 @@ async function main(){
   // instanced foliage and gravel, which shader compilation alone misses.
   const probe=new T.PerspectiveCamera(75,16/9,.28,8250);
   renderer.setViewport(0,0,128,72);
-  for(const s of [1580,4380,8060,8840]){
+  for(const s of [52,1580,4380,8060,8840,10710,11810]){
    probe.position.copy(point(s,0,2.4));probe.lookAt(point(s+64,0,1.4));
    world(s,probe,0);renderer.render(scene,probe);
   }
@@ -74,7 +74,7 @@ async function main(){
  el('full').innerHTML=raceHudFullscreenIcon;
  document.querySelectorAll<HTMLElement>('#pedals button').forEach(button=>button.innerHTML=pedalIcon);
  const input=new InputController(document.body,()=>phase==='playing',signal,true);
- const sound=new EngineSound();
+ const sound=new EngineSound(showSound);
  sound.configureMusic(0);sound.configureSfx(.63);
  const touch=el('touch'),choice=el('startAt') as HTMLSelectElement;
  touch.classList.toggle('swapped',readSwapped());
@@ -90,7 +90,7 @@ async function main(){
  // for both looks, without changing game saves or a drive in progress.
  const compare=el('compare');
  compare.hidden=!compose;
- text('compare',forest?'看 H2 對照':'看 H3 吊橋');
+ text('compare',forest?'看 H2 對照':'看 H3 美術');
  compare.onclick=()=>{
   if(phase!=='ready')return;
   const target=new URL(location.href);
@@ -131,7 +131,7 @@ async function main(){
   focusRoad();phase='playing';showLaunch(false);
   el('entry').hidden=el('sheet').hidden=true;
   report=previous=performance.now();frames=0;
-  void sound.unlock(false).catch(()=>setMuted(true));
+  unlockSound();
  }
  function grid(s:number){
   pendingStart=undefined;el('confirm').hidden=true;freezeControls(touch,false);
@@ -170,9 +170,41 @@ async function main(){
   text('accept',choose?'確認換起點':'確認重跑');
   el('cancel').focus();
  }
- function setMuted(value:boolean){
-  muted=value;sound.setMuted(muted);text('mute',muted?'已靜音':'聲音開');
+ // A controller can launch the car without granting Web Audio permission.
+ // Reuse the pending context inside the next gesture, even during a drive.
+ // A touch can become a browser activation on release, after throttle starts.
+ let requested=false;
+ function waitingForSound(){return requested&&!muted&&sound.contextState!=='running';}
+ function showSound(){
+  if(signal.aborted)return;
+  const pending=waitingForSound();
+  text('mute',muted?'已靜音':pending?'點此開聲':'聲音開');
+  el('mute').title=pending?'按任一鍵或點一下開啟音效':'音效 M';
+  el('mute').setAttribute('aria-label',pending?'點此啟用音效':muted?'開啟音效':'靜音');
  }
+ function unlockSound(){
+  if(muted||sound.contextState==='running')return;
+  requested=true;
+  void sound.unlock(false).then(showSound,showSound);
+  showSound();
+ }
+ function toggleSound(){
+  if(!waitingForSound()){
+   muted=!muted;
+   sound.setMuted(muted);
+  }
+  if(!muted)unlockSound();
+  showSound();
+ }
+ for(const event of ['keydown','pointerdown','pointerup','touchend','click']){
+  window.addEventListener(event,e=>{
+   if(!e.isTrusted||muted||sound.contextState==='running'||e.target===el('mute'))return;
+   if(e instanceof KeyboardEvent&&(e.repeat||e.code==='KeyM'))return;
+   if(navigator.userActivation&&!navigator.userActivation.isActive)return;
+   unlockSound();
+  },{capture:true,signal,passive:true});
+ }
+ showSound();
  async function fullscreen(){
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
   catch{el('full').hidden=true;}
@@ -187,7 +219,7 @@ async function main(){
  el('accept').onclick=()=>{if(pendingStart!==undefined)grid(pendingStart);};
  el('pause').onclick=togglePause;
  el('full').onclick=()=>{focusRoad();void fullscreen();};
- el('mute').onclick=()=>{focusRoad();setMuted(!muted);};
+ el('mute').onclick=()=>{focusRoad();toggleSound();};
  if(!document.fullscreenEnabled)el('full').hidden=true;
  window.addEventListener('keydown',e=>{
   if(e.repeat||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.target===choice)return;
@@ -201,7 +233,7 @@ async function main(){
    return;
   }
   if(e.code==='KeyF')void fullscreen();
-  if(e.code==='KeyM')setMuted(!muted);
+  if(e.code==='KeyM')toggleSound();
  },{signal});
  function draw(dt:number,ds:number,brake:number){
   const {s,m}=d,p=sample(s),ground=surface(s,m.lateral),playing=phase==='playing';

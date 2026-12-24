@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type {Daybreak} from './daybreak';
 import {morningMaterial} from './morning';
+import {loam} from './orchard-light';
 
 // The strata run through folds in the mesh, not along its triangle edges.
 // Choose a vertical projection from the true face incline. Blending this
@@ -83,6 +84,8 @@ const bluff=/* glsl */`
               smoothstep(0.,148.,p.z)*(1.-smoothstep(806.,1020.,p.z));
  vec3 cover=mix(original*(.48+.41*big.g+.27*chip.g),moss,.32);
  outgoingLight=mix(original,mix(cover,outgoingLight,wall),border*.96);
+ // The north side of these terrain tiles carries the first tea terraces.
+ if(worldPoint.z<173.){${loam}}
 `;
 
 const civil=/* glsl */`

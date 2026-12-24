@@ -3,8 +3,8 @@ import {chromium} from 'playwright';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const h1=process.argv.includes('--h1'),h2=process.argv.includes('--h2');
-const url='http://127.0.0.1:46187/'+(h1?'?phase=h1&':h2?'?phase=h2&':'?');
-const folder='test-results/evidence/ridge-h3-03/'+(h1?'h1/':h2?'h2/':'');
+const url='http://127.0.0.1:46188/'+(h1?'?phase=h1&':h2?'?phase=h2&':'?');
+const folder='test-results/evidence/ridge-h3-04/'+(h1?'h1/':h2?'h2/':'');
 await mkdir(folder,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const p=await browser.newPage({viewport:{width:1280,height:720}});
@@ -18,7 +18,7 @@ try{
  const nav=async n=>{await p.goto(url+'start='+n);
  await p.waitForFunction(()=>window.ridgeH1?.phase==='ready');assert.equal((await state()).start,n);};
  await nav(3810);
- assert.match(await p.title(),h1?/H1 第八版/:h2?/H2 第五版/:/H3 風口吊橋/);
+ assert.match(await p.title(),h1?/H1 第八版/:h2?/H2 第五版/:/H3 山上人家/);
  const store=await p.evaluate(()=>({...localStorage}));const rows=[],views=new Map();
  for(let i=0;i<2;i++)for(let n of [0,1040,1940,3290,3810,5180,7900,8150,9200,10630]){
   await p.selectOption('#startAt',String(n));
@@ -34,16 +34,16 @@ try{
  }
  // After visiting every section, cycling the same starts reuses the scene.
  assert.deepEqual(rows[19].slice(1),rows[9].slice(1));
- await p.selectOption('#startAt','7900');
+ await p.selectOption('#startAt','9200');
  if(h1)assert.equal(await p.isVisible('#compare'),false);
  else for(const phase of (h2?['h3','h2']:['h2','h3'])){
   await Promise.all([
-   p.waitForURL(u=>u.searchParams.get('phase')===phase&&u.searchParams.get('start')==='7900'),
+   p.waitForURL(u=>u.searchParams.get('phase')===phase&&u.searchParams.get('start')==='9200'),
    p.click('#compare')
   ]);
   await p.waitForFunction(()=>window.ridgeH1?.phase==='ready');
-  assert.match(await p.title(),phase==='h2'?/H2 第五版/:/H3 風口吊橋/);
-  assert.equal((await state()).s,7900);
+  assert.match(await p.title(),phase==='h2'?/H2 第五版/:/H3 山上人家/);
+  assert.equal((await state()).s,9200);
  }
  await p.click('#pause');assert.equal((await state()).phase,'paused');
  await press('Escape');assert.equal((await state()).phase,'ready');
@@ -69,7 +69,7 @@ try{
  await p.keyboard.up('ArrowUp');assert.ok((await state()).elapsed>saved.elapsed);
  await p.evaluate(()=>window.dispatchEvent(new Event('blur')));assert.equal((await state()).phase,'paused');
  await p.click('#retry');
- await p.click('#accept');assert.equal((await state()).s,7900);
+ await p.click('#accept');assert.equal((await state()).s,9200);
  await p.click('#mute');
  await p.mouse.move(...await p.locator('[data-control=gas]').evaluate(g=>{const r=g.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}));
  await p.mouse.down();

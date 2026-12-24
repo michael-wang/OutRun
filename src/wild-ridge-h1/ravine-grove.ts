@@ -91,7 +91,12 @@ export function ravineGrove(scene:T.Scene,kit:ForestKit,light:Daybreak,grain:T.T
  const stands=new Props(),brush=new Props(),roots=new Props(),under=new Props(),rocks=new Props();
  const small:{mesh:T.InstancedMesh,range:number}[]=[];
  const flush=()=>{
-  stands.flush(group,leafy);brush.flush(group,ink.green);roots.flush(group,ink.wood);
+  const first=group.children.length;
+  stands.flush(group,leafy);
+  // At 0.88 of the fan's fade range even a fully opaque texel is below
+  // the 0.45 alpha test. Only skip batches entirely beyond that distance.
+  for(let i=first;i<group.children.length;i++)small.push({mesh:group.children[i] as T.InstancedMesh,range:2910*.88});
+  brush.flush(group,ink.green);roots.flush(group,ink.wood);
   const at=group.children.length;
   under.flush(group,ink.green);rocks.flush(group,ink.wood);
   for(let i=at;i<group.children.length;i++){

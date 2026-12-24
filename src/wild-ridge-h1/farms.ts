@@ -1,5 +1,6 @@
-import {MathUtils,Vector3,type Scene} from 'three';
+import {Group,MathUtils,Vector3,type Scene} from 'three';
 import {Faces,Props,stone} from './mesh';
+import type {Crops} from './ridge-crops';
 import type {Land} from './land';
 
 const {cos,sin,abs,max,min}=Math;
@@ -77,7 +78,7 @@ function farmstead(p:Props,land:Land,f:Farm){
  }
 }
 
-function hillside(scene:Scene,land:Land,f:Farm){
+function hillside(scene:Scene,land:Land,f:Farm,crops?:Crops){
  const p=new Props(),g=new Faces();
  farmstead(p,land,f);
  // An access stair cuts a gap across the rows to the apron.
@@ -128,7 +129,9 @@ function hillside(scene:Scene,land:Land,f:Farm){
     const tones=f.orchard?[0x645b40,0x8b9849,0x777e45]:[0x47542c,tea,0x587b30];
     for(let i=0;i<3;i++)g.quad(last[i],last[i+1],row[i],row[i+1],tones[i],shade);
    }
-   if(f.orchard){
+   if(f.orchard&&crops){
+    crops.citrus(head,j*3.71+u,6.72+cos(u*.71),0,0);
+   }else if(f.orchard){
     const t=j*3.71+u,scale=7.3+1.41*cos(5*t);
     p.put(head,scale,scale*.9,scale*1.18,t>0?0x345834:0x466332,t,stone);
     head.y+=1.94;head.x+=1.3;
@@ -144,10 +147,17 @@ function hillside(scene:Scene,land:Land,f:Farm){
   const top=q.clone().add(new Vector3(3*r,h,1.3*sin(j)));
   q.y-=1;
   p.beam(q,top,.38,0x676340);
-  p.put(top,4.7+2*r,11+3*r,4.8,j%2?0x294c37:0x53723a,f.a,stone,-.37*r);
+  if(crops)crops.bamboo(top,j);
+  else p.put(top,4.7+2*r,11+3*r,4.8,j%2?0x294c37:0x53723a,f.a,stone,-.37*r);
  }
- g.flush(scene);p.flush(scene);
+ g.flush(scene,crops?.art.hedge);
+ if(crops){
+  const yard=new Group();yard.name='山坡農舍';scene.add(yard);
+  p.flush(yard,crops.art.yard);
+  for(const part of yard.children)part.receiveShadow=part.castShadow=true;
+  crops.flush();
+ }else p.flush(scene);
 }
-export function uplandFarms(scene:Scene,land:Land){
- for(const farm of holdings)hillside(scene,land,farm);
+export function uplandFarms(scene:Scene,land:Land,crops?:Crops){
+ for(const farm of holdings)hillside(scene,land,farm,crops);
 }

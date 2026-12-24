@@ -1,9 +1,14 @@
-import {describe,expect,it} from 'vitest';
-import {MeshLambertMaterial,PerspectiveCamera,Raycaster,Scene,Texture,Vector3} from 'three';
+import {describe,expect,it,vi} from 'vitest';
+import {Mesh,MeshLambertMaterial,PerspectiveCamera,Raycaster,Scene,Texture,Vector3} from 'three';
 import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
 import {bridge,finish,fordBed,isSharp,laneLines,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,turns,width} from '../src/wild-ridge-h1/route';
 import {landmark} from '../src/wild-ridge-h1/hamlets';
+import {mountainYards} from '../src/wild-ridge-h1/mountain-yards';
+import {orchardLight} from '../src/wild-ridge-h1/orchard-light';
+import {teaSlopes} from '../src/wild-ridge-h1/plots';
+import {grow,railPoint,railStops} from '../src/wild-ridge-h1/ridge-crops';
+import type {Grove} from '../src/wild-ridge-h1/ravine-grove';
 import {farmPoint,holdings} from '../src/wild-ridge-h1/farms';
 import {canopy} from '../src/wild-ridge-h1/cedars';
 import {cedarRows} from '../src/wild-ridge-h1/cedar-forest';
@@ -76,6 +81,64 @@ function run(start:number,flat=false,controller=pilot){
  }
  return {d,apex,clearance,braking,impacts,approachBraking,approachSpeed,lines};
 }
+
+describe('Wild Ridge H3 orchards and tea country',()=>{
+ const land=makeLand();
+ it('keeps the same chimney and leaves overhead clearance through both edges of the finish',()=>{
+  const scene=new Scene(),up=new Vector3(0,1,0);
+  // Only the sign paint needs a canvas. Intersect the actual instanced volumes.
+  const drawing=new Proxy({},{get:()=>()=>{}});
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>drawing})});
+  try{mountainYards(scene,orchardLight(daybreak(),new Texture()));}
+  finally{vi.unstubAllGlobals();}
+  scene.updateMatrixWorld();
+  const chimney=new Raycaster(landmark.clone().addScaledVector(up,10),up.clone().negate());
+  const cap=chimney.intersectObjects(scene.children,true)[0];
+  expect(cap.point.y-landmark.y).toBeCloseTo(1.75,2);
+  for(const x of [-rim(finish,-1),-6,0,6,rim(finish,1)]){
+   const ray=new Raycaster(point(finish,x,.1),up);
+   const hit=ray.intersectObjects(scene.children,true)[0];
+   // The diagonal braces meet the posts over the rail. The centre lanes
+   // pass under the higher horizontal checkered beam.
+   expect(hit.distance).toBeCloseTo(Math.abs(x)>10?6.152:7.275,2);
+  }
+ });
+ it('supports both carts on nearly level sections and keeps the rail above the planted slope',()=>{
+  for(const [start,stop] of railStops){
+   let last=railPoint(land,start,0);
+   const cart=railPoint(land,start,stop);
+   for(let i=1;i<=54;i++){
+    const next=railPoint(land,start,i);
+    for(let j=0;j<=10;j++){
+     const p=last.clone().lerp(next,j/10);
+     expect(p.y-land.at(p.x,p.z)).toBeGreaterThan(1.9);
+     if(Math.hypot(p.x-cart.x,p.z-cart.z)<1.91)expect(Math.abs(p.y-cart.y)).toBeLessThan(.1);
+    }
+    last=next;
+   }
+  }
+ });
+ it('shows one set of tea rows at a time and restores the detailed cut on returning from across the valley',()=>{
+  const scene=new Scene(),cam=new PerspectiveCamera();
+  const grove={flush(){},tree(){},pine(){}} as Grove;
+  const art=orchardLight(daybreak(),new Texture()),crops=grow(scene,land,grove,art);
+  teaSlopes(scene,land,true,crops);
+  const rows=scene.children.filter((o):o is Mesh=>o instanceof Mesh&&o.material===art.hedge);
+  expect(rows.length).toBeGreaterThan(20);
+  for(let i=0;i<rows.length;i+=2){
+   const near=rows[i],far=rows[i+1],g=near.geometry,h=far.geometry;
+   expect(g.getAttribute('position')).toBe(h.getAttribute('position'));
+   expect(h.index!.count).toBeGreaterThan(0);
+   expect(h.index!.count).toBeLessThan(g.index!.count/4);
+   for(const b of [g,h])expect(b.index!.array.every(j=>j<b.getAttribute('position').count)).toBe(true);
+   for(const detail of [true,false,true]){
+    cam.position.copy(detail?g.boundingSphere!.center:point(0,0));
+    crops.update(cam);
+    expect([near.visible,far.visible]).toEqual([detail,!detail]);
+   }
+  }
+ });
+});
 
 describe('Wild Ridge H3 wind bridge',()=>{
  it('puts the rainbow behind the span from both driving lines, then yields the view to the gate',()=>{

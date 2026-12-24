@@ -8,7 +8,7 @@ const oxide=0xcc4623,cream=0xffe9b3,steel=0x375151,trim=0x247373;
 export const kilnStation=11932;
 // Rigid pads use one tangent, so the volumes don't follow the crossfall.
 // In both yards the access lane and the working apron stay behind the rail.
-function pad(s:number,offset=0){
+export function pad(s:number,offset=0){
  const h=sample(s).h,o=point(s,offset);
  return (x:number,y:number,z:number)=>new Vector3(o.x+x*cos(h)+z*sin(h),o.y+y,o.z+x*sin(h)-z*cos(h));
 }
@@ -17,7 +17,7 @@ export const landmark=kiln(54,52.8,21);
 
 // A wisp above the drying hall. Two feathered, tapered ribbons in the
 // valley wind, aligned to read from both the bridge and the east-west road.
-function steam(scene:Scene){
+export function steam(scene:Scene){
  const pos:number[]=[],colors:number[]=[],indices:number[]=[];
  const vapour=new Color(0xfff0cc);
  for(const side of [-1,1]){

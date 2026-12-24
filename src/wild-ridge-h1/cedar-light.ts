@@ -209,6 +209,14 @@ export function cedarPavement(light:Daybreak,grain:T.Texture){
      float transition=smoothstep(7830.,8110.,station)*(1.-smoothstep(9500.,9700.,station));
      outgoingLight=mix(outgoingLight,exposed,transition);
     }
+    float groveRoad=1.-smoothstep(1375.,1530.,station);
+    float estate=max(groveRoad,smoothstep(9500.,9700.,station));
+    vec3 glance=normalize(worldPoint-cameraPosition);
+    float warm=pow(max(dot(glance.xz,sunDirection.xz),0.),8.);
+    vec3 fleck=mix(outgoingLight*bare,outgoingLight*(.84+.31*grit.g),worn.z);
+    float path=(.53+.47*track)*(.61+grit.b)*(.8+.4*coarse.g);
+    fleck+=mix(vec3(.092,.066,.032),vec3(.127,.052,.023),groveRoad)*warm*path*(1.-worn.z);
+    outgoingLight=mix(outgoingLight,fleck,estate*(.64+.36*near));
     outgoingLight=mix(outgoingLight,mix(dry,stripe,worn.z),wood*(.74+.26*near));
     #include <opaque_fragment>`);
  };
