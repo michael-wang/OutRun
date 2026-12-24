@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const h1=process.argv.includes('--h1'),h2=process.argv.includes('--h2'),last=process.argv.includes('--finish');
 const recover=process.argv.includes('--recover');
 const attack=process.argv.includes('--line');
-const folder='test-results/evidence/ridge-h3-04-input/'+(h1?'h1/':h2?'h2/':'')+
+const folder='test-results/evidence/ridge-h3-04-launch/'+(h1?'h1/':h2?'h2/':'')+
  (attack?'line-':'')+(recover?'recovery-':process.argv.includes('--review')?'review-':'')+(last?'arrival':'full');
 // Push onto alternate shoulders under real frame timing, then return to
 // ordinary steering. Only the simulated stick is overridden, never the car.
@@ -81,13 +81,14 @@ page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
 const shot=name=>page.screenshot({path:folder+'/'+name+'.jpg',quality:89});
 try{
  await page.addInitScript({content:init.outputFiles[0].text});
- await page.goto('http://127.0.0.1:46189/?phase='+(h1?'h1':h2?'h2':'h3')+'&start='+(last?10630:0));
+ await page.goto('http://127.0.0.1:46190/?phase='+(h1?'h1':h2?'h2':'h3')+'&start='+(last?10630:0));
  await page.waitForFunction(()=>window.ridgeH1?.phase==='ready');
  assert.equal(await page.evaluate(()=>document.documentElement.dataset.playerCar),'Swallow62-R7');
  assert.match(await page.title(),h1?/H1 第八版/:h2?/H2 第五版/:/H3 山上人家/);
  await shot('grid');
- const start=Date.now();
  await page.evaluate(()=>window.go=true);
+ await page.waitForFunction(()=>window.ridgeH1.phase==='playing',{timeout:4000});
+ const start=Date.now();
  for(const s of points.filter(s=>!last||s>10630)){
   await page.waitForFunction(x=>window.ridgeH1.s>=x,s,{timeout:35000});
   await shot(String(s));console.log(s,await page.evaluate(()=>[window.ridgeH1.hits,window.ridgeH1.fps]));

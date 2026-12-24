@@ -11,6 +11,9 @@
  <div class="location"><strong id="place"></strong><div id="station"></div><i id="progress"></i></div>
  <div id="ford" hidden></div>
  <div id="turn" hidden><b id="direction"></b><span id="tip"></span></div>
+ <div id="lights" hidden aria-hidden="true" data-photo-ignore>
+  <b>READY</b><div><i></i><i></i><i></i></div>
+ </div>
  <nav>
   <button id="photo-button" title="截圖 F8 ／ 按下手把觸控板" aria-label="截圖" data-photo-ignore>
    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
@@ -29,7 +32,7 @@
  <output id="readout"></output>
 </section>
 <div id="entry" hidden>
- <div id="launch"><b>踩油門出發</b> <span>W ／ ↑ ／ RT</span></div>
+ <div id="launch"><b>按住油門起跑</b> <span>R2 ／ RT ／ W ／ ↑</span></div>
  <label>起點 <select id="startAt" aria-label="起始位置"></select></label>
  <button type="button" id="compare" hidden></button>
 </div>

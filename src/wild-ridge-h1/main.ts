@@ -5,6 +5,8 @@ import {InputController,readSwapped} from '../input';
 import {pedalIcon,steeringFace} from '../driving-control-faces';
 import {GamepadInput} from '../gamepad';
 import {EngineSound} from '../sound';
+import {armStageAudio,peekStageAudio} from '../stage-audio';
+import {prepareTireRoll} from '../arcade/prepare-tire-roll';
 import {mountRacePhoto} from '../race-photo';
 import {photoFolderSettings} from '../photo-storage';
 import {mountThrottleStart} from '../arcade/race-ready';
@@ -21,6 +23,7 @@ import '../arcade/race-ready.css';
 import '../touch-pedals.css';
 import '../driving-control-ink.css';
 import {newDrive,tick} from './drive';
+import {mountStartLights} from './start-lights';
 import {bendAt,buildWorld} from './world';
 import {finish,point,retryAt,road,sample,sectionAt,sections,starts,surface,timeLabel} from './route';
 
@@ -37,6 +40,8 @@ async function main(){
  document.title='野脊線・日光先到 ｜ 極速漫遊 '+stage;
  text('edition','極速漫遊　 /　野脊線　 '+stage);
  const session=new AbortController(),signal=session.signal;
+ armStageAudio();
+ const tiresReady=prepareTireRoll(peekStageAudio(),signal);
  const canvas=el('drive') as HTMLCanvasElement;
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.28,8250);
@@ -55,7 +60,7 @@ async function main(){
   color:0x121922,transparent:true,opacity:.58,depthWrite:false,side:T.DoubleSide
  }));
  shadow.scale.set(1.21,2.65,1);scene.add(shadow);
- await pending;
+ await Promise.all([pending,tiresReady]);
  if(document.documentElement.dataset.playerCar!=='Swallow62-R7')throw Error('海燕 62 載入失敗');
  world.finishCar?.(car);
  if(forest){
@@ -75,8 +80,10 @@ async function main(){
  el('pause').innerHTML=raceHudPauseIcon;
  el('full').innerHTML=raceHudFullscreenIcon;
  document.querySelectorAll<HTMLElement>('#pedals button').forEach(button=>button.innerHTML=pedalIcon);
- const input=new InputController(document.body,()=>phase==='playing',signal,true);
+ const driving=()=>phase==='launch'||phase==='playing';
+ const input=new InputController(document.body,driving,signal,true);
  const sound=new EngineSound(showSound);
+ const lights=mountStartLights(el('lights'),sound);
  sound.configureMusic(0);sound.configureSfx(.63);
  const touch=el('touch'),choice=el('startAt') as HTMLSelectElement;
  touch.classList.toggle('swapped',readSwapped());
@@ -84,7 +91,7 @@ async function main(){
  const chase=new ArcadeChaseFeel(),aim=new T.Vector3(),right=new T.Vector3(),normal=new T.Vector3();
  const dynamic=new DynamicChase(),reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const left=new T.Vector3(),front=new T.Vector3(),basis=new T.Matrix4();
- let phase:'ready'|'playing'|'paused'|'finished'='ready';
+ let phase:'ready'|'launch'|'playing'|'paused'|'finished'='ready';
  let pendingStart:number|undefined;
  let muted=false,previous=performance.now(),d=newDrive(),fps=0,frames=0,report=previous;
  // Gamepad polling runs before the next physics tick. Redraw only what
@@ -147,16 +154,17 @@ async function main(){
   if(phase!=='ready'&&phase!=='paused')return;
   if(phase==='paused'&&!d.elapsed){grid(d.start);return;}
   freezeControls(touch,false);
-  focusRoad();phase='playing';showLaunch(false);
+  focusRoad();phase=phase==='ready'?'launch':'playing';showLaunch(false);
   el('entry').hidden=el('sheet').hidden=true;
   report=previous=performance.now();frames=0;
+  if(phase==='launch')lights.begin(previous);
   unlockSound();
  }
  function grid(s:number){
   pendingStart=undefined;el('confirm').hidden=true;freezeControls(touch,false);
   focusRoad();phase='ready';choice.value=String(s);
   input.clear();pad.neutralize();chase.reset();dynamic.reset();car.userData.motion.reset();
-  sound.pause();d=newDrive(s);previous=performance.now();fps=0;
+  lights.clear();sound.pause();d=newDrive(s);previous=performance.now();fps=0;
   el('sheet').hidden=true;el('entry').hidden=el('hud').hidden=false;
   showLaunch(true);draw(0,0,0);
  }
@@ -165,7 +173,7 @@ async function main(){
   pendingStart=undefined;el('confirm').hidden=true;el('entry').hidden=true;
   phase=finished?'finished':'paused';showLaunch(false);
   freezeControls(touch,true);
-  input.clear();pad.neutralize();sound.pause();
+  input.clear();pad.neutralize();lights.clear();sound.pause();
   el('sheet').hidden=el('actions').hidden=false;
   el('resume').hidden=finished;
   text('title',finished?'抵達茶廠':'暫停試駕');
@@ -177,7 +185,7 @@ async function main(){
  function togglePause(){
   if(!photoOptions.hidden){photoHelp(false);return;}
   if(pendingStart!==undefined)sheet(false);
-  else if(phase==='playing'||phase==='ready')sheet(false);
+  else if(driving()||phase==='ready')sheet(false);
   else if(phase==='paused')play();
  }
  function requestStart(s:number,choose=false){
@@ -239,7 +247,7 @@ async function main(){
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
   catch{el('full').hidden=true;}
  }
- input.onFocusLoss=()=>{if(phase==='playing')sheet(false);};
+ input.onFocusLoss=()=>{if(driving())sheet(false);};
  choice.onchange=()=>grid(Number(choice.value));
  el('resume').onclick=play;
  el('retry').onclick=()=>requestStart(d.start);
@@ -340,12 +348,20 @@ async function main(){
  window.addEventListener('resize',resize,{signal});
  function frame(now:number){
   const dt=Math.max(0,Math.min(.1,(now-previous)/1000));previous=now;
-  pad.poll(phase==='playing');
+  pad.poll(driving());
   afterPadPoll();
-  if(phase==='playing'&&dt>0){
+  if(driving()&&dt>0){
    const {m,s}=d;
    input.update(dt,m.speed,m.lateral);
    const gas=input.pedal('gas',pad.throttle),brake=input.pedal('brake',pad.braking);
+   if(phase==='launch'){
+    if(!lights.step(now,dt,brake>0?0:gas,muted)){
+     requestAnimationFrame(frame);
+     return;
+    }
+    phase='playing';report=now;frames=0;
+   }
+   lights.fade(now);
    const steps=Math.ceil(dt*120);
    for(let i=0;i<steps;i++){
     const crossed=tick(d,dt/steps,input.arcadeAxis,gas,brake);
@@ -363,6 +379,9 @@ async function main(){
   requestAnimationFrame(frame);
  }
  const entry=Number(params.get('start'));
+ // Build the silent engine while the grid is still loading. Never wait
+ // on autoplay permission to show the car or accept the first trigger.
+ void sound.unlock(false,false).catch(()=>{});
  resize();grid(starts.find(([s])=>s===entry)?.[0]??0);
  Object.defineProperty(window,'ridgeH1',{get:()=>({
   phase,s:d.s,start:d.start,elapsed:d.elapsed,peak:d.peak,hits:d.hits,wet:d.wet,

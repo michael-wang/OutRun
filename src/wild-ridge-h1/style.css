@@ -24,6 +24,45 @@ nav svg{display:block;width:62%;margin:auto}
 #entry{top:var(--pad);z-index:5;padding:9px 14px;gap:22px}
 #launch{color:var(--sun);letter-spacing:.07em}
 #launch span{display:block;font:600 12px/1.6 Arial;color:#edf3de}
+#lights{
+ --lamp:#ffb41c;--glare:#fff4a2;--type:#ffdc64;
+ position:fixed;left:50%;top:24%;translate:-50% -50%;
+ font-size:clamp(17px,min(4.4vh,4.4vw),46px);pointer-events:none;
+ display:grid;justify-items:center;gap:.22em;filter:drop-shadow(0 .1em .08em #091b2670)
+}
+#lights b{
+ display:block;font:italic 1000 1.64em/.93 "Arial Black",Arial,sans-serif;letter-spacing:-.05em;
+ color:var(--type);transform:skewX(-7deg);-webkit-text-stroke:.085em #102034;paint-order:stroke fill;
+ text-shadow:0 .075em #091623
+}
+#lights div{
+ display:flex;gap:.26em;padding:.18em .48em;border-radius:2em;position:relative;
+ background:linear-gradient(#344457,#081827 70%);border:.065em solid #bdcecf;
+ box-shadow:0 .09em #071520,inset 0 .05em #ebffff4a
+}
+#lights div::before,#lights div::after{
+ content:"";position:absolute;top:29%;right:calc(100% + .32em);width:1.36em;height:48%;transform:skewX(-24deg);
+ background:linear-gradient(to left,var(--type) 39%,transparent 39% 52%,var(--type) 52% 77%,transparent 77% 89%,var(--type) 89%)
+}
+#lights div::after{right:auto;left:calc(100% + .32em);transform:skewX(-24deg) scaleX(-1)}
+#lights i{
+ display:block;width:.93em;height:.93em;border-radius:50%;
+ background:radial-gradient(at 50% 30%,#455365,#182535 72%);box-shadow:0 0 0 .07em #031222,inset 0 .07em .15em #000b
+}
+#lights i:first-child,#lights:not([data-step="1"]) i:nth-child(2),#lights:is([data-step="3"],[data-step="go"]) i:last-child{
+ background:radial-gradient(at 50% 42%,#fffedb 6%,var(--glare) 30%,var(--lamp) 68%);
+ box-shadow:0 0 0 .06em #071724,0 0 .4em var(--lamp),inset 0 .08em .12em #fff8
+}
+#lights[data-step="go"]{--lamp:#0ee99d;--glare:#a4ffdf;--type:#81ffcf}
+#lights[data-step="go"] b{font-size:2.13em}
+@media(prefers-reduced-motion:no-preference){
+ #lights[data-step="go"]{animation:green-light .41s both}
+ @keyframes green-light{
+  0%{scale:.92}24%{scale:1.08}68%{opacity:1;scale:1}100%{opacity:0;scale:1.05}
+ }
+}
+@media(max-height:520px){#lights{top:27%}}
+@media(max-width:570px){#lights{top:32%}}
 #entry label{font-size:14px;color:#cee5d6}
 #compare{font-size:14px;background:#214343;color:var(--sun)}
 #startAt{margin-left:5px;max-width:39vw;color:white}
