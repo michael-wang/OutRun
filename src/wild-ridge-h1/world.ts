@@ -9,6 +9,9 @@ import {ancientTrail} from './ancient-trail';
 import {galleryShade,ranges,rockCuts,shelter,sunThroughPiers,watercourses} from './relief';
 import {morningLight,morningSky} from './morning';
 import {daybreak} from './daybreak';
+import {mountainShower} from './rainbow';
+import {windBridge} from './wind-bridge';
+import {windCliff} from './wind-cliff';
 import {workYards,feeders} from './hamlets';
 import {fruitTerraces,teaSlopes,ravineGroves} from './plots';
 import {cedars} from './cedars';
@@ -61,7 +64,7 @@ function brakeBoards(scene:T.Scene){
  }
  posts.flush(scene);
 }
-function ground(scene:T.Scene,land:Land,compose:boolean,floor?:T.Material){
+function ground(scene:T.Scene,land:Land,compose:boolean,floor?:T.Material,bluff?:T.Material){
  const {height,station,near,nx,nz,x0,z0,step}=land,faces=new Faces();
  const tint=new T.Color(),stoneTint=new T.Color();
  const copses=new Props();
@@ -112,7 +115,8 @@ function ground(scene:T.Scene,land:Land,compose:boolean,floor?:T.Material){
   }
   const a=x0+gx*step,b=z0+gz*step;
   const nearCreek=a<2700&&a+66*step>1160&&b<2370&&b+66*step>1490;
-  faces.flush(scene,nearCreek?floor:undefined);copses.flush(scene);
+  const nearSpan=a<3310&&a+66*step>1890&&b<1020&&b+66*step>0;
+  faces.flush(scene,nearCreek?floor:nearSpan?bluff:undefined);copses.flush(scene);
  }
  ranges(scene,compose);
 }
@@ -129,7 +133,7 @@ function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material,floor?
   if(s===fordBed[0])s=fordBed[1];
   const span=deck(s)&&s<bridge[1];
   const t=s+2,a=width(s),b=width(t);
-  const textured=wood&&s>=1374&&s<8110;
+  const textured=wood&&s>=1374&&s<9700;
   const lit=(at:number)=>textured&&at>1700&&at<1930?.64+.36*pavement(at):pavement(at);
   const strip=(x1:number,x2:number,x3:number,x4:number,color:number,y=0,shade=1)=>{
    const paint=y>0?1:0;
@@ -142,7 +146,7 @@ function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material,floor?
   // Warm yellow picks out the same through line as each passing lane ends.
   const line=(u:number,v:number,r:number,color:number,light:number)=>
    strip(u-r,u+r,v-r,v+r,color,.029,light);
-  const joint=span&&s%10===0;
+  const joint=span&&!wood&&s%10===0;
   if(dash)line(from.shift,to.shift,.092,0xffcb52,1.38);
   for(const side of [-1,1]){
    const u=from.edge*side,v=to.edge*side;
@@ -273,8 +277,8 @@ function buildings(scene:T.Scene,compose:boolean,land:Land,grove?:Grove,concrete
 }
 function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean){
  if(compose){
-  fruitTerraces(scene,land);teaSlopes(scene,land);ravineGroves(scene,land,forest);
-  if(!forest)cedars(scene,land);
+  fruitTerraces(scene,land);teaSlopes(scene,land,forest);
+  if(!forest){ravineGroves(scene,land);cedars(scene,land);}
   uplandFarms(scene,land);
  }
  const p=new Props();
@@ -284,7 +288,7 @@ function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean){
   if(s%480===0)p.flush(scene);
   const grove=s<2100,cedar=s>4990&&s<8470,tea=s>9470;
   // Advance the same seed even where the detailed bank replaces these props.
-  const detailed=forest&&s>=2100&&s<5000;
+  const detailed=forest&&(s>=2100&&s<5000||s>=8400&&s<9600);
   if(compose&&(grove||tea||cedar||s>=3450&&s<fordBed[0]||s>=9210&&s<9470))continue;
   if(s>8666&&s<9210)continue;
   const h=sample(s).h;
@@ -295,7 +299,7 @@ function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean){
     const pos=point(s,rim(s,side)+24+3*sin(s*.19));
     const h=10+4*cos(.15*s);
     pos.y=land.at(pos.x,pos.z)+h*.31;
-    p.put(pos,8,h,8,0x345440,s,spike);
+    if(!forest)p.put(pos,8,h,8,0x345440,s,spike);
     continue;
    }
    if(s>=2100&&s<=4990){
@@ -392,8 +396,9 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false){
  const first=scene.children.length;
  const land=makeLand();
  const grain=forest&&morning?forestGrain():undefined;
+ const shower=grain&&morning?mountainShower(scene,morning):undefined;
  const cliff=grain&&morning?cliffLight(morning,grain):undefined;
- ground(scene,land,compose,cliff?.floor);watercourses(scene,land,compose);
+ ground(scene,land,compose,cliff?.floor,cliff?.bluff);watercourses(scene,land,compose,!!grain);
  const foam=grain?whitewater():undefined;
  const river=grain&&morning&&foam?creekLight(morning,grain,foam.map):undefined;
  const splash=river?wheelSpray(scene):undefined;
@@ -402,11 +407,14 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false){
  const paving=grain&&morning?cedarPavement(morning,grain):undefined;
  const kit=grain&&morning?forestKit(morning,grain):undefined;
  const grove=grain&&morning&&kit?ravineGrove(scene,kit,morning,grain):undefined;
+ const falls=grove&&morning&&cliff&&grain?windCliff(scene,land,grove,cliff,morning,grain):undefined;
  if(grove&&cliff&&foam){
   cliffGarden(scene,land,cliff,grove);valleyTrees(land,grove);sculptBanks(land,grove,foam.wake);
  }
  const paint=grain&&morning?cedarReflection(morning,grain):undefined;
- highway(scene,land,compose,paving,cliff?.floor);crossing(scene,land);
+ highway(scene,land,compose,paving,cliff?.floor);
+ const wind=grain&&morning&&cliff?windBridge(scene,land,morning,grain,cliff.column):undefined;
+ if(!wind)crossing(scene,land);
  rockCuts(scene,land,compose,cliff?.shale,grove);shelter(scene,land,cliff);
  buildings(scene,compose,land,grove,cliff?.concrete);plants(scene,land,compose,!!grain);brakeBoards(scene);gorge(scene,land);
  ancientTrail(scene,land,compose,grove,cliff?.stonework);
@@ -415,6 +423,7 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false){
  const guides=bendGuides(scene,marked,guidePoint);
  const update=(s:number,camera:T.Camera,seconds=0,x=0,yaw=0,speed=0)=>{
   sky.position.copy(camera.position);guides.update(s);waterClock(seconds);
+  shower?.(s);falls?.(seconds);wind?.(seconds);
   splash?.(s,x,yaw,speed,seconds);
   updateForest?.(camera);grove?.update(camera);paint?.update(s);
   return light?.(s);

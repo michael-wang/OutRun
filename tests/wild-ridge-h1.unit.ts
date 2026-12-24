@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {PerspectiveCamera,Raycaster,Scene,Vector3} from 'three';
+import {MeshLambertMaterial,PerspectiveCamera,Raycaster,Scene,Texture,Vector3} from 'three';
 import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
 import {bridge,finish,fordBed,isSharp,laneLines,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,turns,width} from '../src/wild-ridge-h1/route';
@@ -12,7 +12,10 @@ import {daybreak} from '../src/wild-ridge-h1/daybreak';
 import {riverBed,streamAxis} from '../src/wild-ridge-h1/ford';
 import {sprayAmount,wheelSpray} from '../src/wild-ridge-h1/wheel-spray';
 import {whitewater} from '../src/wild-ridge-h1/creek-light';
-import {bridgeFrame,makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
+import {bridgeFrame,bridgePoint,makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
+import {bowLight,bowRadius,mountainShower,showerAcross} from '../src/wild-ridge-h1/rainbow';
+import {cableHeight,windBridge} from '../src/wild-ridge-h1/wind-bridge';
+import {cascadePoint,strands} from '../src/wild-ridge-h1/wind-cliff';
 import {ancientTrail,colonnade,creek,gate,highGate} from '../src/wild-ridge-h1/ancient-trail';
 import {wallPoint} from '../src/wild-ridge-h1/relief';
 import {bendAt,guidePoint,marked,railHeight} from '../src/wild-ridge-h1/world';
@@ -73,6 +76,61 @@ function run(start:number,flat=false,controller=pilot){
  }
  return {d,apex,clearance,braking,impacts,approachBraking,approachSpeed,lines};
 }
+
+describe('Wild Ridge H3 wind bridge',()=>{
+ it('puts the rainbow behind the span from both driving lines, then yields the view to the gate',()=>{
+  const scene=new Scene(),light=daybreak(),update=mountainShower(scene,light);
+  expect(showerAcross).toBeLessThan(-rim(8900,-1));
+  for(const s of [7930,8050,8150,8250,8340]){
+   light.at(s);update(s);
+   expect(bowLight(s)).toBe(1);
+   for(const x of [-6,0,6]){
+    const rig=arcadeChase(80,x,0,0),eye=new Vector3();
+    poseArcadeChase(rig,s,road,eye,new Vector3(),point(s,x),rig.fov,16/9);
+    const back=light.sun.clone().negate();
+    const angle=(along:number)=>bridgePoint(along,0,1).sub(eye).angleTo(back)*180/Math.PI;
+    expect(angle(-147)).toBeLessThan(bowRadius);
+    expect(angle(147)).toBeGreaterThan(bowRadius);
+   }
+  }
+  for(const s of [8880,8150,bridge[0],7900,7500]){
+   update(s);
+   expect(scene.children).toHaveLength(1);
+   expect(scene.children[0].visible).toBe(s===8150||s===7900);
+  }
+ });
+ it('runs the main cables through the saddles and keeps both portals clear at the guardrails',()=>{
+  const scene=new Scene(),grain=new Texture(),base=new MeshLambertMaterial();
+  windBridge(scene,makeLand(),daybreak(),grain,base);scene.updateMatrixWorld();
+  expect(cableHeight(0)).toBeCloseTo(4.6);
+  const up=new Vector3(0,1,0);
+  for(const sign of [-1,1]){
+   expect(cableHeight(sign*147)).toBeCloseTo(29.44);
+   expect(cableHeight(sign*175)).toBeCloseTo(2);
+   for(const x of [-8,-5,0,5,8]){
+    const ray=new Raycaster(bridgePoint(sign*147,x,.05),up);
+    const top=ray.intersectObjects(scene.children,true)[0];
+    expect(top.distance).toBeGreaterThan(10);
+    expect(top.distance).toBeLessThan(14);
+   }
+  }
+  grain.dispose();base.dispose();
+ });
+ it('sends every cascade downhill to the ravine floor, away from the deck',()=>{
+  const land=makeLand();
+  for(const [axis,radius,top,source] of strands){
+   let end=cascadePoint(land,axis,radius,top,source,0);
+   expect(end.y).toBeGreaterThan(sample(bridge[0]).y+180);
+   for(let u=source+2;u<477;u+=2){
+    const p=cascadePoint(land,axis,radius,top,u,0);
+    expect(p.y).toBeLessThan(end.y);
+    expect(bridgeFrame(p.x,p.z).across).toBeGreaterThan(90);
+    end=p;
+   }
+   expect(Math.abs(end.y-land.at(end.x,end.z))).toBeLessThan(3);
+  }
+ });
+});
 
 describe('Wild Ridge H3 ravine',()=>{
  it('emits only while moving in water, keeping the two dry lines clear',()=>{

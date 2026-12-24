@@ -201,6 +201,20 @@ function spur(f:Faces,p:Props,land:Land,gate:Frame,garden?:Grove){
    gate(x,-8.1+min(6,t*.15)*fold,z+4),gate(x,-1,z+6),gate(x,-.8,z+29),
    gate(x,y,z+32),gate(x,y+4*fold,106+z*.31),back];
   for(let j=1;j<col.length;j++)col[j].y-=fall*min(1,j/4);
+  if(garden){
+   // The return of the ridge faces the exit bend. Fold the long rear
+   // facets below the road and follow the new slope with the canopy.
+   // Keep the front ledge and the silhouette around the gate intact.
+   col[11].y-=31+min(21,max(0,x*.52));
+   for(let j=1;j<=5;j++){
+    const k=i*2.45+j*6.71;
+    const v=col[10].clone().lerp(col[11],.15*j+.04*cos(k));
+    if(v.y<sample(9450).y-85||!land.clear(v,12))continue;
+    const r=7.3+2.55*cos(k*2.71);
+    v.y+=.25*r;
+    garden.crown(v,r,k);
+   }
+  }
   if(prev.length){
    const shades=[0xb5d5d9,0xabcbd3,0x85abbc,0x608296,0x354d55,0x263c43,0x596145,0x283b36,0x24342e,0x233c35,0x325038,0x36493b];
    for(let j=0;j<col.length-1;j++){

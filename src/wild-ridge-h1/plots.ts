@@ -60,12 +60,11 @@ export function fruitTerraces(scene:Scene,land:Land){
  p.flush(scene);
 }
 
-export function ravineGroves(scene:Scene,land:Land,detailed=false){
+export function ravineGroves(scene:Scene,land:Land){
  const p=new Props();
  // On the descent the entire left bank stays open to the creek. Leave
  // the old bridge head, inland stair and the waterfall axis unobstructed.
  for(const [a,b,side] of [[3460,3970,1],[4020,4110,1],[9212,9460,1]]){
-  if(detailed&&a<4200)continue;
   for(let s=a;s<b;s+=6){
    if(sin(s*.058)+.5*cos(.143*s)<-.46)continue;
    for(const r of [9,23,31]){
@@ -110,7 +109,7 @@ function teaStrip(f:Faces,land:Land,side:number,a:number,b:number,count:number,p
   }
  }
 }
-export function teaSlopes(scene:Scene,land:Land){
+export function teaSlopes(scene:Scene,land:Land,wind=false){
  const f=new Faces(),p=new Props();
  for(const [side,start,end,rows] of [
   [1,9510,9690,8],[1,9820,10020,9],[1,10032,10212,12],
@@ -128,7 +127,8 @@ export function teaSlopes(scene:Scene,land:Land){
    if(!land.clear(v,5))continue;
    crown(p,v,9+3*sin(i+start),7+cos(i),i+end,false);
   }
-  if(start>11500&&side<0)continue;
+  // The H3 exit bank already supplies the first windbreak.
+  if(start>11500&&side<0||wind&&start===9510)continue;
   for(let i=0;i<4;i++){
    // Look across the inside of the first right to the 100 m board for
    // the short left. Keep the windbreak behind the tea rows here.

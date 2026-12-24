@@ -73,6 +73,18 @@ const scree=/* glsl */`
  outgoingLight=mix(outgoingLight,cover,mask*(1.-smoothstep(155.,482.,distance(p,cameraPosition)))*.82);
 `;
 
+// Continue the rock beds around the return of the cliff, fading into the
+// height field below the tea road and out towards the valley floor.
+const bluff=/* glsl */`
+ vec3 original=outgoingLight;
+ ${rockFace}
+ float wall=smoothstep(.18,.71,1.-face.y);
+ float border=smoothstep(1890.,2260.,p.x)*(1.-smoothstep(3080.,3310.,p.x))*
+              smoothstep(0.,148.,p.z)*(1.-smoothstep(806.,1020.,p.z));
+ vec3 cover=mix(original*(.48+.41*big.g+.27*chip.g),moss,.32);
+ outgoingLight=mix(original,mix(cover,outgoingLight,wall),border*.96);
+`;
+
 const civil=/* glsl */`
  vec3 p=worldPoint;
  vec3 face=normalize(cross(dFdx(p),dFdy(p)));
@@ -131,7 +143,7 @@ export function cliffLight(light:Daybreak,grain:T.Texture){
   };
   return m;
  }
- return {shale:material('shale',rockFace),floor:material('floor',scree),concrete:material('concrete',civil),
+ return {shale:material('shale',rockFace),floor:material('floor',scree),bluff:material('bluff',bluff),concrete:material('concrete',civil),
   column:material('column',column,true),stonework:material('stonework',masonry)};
 }
 export type CliffLight=ReturnType<typeof cliffLight>;

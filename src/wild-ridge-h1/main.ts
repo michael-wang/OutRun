@@ -28,7 +28,7 @@ const {sin,cos}=Math;
 const params=new URL(location.href).searchParams;
 const compose=params.get('phase')!=='h1';
 const forest=compose&&params.get('phase')!=='h2';
-const stage=forest?'H3 古道三跡':compose?'H2 第五版':'H1 第八版';
+const stage=forest?'H3 風口吊橋':compose?'H2 第五版':'H1 第八版';
 const version=stage+'　v'+import.meta.env.VITE_GAME_VERSION;
 const focusRoad=()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();};
 async function main(){
@@ -57,13 +57,12 @@ async function main(){
  if(document.documentElement.dataset.playerCar!=='Swallow62-R7')throw Error('海燕 62 載入失敗');
  world.finishCar?.(car);
  if(forest){
-  // A turn at the end of the orchards brings several new materials into
-  // view in one frame. Submit the two vistas once on the small startup
-  // canvas, before accepting throttle. This also warms the driver paths
-  // for instanced foliage and gravel, which shader compilation alone misses.
+  // Preview the gallery, ford, shower and bridge on a small viewport
+  // before accepting throttle. These draws also warm the driver paths for
+  // instanced foliage and gravel, which shader compilation alone misses.
   const probe=new T.PerspectiveCamera(75,16/9,.28,8250);
   renderer.setViewport(0,0,128,72);
-  for(const s of [1580,4380]){
+  for(const s of [1580,4380,8060,8840]){
    probe.position.copy(point(s,0,2.4));probe.lookAt(point(s+64,0,1.4));
    world(s,probe,0);renderer.render(scene,probe);
   }
@@ -91,7 +90,7 @@ async function main(){
  // for both looks, without changing game saves or a drive in progress.
  const compare=el('compare');
  compare.hidden=!compose;
- text('compare',forest?'看 H2 對照':'看 H3 古道');
+ text('compare',forest?'看 H2 對照':'看 H3 吊橋');
  compare.onclick=()=>{
   if(phase!=='ready')return;
   const target=new URL(location.href);

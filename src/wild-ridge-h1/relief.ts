@@ -258,7 +258,7 @@ export function shelter(scene:T.Scene,land:Land,art?:CliffLight){
 
 // The visible river runs from the ford down the valley. On the north wall
 // overlapping narrow sheets follow the triangulated surface into the tributary.
-export function watercourses(scene:T.Scene,land:Land,compose=false){
+export function watercourses(scene:T.Scene,land:Land,compose=false,detailed=false){
  const f=new Faces(),p=new Props();
  for(let z=-1400;z<1945;z+=5){
   const edge=(v:number,side:number,row:number)=>{
@@ -289,6 +289,7 @@ export function watercourses(scene:T.Scene,land:Land,compose=false){
   };
   f.quad(p(x,-1),p(x,1),p(x+5,-1),p(x+5,1),0x579d9b);
  }
+ if(detailed){f.flush(scene);return;}
  if(compose)cascadeWall(scene,land);
  for(const [axis,radius,top] of [[131,6.8,126],[145,3.9,127],[116,1.8,138],[156,1.4,151]]){
   for(let z=top;z<476;z+=3){
@@ -314,7 +315,7 @@ export function watercourses(scene:T.Scene,land:Land,compose=false){
  f.flush(scene);
 }
 
-function fallsAxis(u:number,axis:number,compose:boolean){
+export function fallsAxis(u:number,axis:number,compose:boolean){
  const main=axis+3*sin(u*.032);
  if(!compose)return main;
  const split=sm(u,172,227)*(1-sm(u,304,377));
