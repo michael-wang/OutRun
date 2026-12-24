@@ -42,6 +42,22 @@ function streamRadius(s:number){
  return 13+1.6*sin(.054*s)+2.1*cos(.026*s)+7*pool+4*(1-sm(s,4320,4380));
 }
 
+// Below the two fords the deep sheet divides between exposed bars of
+// shingle. Water in the gaps between stones reaches the side channel
+// without submerging the tyre contact patch on the high line.
+function runnels(s:number,x:number,edge:number){
+ const first=s<4500;
+ const fan=first?sm(s,4380,4400)*(1-sm(s,4427,4445)):sm(s,4662,4687)*(1-sm(s,4728,4746));
+ if(fan===0)return 0;
+ const u=x-streamAxis(s),t=s-(first?4414:4708);
+ const core=u+1.06*sin(.21*t)+.41*sin(.53*t);
+ const split=first?1:-1;
+ const width=2.55+.54*cos(t*.24)+1.25*sm(edge,-4,2);
+ const fork=abs(core-split*(6.5+1.75*cos(.24*t)));
+ return fan*max(1-sm(abs(core),width-1,width+1),
+  .79*(1-sm(fork,.52,2.1)),.64*(1-sm(abs(core+split*5.34),.45,1.6)));
+}
+
 // The tyre contact patch and the mesh share the same wetness on all
 // driveable gravel. Only the banks beyond it descend into deeper water.
 export function riverBed(land:Land,s:number,x:number){
@@ -50,24 +66,30 @@ export function riverBed(land:Land,s:number,x:number){
  const shore=d-w+.68*ripples;
  const flow=1-sm(shore,-1.6,1.4);
  const wet=lerp(water(s,x),flow,sm(edge,0,2.8))*(1-sm(s,4962,4976));
+ const braid=runnels(s,x,edge);
  if(edge>0){
   const soil=land.at(v.x,v.z);
   const lower=s<4348&&x<0;
   const slide=lower?sm(q,41,127):0;
   const pad=v.y-sample(s).bank*Math.sign(x)*edge;
-  const pool=pad-(1.49+.12*sin(s*.047))*sm(edge,0,16);
+  // Ease out of the upstream pool over the available fall. Carving the
+  // same deep trough on both sides used to send the creek uphill here.
+  const cut=(1.49+.12*sin(s*.047))*sm(edge,0,16);
+  const inlet=x>0?sm(s,4420,4440):sm(s,4720,4750);
+  const fall=x>0?.011*(s-4456):.019*(s-4768);
+  const pool=pad-lerp(cut,clamp(fall,0,cut),inlet);
   const channelY=lerp(pool,waterY(v.z)-2.85,slide);
   const crest=sm(edge,0,1.55)*(1-sm(edge,2.5,9));
   const shelf=(.86+.44*sin(.12*s+.6*x)+.18*cos(.39*s))*crest;
   const beach=sm(shore,-1.2,3.4)*sm(edge,0,4)*(.34+.11*ripples);
-  const top=max(channelY,soil+.32)+shelf*(1-wet)+beach;
+  const top=max(channelY,soil+.32)+shelf*(1-max(wet,flow,braid))+beach*(1-wet);
   // Bury the patch under the surrounding land and the main river at the join.
   const bank=sm(edge,11,39+6*sin(s*.055)+4*cos(s*.105))*sm(shore,3,16);
   const ends=sm(edge,0,15)*max(1-sm(s,4204,4240),sm(s,4958,4976));
   const join=lower?1-sm(v.z,1918,1934):0;
   v.y=lerp(top,soil-1.1,max(ends,bank,join));
  }
- return {v,edge,shore,wet,ripples};
+ return {v,edge,shore,wet,ripples,braid};
 }
 
 const salt=(s:number,x:number)=>.5+.5*sin(x*17.22+s*4.19+sin(x*7.7+s*.93));
@@ -78,11 +100,11 @@ export function currentAt(s:number,x:number,axis=streamAxis(s)){
  return [s-4530+min(0,x)*turn,lerp(x-axis,4285-s,turn)];
 }
 function gravel(f:Faces,flow:number[],land:Land,s:number,x:number,axis:number,shelf?:number[]){
- const {v,edge,shore,wet,ripples}=riverBed(land,s,x);
+ const {v,edge,shore,wet,ripples,braid}=riverBed(land,s,x);
  const [u,vv]=currentAt(s,x,axis);
  flow.push(u,vv,wet);
  if(shelf){
-  shelf.push(edge,shore,s);
+  shelf.push(edge,shore,s,braid);
   return f.vertex(v,0xffffff);
  }
  const loam=sm(edge,-1.4,1.4);
@@ -97,7 +119,7 @@ function gravel(f:Faces,flow:number[],land:Land,s:number,x:number,axis:number,sh
  const foam=.02+(.14+.27*loam)*crest+.29*rapids;
  const tone=rgb(0x217d88).clone().lerp(rgb(0x55babd),.45+.2*sin(x*.51+s*.17)+.18*ripples)
   .lerp(rgb(0xecfcf6),min(.95,foam));
- dry.lerp(tone,sm(wet,0,.38));
+ dry.lerp(tone,max(sm(wet,0,.38),.8*braid));
  const shade=.86-.14*loam+.065*salt(s,x)+.028*ripples*(1-wet)+.05*sin(s*.12+x*.38);
  return f.vertex(v,dry,shade);
 }
@@ -277,7 +299,7 @@ export function floodplain(scene:Scene,land:Land,light?:Daybreak,stream?:ShaderM
   }
   const g=f.geometry();
   g.setAttribute('flow',new Float32BufferAttribute(flow,3));
-  if(shelf)g.setAttribute('shelf',new Float32BufferAttribute(shelf,3));
+  if(shelf)g.setAttribute('shelf',new Float32BufferAttribute(shelf,4));
   scene.add(new Mesh(g,material));
   p.flush(scene);
  }

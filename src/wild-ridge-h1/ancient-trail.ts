@@ -25,7 +25,9 @@ function bank(landing:Vector3,heading:number):Frame{
  return (x,y,z)=>new Vector3(landing.x+x*cos(heading)+z*sin(heading),
   landing.y+y,landing.z+x*sin(heading)-z*cos(heading));
 }
-export const creek=bank(point(4446,30.8,-1.42),sample(4446).h+.56);
+// The upstream reach now meets the ford at grade. Keep the first tread
+// just under that surface, with the broken lintel above it.
+export const creek=bank(point(4446,30.8),sample(4446).h+.56);
 export function colonnade(land:Land){
  const v=point(10983,45.5);
  v.y=land.at(v.x,v.z)+1.72;

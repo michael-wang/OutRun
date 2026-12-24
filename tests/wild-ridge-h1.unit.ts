@@ -503,6 +503,26 @@ describe('Wild Ridge H1 and H2',()=>{
   const height=(d:number)=>{const p=point(10800,d);return land.at(p.x,p.z);};
   expect(height(280)-height(80)).toBeLessThan(170);
  });
+ it('drains both submerged crossings through the shingle to the outlet without an uphill step',()=>{
+  const land=makeLand();
+  let height=Infinity,backfall=-Infinity,cover=1;
+  // Follow the current from the headwater, including both transitions
+  // between deep water, exposed gravel and the descending side channel.
+  for(let s=4960;s>=4295;s-=.25){
+   const {v,wet,braid}=riverBed(land,s,streamAxis(s));
+   backfall=Math.max(backfall,v.y-height);
+   cover=Math.min(cover,Math.max(wet,braid));
+   height=v.y;
+  }
+  expect(backfall).toBeLessThanOrEqual(0);
+  expect(cover).toBeGreaterThan(.9);
+  for(const s of [4414,4708]){
+   const x=streamAxis(s);
+   expect(surface(s,x).wet).toBe(0);
+   expect(sprayAmount(s,x,70)).toBe(0);
+   expect(riverBed(land,s,x).braid).toBeGreaterThan(.9);
+  }
+ });
  it('joins the main river, wets the foot of the stair and leaves a usable fan on both banks',()=>{
   const land=makeLand();
   const outlet=riverBed(land,4279,-137);

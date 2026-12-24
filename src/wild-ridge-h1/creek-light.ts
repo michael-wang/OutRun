@@ -42,9 +42,9 @@ export function creekLight(light:Daybreak,grain:T.Texture,wakes:T.Texture){
   },
   vertexShader:`
    attribute vec3 flow;
-   attribute vec3 shelf;
+   attribute vec4 shelf;
    centroid varying vec3 creek;
-   centroid varying vec3 bar;
+   centroid varying vec4 bar;
    centroid varying vec3 bank;
    void main(){
     creek=flow;bar=shelf;bank=position;
@@ -52,7 +52,7 @@ export function creekLight(light:Daybreak,grain:T.Texture,wakes:T.Texture){
    }`,
   fragmentShader:`
    centroid varying vec3 creek;
-   centroid varying vec3 bar;
+   centroid varying vec4 bar;
    centroid varying vec3 bank;
    uniform float seconds;
    uniform sampler2D pebbles;
@@ -70,7 +70,7 @@ export function creekLight(light:Daybreak,grain:T.Texture,wakes:T.Texture){
     float outer=smoothstep(-2.,3.,bar.x);
     float shoal=1.-smoothstep(0.,7.,abs(bar.y));
     float cover=smoothstep(.12,.94,creek.z);
-    float surf=smoothstep(.078,.162,creek.z);
+    float surf=smoothstep(.014,.226,creek.z);
     float pools=smoothstep(.01,.4,bar.x);
     float rapids=max(smoothstep(4812.,4930.,bar.z),1.-smoothstep(4290.,4343.,bar.z))*pools;
     // Wave fronts advance down station, with a faster broken thread down
@@ -134,6 +134,19 @@ export function creekLight(light:Daybreak,grain:T.Texture,wakes:T.Texture){
     float plumes=smoothstep(.41,.69,cloud.r+.123*mottled.g);
     water=mix(water,vec3(.278,.725,.734),smoothstep(88.,370.,dist)*.47);
     gravel*=1.-.28*(1.-smoothstep(.1,3.3,abs(bar.y)))*plumes;
+    // The high line stays on pale, exposed stones. Let threads of the
+    // same moving current run between them and reunite at the bank.
+    float braid=smoothstep(.13,.78,bar.w*(1.+.72*(mottled.g-.5)));
+    float along=smoothstep(.7,.97,bar.w);
+    float tops=smoothstep(.21,.51,stones.a+.14*(mottled.g-.5))*near;
+    float lace=smoothstep(.38,.72,.64*rolls.g+.36*tips.r+.16*band*waves);
+    vec3 riffle=mix(water,vec3(.052,.34,.37),.62);
+    riffle=mix(riffle,vec3(.74,.946,.923),.09+.56*lace);
+    gravel=mix(gravel,stones.rgb*vec3(1.18,1.08,.97),tops*braid);
+    float exposed=mix(1.,.86,along)*tops;
+    gravel=mix(gravel,riffle,braid*(1.-exposed)*mix(.70,1.,along));
+    // The last few exposed pebbles break up the lip of the deeper flow.
+    surf*=1.-.72*tops*(1.-smoothstep(.035,.46,creek.z));
     vec3 tone=mix(gravel,water,surf);
     float rim=(1.-smoothstep(.07,.16,abs(creek.z-.13)))*smoothstep(.39,.74,rolls.g);
     tone+=vec3(.19,.23,.2)*rim*waves*smoothstep(.01,.08,creek.z);

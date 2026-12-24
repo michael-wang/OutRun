@@ -4,7 +4,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
 const {version}=JSON.parse(await readFile('package.json','utf8'));
-const folder='test-results/evidence/ridge-h3-04-exits/photos/';
+const folder='test-results/evidence/ridge-h3-04-creek/photos/';
 await mkdir(folder,{recursive:true});
 const browser=await chromium.launch({headless:true,channel:'chrome'});
 try{
@@ -46,7 +46,7 @@ try{
   console.log(label,name,bytes.length);
   return name;
  }
- await p.goto('http://127.0.0.1:46191/?start=3810');await phase('ready');
+ await p.goto('http://127.0.0.1:46192/?start=3810');await phase('ready');
  await p.waitForTimeout(120);
  // The controller first becomes visible on this click. Hold it past encoding.
  const grid=await download('first',()=>p.evaluate(()=>{window.key(17,true);window.paired=true;}));

@@ -69,13 +69,31 @@ export const hillMist=/* glsl */`
    // At the rim look across a finite bank rather than painting the bottom
    // of the valley white. Sample its upper surface back to front. The short
    // and long views of the bridge share the same folds and lit edges.
-   float above=smoothstep(783.,844.,cameraPosition.y);
-   if(above>0.&&ray.y<.085&&dist>95.){
+   float above=smoothstep(783.,844.,cameraPosition.y)*(1.-smoothstep(.008,.085,ray.y));
+   if(above>0.&&dist>95.){
     float height=clamp((cameraPosition.y-772.)/max(.046,-ray.y),95.,dist);
     vec2 floorAt=cameraPosition.xz+ray.xz*height;
     float base=(1.-smoothstep(728.,793.,worldPoint.y+billows(floorAt*.009)*52.));
     colour=mix(colour,wisps,above*base*smoothstep(100.,263.,dist));
-    for(int i=0;i<6;i++){
+    // The orchard straight looks east across the gorge almost level with
+    // the fog. Anchor the folds to the valley between the two walls. Fixed
+    // distances from the eye would sweep the noise along at car speed.
+    float orchard=smoothstep(.58,.86,dawn);
+    vec3 bank=colour;
+    if(orchard>0.&&ray.x>.24){
+     float across=smoothstep(.24,.78,ray.x);
+     for(int i=0;i<4;i++){
+      float reach=(1820.-85.*float(i)-cameraPosition.x)/ray.x;
+      if(reach>=dist)continue;
+      vec3 p=cameraPosition+ray*reach;
+      float fold=billows(p.xz*.005);
+      float cap=806.+16.*fold+6.*sin(.017*p.z+.008*p.x);
+      float depth=1.-smoothstep(cap-34.,cap+34.,p.y);
+      float cloud=across*depth*smoothstep(0.,115.,dist-reach);
+      bank=mix(bank,wisps,above*cloud*.74);
+     }
+    }
+    if(orchard<1.)for(int i=0;i<6;i++){
      float reach=1310.*exp2(-.68*float(i));
      if(reach>dist)continue;
      vec3 p=cameraPosition+ray*reach;
@@ -90,6 +108,7 @@ export const hillMist=/* glsl */`
      vec3 foam=mix(vec3(.555,.687,.787),vec3(1.,.983,.911),light);
      colour=mix(colour,mix(foam,wisps,.64*dawn),above*edge*depth*.91);
     }
+    colour=mix(colour,bank,orchard);
    }
   }
   float shaft=glow*smoothstep(16.,290.,dist)*(.22+.31*weather.w)*clearSky*(1.-dawn*.83);
