@@ -51,7 +51,7 @@ function chaseView(s:number,land:ReturnType<typeof makeLand>,x=0){
 }
 function run(start:number,flat=false,controller=pilot){
  const d=newDrive(start),apex:number[]=[],braking=new Set<number>(),impacts=new Set<number>();
- const lines=new Map<number,{min:number,max:number,slowest:number,at:number}>();
+ const lines=new Map<number,{min:number,max:number,slowest:number,at:number,power:number}>();
  let clearance=Infinity,approachBraking=false,approachSpeed=Infinity;
  while(d.s<finish&&d.elapsed<250){
   const {axis,gas,brake}=controller(d.s,d.m,K,flat);
@@ -66,7 +66,10 @@ function run(start:number,flat=false,controller=pilot){
   if(zone){
    const center=zone.entry+zone.length/2;
    if(d.impact)impacts.add(center);
-   const bounds=lines.get(center)??{min:Infinity,max:-Infinity,slowest:Infinity,at:0};
+   const bounds=lines.get(center)??{min:Infinity,max:-Infinity,slowest:Infinity,at:0,power:0};
+   // Count only the uninterrupted full-throttle stretch before the original
+   // end of the bend. Any later lift or brake starts the measurement over.
+   if(d.s<=zone.entry+zone.length)bounds.power=gas===1&&!brake?bounds.power+1/120:0;
    bounds.min=Math.min(bounds.min,d.m.lateral);
    bounds.max=Math.max(bounds.max,d.m.lateral);
    if(d.s<=zone.entry+zone.length&&d.m.speed*3.6<bounds.slowest){
@@ -677,8 +680,32 @@ describe('Wild Ridge H1 and H2',()=>{
   }
   expect(bendAt(10150)?.linked).toBe(false);
  });
+ it('opens once after peak curvature and rejoins the H3 scenery at the same station',()=>{
+  // Surveyed 12 m beyond each original exit on v0.12.90. Keep later landmarks
+  // in place even when a small change in heading would accumulate over 12 km.
+  for(const [center,x,z,h] of [
+   [1520,1448.3856,266.1187,3.2379705],[2430,1120.8326,983.9089,2.2143690],
+   [2760,1272.1415,1213.8481,3.8633580],[3200,1120.0863,1554.1837,1.9373163],
+   [5740,3179.6264,1767.2643,-1.2365814],[6760,2492.3438,1331.1184,1.7688240],
+   [7740,3233.9343,1252.9768,-1.1693859],[11220,3318.1959,-81.2086,-.5667983],
+  ]){
+   const b=sharp.find(b=>b.entry+b.length/2===center)!;
+   const end=b.entry+b.length,anchor=sample(Math.ceil(end+12));
+   expect(Math.hypot(anchor.x-x,anchor.z-z)).toBeLessThan(.01);
+   expect(anchor.h).toBeCloseTo(h,6);
+   const arc=K.slice(Math.ceil(b.entry),Math.ceil(end+12)+1).map(Math.abs);
+   const peak=arc.indexOf(Math.max(...arc)),where=peak/b.length;
+   expect(where).toBeLessThan(center===6760?.70:.50);
+   if(center===6760)expect(where).toBeGreaterThan(.60);
+   expect(arc.slice(peak+1).every((v,i)=>v<=arc[peak+i]+1e-12)).toBe(true);
+   expect(arc.at(-1)).toBe(0);
+  }
+ });
  it('rewards controlled braking and provides acceleration between the hairpins',()=>{
-  const {d,apex,clearance,braking,approachBraking,approachSpeed}=run(0),pinned=run(0,true);
+  const {d,apex,clearance,braking,approachBraking,approachSpeed,lines}=run(0),pinned=run(0,true);
+  for(const center of [1520,2430,2760,3200,5740,6760,7740,11220]){
+   expect(lines.get(center)!.power).toBeGreaterThan(.8);
+  }
   const targets=[1520,2430,2760,3200,5740,6760,7740,9780,10250,11220];
   // The short left between the tea rights can be driven on a lift.
   expect([...braking].filter(s=>s!==10010)).toEqual(targets);
@@ -702,6 +729,11 @@ describe('Wild Ridge H1 and H2',()=>{
   expect(fast.clearance).toBeGreaterThan(1);
   expect(fast.approachBraking).toBe(false);
   const [first,second,third]=[5740,6760,7740].map(s=>fast.lines.get(s)!);
+  for(const center of [1520,2430,2760,3200,5740,6760,7740,11220]){
+   expect(fast.lines.get(center)!.power).toBeGreaterThan(.9);
+  }
+  expect(second.power).toBeLessThan(first.power);
+  expect(first.power).toBeLessThan(third.power);
   expect(second.slowest).toBeLessThan(first.slowest-15);
   expect(third.slowest).toBeGreaterThan(second.slowest+20);
   expect(second.at).toBeGreaterThan(6760+30);

@@ -18,25 +18,42 @@ export const gates=sections.map((_,i)=>({at:sections[i+1]?.[0]??finish,seconds:0
 // Resolve the angle of each group back onto the existing valley, bridge
 // and mill tangents. Leave the creek and the long bridge approach intact.
 export const turns:[number,number,number,number?][]=[
- [380,270,36.312],[895,345,-50.679],[1520,164,109.889,.28],[2010,284,50.359],
+ [380,270,36.312],[895,345,-50.679],[1520,164,109.889,.12],[2010,284,50.359],
  // Back off the first left early to set up the right under the rock shelf.
- [2430,132,-109.007,-.16],[2760,128,94.48,-.11],[3200,156,-110.354,.14],
+ [2430,132,-109.007],[2760,128,94.48],[3200,156,-110.354,.08],
  // Hold a diagonal view up the entire creek between the two gentle arcs.
  [3525,178,23.5],[3835,178,23.5],[4100,233,-81],
  [4390,166,26],[4620,175,-49],[4870,180,34],
  // The second switchback tightens; the last opens onto the fast traverse.
- [5240,227,-3.369],[5740,219,-155.482,.09],[6220,240,8.862],
- [6760,203,163.335,.29],[7180,224,-9.105],[7740,253,-159.242,-.23],
+ [5240,227,-3.369],[5740,219,-155.482,.10],[6220,240,8.862],
+ [6760,203,163.335,.27],[7180,224,-9.105],[7740,253,-159.242],
  // See both towers to the right, follow the spur, then turn onto the deck.
  [8040,267,6],[8360,229,-22],[8642,326,97],
  [9360,245,-81],
  // Cross the tea spur via a short left between the two sweeping rights.
  [9780,151,124.174,.10],[10010,106,-60.191,-.11],[10250,168,134.599,-.18],
- [10740,184,-32.572],[11220,163,-131.484,.21],[11620,225,-38.526]
+ [10740,184,-32.572],[11220,163,-131.484,.12],[11620,225,-38.526]
 ];
 export const isSharp=(length:number,angle:number)=>Math.abs(angle)/length>.4;
 const {smoothstep:sm,clamp,lerp}=MathUtils;
 const {sin,cos,PI}=Math;
+// Fractions of the signed bend's length. From release onward, progressively
+// shed curvature under throttle. The final easing can run a few metres into
+// the existing bank transition. The tea S and the unmarked arcs stay stock.
+type ExitProfile={rise:number;release:number;drop:number;fade:number;tail:number};
+const exits:Partial<Record<number,ExitProfile>>={
+ 1520:{rise:.32545,release:.40,drop:.42,fade:.18547,tail:.05},
+ 2430:{rise:.22459,release:.28,drop:.32,fade:.18011,tail:0},
+ 2760:{rise:.22842,release:.33,drop:.30,fade:.17288,tail:0},
+ 3200:{rise:.28271,release:.40,drop:.38,fade:.19413,tail:.04},
+ 5740:{rise:.26552,release:.42,drop:.40,fade:.19749,tail:.04},
+ 6760:{rise:.24921,release:.63,drop:.48,fade:.19958,tail:.04},
+ 7740:{rise:.21580,release:.29,drop:.37,fade:.18154,tail:0},
+ 11220:{rise:.30519,release:.40,drop:.43,fade:.19001,tail:.05},
+};
+function arcWeight(u:number,r:ExitProfile){
+ return sm(u,0,r.rise)*(1-r.drop*sm(u,r.release,1))*sm(1+r.tail-u,0,r.fade);
+}
 // The service road carries on up the ridge, beyond the timed course. Keep
 // these bends out of the driving turn list, HUD, gates and braking zones.
 export const ridgeEnd=finish+476;
@@ -46,9 +63,22 @@ const K=new Float64Array(count),B=new Float64Array(count);
 for(const [c,l,deg,skew=0] of turns){
  const peak=deg*PI/180/(l*.78);
  const bank=-Math.sign(deg)*Math.min(.157,Math.abs(peak)*13)*(c>4200&&c<5000?.12:1);
- for(let i=Math.floor(c-l/2)-48;i<=c+l/2+48;i++){
+ const start=Math.floor(c-l/2)-48,end=c+l/2+48,exit=exits[c];
+ // Match the sampled heading change exactly. Rise and fade were fitted
+ // together to meet the original road in X/Z at the end of each bend.
+ let scale=peak;
+ if(exit){
+  let reference=0,weight=0;
+  for(let i=start;i<=end;i++){
+   const t=(i-c)/l;
+   reference+=sm(.5-Math.abs(t),0,.22);
+   weight+=arcWeight(.5+t,exit)*(1+skew*t*2);
+  }
+  scale*=reference/weight;
+ }
+ for(let i=start;i<=end;i++){
   const t=(i-c)/l;
-  K[i]+=peak*sm(.5-Math.abs(t),0,.22)*(1+skew*t*2);
+  K[i]+=scale*(exit?arcWeight(.5+t,exit):sm(.5-Math.abs(t),0,.22))*(1+skew*t*2);
   B[i]+=bank*sm(l/2+44-Math.abs(i-c),0,Math.min(105,l/2));
  }
 }
