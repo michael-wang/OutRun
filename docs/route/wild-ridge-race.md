@@ -19,13 +19,14 @@
 
 ## 實作和回退
 
-- [選單](../../src/racing-stages.ts) 的 `canyon` 延用原 ID。[起點與時間](../../src/wild-ridge-h1/stages.ts) 不引入場景。[賽事入口](../../src/wild-ridge-h1/race.ts) 和 [H3 對照](../../src/wild-ridge-h1/main.ts) 共用位置、坡度、路肩、車輛動力、追車構圖和三燈。全線預備妥當才開放輸入，換段使用同一場景。退出停止繪製並釋放 GPU 資源。
+- [選單](../../src/racing-stages.ts) 的 `canyon` 沿用原 ID。[起點與時間](../../src/wild-ridge-h1/stages.ts) 不引入場景。[賽事入口](../../src/wild-ridge-h1/race.ts) 和 [H3 對照](../../src/wild-ridge-h1/main.ts) 共用位置、坡度、路肩、車輛動力、追車構圖和三燈。全線預備妥當才開放輸入，換段使用同一場景。退出停止繪製並釋放 GPU 資源。
 - [交通](../../src/wild-ridge-h1/traffic.ts) 按里程與行駛方向放車，車種與出場順序固定。跟車及換線使用共用民車判斷，對向來車有空間才靠邊。車道跟著黃線與路緣漸縮，溯溪兩側另留停靠空間。近距離 [碰撞](../../src/wild-ridge-h1/contact.ts) 依世界座標掃掠車身，整理接觸後才判過線。擦撞保持分離，直到拉開前只觸發一次衝量。終點以 [前車速度及淨距](../../src/wild-ridge-h1/finish.ts) 控制滑行。
-- [續賽](../../src/wild-ridge-h1/race-session.ts) 沿用同一來源的共用賽事槽，驗證版本、`ridge-12000-v1`、檢查點、獎勵和車流。重新載入後先暫停。分段不寫榜、不覆蓋全程中斷點。全程成績獨用 `outrun.mountain.ridge12.v1.finish.`，保留舊版前三名資料。
+- [續賽](../../src/wild-ridge-h1/race-session.ts) 沿用同一來源的共用賽事槽，驗證版本、`ridge-12000-v1`、檢查點、獎勵和車流。正式版經安全連線進場時註冊共用離線快取，完成快取後才能離線重載。重新載入後先暫停。分段不寫榜、不覆蓋全程中斷點。全程成績獨用 `outrun.mountain.ridge12.v1.finish.`，保留舊版前三名資料。
 - [車體與摔車](../../src/mountain/mountain-fleet.ts) 和 [撞擊反應](../../src/mountain/vehicle-impact.ts) 抽自原野脊線。新線不讀取舊 A5 地圖或混用舊座標。舊版產業道路的特定事故、施工與動物事件不套用。未新增外部素材。整合前版本為 `f9981a8`，舊版來源和原始檔保留在庫內。
 
 ## 本機重驗
 
 - `npm test` 中的 [新線測試](../../tests/ridge-race.unit.ts) 涵蓋計時、車流、接觸與存讀。正式選單回歸見 [重載與換段](../../tests/wild-ridge-race.spec.ts) 及 [同頁重進](../../tests/production-recovery.spec.ts)。
 - 在根目錄啟動 `node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 46196 --strictPort`，再執行 `node tests/wild-ridge-race.drive.mjs` 和加上 `--tour` 的同一命令。從一般選單輸入模擬手把，無位置、速度或時間寫入。這個腳本使用開發版唯讀觀測介面。
+- Judy 的壓力測試重跑涵蓋 13 種走線與控制頻率。修正撞後朝向改變的單步重疊，重驗未再出現車身交疊或存讀失敗。吊橋 336 組正面碰撞均可脫離。390 組限速與起點組合中 342 組完賽，其中 223 組有車在終點前後 100 公尺內，滑停時均無重疊。其餘 48 組沒有抵達終點，不列入滑停檢查。
 - 證據在 `test-results/evidence/ridge-race-01/`。真機手機、實體手把、H3 最終驗收與對外封測仍獨立處理。

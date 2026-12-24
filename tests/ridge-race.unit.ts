@@ -1,11 +1,12 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {newRace,restoreRace,saveRace,raceStep,type Race} from '../src/wild-ridge-h1/race-session';
-import {lane,newDriver,roster} from '../src/wild-ridge-h1/traffic';
+import {driverYaw,lane,newDriver,roster} from '../src/wild-ridge-h1/traffic';
 import {resolveTraffic} from '../src/wild-ridge-h1/contact';
 import {ridgeArrival,rollToStop} from '../src/wild-ridge-h1/finish';
-import {finish,fordBed,rim,sample,starts} from '../src/wild-ridge-h1/route';
+import {finish,fordBed,point,rim,sample,starts} from '../src/wild-ridge-h1/route';
 import {raceGates} from '../src/wild-ridge-h1/stages';
 import {selectTouring} from '../src/touring';
+import {sweptVehicleContact} from '../src/traffic-impact';
 import {playerHalf} from '../src/player-footprint';
 import {pilot,racingPilot} from './wild-ridge-h1.pilot.mjs';
 import {isSharp,turns} from '../src/wild-ridge-h1/route';
@@ -102,6 +103,18 @@ describe('12 km Wild Ridge race',()=>{
   d.m.lateral=.3*side;
   expect(resolveTraffic(d,d.s,0,r.fleet,dt,1)).toBeUndefined();
   expect(d.m.speed).toBe(speed);expect(d.hits).toBe(1);
+ });
+ it('clears the newly rotated corners in the very tick of a fast rear impact',()=>{
+  const r=newRace(),d=r.drive,a=newDriver(1);
+  d.s=1100;d.m.speed=72;d.m.lateral=2;
+  a.x=a.fromX=2.3;a.speed=14;
+  a.s=d.s+playerHalf.z+a.halfZ-.24;a.from=a.s-a.speed*dt;r.fleet.cars=[a];
+  const hit=resolveTraffic(d,d.s-d.m.speed*dt,d.m.lateral,r.fleet,dt,1);
+  expect(hit?.rear).toBe(true);
+  const gap=point(d.s,d.m.lateral).sub(point(a.s,a.x));
+  expect(sweptVehicleContact(gap.x,gap.z,gap.x,gap.z,
+   playerHalf.x,playerHalf.z,-sample(d.s).h-d.m.heading-d.m.rotation,
+   a.halfX,a.halfZ,-sample(a.s).h-driverYaw(a))).toBeUndefined();
  });
  it.each([7,14])('keeps a struck two-wheeler off the moving collision list (%i)',id=>{
   const r=newRace(),d=r.drive,a=newDriver(id);

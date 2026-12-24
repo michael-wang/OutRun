@@ -507,6 +507,9 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
    })});
   }
   loadingFinished();
+  if(import.meta.env.PROD&&isSecureContext&&'serviceWorker' in navigator){
+   void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(error=>console.warn('Offline mode unavailable',error));
+  }
   raf=requestAnimationFrame(frame);
  }catch(error){dispose();throw error;}
 }

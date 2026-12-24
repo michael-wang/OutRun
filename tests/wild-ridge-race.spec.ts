@@ -1,15 +1,17 @@
 import {test,expect} from '@playwright/test';
-import {RACE_CHECKPOINT_KEY} from '../src/race-recovery';
 
 const site=new URL(process.env.OUTRUN_SITE_BASE??'/','http://127.0.0.1:4173');
 for(const mode of ['race','tour']){
- test('Wild Ridge / '+mode+' restores the same drive and isolates practice',async({page})=>{
+ test('Wild Ridge / '+mode+' restores the same drive and isolates practice',async({page,context})=>{
   test.setTimeout(180000);
   await page.goto(site.href+'#canyon');
   await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
   if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
   const stage=page.locator('#mountain-stage');
-  const slot=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)??'null'),RACE_CHECKPOINT_KEY);
+  const slot=()=>page.evaluate(()=>{
+   const key=Object.keys(localStorage).find(k=>k.startsWith('outrun-coast-race-checkpoint-easy-v1'));
+   return key?JSON.parse(localStorage.getItem(key)!):null;
+  });
   const ready=async()=>{await expect(stage.locator('[data-gas-ready]')).toBeVisible({timeout:80000});};
   const pause=async()=>{
    await page.keyboard.down('ArrowUp');
@@ -25,8 +27,14 @@ for(const mode of ['race','tour']){
   expect(saved.vehicle==='mandarin').toBe(mode==='tour');
   const speed=await stage.locator('#mountain-speed strong').textContent();
   const timer=await stage.locator('[data-cp-time]').textContent();
+  // A direct entrance must also seed the offline cache without a prior coastal run.
+  if(mode==='tour'){
+   await page.waitForFunction(()=>!!navigator.serviceWorker.controller,undefined,{timeout:45000});
+   await context.setOffline(true);
+  }
   await page.reload();
   await expect(stage).toHaveAttribute('data-race-phase','paused',{timeout:80000});
+  if(mode==='tour')await context.setOffline(false);
   expect((await slot()).session).toEqual(saved.session);
   expect(await stage.locator('#mountain-speed strong').textContent()).toBe(speed);
   expect(await stage.locator('[data-cp-time]').textContent()).toBe(timer);

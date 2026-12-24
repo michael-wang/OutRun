@@ -24,7 +24,7 @@ export function resolveTraffic(d:Drive,oldS:number,oldX:number,f:Fleet,dt:number
  for(const a of f.cars){
   if(a.crash)continue;
   if(Math.min(Math.abs(a.s-d.s),Math.abs(a.from-oldS))>12){a.locked=false;continue;}
-  const face=contact(d,oldS,oldX,a);
+  let face=contact(d,oldS,oldX,a);
   if(!face||face.time===0&&face.remainingInset<=0){
    // A solver-sized gap on the next physics tick is still the same rub.
    if(Math.abs(a.s-d.s)>a.halfZ+playerHalf.z+2||Math.abs(a.x-m.lateral)>a.halfX+playerHalf.x+1.6)a.locked=false;
@@ -45,6 +45,9 @@ export function resolveTraffic(d:Drive,oldS:number,oldX:number,f:Fleet,dt:number
    a.speed*=a.dir<0?.78:kick.targetSpeedMultiplier;
    a.vx=side*kick.targetSideSpeed;
    m.sideSpeed=m.speed*Math.sin(m.heading);
+   // Both headings change on impact. Separate the turned chassis now,
+   // preserving the original contact for the one-shot response above.
+   face=contact(d,oldS,oldX,a)??face;
   }
   // Keep resolving in contact, even while the impulse is latched. Project
   // the actual SAT face onto the new road basis (+X right, -Z forward).
