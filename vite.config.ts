@@ -99,12 +99,15 @@ function offlineCoast():Plugin {
   const files=new Set(Object.keys(bundle)),onDemand:string[]=[];
   for(const path of await readdir(dir,{recursive:true})){
    const name=path.split(sep).join('/');
+   if(name.startsWith('runtime/wild-ridge-music/'))continue;
    if(name.startsWith('runtime/wild-ridge')&&(await lstat(join(dir,name))).isFile())onDemand.push(name);
    if(/^(icons|ui)\/.*\.png$|^assets\/coast-(boats|nature|props)\/.*\.(glb|png)$|^assets\/coast-farm-probes\/[^/]+\.cube$/.test(name))files.add(name);
   }
   if(relocated)files.add('generated/coast-farm-ground-r1.bin');
   files.add('music-credits.html');
-  for(const car of ['swallow','mandarin'])files.add('runtime/homeward-music/'+car+'.hwm');
+  for(const cue of ['swallow','mandarin','mandarin-finish'])files.add('runtime/homeward-music/'+cue+'.hwm');
+  // A first drive can load its cue before a worker has claimed the page.
+  for(const cue of ['swallow','mandarin'])files.add('runtime/wild-ridge-music/'+cue+'.hwm');
   for(const name of ['index.html','manifest.webmanifest','ui/city-loading-cinematic.jpg','ui/coast-loading-sailboats.jpg','ui/wild-ridge-dawn-tea.webp','ui/wild-ridge-dawn-tea-portrait.webp','ui/homeward-after-rain.webp','runtime/riviera62-rear-arch-r6.glb','runtime/riviera62-forged-wheel-r5.glb',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-nature/sediment-grain.png','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb'])files.add(name);
   for(const file of homewardRawFiles)files.delete(homewardPublicDir+'/'+file);
   const paths=[...files].sort(),hash=createHash('sha256');

@@ -42,6 +42,7 @@ import '../touch-pedals.css';
 import {sceneDisposal} from '../dispose-scene';
 import {playerProjectedHalfWidth} from '../player-footprint';
 import {ridgeArrival,rollToStop} from './finish';
+import {ridgeMusic} from './music';
 import {mountStartLights} from './start-lights';
 import {newRace,raceStep,restoreRace,saveRace} from './race-session';
 import {raceGates} from './stages';
@@ -99,7 +100,8 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
  const raceResult=bindRaceResult(host);
  const input=new InputController(host,()=>phase==='playing',signal,true);
  let passImpactId:PassId|undefined;const passActors:PassActor[]=[];
- const sound=new EngineSound(),checkpointCue=(bonus:boolean)=>sound.checkpointCue(bonus);
+ const music=ridgeMusic(touring,signal);
+ const sound=new EngineSound(undefined,music.attach),checkpointCue=(bonus:boolean)=>sound.checkpointCue(bonus);
  const musicLevel=readStageMusicLevel('outrun.coast.musicLevel',.59),sfxLevel=readStageSfxLevel();
  sound.configureMusic(musicLevel);sound.configureSfx(sfxLevel);
  const lights=mountStartLights(get('#ridge-lights'),sound);
@@ -253,7 +255,8 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
   launching=phase==='ready';
   previous=performance.now();
   if(launching)lights.begin(previous);
-  sound.startMusic(launching);wake();
+  if(!launching)sound.startMusic(false);
+  wake();
   setPhase('playing');
  }
  function pause(){
@@ -316,7 +319,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
  };
  sound.mix.watch(signal,()=>immersive.changingDisplay,()=>{
   if(phase==='playing'||phase==='arrival')pause();else persistRace();
- });
+ },music);
  window.addEventListener('outrun:back-attempt',()=>{if(phase==='playing'||phase==='arrival')pause();else if(phase==='paused')backPause();else exit();},{signal});
  document.addEventListener('visibilitychange',()=>{previous=0;},{signal});
  window.addEventListener('pagehide',persistRace,{signal});
@@ -379,7 +382,6 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
    sound.update(m.speed,Math.abs(m.rotation)*2.3,arrival?0:m.previousGas,dt,{...drive.gear,slipAngle:m.rotation,brakeSlip:lock});
    sound.surface(m.speed,0,dt,ground.loose*.62+ground.edge*.3);
    sound.fordSplash(m.speed,Math.round(ground.wet*4));
-   sound.musicScene(Math.min(3,Math.floor(s/finish*4)));
    passActors.length=0;
    for(const a of race.fleet.cars){
     const gap=a.s-s;
@@ -452,7 +454,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
    const gas=input.pedal('gas',pad.throttle),brake=input.pedal('brake',pad.braking);
    if(launching){
     if(!lights.step(now,dt,brake?0:gas,muted))return;
-    launching=false;
+    launching=false;sound.startMusic(true);
    }
    lights.fade(now);
    if(!practice)playStats.frame(now,s,device,input.usingTilt);

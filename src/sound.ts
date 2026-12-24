@@ -95,7 +95,8 @@ export class EngineSound {
   private windLevel = 0;
   private active = false;
   readonly skidFeedback=new SkidFeedback();
-  constructor(private readonly onContextStateChange: () => void = () => {}) {}
+  constructor(private readonly onContextStateChange: () => void = () => {},
+    private readonly routeScore?:(ctx:AudioContext,bus:GainNode,level:number,mix:PauseAudio)=>ReturnType<typeof raceScore>|undefined) {}
   get cueContext() { return this.context ?? peekStageAudio(); }
   get contextState() { return this.context?.state ?? 'locked'; }
 
@@ -107,7 +108,8 @@ export class EngineSound {
       const {music,drive}=this.mix.attach(context,this.master);
       const {bus}=this.effects=createStageSfxBus(context,drive,this.sfxLevel);
       this.aid=emergencyVoice(context,bus);
-      this.score=raceScore(context,music,scoreUrl,'outrun.coast.musicLevel',this.musicLevel,null);
+      this.score=this.routeScore?.(context,music,this.musicLevel,this.mix)
+        ??raceScore(context,music,scoreUrl,'outrun.coast.musicLevel',this.musicLevel,null);
       if(this.musicWanted)this.score.start();
       this.master.gain.value = this.muted ? 0 : 0.35;
       this.analyser = context.createAnalyser();

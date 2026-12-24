@@ -290,10 +290,10 @@ async function enterSession(){
  let rewardMessage='';
  function result(){
   phase='finished';
-  music.stop();
   sound?.pause();
   const duels='乾淨超車 '+clock.won.size+' 次　+'+clock.awards+' 秒';
   if(clock.outcome==='timeout'){
+   music.stop();
    const target=clock.next===clock.gates.length-1?'終點':'CP '+(clock.next+1);
    sheet('時間到','距離 '+target+' 還有 '+Math.ceil(clock.gates[clock.next].at-drive.s)+' m\n'+time(drive.elapsed)+'　·　'+km(drive.s-drive.start)+' km\n'+duels);
   }else{
@@ -354,7 +354,7 @@ async function enterSession(){
  });
  let interruptedFinale=false;
  function muteFinale(){
-  if(phase==='celebrating'){interruptedFinale=true;music.stop();sound?.pause();}
+  if(phase==='celebrating'){interruptedFinale=true;sound?.pause();}
  }
  function resumeFinale(){
   if(!interruptedFinale||document.hidden||!document.hasFocus())return;
@@ -456,6 +456,7 @@ async function enterSession(){
   pad.poll(playing());
   const from=drive.s;
   if(playing()){
+   if(from>=finish-2000)music.prepareFinish();
    orbit.update(pad.orbitAxis,pad.cameraResetHeld,dt);
    input.update(dt,drive.m.speed,drive.m.lateral);
    if(selectedStart===0)playStats.frame(now,drive.s,document.documentElement.dataset.inputMode??'touch',input.usingTilt);
