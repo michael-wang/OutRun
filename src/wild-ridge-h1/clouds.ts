@@ -43,13 +43,20 @@ export const cloudField=/* glsl */`
   a+=dot(a,a.yzx+33.33);
   return fract((a.x+a.y)*a.z);
  }
+ float corners(vec2 k,vec2 t){
+  return mix(mix(cell(k),cell(k+vec2(1.,0.)),t.x),mix(cell(k+vec2(0.,1.)),cell(k+1.),t.x),t.y);
+ }
  float stratus(vec2 p){
   vec2 k=floor(p),t=fract(p);t=t*t*(3.-2.*t);
   #ifdef RIDGE_CLOUD_LUT
-   // One filtered read at texel centres gives the same four corner weights.
+   // The high octaves of the sky projection can extend beyond the
+   // lattice at the horizon. Keep the analytic field there.
+   #ifdef RIDGE_SKY
+    if(any(lessThan(k,vec2(-512.)))||any(greaterThanEqual(k,vec2(1535.))))return corners(k,t);
+   #endif
    return texture2D(cloudNoise,(k+t+512.5)/2048.).r;
   #else
-   return mix(mix(cell(k),cell(k+vec2(1.,0.)),t.x),mix(cell(k+vec2(0.,1.)),cell(k+1.),t.x),t.y);
+   return corners(k,t);
   #endif
  }
  float billows(vec2 p){

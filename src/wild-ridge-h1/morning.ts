@@ -9,6 +9,7 @@ export function morningSky(light:Daybreak){
   vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:/* glsl */`
    varying vec3 ray;
+   #define RIDGE_SKY
    ${light.clouds}
    void main(){
     vec3 n=normalize(ray);

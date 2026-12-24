@@ -41,8 +41,16 @@ test('Wild Ridge can reopen in the same tab without recompiling duplicate fog de
 test.describe('Wild Ridge mobile fog',()=>{
  test.use({hasTouch:true,isMobile:true,viewport:{width:732,height:329},deviceScaleFactor:3});
  test('compiles the lookup path and restores it after leaving the stage',async({page})=>{
+  await page.addInitScript(()=>{
+   const gl=WebGL2RenderingContext.prototype,source=gl.shaderSource;
+   gl.shaderSource=function(shader,text){
+    if(text.includes('#define RIDGE_CLOUD_LUT'))document.documentElement.dataset.ridgeLookup='compiled';
+    source.call(this,shader,text);
+   };
+  });
   await reopenRidge(page);
   expect(await page.evaluate(()=>matchMedia('(pointer:coarse)').matches)).toBe(true);
+  await expect(page.locator('html')).toHaveAttribute('data-ridge-lookup','compiled');
  });
 });
 
