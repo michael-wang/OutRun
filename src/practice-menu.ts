@@ -2,7 +2,7 @@ import type {RacingStage} from './racing-stages';
 import road from '../content/stages/coast/road.json';
 import {COAST_SCENIC_ACTS,coastSegmentNameAt} from './coast-journey-layout';
 import {districts} from './city/route.mjs';
-import {beats,stationAtZ} from './mountain/canyon-road';
+import {starts as ridgeStarts} from './wild-ridge-h1/stages';
 import {homewardPoints} from './homeward/practice-points';
 import type {TripPauseActions,TripPauseDock} from './trip-pause-dock';
 import jumpStyle from './practice-jump.css?inline';
@@ -16,7 +16,7 @@ export const starts:Record<Route,Point[]>={
   return {at,name:start?coastSegmentNameAt(at,road.startDistance):label};
  }),
  city:districts.map(([at,name])=>({at,name})),
- canyon:beats.map(({z,name},i)=>({at:i?stationAtZ(z):0,name})),
+ canyon:ridgeStarts.map(([at,name])=>({at,name})),
  homeward:homewardPoints,
 };
 export function stationLabel(route:Route,point:Point){

@@ -21,7 +21,7 @@
 | 操作、車輛、比賽、恢復 | [共用玩法契約](core-race-mechanics.md)、[車輛](../src/car.ts)、[比賽恢復](../src/race-recovery.ts)、[交通](../src/race-traffic-world.ts) |
 | 海濱公路 | [主程式](../src/main.ts)與[場景資料](../content/README.md)。[共用道路取樣](../src/content/coast-worker-road.ts)提供主執行緒及 [Worker](../src/road-worker.ts)一致的走線。[串流](../src/streamed-scene.ts)負責場景就緒與切換。 |
 | 城際快線 | [駕駛入口](../src/city/drive.mjs)、[路線](../src/city/route.mjs)、[街區](../src/city/districts.mjs) |
-| 野脊線 | 選單 ID 為 `canyon`。[駕駛入口](../src/mountain/drive.ts)與[預設載入方式](WILD_RIDGE_STREAMING_DEFAULTS.md) |
+| 野脊線 | 選單 ID 為 `canyon`。[駕駛入口](../src/wild-ridge-h1/race.ts)、[12 公里賽事](route/wild-ridge-race.md)與[預設載入方式](WILD_RIDGE_STREAMING_DEFAULTS.md) |
 | 回帆線 | [選單入口](../src/racing-stages.ts)由[主頁](../src/homeward/host.ts)嵌入同源試駕頁。主頁持有全螢幕、橫向鎖定、載入畫面和版本讀值，試駕頁保有獨立的 WebGL 生命週期。離開時卸載試駕頁，重試只重建該頁。[D12 地圖](../content/homeward-d12/README.md)和四線共用人車由 [Vite](../vite.config.ts)校驗。地圖依發行版號載入，成品包含回帆線入口和離線快取。 |
 
 ## 四線人車與離線復原

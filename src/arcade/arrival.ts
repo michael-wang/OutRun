@@ -11,7 +11,7 @@ export function stepArrival(a:ReturnType<typeof createArrival>,dt:number){
  return {offset:a.length*u*(2-u),speed:a.entry*(1-u),stopped:u>=1};
 }
 
-const namespaces={coast:'outrun.coast.9800.standing.v2.finish.',city:'outrun.city.7110.standing.v2.finish.',mountain:'outrun.mountain.wild-ridge.v1.finish.','mountain-wild-ridge-r0':'outrun.mountain.wild-ridge.r0.finish.'};
+const namespaces={ridge12:'outrun.mountain.ridge12.v1.finish.',coast:'outrun.coast.9800.standing.v2.finish.',city:'outrun.city.7110.standing.v2.finish.',mountain:'outrun.mountain.wild-ridge.v1.finish.','mountain-wild-ridge-r0':'outrun.mountain.wild-ridge.r0.finish.'};
 type Store=Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>;
 function rows(store:Store,prefix:string){
  const rows:{key:string;seconds:number}[]=[];

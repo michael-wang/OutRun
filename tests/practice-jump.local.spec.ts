@@ -33,7 +33,7 @@ for(const stage of ['coast','city','canyon','homeward']){
   await expect(root.locator('#tp-jump')).toBeFocused();
   await root.locator('#tp-jump').click();
   const rows=root.locator('#tp-stations button[data-at]');
-  await expect(rows).toHaveCount({coast:9,city:6,canyon:5,homeward:16}[stage]!);
+  await expect(rows).toHaveCount({coast:9,city:6,canyon:10,homeward:16}[stage]!);
   const target=Number(await rows.last().getAttribute('data-at'));
   expect(target).toBeGreaterThan(before);
   await rows.last().click();

@@ -3,7 +3,7 @@ import {starts,stationLabel} from '../src/practice-menu';
 import {stages} from '../src/racing-stages';
 import road from '../content/stages/coast/road.json';
 import {length} from '../src/city/route.mjs';
-import {FINISH,gates as ridgeGates} from '../src/mountain/canyon-road';
+import {finish as FINISH,starts as ridgeStarts} from '../src/wild-ridge-h1/stages';
 import {finish,gates} from '../src/homeward/route';
 
 describe('development stage starts',()=>{
@@ -11,9 +11,7 @@ describe('development stage starts',()=>{
   vi.stubGlobal('location',{search:''});
   try{
    vi.resetModules();
-   const ridge=await import('../src/mountain/canyon-road');
-   expect(ridge.integration).toBeTruthy();
-   const lengths={coast:road.length,city:length,canyon:ridge.FINISH,homeward:finish};
+   const lengths={coast:road.length,city:length,canyon:FINISH,homeward:finish};
    for(const stage of stages)expect(stage.metres).toBe(Math.round(lengths[stage.id]));
   }finally{vi.unstubAllGlobals();}
  });
@@ -31,7 +29,7 @@ describe('development stage starts',()=>{
  });
  it('uses driven kilometres rather than run-in distance or world Z',()=>{
   expect(stationLabel('coast',starts.coast[1])).toBe('斜層岩鼻　0.90 km');
-  expect(starts.canyon.slice(1).map(p=>p.at)).toEqual(ridgeGates.slice(0,-1).map(g=>g.at));
+  expect(starts.canyon.slice(1).map(p=>p.at)).toEqual(ridgeStarts.slice(1).map(([s])=>s));
  });
  it('keeps the Homeward approaches and its extra landmarks',()=>{
   expect(starts.homeward.map(p=>p.at)).toEqual([...gates,2220,4370,5420,9870,14100].sort((a,b)=>a-b));

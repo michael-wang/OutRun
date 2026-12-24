@@ -79,28 +79,20 @@ function homewardPackaging():Plugin{
 }
 
 // Include the current coast and its Worker dependencies on the first offline
-// install. The Canyon runtime mesh stays on demand; it is not a Coast/page boot cost.
+// install. Wild Ridge now builds its scenery from the route module.
 function offlineCoast():Plugin {
  const mode=process.env.VITE_KENTING_INSTALLATION;
  const relocated=mode==='relocated';
  const shore=relocated?'generated/coast-shore-beach2-r1.shore':
   mode==='original'?'generated/coast-shore.shore':'generated/coast-shore-working-harbour.shore';
- // Production always uses the integrated A5 road and prepared regional meshes.
- // Keep both tea paths. Dev and the editable inputs remain untouched.
- const retired=new Set(['runtime/wild-ridge-regions.glb',...[
-  'A5-ranch-deck-source-trim',
-  'cedar','cedar-r11','cedar-r11b','cedar-r11-final',
-  'ford','ford-r11','ford-r11b',
-  'crest','crest-r11',
-  'joints','joints-r11','joints-r11b','joints-r11-hand',
- ].map(file=>'runtime/wild-ridge-integrated/'+file+'.glb')]);
  return {name:'outrun-offline-coast',apply:'build',async generateBundle({dir}){
   if(!dir)throw Error('Missing site output directory');
   await cp('public',dir,{recursive:true,filter:path=>{
    const name=relative('public',path).split(sep).join('/');
    // Local bake directories can also contain many experimental shorelines.
    if(name.startsWith('generated/'))return name===shore||relocated&&name==='generated/coast-farm-ground-r1.bin';
-   return !retired.has(name);
+   // Keep archived A5 sources available for local comparisons only.
+   return name!=='runtime/wild-ridge-regions.glb'&&name!=='runtime/wild-ridge-integrated';
   }});
  },async writeBundle({dir},bundle){
   if(!dir)throw Error('Missing site output directory');

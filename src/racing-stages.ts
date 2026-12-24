@@ -1,3 +1,4 @@
+import {finish as ridgeLength} from './wild-ridge-h1/stages';
 import type {AnyRaceCheckpoint} from './race-recovery';
 export interface RacingStage {
   id: 'coast' | 'city' | 'canyon' | 'homeward';
@@ -23,7 +24,7 @@ export const stages: readonly RacingStage[] = [
   { id: 'city', name: '城際線', english: 'City Expressway', metres:7110, minutes:{race:2,tour:4}, underConstruction: true,
     loading: {landscape: 'ui/city-loading-cinematic.jpg', portrait: 'ui/city-loading-cinematic.jpg'},
     enter: async (onExit,recovery,station) => (await import('./city/drive.mjs')).enterCity(onExit,recovery?.stage==='city'?recovery:undefined,station) },
-  { id: 'canyon', name: '野脊線', english: 'Wild Ridge', metres:9524, minutes:{race:4,tour:6}, underConstruction: true,
+  { id: 'canyon', name: '野脊線', english: 'Wild Ridge', metres:ridgeLength, minutes:{race:4,tour:6}, underConstruction: true,
     loading: {landscape: 'ui/wild-ridge-dawn-tea.webp', portrait: 'ui/wild-ridge-dawn-tea-portrait.webp'},
-    enter: async (onExit,recovery,station) => (await import('./mountain/drive')).enterMountain(onExit,recovery?.stage==='canyon'?recovery:undefined,station) },
+    enter: async (onExit,recovery,station) => (await import('./wild-ridge-h1/race')).enterWildRidge(onExit,recovery?.stage==='canyon'?recovery:undefined,station) },
 ];

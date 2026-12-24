@@ -2,7 +2,7 @@ import {playerHalf,playerEdgeReach} from '../player-footprint';
 import {cedarGrassExtra,cedarGrassContact} from './cedar-grass-shoulder';
 import {createFlowMotion,stepEasyArcade,easySlideContact} from '../arcade/flow-driving';
 import {createPowertrain} from '../powertrain';
-import {civilianContact,trafficVehicleContactResponse,movingVehicleSeverity} from '../arcade-contact';
+export {mountVehicleImpact} from './vehicle-impact';
 import {createWildRidgeIncidents,hitWildRidgeIncident,moveWildRidgeIncidents} from './wild-ridge-incidents';
 import {bumpCedarRock,cedarRockOffset,cedarRockRetention,createCedarRockSlide,fordFootprintHit,stepCedarRock,usesFordFootprint} from './ford-boulder-contact';
 import {advanceRanchRockfall,createRanchRockfallState,hitRanchRockfall,RANCH_ROCKFALL_RETENTION,type RanchRockfallTrack} from './wr-r13-ranch-rockfall';
@@ -10,23 +10,6 @@ import {h3Pile,h3LaneRock,isFordBoulder,mountainHairpin,curvatureAt,FINISH,halfF
 
 export function createMountainDrive(){return {motion:createFlowMotion(),gear:createPowertrain(),incidents:createWildRidgeIncidents(),ranchRockfall:createRanchRockfallState(),cedarRock:createCedarRockSlide(),s:0,elapsed:0,hit:0,lastHit:'',rockfallHit:null as {z:number;at:number;speed:number}|null,impactUntil:0,railSide:0,railUntil:0};}
 type MountainDrive=ReturnType<typeof createMountainDrive>;
-/** Translate the shared rear-end impulse to Mountain's route-relative heading.
- * Two-wheel crashes and head-on encounters retain their distinct local response. */
-export function mountVehicleImpact(
- m:MountainDrive['motion'],vehicle:{kind:'car'|'bus'|'bicycle'|'motorcycle';side:number;speed:number;oncoming:boolean;contactKind:'rear'|'side';playerIsTrailing:boolean},rival=false,
-){
- const big=vehicle.kind==='bus',twoWheels=vehicle.kind==='bicycle'||vehicle.kind==='motorcycle';
- const relative=m.speed-(vehicle.oncoming?-vehicle.speed:vehicle.speed);
- const force=twoWheels||vehicle.oncoming?Math.min(.9,.27+Math.abs(relative)*.014+(big?.15:0)):
-  movingVehicleSeverity(vehicle.contactKind,relative,m.sideSpeed);
- const mass=big?1.4:twoWheels?vehicle.kind==='bicycle'?.42:.56:1;
- const impulse=rival?trafficVehicleContactResponse(vehicle.contactKind,vehicle.playerIsTrailing,force):
-  civilianContact(vehicle.contactKind,vehicle.playerIsTrailing,force,mass);
- m.speed*=vehicle.oncoming?(big?.67:.74):impulse.playerSpeedMultiplier;
- m.heading-=vehicle.side*Math.min(twoWheels?.058:.16,Math.atan2(impulse.playerSideSpeed,Math.max(8,m.speed)));
- easySlideContact(m,twoWheels?force*.45:force);
- return force;
-}
 export function advanceMountain(d:MountainDrive,dt:number,steer:number,gas:number,brake:number,ranchTrack?:RanchRockfallTrack){
  d.rockfallHit=null;moveWildRidgeIncidents(d.incidents,dt);
  const from=d.s,p=sample(from),m=d.motion;

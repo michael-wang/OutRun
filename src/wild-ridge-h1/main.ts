@@ -12,12 +12,8 @@ import {photoFolderSettings} from '../photo-storage';
 import {mountThrottleStart} from '../arcade/race-ready';
 import {freezeControls} from '../arcade/race-phase';
 import {mountSpeedHud} from '../arcade/speed-hud';
-import {brakeSkid} from '../arcade/motion';
-import {ArcadeChaseFeel} from '../arcade/chase-feel';
-import {DynamicChase} from '../arcade/dynamic-chase';
+import {ridgeChase} from './ridge-chase';
 import {raceHudFullscreenIcon,raceHudPauseIcon} from '../arcade/race-hud-actions';
-import {arcadeChase,arcadeSurfaceRide,followArcadeFov,poseArcadeChase} from '../arcade/chase-rig';
-import {levelChaseCamera} from '../arcade/tilt-camera';
 import '../arcade/driver-dial.css';
 import '../arcade/race-ready.css';
 import '../touch-pedals.css';
@@ -25,11 +21,10 @@ import '../driving-control-ink.css';
 import {newDrive,tick} from './drive';
 import {mountStartLights} from './start-lights';
 import {bendAt,buildWorld} from './world';
-import {finish,point,retryAt,road,sample,sectionAt,sections,starts,surface,timeLabel} from './route';
+import {finish,point,retryAt,sectionAt,sections,starts,timeLabel} from './route';
 
 const el=(id:string)=>document.getElementById(id)!;
 const text=(id:string,t:string)=>{if(el(id).textContent!==t)el(id).textContent=t;};
-const {sin,cos}=Math;
 const params=new URL(location.href).searchParams;
 const compose=params.get('phase')!=='h1';
 const forest=compose&&params.get('phase')!=='h2';
@@ -88,9 +83,7 @@ async function main(){
  const touch=el('touch'),choice=el('startAt') as HTMLSelectElement;
  touch.classList.toggle('swapped',readSwapped());
  const hud=mountSpeedHud({speed:el('speed'),gear:el('gear'),canvas:document.querySelector<HTMLCanvasElement>('#dial canvas')!});
- const chase=new ArcadeChaseFeel(),aim=new T.Vector3(),right=new T.Vector3(),normal=new T.Vector3();
- const dynamic=new DynamicChase(),reduced=matchMedia('(prefers-reduced-motion: reduce)');
- const left=new T.Vector3(),front=new T.Vector3(),basis=new T.Matrix4();
+ const {chase,reduced,pose,reset}=ridgeChase(camera,car,shadow,input);
  let phase:'ready'|'launch'|'playing'|'paused'|'finished'='ready';
  let pendingStart:number|undefined;
  let muted=false,previous=performance.now(),d=newDrive(),fps=0,frames=0,report=previous;
@@ -163,7 +156,7 @@ async function main(){
  function grid(s:number){
   pendingStart=undefined;el('confirm').hidden=true;freezeControls(touch,false);
   focusRoad();phase='ready';choice.value=String(s);
-  input.clear();pad.neutralize();chase.reset();dynamic.reset();car.userData.motion.reset();
+  input.clear();pad.neutralize();reset();
   lights.clear();sound.pause();d=newDrive(s);previous=performance.now();fps=0;
   el('sheet').hidden=true;el('entry').hidden=el('hud').hidden=false;
   showLaunch(true);draw(0,0,0);
@@ -286,38 +279,13 @@ async function main(){
   if(e.code==='KeyM')toggleSound();
  },{signal});
  function draw(dt:number,ds:number,brake:number){
-  const {s,m}=d,p=sample(s),ground=surface(s,m.lateral),playing=phase==='playing';
-  const yaw=m.heading+m.rotation,h=p.h,lock=brakeSkid(m.speed,brake);
-  normal.set(-p.bank*cos(h)-p.g*sin(h),1,-p.bank*sin(h)+p.g*cos(h)).normalize();
-  front.set(sin(h+yaw),p.g*cos(yaw)+p.bank*sin(yaw),-cos(h+yaw)).normalize();
-  left.crossVectors(normal,front);basis.makeBasis(left,normal,front);
-  point(s,m.lateral,.024,car.position);
-  car.quaternion.setFromRotationMatrix(basis);
-  shadow.position.copy(car.position);shadow.quaternion.copy(car.quaternion);shadow.rotateX(-Math.PI/2);
-  car.rotateZ(-.027*m.steering);
-  car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
-  car.userData.brakeLights?.set(brake>.22);
-  chase.begin(s,m.lateral);
-  const body=chase.step(m.speed,input.arcadeAxis,dt,playing);
-  const ride=arcadeSurfaceRide(s,m.speed,ground.loose*.63+ground.edge*.35,0);
-  car.userData.applyChassisMotion(body.bodyY+ride.heave,body.bodyPitch+ride.pitch);
-  const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation,innerHeight<540||camera.aspect<1);
-  camera.fov=dt?followArcadeFov(camera.fov,rig.fov,dt):rig.fov;
-  camera.updateProjectionMatrix();
-  // Use the mountain adapter's existing safe-frame range on banked switchbacks.
-  const tight=T.MathUtils.smoothstep(Math.abs(p.k),.008,.013);
-  const safe=T.MathUtils.lerp(.78,.59,tight);
-  poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect,safe);
-  if(!reduced.matches)dynamic.adjust(dt,s,m.speed,brake,road,camera.position,aim,car,camera.fov,rig.phone,0);
-  camera.lookAt(aim);
+  const playing=phase==='playing';
+  const {s,m,p,ground,yaw,lock}=pose(d,dt,ds,brake,playing);
   if(playing){
-   chase.apply(camera,aim,null,right.set(cos(h),0,sin(h)));
-   camera.rotateZ(.2*Math.atan(p.bank));
    sound.update(m.speed,Math.abs(m.rotation)*2.3,m.previousGas,dt,{...d.gear,slipAngle:m.rotation,brakeSlip:lock});
    sound.surface(m.speed,0,dt,ground.loose*.62+ground.edge*.3);
    sound.fordSplash(m.speed,Math.round(ground.wet*4));
   }
-  levelChaseCamera(camera,car,playing?input.cameraRoll:0);
   if(world(s,camera,reduced.matches?0:d.elapsed,m.lateral,yaw,m.speed))renderer.shadowMap.needsUpdate=true;
   renderer.render(scene,camera);
   hud.update(m.speed*3.6,d.gear);

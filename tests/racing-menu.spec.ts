@@ -7,7 +7,7 @@ test.use({serviceWorkers:'block'});
 test('selected course shows its driven distance and separate pace estimates',async({page})=>{
   await page.goto(site.href);
   await expect(page.getByRole('link',{name:'Credit',exact:true})).toHaveAttribute('href',/music-credits\.html$/);
-  for(const [id,km,race,tour] of [['coast','9.80',3,5],['city','7.11',2,4],['canyon','9.52',4,6],['homeward','21.60',5,10]]){
+  for(const [id,km,race,tour] of [['coast','9.80',3,5],['city','7.11',2,4],['canyon','12.00',4,6],['homeward','21.60',5,10]]){
     await page.locator('button[data-stage='+id+']').click();
     await expect(page.locator('#start-race')).not.toBeFocused();
     await expect(page.locator('.stage-facts > *')).toHaveText([km+' km','計時賽約 '+race+' 分','漫遊約 '+tour+' 分']);

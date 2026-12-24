@@ -1,6 +1,12 @@
 # Wild Ridge streaming defaults
 
-## Local packaging changes after v0.12.2
+## Current 12 km route · v0.12.95
+
+The [race entry](../src/wild-ridge-h1/race.ts) builds the complete H3 road before enabling throttle. Seven small warm-up draws cover distinct views. Practice jumps reuse the scene, while exit and load failure release the renderer and the scene. The roster is bounded and actor visibility follows local distance. Desktop results do not establish mobile performance. See the [race notes](route/wild-ridge-race.md).
+
+The production filter skips the archived wild-ridge-integrated directory and wild-ridge-regions.glb. Keep those assets in source for local rollback. The staged A5 settings below describe that earlier route only.
+
+## Historical local packaging changes after v0.12.2
 
 [Vite](../vite.config.ts) omits 15 superseded Wild Ridge files from production output before the service worker lists on-demand assets. The development server still has the source files. The reduction is 176,491,868 bytes of build output. The ride downloads only the sections requested.
 

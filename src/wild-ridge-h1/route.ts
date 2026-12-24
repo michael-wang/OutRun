@@ -1,15 +1,9 @@
 import {MathUtils,Vector3} from 'three';
 
 // Horizontal station in metres. X east, -Z north. Heading clockwise from north.
-export const finish=12000;
+import {finish,sections,starts} from './stages';
+export {finish,sections,starts};
 export const bridge=[8810,9160] as const;
-export const sections=[
- [0,'果園集貨棚'],[2200,'層岩下切'],[4200,'谷底溯溪'],[5000,'杉林三折'],[8400,'風口吊橋'],[9600,'向陽茶園'],
-] as const;
-export const starts=[
- [0,'果園集貨棚'],[1040,'果園急右・明隧道'],[1940,'岩壁下切'],[3290,'出岩壁・俯瞰溪床'],[3810,'舊橋頭・溯溪'],[5180,'杉林三折'],
- [7900,'杉林出口・遠眺全橋'],[8150,'風口吊橋'],[9200,'向陽茶園'],[10630,'茶廠最後兩彎'],
-] as const;
 export const sectionAt=(s:number)=>sections.reduce<number>((n,[at],i)=>s>=at?i:n,0);
 export const retryAt=(s:number)=>starts.reduce<number>((last,[at])=>s>=at?at:last,0);
 export const gates=sections.map((_,i)=>({at:sections[i+1]?.[0]??finish,seconds:0}));

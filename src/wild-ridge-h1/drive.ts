@@ -10,9 +10,10 @@ export function newDrive(start=0){
   elapsed:0,peak:0,hits:0,side:0,hold:0,rub:0,impact:0,wet:0,slide:0,gravel:0};
 }
 export type Drive=ReturnType<typeof newDrive>;
-export function tick(d:Drive,dt:number,axis:number,gas:number,brake:number){
- if(d.clock.outcome!=='racing')return;
- const {m,s,elapsed}=d,p=sample(s),ground=surface(s,m.lateral);
+// Both the standalone art trial and the race take this exact physics step.
+// The race resolves moving traffic before testing the final crossing position.
+export function advanceDrive(d:Drive,dt:number,axis:number,gas:number,brake:number){
+ const {m,s}=d,p=sample(s),ground=surface(s,m.lateral);
  d.impact=0;
  const {advance}=stepEasyArcade(m,d.gear,axis,brake>0?0:gas,brake,dt,p.k,sample(s+m.speed*.22).k,
    p.g,ground.edge*.72,.44*ground.loose+.32*ground.wet);
@@ -42,6 +43,11 @@ export function tick(d:Drive,dt:number,axis:number,gas:number,brake:number){
   m.sideSpeed=m.speed*Math.sin(m.heading);
   d.side=side;d.hold=.30;d.rub=1;
  }
+}
+export function tick(d:Drive,dt:number,axis:number,gas:number,brake:number){
+ if(d.clock.outcome!=='racing')return;
+ const {s,elapsed}=d;
+ advanceDrive(d,dt,axis,gas,brake);
  const event=advanceCheckpoints(d.clock,s,d.s,elapsed,d.elapsed,[],true);
  if(event?.kind==='finish'){d.s=finish;d.elapsed=event.time;}
  return event;
