@@ -452,10 +452,12 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false,handset=fals
  brakeBoards(scene);gorge(scene,land);
  if(estate)mountainYards(scene,estate);
  ancientTrail(scene,land,compose,grove,cliff?.stonework);
+ if(handset)grove?.canopy();
  const cedarsAt=scene.children.length;
  const updateForest=kit?cedarForest(scene,land,kit,handset):undefined;
  hills.push(...scene.children.slice(cedarsAt));
  const light=morning&&morningLight(scene,first,morning);
+ const shadowSun=handset&&morning?new V():undefined;
  const sight=handset&&forest?hillsideView(land,hills):undefined;
  const guides=bendGuides(scene,marked,guidePoint);
  const update=(s:number,camera:T.Camera,seconds=0,x=0,yaw=0,speed=0)=>{
@@ -466,7 +468,15 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false,handset=fals
   updateForest?.(camera);grove?.update(camera);
   sight?.update(camera);
   updateCrops?.(camera);paint?.update(s);
-  return light?.(s);
+  const moved=light?.(s);
+  // Keep direct light, fog and reflections live. At 1,830 m from the
+  // centre a 0.00045 rad turn shifts the projection by under one texel.
+  // Compare to the last render so slow changes accumulate.
+  if(moved&&shadowSun&&morning){
+   if(shadowSun.distanceToSquared(morning.sun)<.00045**2)return false;
+   shadowSun.copy(morning.sun);
+  }
+  return moved;
  };
  return Object.assign(update,{finishCar:paint?.finishCar});
 }

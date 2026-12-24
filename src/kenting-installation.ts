@@ -1,4 +1,4 @@
-import layout from '../content/stages/coast/kenting-installation.json';
+import layout from '../content/stages/coast/kenting-installation.json' with { type: 'json' };
 
 /** Local s is measured from the accepted R0 core entry. The reference station
  * is retained only to consume the existing authored profile and site recipes. */

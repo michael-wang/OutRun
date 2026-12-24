@@ -61,6 +61,16 @@ export class Props{
   if(!this.batches.has(shape))this.batches.set(shape,[]);
   this.batches.get(shape)!.push({matrix:this.object.matrix.clone(),color:rgb(color)});
  }
+ // The original batch's visibility radius must survive subdivision. Follow
+ // the same instance order and sphere union as InstancedMesh.
+ bounds(shape:T.BufferGeometry){
+  const items=this.batches.get(shape);
+  if(!items?.length)return;
+  if(!shape.boundingSphere)shape.computeBoundingSphere();
+  const bounds=new T.Sphere(),item=new T.Sphere();
+  for(const {matrix} of items)bounds.union(item.copy(shape.boundingSphere!).applyMatrix4(matrix));
+  return bounds;
+ }
  flush(scene:T.Object3D,finish:T.Material=lit,cell=0){
   const add=(shape:T.BufferGeometry,items:{matrix:T.Matrix4;color:T.Color}[])=>{
    const set=new T.InstancedMesh(shape,finish,items.length);

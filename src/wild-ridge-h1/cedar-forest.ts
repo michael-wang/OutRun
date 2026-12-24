@@ -95,9 +95,9 @@ export function cedarForest(scene:T.Scene,land:Land,{art,ink}:ForestKit,handset=
  const fern=layer(art.fern,ink.green,210),shrub=layer(art.shrub,ink.green,445);
  const grass=layer(art.grass,ink.green,156),rock=layer(art.rock,ink.wood,470);
  const ridge=layer(art.spires[1],ink.green);
- function flush(){
+ function flush(detailOnly=false){
   for(const {g,m,range,cast,items} of layers){
-   if(!items.length)continue;
+   if(!items.length||detailOnly&&!range)continue;
    const mesh=new T.InstancedMesh(g,m,items.length);
    for(let i=0;i<items.length;i++){
     mesh.setMatrixAt(i,items[i].transform);
@@ -109,7 +109,8 @@ export function cedarForest(scene:T.Scene,land:Land,{art,ink}:ForestKit,handset=
   }
  }
  for(let s=5000;s<8420;s+=5){
-  if(s%(handset?65:205)===0)flush();
+  if(s%205===0)flush();
+  else if(handset&&s%70===0)flush(true);
   for(const side of [-1,1]){
    const cd=canopy(s,side);
    if(s>=7890&&cd<.12)continue;

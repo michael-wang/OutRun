@@ -21,7 +21,9 @@ test('phone-call style reload restores race, traffic and time as a paused game',
  await expect(page.locator('#trip-pause-dock')).toBeVisible();
  const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)??'null'),RACE_CHECKPOINT_KEY);
  expect(saved).not.toBeNull();
- expect(saved.race.rivals).toHaveLength(7);
+ // Coast starts with one pursuit target. Further duels are dispatched in sequence.
+ expect(saved.race.rivals).toHaveLength(1);
+ expect(saved.race.duels.next).toBe(1);
  expect(saved.traffic.world.cars.length).toBeGreaterThan(0);
  await page.reload();
  await expect(page.locator('#trip-pause-dock')).toBeVisible({timeout:120000});

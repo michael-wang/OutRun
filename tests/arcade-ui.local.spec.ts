@@ -149,8 +149,14 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await expect(pedal).not.toHaveAttribute('data-gas-ready','');
   await page.waitForTimeout(2000);
   const title=root.locator('.stage-segment-hud'),label=root.locator('[data-cp-target]');
-  await expect(title).toHaveText(await title.locator('strong').innerText());
-  await expect(label).toHaveText('檢查點');
+  if(stage==='canyon'){
+   await expect(title.locator('strong')).toHaveText('01　果園集貨棚');
+   await expect(title.locator('#ridge-station')).toHaveText(/^0\.\d{2} \/ 12 km　\d+ m　柏油$/);
+   await expect(label).toHaveText(/^檢查點　\d+ m$/);
+  }else{
+   await expect(title).toHaveText(await title.locator('strong').innerText());
+   await expect(label).toHaveText('檢查點');
+  }
   await expect(root.locator('#race-photo,[data-cp-distance]')).toHaveCount(0);
   const watch=root.locator('.cp-stopwatch');
   const [name,cp,barBox,watchBox,seconds,first]=await Promise.all([title,label,meter,watch,timer,selector].map(el=>el.boundingBox()));

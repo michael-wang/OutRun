@@ -92,12 +92,10 @@ export function ravineGrove(scene:T.Scene,kit:ForestKit,light:Daybreak,grain:T.T
  const group=new T.Group();group.name='岩壁與溪岸';scene.add(group);
  const leafy=forestMaterials(light,broadleaf(),grain).green,foliage=fan(handset),rounded=waterStone();
  const stands=new Props(),brush=new Props(),roots=new Props(),under=new Props(),rocks=new Props();
- const small:{mesh:T.InstancedMesh,range:number}[]=[];
- const flush=()=>{
+ const small:{mesh:T.InstancedMesh,range:number,bounds?:T.Sphere}[]=[];
+ const drawLeaves=(layer:Props,material:T.Material,cell:number)=>{
   const first=group.children.length;
-  stands.flush(group,leafy,handset?340:0);
-  brush.flush(group,ink.green,handset?190:0);
-  under.flush(group,ink.green,handset?65:0);
+  layer.flush(group,material,handset?cell:0);
   // At 0.88 of the leaf shader's fade range even a fully opaque texel is below
   // the 0.45 alpha test. Only skip batches entirely beyond that distance.
   // All vertices of each of these shapes carry the same profile.z.
@@ -105,12 +103,24 @@ export function ravineGrove(scene:T.Scene,kit:ForestKit,light:Daybreak,grain:T.T
    const mesh=group.children[i] as T.InstancedMesh;
    small.push({mesh,range:mesh.geometry.getAttribute('profile').getZ(0)*.88});
   }
-  roots.flush(group,ink.wood);
+ };
+ // On a phone, combine the same spatial tile even when several parts of
+ // the route contributed to it. Keep the small near-field batches local.
+ function canopy(){
+  drawLeaves(stands,leafy,400);
+  drawLeaves(brush,ink.green,290);
+  roots.flush(group,ink.wood,handset?530:0);
+ }
+ const flush=()=>{
+  if(!handset)canopy();
+  drawLeaves(under,ink.green,72);
   const at=group.children.length;
-  rocks.flush(group,ink.wood);
+  const ledges=handset?rocks.bounds(art.rock):undefined,stones=handset?rocks.bounds(rounded):undefined;
+  rocks.flush(group,ink.wood,handset?148:0);
   for(let i=at;i<group.children.length;i++){
    const mesh=group.children[i] as T.InstancedMesh;
-   small.push({mesh,range:mesh.geometry===rounded?810:480});
+   const wet=mesh.geometry===rounded;
+   small.push({mesh,range:wet?810:480,bounds:wet?stones:ledges});
   }
  };
  const crown=(v:T.Vector3,r:number,k:number)=>{
@@ -145,11 +155,11 @@ export function ravineGrove(scene:T.Scene,kit:ForestKit,light:Daybreak,grain:T.T
   brush.put(v,h/27,h/32,h/27,0x98cebc,k,art.spires[+(sin(k)>0)]);
  }
  function update(camera:T.Camera){
-  for(const {mesh,range} of small){
-   const b=mesh.boundingSphere!;
+  for(const {mesh,range,bounds} of small){
+   const b=bounds??mesh.boundingSphere!;
    mesh.visible=b.center.distanceToSquared(camera.position)<(range+b.radius)**2;
   }
  }
- return {tree,crown,scrub,fern,reed,cobble,ledge,pine,flush,update,leafy};
+ return {tree,crown,scrub,fern,reed,cobble,ledge,pine,flush,update,leafy,canopy};
 }
 export type Grove=ReturnType<typeof ravineGrove>;
