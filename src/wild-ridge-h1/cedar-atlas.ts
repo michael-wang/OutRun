@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {grainBytes,grainSide} from './texture-data';
 
 // One set of original cutouts, shared by every tree. The first two columns
 // hold the upright parts of the crowns. The third is for radial branch fans,
@@ -103,28 +104,8 @@ export function cedarAtlas(){
 
 // Seamless, mipmapped noise fields: broad light and shade, mottling, grit
 // and a band of fissures in the bark. No full-screen postprocessing.
-export function forestGrain(){
- const n=512,bytes=new Uint8Array(n*n*4);
- let seed=4387;
- const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- const layers=[4,8,16,32,64,128,256].map(size=>{
-  const values=Float32Array.from({length:size*size},random);
-  const at=(x:number,y:number)=>values[(y%size)*size+(x%size)];
-  return (i:number,j:number)=>{
-   const u=i*size/n,v=j*size/n,x=Math.floor(u),y=Math.floor(v);
-   let a=u-x,b=v-y;a*=a*(3-2*a);b*=b*(3-2*b);
-   return (1-b)*((1-a)*at(x,y)+a*at(x+1,y))+b*((1-a)*at(x,y+1)+a*at(x+1,y+1));
-  };
- });
- const [coarse,large,patch,leaf,fleck,grain,dust]=layers;
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const k=4*(y*n+x),a=coarse(x,y),b=large(x,y),c=patch(x,y),d=leaf(x,y),e=fleck(x,y),f=grain(x,y),g=dust(x,y);
-  bytes[k]=255*(.32*a+.26*b+.18*c+.13*d+.07*e+.04*f);
-  bytes[k+1]=255*(.31*c+.23*d+.19*e+.15*f+.12*g);
-  bytes[k+2]=255*(.18*g+.22*f+.60*random());
-  const split=patch(8*x+18*a+4*c+3*e,y)*.65+fleck(4*x+11*a+5*b,y)*.35;
-  bytes[k+3]=255*split;
- }
+export function forestGrain(bytes:Uint8Array|null=grainBytes()){
+ const n=grainSide;
  const map=new T.DataTexture(bytes,n,n);
  map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;
  map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=4;

@@ -34,10 +34,10 @@ export function whitewater(){
 // The authored creek attribute follows the bend of the actual channel,
 // including the westward turn at the outlet. Its third component is the
 // contact value from riverBed. The surface stays on the driveable mesh.
-export function creekLight(light:Daybreak,grain:T.Texture,wakes:T.Texture){
+export function creekLight(light:Daybreak,grain:T.Texture,wakes:T.Texture,pebbles=shingle()){
  return new T.ShaderMaterial({
   side:T.DoubleSide,uniforms:{
-   seconds:{value:0},grainMap:{value:grain},pebbles:{value:shingle()},wakes:{value:wakes},
+   seconds:{value:0},grainMap:{value:grain},pebbles:{value:pebbles},wakes:{value:wakes},
    ...light.uniforms
   },
   vertexShader:`

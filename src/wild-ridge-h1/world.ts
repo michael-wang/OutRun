@@ -30,6 +30,7 @@ import {cliffGarden,valleyTrees,sculptBanks,oldCrossing} from './ravine-banks';
 import {creekLight,fallMist,whitewater} from './creek-light';
 import {wheelSpray} from './wheel-spray';
 import {forestGrain} from './cedar-atlas';
+import type {prepareMaps} from './prepare-maps';
 import {cedarPavement,cedarReflection} from './cedar-light';
 import {cultivated,uplandFarms} from './farms';
 
@@ -403,8 +404,8 @@ function plants(scene:T.Scene,land:Land,compose:boolean,forest:boolean,grove?:Gr
  return crops?.update;
 }
 
-export function buildWorld(scene:T.Scene,compose=false,forest=false,handset=false){
- const morning=compose?daybreak(handset?cloudNoise():undefined):undefined;
+export function buildWorld(scene:T.Scene,compose=false,forest=false,handset=false,maps?:ReturnType<typeof prepareMaps>){
+ const morning=compose?daybreak(handset?maps?.cloud??cloudNoise():undefined):undefined;
  const sky=new T.Mesh(new T.SphereGeometry(7800,40,20),morning?morningSky(morning):new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
   vertexShader:'varying vec3 ray; void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -425,7 +426,7 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false,handset=fals
  const first=scene.children.length;
  const land=makeLand();
  if(forest)shapeTeaSpur(land);
- const grain=forest&&morning?forestGrain():undefined;
+ const grain=forest&&morning?maps?.grain??forestGrain():undefined;
  const shower=grain&&morning?mountainShower(scene,morning):undefined;
  const cliff=grain&&morning?cliffLight(morning,grain):undefined;
  const estate=grain&&morning?orchardLight(morning,grain):undefined;
@@ -437,7 +438,7 @@ export function buildWorld(scene:T.Scene,compose=false,forest=false,handset=fals
  const hills=scene.children.slice(hillsAt);
  watercourses(scene,land,compose,!!grain);
  const foam=grain?whitewater():undefined;
- const river=grain&&morning&&foam?creekLight(morning,grain,foam.map):undefined;
+ const river=grain&&morning&&foam?creekLight(morning,grain,foam.map,maps?.pebbles):undefined;
  const splash=river?wheelSpray(scene):undefined;
  const waterClock=floodplain(scene,land,morning,river);
  if(river)fallMist(scene,land,river);

@@ -49,6 +49,7 @@ import {raceGates} from './stages';
 import {ridgeChase} from './ridge-chase';
 import {fleetView} from './fleet-view';
 import {bendAt,buildWorld} from './world';
+import {prepareMaps} from './prepare-maps';
 import {finish,point,rim,sample,sections,sectionAt} from './route';
 import '../mountain/stage.css';
 import './race.css';
@@ -464,6 +465,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
   }
  }
  try{
+  const maps=handset?prepareMaps(signal):undefined;
   await loadingStep(12,'正在架設野脊線','果園、溪谷與茶園　／　12 km');
   renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
   get('.mountain-canvas').append(renderer.domElement);
@@ -481,11 +483,12 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
   await loadingStep(24,'正在準備車輛','載入座車與旅伴');
   await Promise.all([preparePlayerCarPresentation(car,signal,'canyon'),tiresReady]);
   await loadingStep(44,'正在鋪設山路','明隧道、谷底溯溪與風口吊橋');
-  world=buildWorld(scene,true,true,handset);world.finishCar?.(car);
+  world=buildWorld(scene,true,true,handset,maps);world.finishCar?.(car);
   traffic=fleetView(scene,handset,car);
   showCheckpoints=checkpointMarkers(scene,raceGates.slice(0,-1).map(g=>g.at),{label:true,frame(at,side){
    return {position:point(at,side*(rim(at,side)+1.22),-.13),heading:-sample(at).h};
   }});
+  if(maps)await maps.fill();
   await loadingStep(82,'正在檢查賽道','檢查路面、車流與通過點');
   // Compile the seven distinct gallery / water / storm / foliage views
   // before granting control, including a warm draw of the moving vehicles.

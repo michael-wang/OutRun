@@ -1,28 +1,12 @@
 import * as T from 'three';
+import {cloudBytes,cloudsSide} from './texture-data';
 
 // Cache the integer corner values of stratus, NOT a view of the clouds.
 // Hardware interpolation at the original smoothed sub-cell coordinates
 // replaces four hashes per sample. One R8 lattice is shared by the mountain,
 // trees and sky. Remain in world space as the car and the sun move.
-export function cloudNoise(){
- // The negative side includes the valley west of the origin. Leave
- // additional space to the east for the smallest cloud folds.
- const side=2048,values=new Uint8Array(side*side);
- const xs=new Float32Array(side),zs=new Float32Array(side);
- const f=Math.fround,fract=(a:number)=>a-Math.floor(a),bias=f(33.33);
- // Match the highp shader's single-precision hash, including at negative cells.
- for(let i=0;i<side;i++){
-  xs[i]=fract(f((i-512)*f(.1031)));
-  zs[i]=fract(f((i-512)*f(.0973)));
- }
- for(let j=0;j<side;j++){
-  const y=fract(f((j-512)*f(.1030)));
-  for(let i=0;i<side;i++){
-   const x=xs[i],z=zs[i];
-   const d=f(f(f(x*f(y+bias))+f(y*f(z+bias)))+f(z*f(x+bias)));
-   values[j*side+i]=Math.round(255*fract(f(f(f(x+d)+f(y+d))*f(z+d))));
-  }
- }
+export function cloudNoise(values:Uint8Array|null=cloudBytes()){
+ const side=cloudsSide;
  const field=new T.DataTexture(values,side,side,T.RedFormat);
  field.minFilter=field.magFilter=T.LinearFilter;
  field.wrapS=field.wrapT=T.RepeatWrapping;
