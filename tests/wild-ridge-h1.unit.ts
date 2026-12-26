@@ -2,7 +2,7 @@ import {describe,expect,it,vi} from 'vitest';
 import {MathUtils,Mesh,MeshLambertMaterial,PerspectiveCamera,Raycaster,Scene,Texture,Vector3} from 'three';
 import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
-import {bridge,finish,fordBed,isSharp,laneLines,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,turns,width} from '../src/wild-ridge-h1/route';
+import {bridge,finish,fordBed,isSharp,laneLines,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,turns,width,shoulderAt} from '../src/wild-ridge-h1/route';
 import {landmark} from '../src/wild-ridge-h1/hamlets';
 import {mountainYards} from '../src/wild-ridge-h1/mountain-yards';
 import {orchardLight} from '../src/wild-ridge-h1/orchard-light';
@@ -384,7 +384,7 @@ describe('Wild Ridge H1 and H2',()=>{
    fastest=Math.max(fastest,Math.abs(width(i+1)-width(i)));
    for(const side of [-1,1]){
     const x=side*(edge+4-playerEdgeReach(0));
-    drag=Math.max(drag,surface(s,x).edge,surface(s,x).loose);
+    if(!shoulderAt(s,side))drag=Math.max(drag,surface(s,x).edge,surface(s,x).loose);
    }
   }
   expect(metres).toEqual({four:9636,three:312,two:350,taper:930,creek:772});
@@ -400,7 +400,8 @@ describe('Wild Ridge H1 and H2',()=>{
   for(const b of sharp){
    const s=b.entry+b.length/2,side=b.right?-1:1;
    expect(rim(s,side)).toBeCloseTo(14.8,6);
-   expect(surface(s,side*13).edge).toBeGreaterThan(.8);
+   // The switchback flare is one paved surface, including the former apron.
+   expect(surface(s,side*13).material).toBe('柏油');
   }
  });
  it('recovers from a sustained steering error on either side at race speed',()=>{
@@ -413,17 +414,22 @@ describe('Wild Ridge H1 and H2',()=>{
    expect(d.m.speed*3.6).toBeGreaterThan(230);
    for(const side of [-1,1]){
     const test=structuredClone(d);
-    let furthest=0;
+    let furthest=0,enteredBand=false;
     // Replay 1.25 s of full lock, then let the normal controller correct.
     // No resets, lateral teleports or speed overrides.
     for(let i=0;i<520;i++){
      const p=pilot(test.s,test.m,K);
      tick(test,1/120,i<150?side:p.axis,p.gas,p.brake);
+     if(shoulderAt(test.s,side)&&side*test.m.lateral>laneLines(test.s).edge)enteredBand=true;
      furthest=Math.max(furthest,side*test.m.lateral);
     }
     expect(furthest).toBeGreaterThan(8);
     expect(test.hits).toBe(0);
-    expect(test.gravel).toBe(0);
+    // A new high-speed shoulder can now lie inside this recovery path.
+    if(enteredBand)expect(test.gravel-d.gravel).toBeLessThan(1.25);
+    else expect(test.gravel).toBe(d.gravel);
+    expect(test.verge.loss).toBe(0);
+    expect(surface(test.s,test.m.lateral).edge).toBe(0);
     expect(Math.abs(test.m.lateral)).toBeLessThan(4);
    }
   }

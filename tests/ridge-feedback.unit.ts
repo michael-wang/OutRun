@@ -1,14 +1,16 @@
-import {describe,expect,it} from 'vitest';
+import {describe,expect,it,vi} from 'vitest';
 import {meetVehicle} from '../src/homeward/vehicle-contact';
 import {newDrive as homeward} from '../src/homeward/drive';
-import {newDrive} from '../src/wild-ridge-h1/drive';
-import {newDriver} from '../src/wild-ridge-h1/traffic';
+import {newDrive,advanceDrive} from '../src/wild-ridge-h1/drive';
+import type {EngineSound} from '../src/sound';
+import {shoulderFeedback} from '../src/wild-ridge-h1/shoulder-feedback';
+import {newDriver,newFleet,advanceFleet} from '../src/wild-ridge-h1/traffic';
 import {resolveTraffic} from '../src/wild-ridge-h1/contact';
 import {playerHalf} from '../src/player-footprint';
-import {newVerge,vergeContact} from '../src/wild-ridge-h1/shoulder';
+import {newVerge,vergeContact,wheelPatches} from '../src/wild-ridge-h1/shoulder';
 import {rolling,shoulderState} from '../src/homeward/shoulder';
 import {lanes} from '../src/homeward/network';
-import {width,surface} from '../src/wild-ridge-h1/route';
+import {laneEdge,rim,shoulders,shoulderAt,sample,surface} from '../src/wild-ridge-h1/route';
 import {newRace,saveRace,restoreRace} from '../src/wild-ridge-h1/race-session';
 import {Group,Mesh,MeshStandardMaterial,PerspectiveCamera,Scene} from 'three';
 import {fogBeam,daybreak} from '../src/wild-ridge-h1/daybreak';
@@ -23,6 +25,33 @@ describe('Wild Ridge fog',()=>{
    const t=Math.min(1,Math.max(0,(sky.weather.z-.16)/.34));
    expect(fogBeam(s)).toBeCloseTo(t*t*(3-2*t),9);
   }
+ });
+ it('meets a sedan in the cedar fog and shows two bright cores facing the driver',()=>{
+  const d=newDrive(5180),fleet=newFleet(5180,false);
+  d.m.speed=272/3.6;
+  while(d.s<6260){
+   d.s+=d.m.speed*dt;d.elapsed+=dt;advanceFleet(fleet,d,dt,false);
+  }
+  const sedan=fleet.cars.find(a=>a.dir<0&&a.kind==='car'&&a.s>d.s)!;
+  expect(sedan.s-d.s).toBeGreaterThan(90);
+  expect(sedan.s-d.s).toBeLessThan(180);
+  const scene=new Scene(),player=new Group(),car=new Group(),eye=new PerspectiveCamera();
+  player.userData.optionBLights={front:new MeshStandardMaterial()};
+  const lamps=fogLamps(scene,player,2);
+  const g=(scene.getObjectByName('ridge-fog-lamps') as Mesh).geometry;
+  car.position.z=d.s-sedan.s;
+  lamps.begin(d.s,0,0,eye);lamps.finish();
+  const base=g.drawRange.count;
+  lamps.add(car,sockets('car',4),sedan.s,0,-1,0,eye);lamps.finish();
+  const bright=new Set<number>();
+  for(let i=base;i<g.drawRange.count;i++){
+   const j=g.index!.getX(i);
+   if(g.attributes.color.getW(j)>1)bright.add(Math.sign(g.attributes.position.getX(j)));
+  }
+  expect(bright).toEqual(new Set([-1,1]));
+  car.rotation.y=Math.PI;lamps.begin(d.s,0,0,eye);
+  lamps.add(car,sockets('car',4),sedan.s,0,1,0,eye);lamps.finish();
+  expect(g.drawRange.count).toBe(base);
  });
  it('lights a vehicle in the cloud while the player is clear, for either direction and every rig',()=>{
   const scene=new Scene(),car=new Group(),player=new Group(),eye=new PerspectiveCamera();
@@ -50,12 +79,12 @@ describe('Wild Ridge fog',()=>{
 });
 
 describe('Wild Ridge runoffs',()=>{
- for(const [s,side,other,label] of [[1520,-1,6200,'草地'],[2430,1,7550,'碎石'],[2760,-1,20200,'砂土']] as const){
+ for(const [s,side,other,label] of [[380,-1,6200,'草地'],[3835,-1,7550,'碎石'],[4090,1,20200,'砂土']] as const){
   it('uses Homeward tyre loading and return steering on '+label,()=>{
    const v=newVerge(),h=shoulderState();
-   expect(surface(s,side*13).material).toBe(label);
+   expect(surface(s,side*9.5).material).toBe(label);
    for(const [offset,axis] of [[-1.05,0],[-.92,0],[.3,-.1],[1.52,0],[1.5,.8],[-2,0]]){
-    const a=vergeContact(v,s,side*(width(s)+offset),0,0,-side*axis,dt);
+    const a=vergeContact(v,s,side*(laneEdge(s)+offset),0,0,-side*axis,dt);
     const b=rolling(h,other,-lanes(other).edge-offset,0,0,60,axis,dt);
     expect(a.drag).toBeCloseTo(b,8);
     expect(a.steering?.authority??1).toBeCloseTo(h.authority,8);
@@ -63,6 +92,59 @@ describe('Wild Ridge runoffs',()=>{
    }
   });
  }
+ it('replaces the single shoulder from paint to barrier only on the outside of a sweep',()=>{
+  expect(shoulders.length).toBeGreaterThan(5);
+  for(const {turn:s,side,start,end,kind} of shoulders){
+   expect(side*sample(s).k).toBeLessThan(0);
+   expect(shoulderAt(s,-side)).toBeUndefined();
+   expect(shoulderAt(start-1,side)).toBeUndefined();
+   expect(shoulderAt(end,side)).toBeUndefined();
+   const edge=laneEdge(s);
+   expect(surface(s,side*(edge-.01)).material).toBe('柏油');
+   const mat=surface(s,side*(edge+.01)).material;
+   expect(mat).not.toBe('柏油');
+   for(let x=edge+.1;x<rim(s,side);x+=.2)expect(surface(s,side*x).material).toBe(mat);
+   const patches:Parameters<typeof wheelPatches>[4]=[];
+   const tyres=wheelPatches(s,side*(edge-.85),0,sample(s).k,patches);
+   expect(patches.map(w=>w.kind)).toEqual([kind,kind]);
+   expect(tyres.contact).toBeCloseTo(.5);
+   expect(wheelPatches(s,-side*(edge+.7),0,0).contact).toBe(0);
+  }
+ });
+ it('plays and emits from the loaded wheels, including when the centre is still on asphalt',()=>{
+  const sound={prepareGrassSurface:vi.fn(),grassRoll:vi.fn(),surface:vi.fn()};
+  const fx=shoulderFeedback(new Scene(),true,sound as unknown as EngineSound);
+  const d=newDrive(895);
+  Object.assign(d.m,{speed:71,lateral:laneEdge(d.s)-.65});
+  for(let i=0;i<12;i++)fx.update(d,1/60,0,0);
+  expect(sound.grassRoll).toHaveBeenLastCalledWith(71,2,0);
+  expect(fx.stats().fragments).toBeGreaterThan(0);
+  expect(fx.stats().dust).toBe(0);
+  fx.clear();
+  d.s=4090;
+  for(let i=0;i<12;i++)fx.update(d,1/60,0,0);
+  expect(sound.grassRoll).toHaveBeenLastCalledWith(71,0,0);
+  expect(sound.surface).toHaveBeenLastCalledWith(71,1.52,1/60,.215);
+  expect(fx.stats().dust).toBeGreaterThan(0);
+  fx.clear();
+  d.m.lateral=0;fx.update(d,1/60,0,0);
+  expect(fx.stats()).toEqual({fragments:0,dust:0});
+  expect(sound.surface).toHaveBeenLastCalledWith(71,0,1/60,0);
+ });
+ it('releases the rail when the driver holds the stick left at 302 km/h above the ford',()=>{
+  for(const s of [4030,4060,4090])for(const hit of [false,true]){
+   const d=newDrive(s);
+   Object.assign(d.m,{speed:302/3.6,lateral:hit?rim(s,1)-1.09:9.25,heading:.022});
+   if(hit)advanceDrive(d,dt,1,1,0);
+   for(let i=0;i<180;i++){
+    advanceDrive(d,dt,-1,1,0);
+    if(i===83)expect(d.m.sideSpeed).toBeLessThan(-.75);
+   }
+   expect(d.hits).toBe(hit?1:0);
+   expect(d.m.lateral).toBeLessThan(laneEdge(d.s)-1);
+   expect(d.m.speed*3.6).toBeGreaterThan(210);
+  }
+ });
  it('keeps the dry shelf, bridge and opposite paved side free of extra drag',()=>{
   for(const [s,x] of [[4430,-9],[9000,7],[1520,11]])expect(vergeContact(newVerge(),s,x,0,0,0,dt).drag).toBe(0);
  });
@@ -71,8 +153,16 @@ describe('Wild Ridge runoffs',()=>{
   const slot=saveRace(r);
   slot.player.verge.loss=5;
   expect(restoreRace(slot,1)).toBeUndefined();
+  slot.route='ridge-12000-v1';
   Reflect.deleteProperty(slot.player,'verge');
-  expect(restoreRace(slot,1)?.drive.verge).toEqual(newVerge());
+  const resumed=restoreRace(slot,1)!;
+  expect(resumed.drive.verge).toEqual(newVerge());
+  resumed.drive.s=5500;
+  advanceFleet(resumed.fleet,resumed.drive,dt,false);
+  expect(resumed.fleet.next).toBe(13);
+  expect(resumed.fleet.cars.find(a=>a.id===12)?.s).toBeCloseTo(5980,0);
+  expect(saveRace(resumed).route).toBe(slot.route);
+  expect(newFleet(5500,false).next).toBe(12);
  });
 });
 

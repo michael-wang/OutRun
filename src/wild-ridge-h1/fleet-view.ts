@@ -8,7 +8,7 @@ import {cyclistCrashFlight} from '../mountain/wild-ridge-cyclist';
 import {markMountainBus} from './mountain-bus';
 import {skipHiddenRig} from './sight';
 import {point,sample,width} from './route';
-import {driverYaw,newDriver,roster,type Driver,type Fleet} from './traffic';
+import {driverYaw,newDriver,dispatchAt,roster,type Driver,type Fleet} from './traffic';
 import {fogLamps,sockets} from './fog-lamps';
 
 function fall(car:T.Group,a:Driver,time:number){
@@ -107,7 +107,7 @@ export function fleetView(scene:T.Scene,phone:boolean,player:T.Group){
     shade.visible=true;shade.position.copy(car.position);shade.material.opacity=.54*fade;
     shade.quaternion.copy(car.quaternion);shade.rotateX(-Math.PI/2);
     const rig=cyclingRigs.get(car);
-    if(rig)rig.apply((a.s-roster[a.id][0])*a.dir,a.speed,-p.k*a.dir,p.g*a.dir,fade);
+    if(rig)rig.apply((a.s-dispatchAt(a.id,fleet.legacy))*a.dir,a.speed,-p.k*a.dir,p.g*a.dir,fade);
     else setTrafficOpacity(car,fade);
     cueTraffic(cue,car,a.kind,gap,fade);
    }

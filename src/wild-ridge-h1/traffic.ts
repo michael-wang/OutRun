@@ -7,13 +7,14 @@ import type {Drive} from './drive';
 
 type Entry=[at:number,kind:Kind|'rival',cruise:number,paint:number];
 // Local traffic is authored in station order. Signed cruise encodes direction.
-// Leave both shingle fans, the fog exit and the first sight of the rainbow open.
+// Keep the ford and rainbow clear. The oncoming motorcycle crosses the
+// cloud entrance, then a sedan meets the driver near the bus at the exit.
 export const roster:Entry[]=[
  [68,'rival',62,0],[445,'car',22,3],[818,'car',-20,2],[1130,'motorcycle',19,0],
  [1690,'bicycle',-6.5,4],[1960,'car',21,1],[2360,'bus',-10,7],[2780,'bicycle',7,2],
  [3070,'car',-18,5],[3350,'motorcycle',18,6],
- [5410,'rival',60,1],[5600,'car',21,6],[5980,'motorcycle',-16,5],[6280,'bus',9,4],
- [6660,'motorcycle',19,1],[7060,'car',-19,4],[7390,'car',22,2],
+ [5410,'rival',60,1],[5600,'car',21,6],[6140,'motorcycle',-16,5],[6280,'bus',9,4],
+ [6370,'motorcycle',19,1],[6460,'car',-19,4],[7390,'car',22,2],
  [8530,'car',20,5],[9250,'car',-18,7],
  [9790,'rival',64,2],[10085,'car',20,3],[10590,'bicycle',-8,2],
  [10790,'bicycle',7,5],[10980,'bus',10,0],[11520,'car',-17,6],
@@ -27,14 +28,18 @@ export type Driver=DriverSignals & {
  target:number;line:number;yieldX:number;braking:boolean;mergeUntil:number;hitAt:number;locked:boolean;
  passed:boolean;crash?:{time:number;push:number;closing:number;speed:number};
 };
-export type Fleet={next:number;cars:Driver[];decision:number};
+// A suspended v1 run must retain its original dispatch order and cursor.
+const formerStations:Partial<Record<number,number>>={12:5980,14:6660,15:7060};
+export const dispatchAt=(i:number,legacy=false)=>(legacy?formerStations[i]:undefined)??roster[i][0];
+export type Fleet={next:number;cars:Driver[];decision:number;legacy?:boolean};
 export function newFleet(start:number,tour:boolean):Fleet{
  const fleet:Fleet={next:0,cars:[],decision:0};
  dispatch(fleet,start,tour,start);
  return fleet;
 }
-export function newDriver(id:number){
- const [s,type,v]=roster[id],rival=type==='rival',kind=rival?'car':type,dir=Math.sign(v);
+export function newDriver(id:number,legacy=false){
+ const s=dispatchAt(id,legacy);
+ const [,type,v]=roster[id],rival=type==='rival',kind=rival?'car':type,dir=Math.sign(v);
  // Same contact allowance as Homeward's Falcon GT, excluding the mirrors.
  const {width:w,length:l}=rival?{width:2.08,length:4.56}:VEHICLE[kind];
  const speed=id===0?16:Math.abs(v);
@@ -45,8 +50,8 @@ export function newDriver(id:number){
  return a;
 }
 function dispatch(f:Fleet,s:number,tour:boolean,start:number){
- while(f.next<roster.length&&roster[f.next][0]<=s+540){
-  const id=f.next++,a=newDriver(id);
+ while(f.next<roster.length&&dispatchAt(f.next,f.legacy)<=s+540){
+  const id=f.next++,a=newDriver(id,f.legacy);
   if(a.s<start+52||tour&&a.rival)continue;
   if(f.cars.some(b=>Math.abs(a.s-b.s)<54))continue;
   f.cars.push(a);

@@ -1,5 +1,9 @@
 # 製作紀錄索引
 
+## 野脊線 v0.12.102 路肩與霧燈複驗
+
+本機 dev 試駕，待 Michael 複驗。上版路肩與霧中對向燈光未通過試駕。[九處高速彎外側換面、逐輪聲光回饋、擦欄回打與杉林對向車燈](route/wild-ridge-race.md)已調整。[共用路肩規則](core-race-mechanics.md#共用路肩)適用所有賽道。
+
 **v0.12.60 本機候選**　[回帆線雨天濺水](route/homeward.md)依輪胎接地位置、轉向與積水量排水，高速通過深水時偶有鏡頭水滴。已用 Pixel 8 分段實測並由 Judy 複審，影片與畫面比較見本機 `test-results/evidence/rain060/`。待 Michael 試玩，親友封測維持 v0.12.54。
 
 **v0.12.59 本機 dev**　Michael 驗收[女主角 R12](../content/homeward-d12/README.md)，四線副駕行駛模型由 R6g 升級為 R12。Pixel 8 已從選單實跑四線起跑，另分段驗證回帆線上橋撥髮和進港回望。測試範圍與原始紀錄見本機 `test-results/evidence/r12-059/`。親友封測維持 v0.12.54。

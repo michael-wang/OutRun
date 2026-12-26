@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {hillsideView} from './sight';
 import {bendGuides} from '../arcade/bend-guides';
-import {bridge,deck,finish,ford,isSharp,point,ridgeEnd,rim,sample,turns,fordBed,laneLines,laneWidth,width,vergeKind} from './route';
+import {bridge,deck,finish,ford,isSharp,point,ridgeEnd,rim,sample,turns,fordBed,laneLines,laneWidth,width,shoulderAt} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
 import {cut,headland,openSide,makeLand,windowAt,type Land} from './land';
 import {floodplain} from './ford';
@@ -152,9 +152,9 @@ function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material,floor?
   const t=s+2,a=width(s),b=width(t);
   const textured=!!wood;
   const lit=(at:number)=>textured&&at>1700&&at<1930?.64+.36*pavement(at):pavement(at);
-  const strip=(x1:number,x2:number,x3:number,x4:number,color:number,y=0,shade=1)=>{
+  const strip=(x1:number,x2:number,x3:number,x4:number,color:number,y=0,shade=1,edgeA=a,edgeB=b)=>{
    const paint=y>0?1:0;
-   if(textured)ribbon.push(x1,s,paint,a,x2,s,paint,a,x3,t,paint,b,x4,t,paint,b);
+   if(textured)ribbon.push(x1,s,paint,edgeA,x2,s,paint,edgeA,x3,t,paint,edgeB,x4,t,paint,edgeB);
    (textured?asphalt:f).quad(point(s,x1,y),point(s,x2,y),point(t,x3,y),point(t,x4,y),color,lit(s)*shade,lit(t)*shade);
   };
   const from=laneLines(s),to=laneLines(t);
@@ -168,17 +168,15 @@ function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material,floor?
   for(const side of [-1,1]){
    const u=from.edge*side,v=to.edge*side;
    strip(0,u,0,v,span?joint?0x89887f:0x787a78:0x6e757e);
-   strip(u,a*side,v,b*side,span?joint?0x797971:0x696d6c:0x606770);
+   const outer=side*rim(s,side),next=side*rim(t,side);
+   const shoulder=shoulderAt(s+1,side);
+   if(shoulder)strip(u,outer,v,next,vergeTint[shoulder.kind],0,1,from.edge,to.edge);
+   else strip(u,outer,v,next,span?joint?0x797971:0x696d6c:0x606770,0,1,abs(outer),abs(next));
    line(u,v,.105,0xfffbea,1.43);
    const l=from.shift+side*laneWidth,r=to.shift+side*laneWidth;
    if(dash&&side*(u-l)>.48&&side*(v-r)>.48)line(l,r,.087,0xfffae7,1.33);
-   const outer=side*rim(s,side),next=side*rim(t,side);
    const edge=point(s,outer),end=point(t,next);
    if(!span){
-    if(abs(outer)>a||abs(next)>b){
-     const tint=vergeTint[vergeKind(s+1,side)];
-     strip(a*side,outer,b*side,next,tint);
-    }
     const shelf=point(s,outer+1.8*side,-.22),shelfEnd=point(t,next+1.8*side,-.22);
     const ledge=openSide(s,side)>.12;
     const tint=ledge?0xb6b19f:s>5000&&s<8500?0x686c53:s>1550&&s<4200?0x928c7c:0x95a457;

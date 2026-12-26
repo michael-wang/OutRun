@@ -149,35 +149,47 @@ export function laneLines(s:number){
  const edge=laneEdge(s),shift=Math.min(2*laneWidth-edge,edge-laneWidth);
  return {edge,shift};
 }
-// Half of the paved cross-section, including the full powered shoulders.
-// At the ford this becomes the core gravel shelf under the two shingle fans.
+// Nominal road formation, including the shoulder. Only laneEdge marks
+// the white line. The two open banks in the ford have no shoulder.
 export function width(s:number){
  const paved=laneEdge(s)+pavedShoulder;
  return lerp(paved,10.9,band(s,4340,4840,76));
 }
-// Catch areas are additional to the paved shoulder.
 const vergeNames={grass:'草地',sand:'砂土',soil:'黃土',gravel:'碎石'} as const;
 export type Verge=keyof typeof vergeNames;
-// Orchard, forest clearings and tea fields have rooted verges. The pale
-// weathered fans above the river alternate with exposed rock.
-const verges:Partial<Record<number,Verge>>={
- 1520:'grass',2760:'sand',4100:'sand',5740:'grass',6760:'soil',
- 9780:'grass',10010:'sand',10250:'soil',11220:'grass',
-};
-const benches=turns.filter(([s,l,d])=>isSharp(l,d)||s===4100)
- .map(([s,,d])=>({s,side:-Math.sign(d),kind:verges[s]??'gravel'}));
-function bench(s:number,side:number){
- for(const b of benches)if(side===b.side&&Math.abs(s-b.s)<220)return b;
+// Fast sweeps only. Start and end on the same 2 m stations as the mesh.
+// Keep the gallery, bridge, hairpin braking zones and dry creek lines clear.
+const sweeps:[number,number,number,Verge,number][]=[
+ // turn, start, end, surface, extra width at apex
+ [380,262,504,'grass',.8],[895,744,1058,'grass',1.1],
+ [2010,1950,2148,'gravel',.6],[3525,3448,3608,'soil',.8],
+ [3835,3756,3918,'gravel',.6],[4100,3992,4204,'sand',0],
+ [8360,8264,8448,'grass',.6],[10740,10660,10830,'grass',1.2],
+ [11620,11522,11728,'soil',.8],
+];
+export const shoulders=sweeps.map(([turn,start,end,kind,extra])=>{
+ const side=-Math.sign(turns.find(([c])=>c===turn)![2]);
+ return {turn,start,end,side,kind,extra};
+});
+export function shoulderAt(s:number,side:number){
+ for(const b of shoulders)if(s>=b.start&&s<b.end&&side===b.side)return b;
 }
-export const vergeKind=(s:number,side:number):Verge=>bench(s,side)?.kind??'gravel';
-function gravel(s:number,side:number){
+// Preserve the established barrier line on the switchbacks. Its entire
+// width between paint and rail is a single paved shoulder there.
+const flares=turns.filter(([s,l,d])=>isSharp(l,d)||s===4100)
+ .map(([s,,d])=>({s,side:-Math.sign(d)}));
+export function rim(s:number,side:number){
+ let extra=0;
+ for(const b of flares)if(side===b.side&&Math.abs(s-b.s)<220){
+  extra=2.8*band(s,b.s-66,b.s+96,112);break;
+ }
+ const sweep=shoulderAt(s,side);
+ if(sweep)extra+=sweep.extra*sm(s,sweep.start,sweep.turn)*sm(sweep.end-s,0,sweep.end-sweep.turn);
  const flat=band(s,4300,4820,96);
- const fan=flat*(3.5+2*sin(.023*s+side*1.82)+1.1*sin(.044*s+side*.3)+
+ if(flat)extra+=flat*(3.5+2*sin(.023*s+side*1.82)+1.1*sin(.044*s+side*.3)+
   (side<0?5*band(s,4450,4530,86):4.2*band(s,4678,4770,78)));
- const b=bench(s,side);
- return b?fan+2.8*band(s,b.s-66,b.s+96,112):fan;
+ return width(s)+extra;
 }
-export const rim=(s:number,side:number)=>width(s)+gravel(s,side);
 export function water(s:number,x:number){
  // Two diagonal tongues; a dry shelf alternates from left to right.
  const a=1-sm(Math.abs(s-4430-1.65*x),13,21);
@@ -186,9 +198,8 @@ export function water(s:number,x:number){
 }
 export function surface(s:number,x:number){
  const wet=water(s,x),loose=ford(s);
- // Treat the full fan as gravel. Only the outer bank resists lateral movement.
- const boundary=loose?lerp(width(s),rim(s,Math.sign(x)),loose):width(s);
- const edge=sm(Math.abs(x)-boundary,-.95,1.4);
- return {wet,loose,edge,material:wet>.12?'淺溪':loose>.15?'礫灘':edge>.28?vergeNames[vergeKind(s,Math.sign(x))]:deck(s)?'橋面':'柏油'};
+ const shoulder=shoulderAt(s,Math.sign(x));
+ const edge=shoulder?sm(Math.abs(x)-laneEdge(s),0,1.4):0;
+ return {wet,loose,edge,material:wet>.12?'淺溪':loose>.15?'礫灘':shoulder&&Math.abs(x)>laneEdge(s)?vergeNames[shoulder.kind]:deck(s)?'橋面':'柏油'};
 }
 export const timeLabel=(t:number)=>Math.floor(t/60)+'′'+(Math.floor(t*100)%6000/100).toFixed(2).padStart(5,'0')+'″';

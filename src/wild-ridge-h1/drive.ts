@@ -17,12 +17,11 @@ export function advanceDrive(d:Drive,dt:number,axis:number,gas:number,brake:numb
  const {m,s}=d,p=sample(s),ground=surface(s,m.lateral);
  d.impact=0;
  const verge=vergeContact(d.verge,s,m.lateral,m.heading+m.rotation,p.k,axis,dt);
- // A collision against the outer rail keeps its original sliding response
- // until clear of that bank. Merely crossing the edge never sets d.side.
- if(!ground.edge&&!d.hold)d.side=0;
- const scraping=ground.edge>0&&d.side===Math.sign(m.lateral);
+ // A scrape never turns off Easy's slide or the driver's return input.
+ // Rail impulses and sustained contact are resolved below, independently.
+ if(!d.hold)d.side=0;
  const {advance}=stepEasyArcade(m,d.gear,axis,brake>0?0:gas,brake,dt,p.k,sample(s+m.speed*.22).k,
-   p.g,scraping?ground.edge*.72:verge.drag,.44*ground.loose+.32*ground.wet,0,scraping?undefined:verge.steering);
+   p.g,verge.drag,.44*ground.loose+.32*ground.wet,0,verge.steering);
  m.speed=Math.max(0,m.speed-dt*(1.15*ground.loose+8.5*ground.wet)*Math.min(1,m.speed/18));
  d.s=s+Math.max(0,advance*dt);
  d.elapsed+=dt;
@@ -39,9 +38,12 @@ export function advanceDrive(d:Drive,dt:number,axis:number,gas:number,brake:numb
   if(d.side!==side||!d.hold){
    d.hits++;
    d.impact=Math.min(1,m.speed*(.015+Math.sin(entry))/15);
-   // Use Homeward's rail resistance on glancing hits as well. Only a single
-   // impulse is applied, even if the shared normal loss is greater.
-   m.speed-=Math.max(m.speed*(.008+.28*d.impact),barrierSpeedLoss(m.speed,m.speed*Math.sin(entry)));
+   // Keep hard crashes slower than braking for a hairpin, without a
+   // lingering steering penalty. The extra loss requires >50 km/h of
+   // speed *into* the rail and never applies to riding the shoulder.
+   const closing=m.speed*Math.sin(entry);
+   const crash=Math.max(0,Math.min(1,(closing-14)/5));
+   m.speed-=Math.max(m.speed*(.008+.28*d.impact+.25*crash),barrierSpeedLoss(m.speed,closing));
    if(d.impact>.24)easySlideContact(m,d.impact);
   }else m.speed*=Math.exp(-dt*(.11+.36*Math.max(0,side*m.steering)));
   if(entry>0)m.heading=side*Math.max(-.15,Math.min(0,tangent)-Math.min(.10,entry*.34));

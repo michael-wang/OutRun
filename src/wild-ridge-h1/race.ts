@@ -1,3 +1,4 @@
+import {shoulderFeedback} from './shoulder-feedback';
 import {confirmExit,exitAction} from '../arcade/exit-confirm';
 import {peekStageAudio} from '../stage-audio';
 import {prepareTireRoll} from '../arcade/prepare-tire-roll';
@@ -116,6 +117,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
  shadow.scale.set(touring?1.01:1.21,touring?1.93:2.65,1);scene.add(shadow);
  const rig=ridgeChase(camera,car,shadow,input,views,cameraOrbit);
  const handset=matchMedia('(pointer:coarse)').matches;
+ const shoulder=shoulderFeedback(scene,handset,sound);
  let timerBounds:DOMRect|null=null;
  if(handset){
   const measure=()=>{timerBounds=timerRoot.hidden?null:timerRoot.getBoundingClientRect();};
@@ -246,7 +248,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
   lastPersist=-Infinity;
   sound.resetBicycleImpactCues();sound.resetPassBy();
   arrival=null;race=newRace(startStation);drive=race.drive;clock=drive.clock;
-  timer.reset();rig.reset();traffic.reset();sparks.clear();nextScrape=0;
+  timer.reset();rig.reset();traffic.reset();shoulder.clear();sparks.clear();nextScrape=0;
   launching=false;lights.clear();previous=0;
   renderer.shadowMap.needsUpdate=true;
   setPhase('ready');draw(0,0,0);
@@ -378,7 +380,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
   const time=drive.elapsed+(arrival?.age??0);
   if(moving&&dt>0){
    sound.update(m.speed,Math.abs(m.rotation)*2.3,arrival?0:m.previousGas,dt,{...drive.gear,slipAngle:m.rotation,brakeSlip:lock});
-   sound.surface(m.speed,0,dt,ground.loose*.62+ground.edge*.3);
+   shoulder.update(drive,dt,brake,ground.loose);
    sound.fordSplash(m.speed,Math.round(ground.wet*4));
    passActors.length=0;
    for(const a of race.fleet.cars){
@@ -509,7 +511,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
   readyToDrive=true;setPhase(resumeSaved?'paused':'ready');
   if(import.meta.env.DEV){
    Object.assign(window,{mountainGreybox:()=>({
-    phase,practice,startStation,launching,drive:{...drive,motion:{...drive.m}},clock:{...clock},traffic:race.fleet.cars,
+    phase,practice,startStation,launching,particles:shoulder.stats(),drive:{...drive,motion:{...drive.m}},clock:{...clock},traffic:race.fleet.cars,
     car:document.documentElement.dataset.playerCar,worldPosition:car.position.toArray(),cameraPosition:camera.position.toArray(),
     geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,
    })});

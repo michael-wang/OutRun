@@ -1,3 +1,4 @@
+import {shoulderFeedback} from './shoulder-feedback';
 import * as T from 'three';
 import {createArcadePlayerCar} from '../car';
 import {preparePlayerCarPresentation} from '../player-car-presentation';
@@ -78,6 +79,7 @@ async function main(){
  const driving=()=>phase==='launch'||phase==='playing';
  const input=new InputController(document.body,driving,signal,true);
  const sound=new EngineSound(showSound);
+ const shoulder=shoulderFeedback(scene,matchMedia('(pointer:coarse)').matches,sound,signal);
  const lights=mountStartLights(el('lights'),sound);
  sound.configureMusic(0);sound.configureSfx(.63);
  const touch=el('touch'),choice=el('startAt') as HTMLSelectElement;
@@ -156,7 +158,7 @@ async function main(){
  function grid(s:number){
   pendingStart=undefined;el('confirm').hidden=true;freezeControls(touch,false);
   focusRoad();phase='ready';choice.value=String(s);
-  input.clear();pad.neutralize();reset();
+  input.clear();pad.neutralize();reset();shoulder.clear();
   lights.clear();sound.pause();d=newDrive(s);previous=performance.now();fps=0;
   el('sheet').hidden=true;el('entry').hidden=el('hud').hidden=false;
   showLaunch(true);draw(0,0,0);
@@ -283,7 +285,7 @@ async function main(){
   const {s,m,p,ground,yaw,lock}=pose(d,dt,ds,brake,playing);
   if(playing){
    sound.update(m.speed,Math.abs(m.rotation)*2.3,m.previousGas,dt,{...d.gear,slipAngle:m.rotation,brakeSlip:lock});
-   sound.surface(m.speed,0,dt,ground.loose*.62+ground.edge*.3);
+   shoulder.update(d,dt,brake,ground.loose);
    sound.fordSplash(m.speed,Math.round(ground.wet*4));
   }
   if(world(s,camera,reduced.matches?0:d.elapsed,m.lateral,yaw,m.speed))renderer.shadowMap.needsUpdate=true;

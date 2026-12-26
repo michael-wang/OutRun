@@ -5,7 +5,7 @@ import {playerHalf} from '../player-footprint';
 import {newDrive,advanceDrive} from './drive';
 import {finish,rim} from './route';
 import {raceGates} from './stages';
-import {newFleet,newDriver,advanceFleet,roster,type Driver} from './traffic';
+import {newFleet,newDriver,advanceFleet,roster,dispatchAt,type Driver} from './traffic';
 import {resolveTraffic} from './contact';
 
 export function newRace(start=0){
@@ -38,11 +38,11 @@ export function raceStep({drive:d,fleet}:Race,dt:number,axis:number,gas:number,b
  return {event,hit,pass};
 }
 
-const route='ridge-12000-v1';
+const route='ridge-12000-v2',previousRoute='ridge-12000-v1';
 export function saveRace({drive,fleet}:Race){
  const {clock,...player}=drive;
  const {deadline,awards,next,won,events}=clock;
- return {route,player,clock:{deadline,awards,next,won:[...won],events},fleet};
+ return {route:fleet.legacy?previousRoute:route,player,clock:{deadline,awards,next,won:[...won],events},fleet};
 }
 
 const between=(x:number,min:number,max:number)=>Number.isFinite(x)&&x>=min&&x<=max;
@@ -69,7 +69,8 @@ function validDriver(a:Driver,elapsed:number,next:number){
 }
 export function restoreRace(value:unknown,elapsed:number):Race|undefined{
  const v=value as ReturnType<typeof saveRace>|null;
- if(!v||v.route!==route||!v.clock||!v.fleet||!v.player)return;
+ const legacy=v?.route===previousRoute;
+ if(!v||(!legacy&&v.route!==route)||!v.clock||!v.fleet||!v.player)return;
  const {player,clock:c,fleet:f}=v;
  const race=newRace();
  // Pre-verge slots resume on full grip. Never accept injected steering gains.
@@ -98,10 +99,12 @@ export function restoreRace(value:unknown,elapsed:number):Race|undefined{
   }
   awards+=e.bonus;last=e.time;
  }
+ const at=(i:number)=>dispatchAt(i,legacy);
  if(Math.abs(c.deadline-deadline)>1e-7||awards!==c.awards||
     c.won.some(id=>!f.cars.some(a=>a.id===id&&a.rival))||
-    f.next>0&&roster[f.next-1][0]>p.s+542||f.next<roster.length&&roster[f.next][0]<=p.s+540||
+    f.next>0&&at(f.next-1)>p.s+542||f.next<roster.length&&at(f.next)<=p.s+540||
     !touring&&!f.cars.some(a=>a.id===0))return;
  const clock={...race.drive.clock,next:c.next,events:c.events,deadline:c.deadline,awards:c.awards,won:new Set(c.won)};
- return {drive:{...p,clock},fleet:f};
+ const fleet={next:f.next,cars:f.cars,decision:f.decision};
+ return {drive:{...p,clock},fleet:legacy?{...fleet,legacy:true}:fleet};
 }
