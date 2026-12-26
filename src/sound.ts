@@ -147,24 +147,26 @@ export class EngineSound {
   }
   /** Familiar 3 low countdown ticks and a higher, sustained GO chime.
    * Generated in Web Audio, so there are no new assets or per-frame audio work. */
-  raceStartCue(signal:RaceStartSignal):boolean{
+  raceStartCue(signal:RaceStartSignal,tone:'classic'|'soft'='classic'):boolean{
     if(this.muted)return true;
     const ctx=this.context,master=this.effects?.bus;
     if(!ctx||!master||ctx.state!=='running')return false;
     const go=signal==='GO',now=ctx.currentTime;
-    const duration=go?.45:.18,frequency=go?980:510;
+    const soft=go&&tone==='soft';
+    const duration=go?.45:.18,frequency=soft?660:go?980:510;
+    const peak=soft?.16:go?.28:.24;
     const gain=ctx.createGain();
     gain.gain.setValueAtTime(0,now);
-    gain.gain.linearRampToValueAtTime(go?.28:.24,now+.01);
-    gain.gain.setValueAtTime(go?.28:.24,now+(go?.23:.075));
+    gain.gain.linearRampToValueAtTime(peak,now+(soft?.035:.01));
+    gain.gain.setValueAtTime(peak,now+(soft?.115:go?.23:.075));
     gain.gain.exponentialRampToValueAtTime(.001,now+duration);
     gain.connect(master);
     for(const harmonic of [1,2]){
       const oscillator=ctx.createOscillator();
-      oscillator.type=harmonic===1?'triangle':'sine';
+      oscillator.type=harmonic===1&&!soft?'triangle':'sine';
       oscillator.frequency.setValueAtTime(frequency*harmonic,now);
-      if(go)oscillator.frequency.linearRampToValueAtTime(frequency*harmonic*1.09,now+.13);
-      const voiceLevel=ctx.createGain();voiceLevel.gain.value=harmonic===1?1:.20;
+      if(go)oscillator.frequency.linearRampToValueAtTime(frequency*harmonic*(soft?1.045:1.09),now+.13);
+      const voiceLevel=ctx.createGain();voiceLevel.gain.value=harmonic===1?1:soft?.05:.20;
       oscillator.connect(voiceLevel);voiceLevel.connect(gain);
       this.raceSignalVoices.add(oscillator);
       oscillator.onended=()=>{this.raceSignalVoices.delete(oscillator);oscillator.disconnect();voiceLevel.disconnect();

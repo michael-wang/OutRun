@@ -50,7 +50,8 @@ for(const mode of ['race','tour']){
   const rows=page.locator('#tp-stations button[data-at]');
   await expect(rows).toHaveCount(10);
   await rows.last().click();await page.locator('#tp-accept').click();
-  await ready();await expect(page.locator('#ridge-station')).toContainText('10.63 / 12 km');
+  await ready();await expect(stage.locator('.stage-segment-hud')).toHaveText('向陽茶園');
+  await expect(stage.locator('[data-cp-target]')).toHaveText('終點　1370 m');
   await pause();expect(await slot()).toEqual(parked);
  });
 }
@@ -102,7 +103,11 @@ test.describe('Wild Ridge on a phone',()=>{
    };
   });
   await page.keyboard.down('ArrowUp');
-  await page.waitForFunction(()=>parseFloat(document.querySelector('#ridge-station')!.textContent!)>=1.40,null,{timeout:28000});
+  // The first gate is at 2.20 km. Exercise the first 360 m from the 1.04 km grid.
+  await page.waitForFunction(()=>{
+   const remaining=document.querySelector('[data-cp-target]')?.textContent?.match(/檢查點\s+(\d+) m/);
+   return remaining&&Number(remaining[1])<=800;
+  },null,{timeout:28000});
   await page.keyboard.up('ArrowUp');
   const {worst,frames,reused}=await page.evaluate(()=>(window as unknown as {samples:{worst:number;frames:number;reused:number}}).samples);
   expect(frames).toBeGreaterThan(30);

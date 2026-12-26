@@ -9,6 +9,7 @@ import {markMountainBus} from './mountain-bus';
 import {skipHiddenRig} from './sight';
 import {point,sample,width} from './route';
 import {driverYaw,newDriver,roster,type Driver,type Fleet} from './traffic';
+import {fogLamps,sockets} from './fog-lamps';
 
 function fall(car:T.Group,a:Driver,time:number){
  const crash=a.crash!,age=time-crash.time;
@@ -40,7 +41,9 @@ function ridgeFalcon(paint:number){
 
 // One bounded set of actors for this authored route, reused on every restart.
 // Only simulate a dispatched group. Only draw cars in the local sight window.
-export function fleetView(scene:T.Scene,phone:boolean){
+export function fleetView(scene:T.Scene,phone:boolean,player:T.Group){
+ const lamps=fogLamps(scene,player,roster.length+1);
+ const fronts=roster.map(([,kind,,paint])=>sockets(kind,paint));
  const cue=phone?new MobileTrafficCue(scene):undefined;
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=344;drawRivalPlaque(canvas);
  const map=new T.CanvasTexture(canvas),label=new T.SpriteMaterial({map,transparent:true,depthWrite:false,sizeAttenuation:!phone,fog:!phone});
@@ -65,13 +68,15 @@ export function fleetView(scene:T.Scene,phone:boolean){
   return {car,tag:undefined,shade,gt:undefined};
  });
  function reset(){
+  lamps.reset();
   for(const {car,shade} of list){
    car.visible=false;
    if(shade){shade.visible=false;restoreBike(car);}
   }
   cue?.clear();
  }
- function present(fleet:Fleet,s:number,time:number,camera:T.PerspectiveCamera,hud:RaceHudBounds|null){
+ function present(fleet:Fleet,s:number,time:number,camera:T.PerspectiveCamera,hud:RaceHudBounds|null,x=0,yaw=0){
+  lamps.begin(s,x,yaw,camera);
   for(const {car,shade} of list){car.visible=false;if(shade)shade.visible=false;}
   cue?.begin();
   if(phone)camera.updateMatrixWorld();
@@ -82,7 +87,9 @@ export function fleetView(scene:T.Scene,phone:boolean){
    const fade=1-T.MathUtils.smoothstep(range,350,475);
    car.visible=true;point(a.s,a.x,.035,car.position);
    if(a.crash){fall(car,a,time);continue;}
-   car.rotation.set(-Math.atan(p.g*a.dir),(a.dir===1?Math.PI:0)-p.h-driverYaw(a),-a.dir*Math.atan(p.bank),'YXZ');
+   const heading=driverYaw(a);
+   car.rotation.set(-Math.atan(p.g*a.dir),(a.dir===1?Math.PI:0)-p.h-heading,-a.dir*Math.atan(p.bank),'YXZ');
+   lamps.add(car,fronts[a.id],a.s,a.x,a.dir,heading,camera,fade);
    if(gt){
     gt.update(a,fade);
     tag.visible=gap>8&&gap<158;
@@ -106,8 +113,9 @@ export function fleetView(scene:T.Scene,phone:boolean){
    }
   }
   cue?.finish();
+  lamps.finish();
  }
  return {present,reset,dispose(){
-  map.dispose();label.dispose();cue?.dispose();
+  lamps.reset();map.dispose();label.dispose();cue?.dispose();
  }};
 }

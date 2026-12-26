@@ -155,18 +155,27 @@ export function width(s:number){
  const paved=laneEdge(s)+pavedShoulder;
  return lerp(paved,10.9,band(s,4340,4840,76));
 }
-// Gravel catch areas are additional to the paved shoulder. Match the
-// outside of every marked braking turn and the last turn into the creek.
+// Catch areas are additional to the paved shoulder.
+const vergeNames={grass:'草地',sand:'砂土',soil:'黃土',gravel:'碎石'} as const;
+export type Verge=keyof typeof vergeNames;
+// Orchard, forest clearings and tea fields have rooted verges. The pale
+// weathered fans above the river alternate with exposed rock.
+const verges:Partial<Record<number,Verge>>={
+ 1520:'grass',2760:'sand',4100:'sand',5740:'grass',6760:'soil',
+ 9780:'grass',10010:'sand',10250:'soil',11220:'grass',
+};
 const benches=turns.filter(([s,l,d])=>isSharp(l,d)||s===4100)
- .map(([s,,d])=>({s,side:-Math.sign(d)}));
+ .map(([s,,d])=>({s,side:-Math.sign(d),kind:verges[s]??'gravel'}));
+function bench(s:number,side:number){
+ for(const b of benches)if(side===b.side&&Math.abs(s-b.s)<220)return b;
+}
+export const vergeKind=(s:number,side:number):Verge=>bench(s,side)?.kind??'gravel';
 function gravel(s:number,side:number){
  const flat=band(s,4300,4820,96);
  const fan=flat*(3.5+2*sin(.023*s+side*1.82)+1.1*sin(.044*s+side*.3)+
   (side<0?5*band(s,4450,4530,86):4.2*band(s,4678,4770,78)));
- for(const b of benches){
-  if(side===b.side&&Math.abs(s-b.s)<220)return fan+2.8*band(s,b.s-66,b.s+96,112);
- }
- return fan;
+ const b=bench(s,side);
+ return b?fan+2.8*band(s,b.s-66,b.s+96,112):fan;
 }
 export const rim=(s:number,side:number)=>width(s)+gravel(s,side);
 export function water(s:number,x:number){
@@ -180,6 +189,6 @@ export function surface(s:number,x:number){
  // Treat the full fan as gravel. Only the outer bank resists lateral movement.
  const boundary=loose?lerp(width(s),rim(s,Math.sign(x)),loose):width(s);
  const edge=sm(Math.abs(x)-boundary,-.95,1.4);
- return {wet,loose,edge,material:wet>.12?'淺溪':loose>.15?'礫灘':edge>.28?'碎石':deck(s)?'橋面':'柏油'};
+ return {wet,loose,edge,material:wet>.12?'淺溪':loose>.15?'礫灘':edge>.28?vergeNames[vergeKind(s,Math.sign(x))]:deck(s)?'橋面':'柏油'};
 }
 export const timeLabel=(t:number)=>Math.floor(t/60)+'′'+(Math.floor(t*100)%6000/100).toFixed(2).padStart(5,'0')+'″';

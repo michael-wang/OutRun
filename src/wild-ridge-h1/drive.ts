@@ -3,10 +3,11 @@ import {startCheckpointRace,advanceCheckpoints,barrierSpeedLoss} from '../arcade
 import {playerEdgeReach} from '../player-footprint';
 import {createPowertrain} from '../powertrain';
 import {finish,gates,rim,sample,surface} from './route';
+import {newVerge,vergeContact} from './shoulder';
 
 // Standalone, untimed H1. No writes to race saves, unlocks or rankings.
 export function newDrive(start=0){
- return {s:start,start,m:createFlowMotion(),gear:createPowertrain(),clock:startCheckpointRace(gates,start),
+ return {s:start,start,m:createFlowMotion(),gear:createPowertrain(),clock:startCheckpointRace(gates,start),verge:newVerge(),
   elapsed:0,peak:0,hits:0,side:0,hold:0,rub:0,impact:0,wet:0,slide:0,gravel:0};
 }
 export type Drive=ReturnType<typeof newDrive>;
@@ -15,8 +16,13 @@ export type Drive=ReturnType<typeof newDrive>;
 export function advanceDrive(d:Drive,dt:number,axis:number,gas:number,brake:number){
  const {m,s}=d,p=sample(s),ground=surface(s,m.lateral);
  d.impact=0;
+ const verge=vergeContact(d.verge,s,m.lateral,m.heading+m.rotation,p.k,axis,dt);
+ // A collision against the outer rail keeps its original sliding response
+ // until clear of that bank. Merely crossing the edge never sets d.side.
+ if(!ground.edge&&!d.hold)d.side=0;
+ const scraping=ground.edge>0&&d.side===Math.sign(m.lateral);
  const {advance}=stepEasyArcade(m,d.gear,axis,brake>0?0:gas,brake,dt,p.k,sample(s+m.speed*.22).k,
-   p.g,ground.edge*.72,.44*ground.loose+.32*ground.wet);
+   p.g,scraping?ground.edge*.72:verge.drag,.44*ground.loose+.32*ground.wet,0,scraping?undefined:verge.steering);
  m.speed=Math.max(0,m.speed-dt*(1.15*ground.loose+8.5*ground.wet)*Math.min(1,m.speed/18));
  d.s=s+Math.max(0,advance*dt);
  d.elapsed+=dt;

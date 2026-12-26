@@ -37,18 +37,14 @@
 }
 @media(max-height:520px){#ridge-lights{top:27%}}
 @media(max-width:570px){#ridge-lights{top:32%}}
-#mountain-stage .mountain-segment{display:grid;align-content:center;gap:2px;height:53px}
-#ridge-station{font:700 clamp(11px,1.22vw,14px)/1.12 system-ui;color:#c8f2e9;font-variant-numeric:tabular-nums;white-space:nowrap}
 #mountain-stage #mountain-notice{
- left:max(24px,env(safe-area-inset-left));transform:none;top:max(70px,calc(env(safe-area-inset-top) + 66px));
+ top:max(70px,calc(env(safe-area-inset-top) + 66px));
  border:0;background:#152e34ed;color:#fff6da;pointer-events:none;font-weight:850
 }
 #mountain-stage #mountain-notice[data-kind="water"]{background:#095667ed;color:#daffee}
 #mountain-stage #mountain-notice[data-kind="tight"]{background:#98391dee}
 @media(max-height:500px),(max-width:840px){
- #mountain-stage .mountain-segment{height:40px}
- #mountain-stage #mountain-notice{left:max(12px,env(safe-area-inset-left));top:max(51px,calc(env(safe-area-inset-top) + 47px));font-size:12px;padding:4px 7px}
- #ridge-station{font-size:10px}
+ #mountain-stage #mountain-notice{top:max(51px,calc(env(safe-area-inset-top) + 47px));font-size:12px;padding:4px 7px}
  #mountain-stage .cp-target{font-size:12px;letter-spacing:normal}
  #mountain-stage .cp-meter{width:12vw}
 }

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {hillsideView} from './sight';
 import {bendGuides} from '../arcade/bend-guides';
-import {bridge,deck,finish,ford,isSharp,point,ridgeEnd,rim,sample,turns,fordBed,laneLines,laneWidth,width} from './route';
+import {bridge,deck,finish,ford,isSharp,point,ridgeEnd,rim,sample,turns,fordBed,laneLines,laneWidth,width,vergeKind} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
 import {cut,headland,openSide,makeLand,windowAt,type Land} from './land';
 import {floodplain} from './ford';
@@ -139,6 +139,7 @@ function light(s:number){
  const wood=sm(s,5000,5300)*(1-sm(s,8070,8580));
  return galleryShade(s)*(.78+.24*sm(s,7800,9140)-wood*.17)*(1-(.14+wood*.26)*sm(sin(s*.26)+sin(s*.092),.25,1.21));
 }
+const vergeTint={grass:0x94aa4e,sand:0xdab88a,soil:0xb37b50,gravel:0xa49f94};
 function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material,floor?:T.Material,loam?:T.Material){
  const f=new Faces(),p=new Props();
  const soil=new Faces(),bank=new Faces();
@@ -173,7 +174,10 @@ function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material,floor?
    const outer=side*rim(s,side),next=side*rim(t,side);
    const edge=point(s,outer),end=point(t,next);
    if(!span){
-    if(abs(outer)>a||abs(next)>b)strip(a*side,outer,b*side,next,0xbba98d);
+    if(abs(outer)>a||abs(next)>b){
+     const tint=vergeTint[vergeKind(s+1,side)];
+     strip(a*side,outer,b*side,next,tint);
+    }
     const shelf=point(s,outer+1.8*side,-.22),shelfEnd=point(t,next+1.8*side,-.22);
     const ledge=openSide(s,side)>.12;
     const tint=ledge?0xb6b19f:s>5000&&s<8500?0x686c53:s>1550&&s<4200?0x928c7c:0x95a457;

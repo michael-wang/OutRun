@@ -218,6 +218,16 @@ export function cedarPavement(light:Daybreak,grain:T.Texture){
     fleck+=mix(vec3(.092,.066,.032),vec3(.127,.052,.023),groveRoad)*warm*path*(1.-worn.z);
     outgoingLight=mix(outgoingLight,fleck,estate*(.64+.36*near));
     outgoingLight=mix(outgoingLight,mix(dry,stripe,worn.z),wood*(.74+.26*near));
+    // Reuse the road grain. Mottled turf grows thinner at the tyre line,
+    // while loose earth has short, pale flecks instead of asphalt sheen.
+    if(gravel>0.){
+     float turf=step(diffuseColor.r,diffuseColor.g);
+     float clump=smoothstep(.32,.74,.65*coarse.g+.35*grit.b);
+     float fringe=smoothstep(.0,.65,x-worn.w);
+     vec3 blades=mix(vec3(1.08,.81,.60),vec3(.67,1.04,.82),fringe*(.5+.5*clump));
+     vec3 stones=vec3(.84+.35*grit.b+.14*clump);
+     outgoingLight*=mix(vec3(1.),mix(stones,blades*(.81+.33*clump),turf),gravel*near);
+    }
     #include <opaque_fragment>`);
  };
  return m;

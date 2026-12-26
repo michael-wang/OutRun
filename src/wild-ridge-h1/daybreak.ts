@@ -26,11 +26,23 @@ const keys=[
  [11640,129,23,0,1,0,.41],[12000,129,24,0,1,0,.41]
 ] as const;
 
+function interval(s:number){
+ let i=1;
+ while(i<keys.length-1&&s>keys[i][0])i++;
+ return i;
+}
+// Read the same cloud immersion curve at each vehicle, without moving
+// the camera's sun or changing the cached shadow map.
+export function fogBeam(s:number){
+ const i=interval(s),a=keys[i-1],b=keys[i];
+ const density=MathUtils.lerp(a[5],b[5],MathUtils.smoothstep(s,a[0],b[0]));
+ return MathUtils.smoothstep(density,.16,.5);
+}
+
 export function daybreak(noise?:Texture){
  const sun=new Vector3(),weather=new Vector4();
  function at(s:number){
-  let i=1;
-  while(i<keys.length-1&&s>keys[i][0])i++;
+  const i=interval(s);
   const a=keys[i-1],b=keys[i],t=MathUtils.smoothstep(s,a[0],b[0]);
   // Equal key angles must stay bit-identical so they can reuse the shadow map.
   const az=MathUtils.degToRad(a[1]+(b[1]-a[1])*t);

@@ -25,7 +25,7 @@ describe('Wild Ridge starting lights',()=>{
   expect(frame(520,.4)).toBe(true);
   expect(sound.update.mock.lastCall?.slice(0,3)).toEqual([0,0,.4]);
   expect(root.dataset.step).toBe('go');
-  expect(sound.raceStartCue).toHaveBeenCalledExactlyOnceWith('GO');
+  expect(sound.raceStartCue).toHaveBeenCalledExactlyOnceWith('GO','soft');
   lights.fade(940);expect(root.hidden).toBe(true);
  });
  it('bounds the wait for a blocked context and never schedules a late cue',()=>{

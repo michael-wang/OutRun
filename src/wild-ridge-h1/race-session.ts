@@ -70,8 +70,11 @@ function validDriver(a:Driver,elapsed:number,next:number){
 export function restoreRace(value:unknown,elapsed:number):Race|undefined{
  const v=value as ReturnType<typeof saveRace>|null;
  if(!v||v.route!==route||!v.clock||!v.fleet||!v.player)return;
- const {player:p,clock:c,fleet:f}=v;
+ const {player,clock:c,fleet:f}=v;
  const race=newRace();
+ // Pre-verge slots resume on full grip. Never accept injected steering gains.
+ const p={...player,verge:player.verge===undefined?race.drive.verge:player.verge};
+ if(!p.verge||!between(p.verge.inward,0,1)||!between(p.verge.loss,0,.101)||!between(p.verge.release,0,.101))return;
  if(!shape(p,saveRace(race).player)||p.start!==0||p.elapsed!==elapsed||elapsed<=0||
     !between(p.s,0,finish-.000001)||!between(p.m.speed,0,101)||Math.abs(p.m.lateral)>rim(p.s,Math.sign(p.m.lateral))||
     !Number.isInteger(p.gear.gear)||!between(p.gear.gear,1,6)||Math.abs(p.m.heading)>.95||

@@ -49,7 +49,7 @@ import {raceGates} from './stages';
 import {ridgeChase} from './ridge-chase';
 import {fleetView} from './fleet-view';
 import {bendAt,buildWorld} from './world';
-import {finish,point,rim,sample,sections,sectionAt,surface} from './route';
+import {finish,point,rim,sample,sections,sectionAt} from './route';
 import '../mountain/stage.css';
 import './race.css';
 
@@ -71,7 +71,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
  if(practice)host.dataset.developmentRace='true';
  host.innerHTML=`
  <div class="mountain-canvas"></div>
- <aside class="mountain-segment stage-segment-hud" hidden><strong id="mountain-zone"></strong><small id="ridge-station"></small></aside>
+ <aside class="mountain-segment stage-segment-hud" hidden><strong id="mountain-zone"></strong></aside>
  <nav id="mountain-actions" class="race-hud-actions" hidden><button id="mountain-full-run" class="race-hud-action" aria-label="全螢幕" type="button">${raceHudFullscreenIcon}</button><button id="mountain-pause" class="race-hud-action" aria-label="暫停" type="button">${raceHudPauseIcon}</button></nav>
  <aside id="mountain-timer" hidden></aside>
  <output id="mountain-notice" hidden></output>
@@ -354,11 +354,8 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
    const name=(upcoming.at===finish?'終點':'檢查點')+'　'+metres+' m';
    if(target.textContent!==name)target.textContent=name;
   }
-  const label='0'+(index+1)+'　'+sections[index][1];
+  const label=sections[index][1];
   if(zone.textContent!==label)zone.textContent=label;
-  const station=get('#ridge-station');
-  const where=(s/1000).toFixed(2)+' / 12 km　'+Math.round(sample(s).y)+' m　'+surface(s,m.lateral).material;
-  if(station.textContent!==where)station.textContent=where;
   const dryLeft=s>=4260&&s<4430,dryRight=s>=4550&&s<4730;
   const bend=bendAt(s);
   const show=bend&&bend.entry-s<=(bend.sharp?286:218);
@@ -393,7 +390,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
    else sound.spatialPass(time,s,m.lateral,playerProjectedHalfWidth(yaw),passActors,passImpactId);
   }
   showCheckpoints(s);
-  traffic.present(race.fleet,s,time,camera,timerBounds);
+  traffic.present(race.fleet,s,time,camera,timerBounds,m.lateral,yaw);
   sparks.update(time,sparkOrigin,right,forward,0,m.speed);
   if(world(s,camera,rig.reduced.matches?0:time,m.lateral,yaw,m.speed))renderer.shadowMap.needsUpdate=true;
   renderer.render(scene,camera);
@@ -485,7 +482,7 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
   await Promise.all([preparePlayerCarPresentation(car,signal,'canyon'),tiresReady]);
   await loadingStep(44,'正在鋪設山路','明隧道、谷底溯溪與風口吊橋');
   world=buildWorld(scene,true,true,handset);world.finishCar?.(car);
-  traffic=fleetView(scene,handset);
+  traffic=fleetView(scene,handset,car);
   showCheckpoints=checkpointMarkers(scene,raceGates.slice(0,-1).map(g=>g.at),{label:true,frame(at,side){
    return {position:point(at,side*(rim(at,side)+1.22),-.13),heading:-sample(at).h};
   }});
@@ -493,6 +490,9 @@ export async function enterWildRidge(onExit:()=>void,recovery?:StageRaceCheckpoi
   // Compile the seven distinct gallery / water / storm / foliage views
   // before granting control, including a warm draw of the moving vehicles.
   const probe=new T.PerspectiveCamera(75,16/9,.28,8250);
+  // Queue the shaders as a batch before the first draw asks the driver
+  // for link results. Keep the draws for uploads, shadows and live rigs.
+  renderer.compile(scene,probe);
   renderer.setViewport(0,0,128,72);
   for(const s of [52,1580,4380,8060,8840,10710,11810]){
    probe.position.copy(point(s,0,2.4));probe.lookAt(point(s+64,0,1.4));

@@ -150,8 +150,8 @@ for(const mobile of [false,true])test.describe(mobile?'touch':'desktop',()=>{
   await page.waitForTimeout(2000);
   const title=root.locator('.stage-segment-hud'),label=root.locator('[data-cp-target]');
   if(stage==='canyon'){
-   await expect(title.locator('strong')).toHaveText('01　果園集貨棚');
-   await expect(title.locator('#ridge-station')).toHaveText(/^0\.\d{2} \/ 12 km　\d+ m　柏油$/);
+   await expect(title).toHaveText('果園集貨棚');
+   await expect(title.locator('small')).toHaveCount(0);
    await expect(label).toHaveText(/^檢查點　\d+ m$/);
   }else{
    await expect(title).toHaveText(await title.locator('strong').innerText());

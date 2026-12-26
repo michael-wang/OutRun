@@ -44,7 +44,7 @@ export function mountStartLights(root:HTMLElement,sound:EngineSound){
   // Autoplay can stay suspended indefinitely. Leave the existing in-race
   // audio prompt usable and never queue a GO cue for a later gesture.
   if(!muted&&ctx){
-   if(revAt!==undefined&&engineAtOutput(ctx,revAt))sound.raceStartCue('GO');
+   if(revAt!==undefined&&engineAtOutput(ctx,revAt))sound.raceStartCue('GO','soft');
    else if(age<limit)return false;
   }
   label.textContent='GO!';root.dataset.step='go';clearAt=now+410;
