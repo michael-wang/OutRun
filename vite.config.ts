@@ -1,3 +1,4 @@
+import {packRivalMeshes} from './scripts/rival-mesh-pack';
 import {optionBPackaging} from './scripts/option-b-packaging';
 import {optionBLocalServer} from './scripts/option-b-local-server';
 import {defineConfig, type Plugin} from 'vite';
@@ -127,4 +128,4 @@ function buildCommit(){
 }
 const homewardBaked = homewardCacheFiles.every(name =>
   existsSync(join(homewardBakeDir,name)));
-export default defineConfig({cacheDir:'.vite-r11-review-cache',define:{'import.meta.env.VITE_GAME_VERSION':JSON.stringify(version),'import.meta.env.HOMEWARD_BAKED':JSON.stringify(homewardBaked),'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',build:{copyPublicDir:false,rollupOptions:{input:{menu:resolve('index.html'),homeward:resolve('src/homeward/index.html')}}},plugins:[homewardPackaging(),optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});
+export default defineConfig({cacheDir:'.vite-r11-review-cache',define:{'import.meta.env.VITE_GAME_VERSION':JSON.stringify(version),'import.meta.env.HOMEWARD_BAKED':JSON.stringify(homewardBaked),'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',build:{copyPublicDir:false,rollupOptions:{input:{menu:resolve('index.html'),homeward:resolve('src/homeward/index.html')}}},plugins:[packRivalMeshes(),homewardPackaging(),optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});

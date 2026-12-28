@@ -1,4 +1,4 @@
-import {touring,mandarin} from './touring';
+import {touring} from './touring';
 import {playerHalf,playerProjectedHalfWidth} from './player-footprint';
 import {confirmExit,exitAction} from './arcade/exit-confirm';
 import './arcade/race-ready.css';
@@ -6,7 +6,7 @@ import {freezeControls,racePhasePresentation,type RacePhase} from './arcade/race
 import {mountThrottleStart} from './arcade/race-ready';
 import {preparePlayerCarPresentation} from './player-car-presentation';
 import {coastSurfaceAt,coastSurfaceRide,coastVehicleRide} from './coast-surface-profile';
-import {coastPuddleAt,CoastFarmSuspension} from './coast-farm-puddles';
+import {CoastFarmSuspension} from './coast-farm-puddles';
 import {CoastFarmSpray} from './coast-farm-spray';
 import {CoastMobileResolution} from './coast-performance';
 import {farmProbeDepartureAt,farmProbePrefetchAt,CoastFarmProbes,farmProbeTime} from './coast-farm-probes';
@@ -18,13 +18,13 @@ import {coastBeachHeight} from './scenery-cross-section';
 import {EASY_HANDLING_PROFILE} from './arcade/flow-driving';
 import './arcade/driver-dial.css';
 import './arcade/race-hud-actions.css';
-import {raceHudFullscreenIcon,raceHudPauseIcon} from './arcade/race-hud-actions';
+import {mountCoastScreen,navigateCoastMenu,navigateCoastResults} from './coast-screen';
 import {brakeSkid,rivieraWheelInput} from './arcade/motion';
 import {levelChaseCamera} from './arcade/tilt-camera';
 import {mountDrivingViews} from './arcade/driving-views';
 import {arcadeChase,followArcadeFov,poseArcadeChase,type ChaseRoadPoint} from './arcade/chase-rig';
 import {ArcadeChaseFeel} from './arcade/chase-feel';
-import {steeringFace,pedalIcon} from './driving-control-faces';
+import {mountCoastReport} from './coast-report';
 import {CoastDriver,updateCoastFootprint} from './coast-driver';
 import {kentingPlaced} from './kenting-installation';
 import {beach2,BEACH2_INCIDENT_SIGHTLINE} from './beach2-profile';
@@ -41,7 +41,7 @@ import {coastLessonAt} from './content/coast-onboarding';
 import {coastHeroNear} from './content/coast-direction';
 import {COAST_SCENIC_ACTS,coastScenicActAt,coastSegmentNameAt} from './coast-journey-layout';
 import {MobileCarShadow} from './mobile-car-shadow';
-import {WheelContactPatch} from './wheel-contact-patch';
+import {createCoastWheelGrounding,type CoastContact} from './coast-wheel-grounding';
 import {GAME_VERSION} from './build-info';
 import {saveRaceCheckpoint,clearRaceCheckpoint,type RaceCheckpoint} from './race-recovery';
 import {disposeScene} from './dispose-scene';
@@ -61,14 +61,14 @@ import {emergencyRelativePose} from './arcade/emergency-voice';
 import type {TrafficActor as EmergencyTrafficActor} from './traffic';
 import {coastContactSurface} from './coast-contact-feedback';
 import {ImpactSparks,warmImpactSparks} from './impact-sparks';
-import {CANYON_BEND} from './canyon-identity';
+import {coastSceneQueries} from './coast-scene-queries';
 import * as THREE from 'three';
 import { createWorld } from './world';
 import {hairWindPreset} from './cabin-wind';
 import type {CarPaintController} from './car';
-import {CAR_COLORS,CAR_PAINT_PRESETS,isCarColor,readCarColor,saveCarColor} from './car-appearance';
+import {isCarColor,readCarColor,saveCarColor} from './car-appearance';
 import {CarPaintPicker} from './car-paint-picker';
-import { createState, angleDifference, type InputState } from './handling';
+import { createState, type InputState } from './handling';
 import { InputController, readSwapped, saveSwapped } from './input';
 import { EngineSound } from './sound';
 import {RivalRace,coastDuelEntries} from './rival-race';
@@ -90,7 +90,7 @@ import {gearReadout} from './speedometer';
 import {mountSpeedHud} from './arcade/speed-hud';
 
 import {createArrival,stepArrival,previousTimesFor} from './arcade/arrival';
-import {bindRaceResult,raceResultMarkup} from './arcade/race-result';
+import {bindRaceResult} from './arcade/race-result';
 import './arcade/race-result.css';
 import {COAST_GATES,coastClock,coastalGateMarkers} from './coast-arcade';
 import {coastFinishSupporters} from './content/coast-finish';
@@ -107,10 +107,9 @@ import {DriveTelemetry} from './drive-telemetry';
 import {playStats} from './play-stats';
 import {mountRacePhoto} from './race-photo';
 import {PhotoCapture} from './photo-capture';
-import {TireEffects,driftTrailIntensity,type TireContact,type WindSampler} from './tire-effects';
+import {TireEffects,driftTrailIntensity,type WindSampler} from './tire-effects';
 import {sampleCoastWind} from './coast-wind';
 import {CoastDuskShadows} from './coast-dusk-shadows';
-import {COAST_SUN} from './coast-sun-direction';
 import {Traffic,trafficRecipe} from './traffic';
 import {newTrafficSessionSeed} from './traffic-flow';
 import {FinishStats} from './finish-stats';
@@ -182,56 +181,7 @@ const brick=pilot;
 let l2UI:ReturnType<typeof mountCoastReview>|undefined,brickCompleted=false;
 
 
-// Draw the same scale on each half of the absolute-position steering control.
-
-document.querySelector('#app')!.innerHTML = `
-<div id="view"></div>
-<span id="drive-distance" hidden></span>
-<div id="rear-rival-tags" aria-hidden="true" hidden></div>
-${raceResultMarkup}
-<aside id="race-director" hidden><div id="race-cameras"></div><output id="race-data"></output></aside><div class="vignette"></div>
-<div id="drive-hud" hidden>0:00 · — FPS</div><div id="route-name" hidden><span id="route-title"></span><small id="release-version">${trip?.generatorVersion??GAME_VERSION}</small></div>
-
-<header><span class="wordmark">FIRST DRIVE <small>ARCADE VELOCITY / 03</small></span><nav ${playerUi?'class="race-hud-actions"':''}>${playerUi?'<button id="coast-full-run" class="race-hud-action" type="button" aria-label="全螢幕">'+raceHudFullscreenIcon+'</button>':''}<button id="pause" ${playerUi?'class="race-hud-action"':''} aria-label="${playerUi?'暫停':'Pause / Menu'}">${playerUi?raceHudPauseIcon:'Ⅱ Menu'}</button></nav></header><aside class="stage-segment-hud" id="coast-segment-hud" aria-label="目前區段" hidden><strong id="race-segment"></strong></aside>
-<div id="immersive-note" role="status" hidden></div><aside id="coast-timer" hidden></aside>
-<aside id="speed" class="driver-dial" aria-label="Speedometer"><canvas class="coast-arcade-dial" id="coast-dial" aria-hidden="true"></canvas><div class="speed-reading"><strong>000</strong><small>km/h</small></div><b id="gear" class="dial-gear"></b></aside>
-<div id="qa-tools" aria-label="測試工具列"><button id="photo-button" aria-label="截圖" data-key-hint="F8" data-pad-hint="TOUCHPAD" hidden>📷 截圖</button></div><button type="button" id="unlock-audio" hidden>點一下或按鍵開啟音效</button><div id="photo-status" role="status" hidden>Photo saved locally</div><div id="ready-countdown" role="status" hidden>READY</div>
-<section id="menu" class="panel"><div class="eyebrow">A LITTLE SUN. A LONG WAY HOME.</div><h1>Take the<br>coast road.</h1><p>Steer through the bends. Lift or brake to find your line.</p><button id="drive" class="primary">Play <span>↗</span></button><p class="keys">A / D steer &nbsp; Space accelerate<br>Enter brake &nbsp; P / Esc pause &nbsp; R restart</p><small>SCENIC JOURNEY · LOCAL PLAYTEST · v0.8</small></section>
-<section id="paused" class="panel" hidden><div class="eyebrow">TAKE A BREATHER</div><h1>Coast is clear.</h1><button id="resume" class="primary">Play / resume ↗</button><div class="menu-actions"><button id="restart">Restart</button><button id="sound" aria-pressed="true">Sound on</button><button id="settings">Settings</button><button id="fullscreen">Fullscreen</button><button id="free-export">Export feedback</button></div><p id="iphone-fullscreen-hint" role="status" hidden>On iPhone, open this site in Safari. Tap Share → Add to Home Screen, then launch the icon to hide Safari browser bars. Rotate the phone to landscape to drive.</p></section>
-<section id="preferences" class="panel" hidden><div class="eyebrow">${playerUi?'遊戲設定':'MAKE YOURSELF AT HOME'}</div><h2>${playerUi?'操作設定':'Controls'}</h2><label class="setting"><input id="swap" type="checkbox"> ${playerUi?'左右操作對調':'Steering on the right'}</label><label id="car-paint-setting" for="car-paint"><span>車身顏色</span><select id="car-paint" aria-label="車身顏色">${CAR_COLORS.map(color=>`<option value="${color}">${CAR_PAINT_PRESETS[color].label}</option>`).join('')}</select></label><div id="car-paint-list" role="listbox" aria-label="車身顏色" hidden>${CAR_COLORS.map(color=>`<button type="button" role="option" data-paint="${color}" aria-selected="false">${CAR_PAINT_PRESETS[color].label}</button>`).join('')}</div><p>${playerUi?'傾斜時對調油門與煞車，觸控時對調方向條與踏板。':'Accelerator stays above brake on either side.'}</p><p>Gamepad button check: <span id="gamepad-diagnostic">No connected gamepad.</span></p><button id="close-settings" class="primary">${playerUi?'完成':'Done'}</button></section>
-<div id="touch">
- <div id="steering-strip" class="steering" role="slider" tabindex="0" aria-label="${playerUi?'方向盤':'Steering position'}" aria-keyshortcuts="A D" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
-  ${steeringFace}
-  <i class="steer-cursor" aria-hidden="true"></i>
- </div>
- <div class="pedals" data-touch-pedals>
-  <button id="race-start" data-control="gas" aria-label="${playerUi?'油門':'Gas'}" data-pad-hint="R2" data-key-hint="${playerUi?'空白':'SPACE'}" aria-keyshortcuts="Space">
-   ${pedalIcon}
-  </button>
-  <button data-control="brake" aria-label="${playerUi?'煞車':'Brake'}" data-pad-hint="L2" data-key-hint="ENTER" aria-keyshortcuts="Enter">
-   ${pedalIcon}
-  </button>
- </div>
-</div>
-<div id="rotate">
- ${playerUi?'<hgroup class="portrait-brand"><h1>極速漫遊</h1><p>海濱公路</p></hgroup>':'<span>↻</span>Turn toward the horizon'}
- <div id="rotate-launch-status"></div>
-</div>
-<section id="player-start" aria-label="Start driving" hidden>
-  <div id="player-title" class="player-title">極速漫遊</div>
-  <p id="player-subtitle">公路冒險</p>
-  <dl id="player-finish-stats" aria-label="本次旅程數據" hidden>
-   <div><dt>時間</dt><dd id="finish-time">—</dd></div>
-   <div><dt>平均速度</dt><dd id="finish-average">—</dd></div>
-   <div><dt>最高速度</dt><dd id="finish-max">—</dd></div>
-   <div><dt>碰撞</dt><dd id="finish-collisions">—</dd></div>
-  </dl>
-  <button id="player-play" class="primary">開始駕駛</button>
-  <p id="player-loading" role="status">道路準備中…</p><button id="player-retry" hidden>重試載入</button>
-  <div class="player-secondary"><button id="player-restart" hidden>重新開始</button><button id="race-watch" hidden>觀看對手</button><button id="results-menu" hidden>回到主選單</button><button id="player-options">操作設定</button><button id="player-sound">音效開</button><button id="player-install-guide" hidden>更多畫面空間</button></div>
-  <p id="player-install-help" role="status" hidden>iPhone Safari：分享 → 加入主畫面，再從主畫面開啟遊戲，即可減少瀏覽器工具列。</p>
-</section>`;
-document.getElementById('startup-fallback')!.hidden=true;
+mountCoastScreen(trip.generatorVersion??GAME_VERSION);
 const $ = (id:string) => document.getElementById(id)!;
  // Developer-only lesson guide; not loaded into production UI.
  const r5LessonBadge=import.meta.env.DEV&&params.get('r5qa')==='1'
@@ -503,7 +453,7 @@ let inspectionView:'front'|'side'|'cockpit'|'rear3q'|undefined;
 let macroOverhead=false;
 let optionBDaylight=false;
 const optionBReviewLights=new Map<THREE.Light,{color:THREE.Color;intensity:number}>();
-let wheelContacts:(TireContact & {point:number[];roadStation:number;roadLateral:number;water:number;side:number})[]=[];
+let wheelContacts:CoastContact[]=[];
 let tireEffects=new TireEffects(world.scene),dustEffects=new TireEffects(world.scene,'dust'),impactSparks=new ImpactSparks(world.scene);
 tireEffects.setGroundCling();
 const farmSpray=new CoastFarmSpray(world.scene,world.sample);
@@ -693,85 +643,7 @@ function applyShadowTechnique(technique:CoastShadowTechnique,enabled:boolean){
   `input[data-shadow-technique="${technique}"]`);
  if(checkbox)checkbox.checked=enabled;
 }
-const down=new THREE.Vector3(0,-1,0),contactRay=new THREE.Raycaster(new THREE.Vector3(),down,0,12),contactShadows=Array.from({length:4},()=>{const m=new THREE.Mesh(new THREE.CircleGeometry(.34,16),new THREE.MeshBasicMaterial({color:coastUltraMode?0x000000:0x172d28,transparent:true,opacity:.24,depthWrite:false}));m.visible=false;world.scene.add(m);return m;});
-const wheelPatch=new WheelContactPatch(deferTrafficDraw);
-const wheelGroups:THREE.Group[]=[];
-const wheelBottom=new THREE.Vector3(),wheelAxis=new THREE.Vector3(),tireRadial=new THREE.Vector3();
-const parentUp=new THREE.Vector3(),wheelDelta=new THREE.Vector3();
-const shadowUp=new THREE.Vector3(0,1,0),shadowNormal=new THREE.Vector3();
-const meshHits:THREE.Intersection[]=[];
-let wheelSurfaces=world.scene.children.filter(o=>o.name==='driving-surface'||o.name==='shoulder');let surfacesReady=false;
-
-const wheelRadius=touring?mandarin.wheelRadius:.46;
-function updateWheelBottom(pivot:THREE.Group){
- pivot.updateWorldMatrix(false,false);
- wheelAxis.set(1,0,0).transformDirection(pivot.matrixWorld);
- tireRadial.set(0,1,0).addScaledVector(wheelAxis,-wheelAxis.y).normalize();
- wheelBottom.setFromMatrixPosition(pivot.matrixWorld)
-  .addScaledVector(tireRadial,-wheelRadius).addScaledVector(wheelAxis,-Math.sign(wheelAxis.y)*(touring?.105:.135));
-}
-
-function probeWheel(usePatch:boolean){
- contactRay.ray.origin.copy(wheelBottom);contactRay.ray.origin.y+=4;
- if(usePatch)return wheelPatch.intersect(contactRay);
- const hit=world.streamer?world.streamer.raycastContacts(contactRay,state.distance)[0]:
-  contactRay.intersectObjects(wheelSurfaces,true,meshHits)[0];
- meshHits.length=0;
- if(!hit)return false;
- wheelPatch.point.copy(hit.point);
- if(hit.face)wheelPatch.normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
- else wheelPatch.normal.copy(shadowUp);
- wheelPatch.onRoad=hit.object.name==='driving-surface';
- return true;
-}
-
-function groundWheels(){
- const pivots=world.car.userData.wheelPivots as THREE.Group[];
- if(!surfacesReady){world.scene.updateMatrixWorld(true);surfacesReady=true;}
- const usePatch=world.streamer?wheelPatch.prepare(world.streamer.contactSurfaces(state.distance,wheelGroups),state.distance):false;
- wheelGroups.length=0;
- const road=world.sample(state.distance),right=road.right,tangent=road.tangent;
- const alongInv=1/Math.hypot(tangent.x,tangent.z);
- wheelContacts=pivots.map((pivot,index)=>{
-  pivot.position.y=wheelRadius;
-  const parent=pivot.parent!;
-  parent.updateWorldMatrix(true,false);
-  parentUp.setFromMatrixColumn(parent.matrixWorld,1);
-  updateWheelBottom(pivot);
-  let hit=probeWheel(usePatch);
-  for(let i=0;hit&&i<2;i++){
-   const denominator=wheelPatch.normal.dot(parentUp);
-   if(Math.abs(denominator)<.2)break;
-   const offset=pivot.position.y-wheelRadius;
-   const correction=THREE.MathUtils.clamp(wheelPatch.normal.dot(wheelDelta.subVectors(wheelPatch.point,wheelBottom))/denominator,-.4-offset,.4-offset);
-   const oldY=pivot.position.y;
-   pivot.position.y+=correction;
-   // Only reuse a hit when this pivot did not move at all. A tilted suspension
-   // can cross a triangle or material boundary even on its final small correction.
-   if(pivot.position.y===oldY)break;
-   updateWheelBottom(pivot);
-   hit=probeWheel(usePatch);
-   if(Math.abs(correction)<.001)break;
-  }
-  const shadow=contactShadows[index];
-  shadow.visible=hit&&(!coastUltraMode||coastShadowTechniqueEnabled('contactDecals'));
-  if(shadow.visible){
-   shadowNormal.copy(wheelPatch.normal);
-   if(shadowNormal.y<0)shadowNormal.negate();
-   shadow.position.copy(wheelPatch.point).addScaledVector(shadowNormal,.025);
-   shadow.quaternion.setFromUnitVectors(shadowUp,shadowNormal);
-  }
-  const foot=hit?wheelPatch.point:wheelBottom;
-  const sx=foot.x-road.position.x,sz=foot.z-road.position.z;
-  const roadStation=state.distance+(sx*tangent.x+sz*tangent.z)*alongInv;
-  const roadLateral=sx*right.x+sz*right.z;
-  const water=hit&&wheelPatch.onRoad?coastPuddleAt(roadStation,roadLateral):0;
-  return {name:pivot.name,gap:hit?wheelBottom.y-wheelPatch.point.y:null,point:wheelBottom.toArray(),
-   surface:hit?wheelPatch.point.toArray():null,normal:hit?wheelPatch.normal.toArray():undefined,onRoad:hit&&wheelPatch.onRoad,
-   roadStation,roadLateral,water,side:Math.sign(roadLateral-state.lateral)||1,
-   roadDust:mode==='playing'&&coastUltraMode&&hit&&wheelPatch.onRoad?(1-water)*coastSurfaceAt(roadStation,undefined,roadLateral).gravel:0};
- });
-}
+const groundWheels=createCoastWheelGrounding(world,deferTrafficDraw);
 
 const speedAudit=import.meta.env.DEV?new SpeedAudit():undefined;
 function refreshImmersiveUI(){
@@ -926,7 +798,7 @@ function restart(){
   streamStartRequested=false;
   loadingStarted('正在準備重新出發',developmentRace?'重新載入起點道路與附近風景，完成後自動出發。':'重新載入起點道路與附近風景，完成後踩油門出發。');
  }
- resetRace();finishStats.reset();raceStartConfirmed=developmentRace;pausedRacePhase=null;readyEnabled=false;tripPauseDock?.collapse();l2UI?.setReviewExpanded(false);preparationSince=performance.now();sound.pause();sound.resetPassBy();brakeLights.reset();exhaustEffects.reset();pendingExhaustRpm=0;rerollTraffic();cones?.reset();triangles?.reset();tireEffects.clear();dustEffects.clear();impactSparks.clear();trafficSparks.clear();trafficImpact.reset();guardrail.reset();nextCoastRailSpark=0;rockContact.reset();coastStoneContact.reset();history.clear();if(stage)reportArea.hidden=true;if(stage)telemetry=new DriveTelemetry(stage.stageCode,stage.seed,stage.generatorVersion,driveReportStore());usedExternalControls=false;lastControls={gas:false,brake:false,steer:0};l2UI?.reset();world.car.userData.motion.reset();state=createState();if(brick){state.distance=BRICK_START;state.speed=trip?0:brick.entrySpeed/3.6;testControls=undefined;brickCompleted=false;}if(atDistance!==null){state.distance=atDistance;state.speed=0;}advancePowertrain(state,state.speed,false,0);state.worldHeading=world.sample(state.distance).roadHeading; elapsed=0; mode='ready';input.clear();sound.pause();world.streamer?.update(state.distance);
+ resetRace();finishStats.reset();raceStartConfirmed=developmentRace;pausedRacePhase=null;readyEnabled=false;tripPauseDock?.collapse();l2UI?.setReviewExpanded(false);preparationSince=performance.now();sound.pause();sound.resetPassBy();brakeLights.reset();exhaustEffects.reset();pendingExhaustRpm=0;rerollTraffic();cones?.reset();triangles?.reset();tireEffects.clear();dustEffects.clear();impactSparks.clear();trafficSparks.clear();trafficImpact.reset();guardrail.reset();nextCoastRailSpark=0;rockContact.reset();coastStoneContact.reset();history.clear();if(stage)driveReport.hide();if(stage)telemetry=new DriveTelemetry(stage.stageCode,stage.seed,stage.generatorVersion,driveReportStore());usedExternalControls=false;lastControls={gas:false,brake:false,steer:0};l2UI?.reset();world.car.userData.motion.reset();state=createState();if(brick){state.distance=BRICK_START;state.speed=trip?0:brick.entrySpeed/3.6;testControls=undefined;brickCompleted=false;}if(atDistance!==null){state.distance=atDistance;state.speed=0;}advancePowertrain(state,state.speed,false,0);state.worldHeading=world.sample(state.distance).roadHeading; elapsed=0; mode='ready';input.clear();sound.pause();world.streamer?.update(state.distance);
  readyEnabled=!replayPreparing;ui();if(developmentRace&&readyEnabled)start();
 }
 $('player-retry').onclick=()=>$('stage-retry').click();
@@ -1333,7 +1205,7 @@ function render(dt:number,draw=true){
   if((hintRefreshTicks++%60)===0)refreshHints();
   world.car.userData.motion.render();
   const rayStart=fpsProfiling?performance.now():0;
-  groundWheels();
+  wheelContacts=groundWheels(state,mode==='playing');
   const rayEnd=fpsProfiling?performance.now():0;
   let shoulderContacts=0,roadContacts=0;
   if(mode==='playing')for(const c of wheelContacts){
@@ -1403,15 +1275,7 @@ const pad=new GamepadInput(input,action=>{
  if(action==='photo'){void photograph();return;}
  if(exitAction(action))return;
  if(brickCompleted&&!standingsPanel.hidden){
-  const actions=[$('result-replay'),$('result-menu')];
-  const selected=actions.indexOf(document.activeElement as HTMLElement);
-  if(action==='confirm'){actions[Math.max(0,selected)].click();return;}
-  if(action==='back'){actions[1].click();return;}
-  if(action==='left'||action==='right'||action==='up'||action==='down'){
-   const delta=action==='left'||action==='up'?-1:1;
-   // On touch there may be no focused button until the controller moves.
-   actions[((selected<0?0:selected)+delta+actions.length)%actions.length].focus({preventScroll:true});
-  }
+  navigateCoastResults(action);
   return;
  }
  if(action==='camera-reset'){if(!settingsOpen&&observed<0&&!sceneInspector?.isOpen)cameraOrbit.reset();return;}
@@ -1433,14 +1297,7 @@ const pad=new GamepadInput(input,action=>{
  if(mode==='playing')return;
  const scope=(settingsOpen?$('preferences'):trip&&mode==='paused'&&!brickCompleted?tripPauseDock?.element:playerUi?(brickCompleted?$('race-standings'):$('player-start')):document.getElementById('l2-lab'));
  if(!scope)return;
- const active=document.activeElement;
- if((action==='left'||action==='right')&&active instanceof HTMLInputElement&&active.type==='range'&&scope.contains(active)){
-  if(action==='right')active.stepUp();else active.stepDown();active.dispatchEvent(new Event('input',{bubbles:true}));return;
- }
- const items=Array.from(scope.querySelectorAll<HTMLElement>('button,a,input,select')).filter(x=>x.offsetParent!==null&&!x.hasAttribute('disabled'));
- // Scene QA remains available via its explicit button/Y shortcut, outside menu navigation.
- if(action==='confirm'){const active=document.activeElement as HTMLElement;if(items.includes(active))active.click();else items[0]?.click();return;}
- const index=items.indexOf(document.activeElement as HTMLElement),delta=action==='up'||action==='left'?-1:1;items[(index<0?0:(index+delta+items.length)%items.length)]?.focus();
+ navigateCoastMenu(scope,action);
 },()=>setInputMode('gamepad'),()=>{if(inputMode==='gamepad')setInputMode(mobile()?'touch':'keyboard');});
 pad.analogDrive=true;
 const perf={fps:0,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled};
@@ -1698,20 +1555,16 @@ const labFullscreen=document.getElementById('l2-fullscreen');
 if(labFullscreen){const hint=document.createElement('p');hint.id='l2-iphone-fullscreen-hint';hint.setAttribute('role','status');hint.textContent=$('iphone-fullscreen-hint').textContent;hint.hidden=true;labFullscreen.closest('.l2-actions')?.after(hint);}
 refreshImmersiveUI();
 if(world.streamer){const status=document.createElement('p');status.id='stream-status';status.setAttribute('role','status');document.getElementById('l2-play')!.after(status);}
-const reportArea=document.createElement('section');reportArea.id='drive-report';reportArea.hidden=true;
-if(stage){document.getElementById('l2-events')!.after(reportArea);const recent=document.createElement('button');recent.id='drive-recent';recent.textContent='Last drive report';recent.onclick=()=>{const saved=DriveTelemetry.recent(trip?'outrun-trip-drive-reports-v09':undefined)[0];if(saved)renderDriveReport(saved);};document.getElementById('l2-export')!.after(recent);}
-if(import.meta.env.DEV){
- const row=document.createElement('p');row.id='photo-folder';row.hidden=true;const path=document.createElement('span'),open=document.createElement('button');open.textContent='Open Folder';open.hidden=true;row.append(path,open);document.getElementById('l2-export')!.after(row);
- const refreshFolder=async()=>{try{const response=await fetch('/__outrun_photo_info',{cache:'no-store'});if(!response.ok)return;const info=await response.json();if(!info.folder)return;path.textContent=`Screenshots on PC: ${info.folder} `;open.hidden=!info.openAllowed;row.hidden=false;}catch{row.hidden=true;}};
- open.onclick=async()=>{open.disabled=true;try{const response=await fetch('/__outrun_open_photos',{method:'POST'});if(!response.ok)throw Error();}catch{path.textContent+=' (Could not open folder.)';}finally{open.disabled=false;}};
- refreshPhotoFolder=()=>{void refreshFolder();};refreshPhotoFolder();
-}
-function renderDriveReport(report:ReturnType<DriveTelemetry['report']>){const m=report.metrics;reportArea.hidden=false;reportArea.replaceChildren();const heading=document.createElement('h3');heading.textContent='Drive summary · '+report.stageCode;const summary=document.createElement('p');const pct=(x:number,total:number)=>total?(100*x/total).toFixed(1):'0.0';summary.textContent=`${m.time.toFixed(1)} s · peak ${m.peakSpeed.toFixed(0)} km/h · gas ${pct(m.gasSeconds,m.time)}% · braking ${m.brakePresses} / ${m.brakeSeconds.toFixed(1)} s · off road ${m.offroadEpisodes} / ${m.offroadSeconds.toFixed(1)} s · high steer ${pct(m.highSteerSeconds,m.time)}%`;const thresholds=document.createElement('p');thresholds.textContent=m.thresholds.map(x=>`≥${x.speed}: ${pct(x.time,m.time)}% time, ${pct(x.distance,m.distance)}% distance`).join(' · ')+` · fast unbraked bends ${pct(m.fastUnbrakedBend,m.bendDistance)}%`;const detail=document.createElement('pre');detail.textContent=Object.entries(report.beats).map(([id,b])=>`${id}: avg ${b.averageSpeed.toFixed(0)}, min ${b.minSpeed.toFixed(0)}, max ${b.maxSpeed.toFixed(0)} km/h · curve avg ${b.curveAverageSpeed?.toFixed(0)??"—"} · brakes ${b.brakes} · offroad ${b.offroad.toFixed(1)}s`).join('\n');const button=document.createElement('button');button.textContent='Export Drive Report JSON';button.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=`outrun-drive-${report.runId}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};reportArea.append(heading,summary,thresholds,button,detail);}
-function showDriveReport(){if(telemetry)renderDriveReport(telemetry.report());}
+const driveReport=mountCoastReport();
+refreshPhotoFolder=driveReport.refreshPhotoFolder;
+function showDriveReport(){if(telemetry)driveReport.renderDriveReport(telemetry.report());}
 $('free-export').onclick=()=>l2UI?.exportCurrent();$('free-export').hidden=!!brick;
 if(!mobile())requestAnimationFrame(()=>!signal.aborted&&document.getElementById(playerUi?'player-play':'l2-play')?.focus());
 
-if(import.meta.env.DEV){(window as any).__drive={
+if(import.meta.env.DEV){
+ const down=new THREE.Vector3(0,-1,0);
+ (window as any).__drive={
+  ...coastSceneQueries(world,camera,()=>state),
   ...(params.has('bakeFarmProbes')?{bakeFarmProbe:async(id:string)=>{
    const {bakeFarmProbe}=await import('./coast-farm-probe-bake');
    return bakeFarmProbe(renderer,world.scene,world.sample,id);
@@ -1755,7 +1608,6 @@ if(import.meta.env.DEV){(window as any).__drive={
   arcadeCheckpoints:()=>({deadline:gateClock.deadline,outcome:gateClock.outcome,events:gateClock.events,arrival,previousTimes,duels:race.encounters,next:splits.next,history:splits.history.map(s=>({...s}))}),
   driveState:()=>({...state,elapsed,mode,trackLength:world.length}),
   streamFrame:()=>({elapsed,distance:state.distance,held:streamHeld,road:world.streamer?.roadReady(state.distance)??true,cameraRoad:world.streamer?.roadReady(Math.max(0,state.distance-40))??true,safe:world.streamer?.canDrive(state.distance,worldSpeed(state.speed))??true,contextLost}),
-  centerRoad:()=>{const p=world.sample(state.distance),ray=new THREE.Raycaster(p.position.clone().add(new THREE.Vector3(0,10,0)),down,0,20);return world.streamer?.raycastContacts(ray,state.distance).some(h=>Math.abs(h.point.y-p.position.y)<.08)??true;},
   carView:(view:'front'|'side'|'cockpit'|'rear3q')=>{
     manual=true;inspectionView=view;render(1/60);
   },
@@ -1770,12 +1622,8 @@ if(import.meta.env.DEV){(window as any).__drive={
   workingHarbour:()=>workingHarbour?{...workingHarbour.inspect,visible:workingHarbour.root.visible}:null,
   coastBoatShadow:(enabled?:boolean)=>{if(enabled!==undefined&&ultraOcean){ultraOcean.boatShadow.enabled=enabled;render(0);}return ultraOcean?.boatShadow.stats;},
   coastWater:()=>({mode:ultraOcean?'ultra':coastUltraMode?'basic':'disabled',...ultraOcean?.stats}),
-  coastNature:()=>{let batches=0,visible=0,instances=0,triangles=0;const materials=new Set(),textures=new Set();world.scene.traverse(o=>{if(!(o instanceof THREE.InstancedMesh)||!o.userData.nature)return;batches++;const m=o.material as THREE.MeshStandardMaterial;materials.add(m);if(m.map)textures.add(m.map);if(o.visible){visible++;instances+=o.count;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*o.count;}});return {batches,visible,instances,triangles,materials:materials.size,textures:textures.size};},
   tireEffects:()=>tireEffects.inspect(),
-  railClearance:()=>{const p=world.sample(state.distance),v=new THREE.Vector3();let edge=-Infinity;world.car.updateMatrixWorld(true);world.car.traverse(o=>{if(!(o instanceof THREE.Mesh))return;const a=o.geometry.getAttribute('position');for(let i=0;i<a.count;i++){v.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).sub(p.position);edge=Math.max(edge,v.dot(p.right));}});return CANYON_BEND.railOffset-CANYON_BEND.railHalfThickness-edge;},
   surfaceFeedback:()=>({road:coastSurfaceAt(state.distance,undefined,state.lateral),water:wheelContacts.map(c=>c.water),spray:farmSpray.inspect(),mirror:farmProbes.inspect(),sink:farmSuspension.heave,dust:dustEffects.inspect(),guard:guardrail.inspect(state.heading),sparks:impactSparks.inspect()}),
-  boundaryClearance:()=>{const p=world.sample(state.distance),right=new THREE.Vector3(p.right.x,0,p.right.z),v=new THREE.Vector3();let lo=Infinity,hi=-Infinity;world.car.updateMatrixWorld(true);world.car.traverse(o=>{if(!(o instanceof THREE.Mesh))return;const a=o.geometry.getAttribute('position');for(let i=0;i<a.count;i++){v.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).sub(p.position);const x=v.dot(right);lo=Math.min(lo,x);hi=Math.max(hi,x);}});const b=world.boundaries?.(state.distance);return {left:b?.left===undefined?null:lo-b.left,right:b?.right===undefined?null:b.right-hi};},
-  bridgeAudit:()=>{const p=world.sample(state.distance),ray=new THREE.Raycaster(),targets=['terrain','road-detail','road-support','shoulder'].flatMap(n=>world.scene.getObjectByName(n)?.children??[]);world.scene.updateMatrixWorld(true);return [0,25,-25].map(x=>{const origin=p.position.clone().addScaledVector(p.right,x);origin.y-=x===0?2:-5;ray.set(origin,new THREE.Vector3(0,-1,0));return {x,origin:origin.toArray(),hits:ray.intersectObjects(targets,true).slice(0,3).map(h=>({kind:h.object.userData.roadKind,y:h.point.y}))};});},
   bridge:()=>world.bridge,bridgeView:(enabled:boolean)=>{bridgeInspection=enabled;render(1/60);},
   shoulders:()=>world.shoulders?.(state.distance),
   rocks:()=>({sections:world.rockSections,contact:rockContact.inspect()}),
@@ -1799,48 +1647,9 @@ if(import.meta.env.DEV){(window as any).__drive={
   brakeLights:()=>brakeLights.inspect(),
   exhaust:()=>exhaustEffects.inspect(),
   challenges:()=>coastRuntime.course,
-  supportAudit:()=>{const group=world.scene.getObjectByName('road-support')!,children=(world.streamer?group.children.flatMap(c=>c.children):group.children).filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh).sort((a,b)=>(a.userData.chunkIndex??0)-(b.userData.chunkIndex??0));let maxSeam=0,nonFinite=0,maxTopError=0;for(let i=0;i<children.length;i++){const pos=children[i].geometry.getAttribute('position'),index=children[i].userData.chunkIndex??i,span=world.streamer?.chunkLength??1200,start=index*span,end=Math.min(world.length,start+span),n=pos.count/4-1;for(let row=0;row<=n;row++){const d=start+(end-start)*row/n,p=world.sample(d),width=world.halfAt(d);for(let side=0;side<2;side++){const expected=p.position.clone().addScaledVector(p.right,(side?1:-1)*(width+(world.shoulders?(side?world.shoulders(d).right:world.shoulders(d).left):6)));expected.y-=.1;maxTopError=Math.max(maxTopError,expected.distanceTo(new THREE.Vector3().fromBufferAttribute(pos,row*4+side*2)));}} for(let j=0;j<pos.count;j++)if(!Number.isFinite(pos.getX(j)+pos.getY(j)+pos.getZ(j)))nonFinite++;if(i&&(!world.streamer||index===children[i-1].userData.chunkIndex+1)){const prev=children[i-1].geometry.getAttribute('position');for(let j=0;j<4;j++){const a=new THREE.Vector3().fromBufferAttribute(prev,prev.count-4+j),b=new THREE.Vector3().fromBufferAttribute(pos,j);maxSeam=Math.max(maxSeam,a.distanceTo(b));}}}return{chunks:children.length,maxSeam,maxTopError,nonFinite};},
-  roadChunks:()=>{const road=world.scene.getObjectByName('driving-surface')!;return {count:road.children.length,cullable:road.children.every(o=>o.frustumCulled)};},
   telemetry:()=>telemetry?.report(),
   brick:()=>brick??null,
-  sceneFingerprint:()=>{const values:number[]=[];world.scene.getObjectByName('scenery')!.traverse(o=>{if(o instanceof THREE.InstancedMesh)values.push(...o.instanceMatrix.array);});for(const name of ['driving-surface','lane-markings']){const mesh=world.scene.getObjectByName(name)!;mesh.traverse(o=>{const geometry=(o as THREE.Mesh).geometry;if(geometry?.attributes.position)for(const n of geometry.attributes.position.array)values.push(n);});}let hash=2166136261;for(const n of values){hash^=Math.round(n*1000);hash=Math.imul(hash,16777619);}return {hash:hash>>>0,count:values.length};},
   steering:()=>({rawSteer:input.steeringTarget,effectiveSteer:input.effectiveSteer,appliedSteer:state.appliedSteer,requiredSteer:requiredSteering(world.sample(state.distance).curvature,state.speed),roadRelativeX:state.lateral,challenge:world.sample(state.distance).challenge}),
-  lookahead:(seconds=2)=>{
-    const p=world.sample(state.distance),travel=worldSpeed(state.speed),rows=[];
-    for(let t=0;t<=seconds+.001;t+=.1){const q=world.sample(state.distance+travel*t),projected=q.position.clone().project(camera);rows.push({seconds:t,position:q.position.toArray(),screenX:projected.x,screenY:projected.y,headingChange:angleDifference(q.roadHeading-p.roadHeading)});}
-    return {curvature:p.curvature,requiredSteer:requiredSteering(p.curvature,state.speed),renderedBodyYaw:state.heading,skidState:state.drifting,rows};
-  },
-  roadSight:(offsets:number[])=>{
-    // Static sight preview for a moved connector, sampled only on request.
-    // Traffic can further reduce visibility during the actual drive.
-    const eye=camera.position;
-    world.scene.updateMatrixWorld(true);
-    const objects=world.scene.children.filter(o=>['driving-surface','terrain','shoulder','inland-ridge','distant-ridge'].includes(o.name));
-    return offsets.filter(m=>Number.isFinite(m)&&m>0&&m<=300).map(m=>{
-      const d=state.distance+m,point=world.sample(d).position.clone();
-      point.y+=.6; // Centre of a low obstacle on the road.
-      const delta=point.clone().sub(eye),range=delta.length();
-      const ndc=point.clone().project(camera);
-      const ray=new THREE.Raycaster(eye,delta.normalize(),.1,Math.max(.1,range-.1));
-      const obstruction=ray.intersectObjects(objects,true).find(hit=>{
-        for(let node:THREE.Object3D|null=hit.object;node;node=node.parent)if(!node.visible)return false;
-        return true;
-      });
-      return {station:d,ahead:m,range,loaded:world.streamer?.roadReady(d)??true,
-        inFrame:Math.abs(ndc.x)<=1&&Math.abs(ndc.y)<=1&&ndc.z>=-1&&ndc.z<=1,
-        hitM:obstruction?.distance??null};
-    });
-  },
-  sunSight:(azimuths:number[])=>{
-    // Read-only DEV diagnostic against the actual loaded terrain/prop meshes.
-    // Rendering remains the visual authority (alpha materials/clipping differ).
-    world.scene.updateMatrixWorld(true);
-    const objects=world.scene.children.filter(o=>o.name.startsWith('coast-mountains-')||['terrain','shoulder','distant-ridge','inland-ridge','inland-ledge','scenery','authored-static-props'].includes(o.name));
-    const elevation=Math.asin(COAST_SUN.y),horizontal=Math.cos(elevation);
-    return azimuths.map(degrees=>{const a=degrees*Math.PI/180,direction=new THREE.Vector3(Math.sin(a)*horizontal,COAST_SUN.y,Math.cos(a)*horizontal),ray=new THREE.Raycaster(camera.position,direction,0,12000);
-      const hits=ray.intersectObjects(objects,true).filter(h=>{let o:THREE.Object3D|null=h.object;while(o){if(!o.visible)return false;o=o.parent;}return true;});
-      return {degrees,eye:camera.position.toArray(),direction:direction.toArray(),hits:hits.slice(0,3).map(h=>({name:h.object.name,range:h.distance,point:h.point.toArray()}))};});
-  },
   surfaceProbe:(distance:number,lateral=0)=>{
     world.scene.updateMatrixWorld(true);const p=world.sample(distance).position.addScaledVector(world.sample(distance).right,lateral);
     const ray=new THREE.Raycaster(p.clone().add(new THREE.Vector3(0,200,0)),new THREE.Vector3(0,-1,0));

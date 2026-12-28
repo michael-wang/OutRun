@@ -1,5 +1,11 @@
 # 遊戲架構與修改入口
 
+## 暮潮線與對手車資料
+
+[主程式](../src/main.ts)負責每局的生命週期與更新順序。[畫面和手把選單](../src/coast-screen.ts)、[駕駛報告](../src/coast-report.ts)、[車輪接地](../src/coast-wheel-grounding.ts)與[場景查詢](../src/coast-scene-queries.ts)分開維護。重開一局時要讀取當下的駕駛狀態，避免使用上局的資料。
+
+暮潮線與城際線共用的對手車仍以原始模型資料為準。[建置工具](../scripts/rival-mesh-pack.ts)按原有三角形次序將座標和法線存成 Float32，逐件壓縮後留在原分包。[讀取程式](../src/rival-mesh-reader.ts)還原成兩個陣列視圖，不新增網路請求。開發伺服器直接使用原始資料，調整模型時也要在建置版核對。
+
 ## 起跑音效與幀率 · v0.12.73
 
 四線從選單進入時，由[短期 Worker](../src/arcade/prepare-tire-roll.ts)依當局 AudioContext 的取樣率合成柏油、水泥、碎石與接縫聲，和場景載入並行。樣本只交給同一個音訊環境一次，寫入播放緩衝區後釋放暫存。中止、失敗或逾時會終止 Worker。若沒有可用的背景樣本，建立聲部時沿用同一套合成器。
