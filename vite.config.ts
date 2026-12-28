@@ -111,21 +111,61 @@ function offlineCoast():Plugin {
   for(const name of ['index.html','manifest.webmanifest','ui/city-loading-cinematic.jpg','ui/coast-loading-sailboats.jpg','ui/wild-ridge-dawn-tea.webp','ui/wild-ridge-dawn-tea-portrait.webp','ui/homeward-after-rain.webp','runtime/riviera62-rear-arch-r6.glb','runtime/riviera62-forged-wheel-r5.glb',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-nature/sediment-grain.png','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb'])files.add(name);
   for(const file of homewardRawFiles)files.delete(homewardPublicDir+'/'+file);
   const paths=[...files].sort(),hash=createHash('sha256');
-  for(const name of paths)hash.update(name).update('\0').update(await readFile(join(dir,name)));
+  const assetHashes:Record<string,string>={};
+  for(const name of paths){
+   const data=await readFile(join(dir,name));
+   hash.update(name).update('\0').update(data);
+   // Hash scripts and large binary assets. Always fetch documents and styles afresh.
+   if(name.endsWith('.js')||(data.length>=64*1024&&/\.(sea|hwm|shore|gz|png|ogg|glb|jpg|driver|json|webp|mp3|cube|bin|wav)$/.test(name))){
+    assetHashes[name]=createHash('sha256').update(data).digest('hex');
+   }
+  }
   const models=Object.fromEntries(await Promise.all(drivingModels.map(async file=>{
    const path='runtime/homeward-d12/'+file;
    return [path,{bytes:(await lstat(join(dir,path))).size,sha256:homewardDigests[file]}];
   })));
   const template=await readFile('public/sw.js','utf8');
   const revision=hash.update(template).digest('hex').slice(0,20);
-  await writeFile(join(dir,'sw.js'),template.replace('BUILD_REVISION',revision).replace('/* BUILD_FILES */ []',JSON.stringify(paths)).replace('/* MODEL_FILES */ {}',JSON.stringify(models)));
+  await writeFile(join(dir,'sw.js'),template.replace('BUILD_REVISION',revision).replace('/* BUILD_FILES */ []',JSON.stringify(paths))
+   .replace('/* ASSET_HASHES */ {}',JSON.stringify(assetHashes)).replace('/* MODEL_FILES */ {}',JSON.stringify(models)));
  }};
 }
 function buildCommit(){
- if(process.env.GITHUB_SHA)return process.env.GITHUB_SHA;
+ const sha=process.env.GITHUB_SHA;
+ if(sha&&/^[a-f0-9]{40}$/i.test(sha))return sha;
  try{return execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','ignore']}).trim();}
  catch{return null;}
 }
 const homewardBaked = homewardCacheFiles.every(name =>
   existsSync(join(homewardBakeDir,name)));
-export default defineConfig({cacheDir:'.vite-r11-review-cache',define:{'import.meta.env.VITE_GAME_VERSION':JSON.stringify(version),'import.meta.env.HOMEWARD_BAKED':JSON.stringify(homewardBaked),'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',build:{copyPublicDir:false,rollupOptions:{input:{menu:resolve('index.html'),homeward:resolve('src/homeward/index.html')}}},plugins:[packRivalMeshes(),homewardPackaging(),optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});
+
+// Both Rollup outputs must generate identical bindings for the content hash to match.
+function treeData(id:string){
+  if(id.endsWith('/src/generated/roadside-trees.json'))return 'roadside-trees';
+}
+function gameChunk(id:string){
+  if(id.endsWith('/three/build/three.core.js'))return 'three-core';
+  if(id.endsWith('/three/build/three.module.js'))return 'three-renderer';
+  if(id.includes('/src/vendor/three-stylized/'))return 'coast-vegetation';
+  return treeData(id);
+}
+
+export default defineConfig({
+  cacheDir:'.vite-r11-review-cache',
+  define:{
+    'import.meta.env.VITE_GAME_VERSION':JSON.stringify(version),
+    'import.meta.env.HOMEWARD_BAKED':JSON.stringify(homewardBaked),
+    'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()??''),
+    'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')
+  },
+  base:process.env.OUTRUN_SITE_BASE??'/',
+  build:{copyPublicDir:false,rollupOptions:{
+    input:{menu:resolve('index.html'),homeward:resolve('src/homeward/index.html')},
+    output:{manualChunks:gameChunk,onlyExplicitManualChunks:true}
+  }},
+  worker:{format:'es',rollupOptions:{
+    output:{manualChunks:treeData,onlyExplicitManualChunks:true,generatedCode:{constBindings:true}}
+  }},
+  plugins:[packRivalMeshes(),homewardPackaging(),optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],
+  server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}
+});

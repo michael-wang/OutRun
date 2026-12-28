@@ -1,4 +1,4 @@
-import {GAME_VERSION} from './build-info';
+import {BUILD_COMMIT,GAME_VERSION} from './build-info';
 import {setRuntimeFps} from './runtime-fps';
 
 /** One foreground clock across all stages, including the Homeward iframe. */
@@ -7,8 +7,7 @@ export function mountRuntimeReadout(){
  const version=document.getElementById('game-version');
  if(!fps||!version)return;
  version.textContent='v'+GAME_VERSION;
- const commit=import.meta.env.VITE_BUILD_SHA;
- if(commit)version.dataset.buildCommit=commit;
+ if(BUILD_COMMIT)version.dataset.buildCommit=BUILD_COMMIT;
  let start=performance.now(),frames=0;
  // Discard only the partial window at a phase boundary. Keep long frames
  // (including the first throttle input) in the new window.

@@ -1,5 +1,5 @@
 import {FpsMeasurement,cpuPhases,emptyCpu,WARMUP_MS,MEASURE_MS,type CpuPhase,type CpuTotals} from './fps-measurement';
-import {GAME_VERSION} from './build-info';
+import {BUILD_COMMIT,GAME_VERSION} from './build-info';
 import type {WebGLRenderer} from 'three';
 import {PlaytestFrameGate} from './playtest-frame-gate';
 import {FARM_ZONES} from './coast-farm-layout';
@@ -148,7 +148,7 @@ export class DriveFpsDiagnostics {
   const result=run.frame(now,distance,speed,this.currentCpu,calls,triangles);
   if(result){
    this.lastWindow={
-    kind:'outrun-standard-fps-v1',version:GAME_VERSION,buildCommit:import.meta.env.VITE_BUILD_SHA??null,
+    kind:'outrun-standard-fps-v1',version:GAME_VERSION,buildCommit:BUILD_COMMIT,
     device:{userAgent:navigator.userAgent},...result,
     gpu:{status:!this.ext?'unsupported':run.gpuMs.length?'sampled':'no-valid-samples',
      samplesMs:run.gpuMs,meanMs:run.gpuMs.length?round(average(run.gpuMs)):null,
@@ -222,7 +222,7 @@ export class DriveFpsDiagnostics {
  }
  report(){
   return {
-   kind:'outrun-drive-fps-diagnostic-v1',version:GAME_VERSION,buildCommit:import.meta.env.VITE_BUILD_SHA??null,
+   kind:'outrun-drive-fps-diagnostic-v1',version:GAME_VERSION,buildCommit:BUILD_COMMIT,
    standardTest:this.lastWindow,
    generatedAt:new Date().toISOString(),startedAt:this.startedWall,
    device:navigator.userAgent,

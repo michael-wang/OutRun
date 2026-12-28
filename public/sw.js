@@ -1,6 +1,7 @@
 // Vite stamps the release and playable files after producing the bundles.
 const release = 'BUILD_REVISION';
 const files = /* BUILD_FILES */ [];
+const assetHashes = /* ASSET_HASHES */ {};
 const scope = self.registration.scope;
 const prefix = 'outrun:' + scope + ':';
 const cacheName = prefix + release;
@@ -9,12 +10,49 @@ const models = new Map(Object.entries(/* MODEL_FILES */ {}).map(([path, meta]) =
 const entry = new URL('index.html', scope).href;
 const scopeOrigin = new URL(scope).origin;
 
+async function digestOf(bytes) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// A stable URL alone cannot identify the bytes. Check one file at a time so
+// large model and map buffers do not all occupy memory during an upgrade.
+async function reuseAssets(cache, pending) {
+  let previous;
+  try {
+    const prior = (await caches.keys()).filter(key => key.startsWith(prefix) && key !== cacheName).at(-1);
+    if (!prior) return;
+    previous = await caches.open(prior);
+  } catch { return; }
+  for (const [path, expected] of Object.entries(assetHashes)) {
+    const url = new URL(path, scope).href;
+    if (!pending.has(url)) continue;
+    try {
+      const hit = await previous.match(url);
+      if (hit?.status !== 200 || hit.redirected) continue;
+      if (path.endsWith('.js') && !/^(?:application|text)\/(?:java|ecma)script(?:;|$)/i.test(hit.headers.get('content-type') || '')) continue;
+      if (await digestOf(await hit.clone().arrayBuffer()) !== expected) continue;
+      await cache.put(url, hit);
+      pending.delete(url);
+    } catch { /* Read, validation or storage failure falls back to the normal install. */ }
+  }
+}
+
 // A waiting worker cannot replace a cache-first predecessor while its game tab
 // remains open. Precache the *complete* new build before activating it.
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    await cache.addAll([...urls].map(url => new Request(url, {cache: 'no-cache'})));
+    const pending = new Set(urls);
+    await reuseAssets(cache, pending);
+    try {
+      await cache.addAll([...pending].map(url => new Request(url, {cache: 'no-cache'})));
+    } catch (error) {
+      // A partial copy must not displace the last playable build on retry.
+      // An already complete cache can be present when rolling back.
+      if (!await cache.match(entry)) await caches.delete(cacheName);
+      throw error;
+    }
     await self.skipWaiting();
   })());
 });
@@ -79,8 +117,7 @@ self.addEventListener('fetch', event => {
       if (response.status !== 200) return Response.error();
       const bytes = await response.clone().arrayBuffer();
       if (bytes.byteLength !== model.bytes) return Response.error();
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-      if (Array.from(digest, b => b.toString(16).padStart(2, '0')).join('') !== model.sha256) return Response.error();
+      if (await digestOf(bytes) !== model.sha256) return Response.error();
       // A full disk must not prevent driving with the verified network copy.
       await cache.put(key, response.clone()).catch(() => {});
       return response;

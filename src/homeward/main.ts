@@ -3,7 +3,7 @@ import {createArcadePlayerCar} from '../car';
 import {preparePlayerCarPresentation,badge} from './d12/entry.js';
 import {rainfront as liveSky} from './day';
 import {mountRacePhoto} from '../race-photo';
-import {GAME_VERSION} from '../build-info';
+import {BUILD_COMMIT,GAME_VERSION} from '../build-info';
 const heroSession=new AbortController();window.addEventListener('pagehide',e=>{if(!e.persisted)heroSession.abort()});
 import {InputController} from '../input';
 import {freezeControls} from '../arcade/race-phase';
@@ -87,7 +87,7 @@ export async function main(){
 async function enterSession(){
  selectTouring(touringEntry);
  await progress(14,'正在準備海灣與光線');
- document.documentElement.dataset.buildCommit=import.meta.env.VITE_BUILD_SHA??'';
+ document.documentElement.dataset.buildCommit=BUILD_COMMIT??'';
  document.documentElement.dataset.gameVersion=GAME_VERSION;
  const compact=matchMedia('(pointer: coarse)').matches;
  const sight=readSight(compact);

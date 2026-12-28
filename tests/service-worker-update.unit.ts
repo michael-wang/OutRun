@@ -10,8 +10,9 @@ const sha256=createHash('sha256').update('gold').digest('hex');
 const normal=model+'?rev='+sha256,retry=normal+'&plain=1';
 const source=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8')
  .replace('/* MODEL_FILES */ {}',JSON.stringify({[path]:{sha256,bytes:4}}))
+ .replace('/* ASSET_HASHES */ {}',JSON.stringify({'assets/shared.js':sha256,'assets/new-bundle.js':sha256,'road.bin':sha256}))
  .replace("'BUILD_REVISION'","'new-build'")
- .replace('/* BUILD_FILES */ []',"/* BUILD_FILES */ ['index.html','assets/new-bundle.js']");
+ .replace('/* BUILD_FILES */ []',"/* BUILD_FILES */ ['index.html','assets/new-bundle.js','assets/shared.js','road.bin']");
 
 function harness(){
  type Handler=(event:any)=>void;
@@ -67,7 +68,17 @@ function harness(){
 
 it('precaches the new release before activating and claiming existing tabs',async()=>{
  const worker=harness();
+ const old=await worker.caches.open(prefix+'previous');
+ const script=(bytes:string)=>new Response(bytes,{headers:{'Content-Type':'text/javascript; charset=UTF-8'}});
+ await old.put(scope+'road.bin',new Response('gold'));
+ await old.put(scope+'assets/shared.js',script('gold'));
+ await old.put(scope+'assets/new-bundle.js',script('fold'));
  await worker.lifecycle('install');
+ const current=await worker.caches.open(prefix+'new-build');
+ expect(await (await current.match(scope+'road.bin'))?.text()).toBe('gold');
+ expect(await (await current.match(scope+'assets/shared.js'))?.text()).toBe('gold');
+ expect(await (await current.match(scope+'assets/new-bundle.js'))?.text()).toBe('cached:'+scope+'assets/new-bundle.js');
+ expect(await (await old.match(scope+'assets/new-bundle.js'))?.text()).toBe('fold');
  expect(worker.skipWaiting).toHaveBeenCalledTimes(1);
  const keys=await worker.caches.keys();
  expect(keys).toContain(prefix+'new-build');
