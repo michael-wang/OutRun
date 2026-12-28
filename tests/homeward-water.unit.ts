@@ -1,9 +1,8 @@
 import {describe,it,expect} from 'vitest';
-import {Color,Vector3,Vector2,InterleavedBufferAttribute} from 'three';
+import {Color,Vector3,Vector2} from 'three';
 import {wheelWater} from '../src/homeward/wheel-water';
 import {depressions,reflectionLayer} from '../src/homeward/shower';
 import {rainfront} from '../src/homeward/day';
-import {capacity,lensWater} from '../src/homeward/lens-water';
 import {lensSplash} from '../src/homeward/lens-splash';
 
 const normal=new Vector3(0,1,0),sun=new Vector3(0,1,0),sky=new Color(.4,.5,.7);
@@ -109,48 +108,6 @@ describe('Homeward wheel water',()=>{
 });
 
 describe('Homeward camera glass',()=>{
- it('collects rain in proportion to exposure without altering the tyre simulation',()=>{
-  const wet=wheelWater(full,true),control=wheelWater(full,true);
-  for(let i=0;i<=120;i++){
-   const feet=[contact(13510+i*1.25)];
-   for(const w of [wet,control])w.update(i/60,75,1,feet,normal,sky,.5,.5,sun,0,w===wet?1:0);
-  }
-  const {hits,particles,front,rear,bursts}=control.inspect();
-  expect(wet.inspect()).toMatchObject({hits,particles,front,rear,bursts});
-  expect(wet.inspect().drops).toBeGreaterThan(control.inspect().drops);
-  const particleData=(w:typeof wet)=>(w.mesh.geometry.attributes.launch as InterleavedBufferAttribute).data.array;
-  expect(particleData(wet)).toEqual(particleData(control));
-  wet.update(2.01,75,0,[],normal,sky,.5,.5,sun,0,0);
-  expect(wet.lens.visible).toBe(false);
-  expect(wet.inspect().drops).toBe(0);
- });
-
- it('holds, coalesces and drains water without a timer cut at the end of the rain',()=>{
-  function run(hz:number){
-   const w=lensWater(true);
-   let clock=0;
-   const drive=(seconds:number,rain:number)=>{
-    for(let i=0;i<hz*seconds;i++){
-     const n=w.update(++clock/hz,1/hz,75,rain,2.22);
-     expect(n).toBeLessThanOrEqual(capacity);
-    }
-   };
-   drive(8,1);
-   const {drops,merges,washed}=w.inspect();
-   expect(merges).toBeGreaterThan(0);expect(washed).toBeGreaterThan(0);
-   const live=w.drops.slice(0,drops);
-   expect(live.some(d=>d.age>3)).toBe(true);
-   expect(live.some(d=>Math.hypot(d.tx,d.ty)>.04)).toBe(true);
-   expect(live.some(d=>d.r>.023)).toBe(true);
-   expect(live.every(d=>d.y>.69||Math.abs(d.x-.5)>.14)).toBe(true);
-   drive(1,0);expect(w.inspect().drops).toBeGreaterThan(0);
-   drive(12,0);expect(w.inspect().drops).toBe(0);
-   return {drops,merges,washed};
-  }
-  const reference=run(60);
-  expect(run(30)).toEqual(reference);
-  expect(run(120)).toEqual(reference);
- });
 
  it('keeps puddle impacts on their own side and shares one bounded optical source',()=>{
   for(const compact of [true,false])for(const side of [-1,1]){

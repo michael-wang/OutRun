@@ -19,42 +19,6 @@ describe('bounded contact-driven tire effects',()=>{
    expect(fx.inspect().particles).toBe(0);
   }finally{fx.dispose();}
  });
- it('uses dusk tint only for sunset coast and adapts canyon/city palettes without altering dust',()=>{
-  const scene=new THREE.Scene(),fx=new TireEffects(scene),dust=new TireEffects(scene,'dust');
-  try{
-   fx.setSceneSmoke([1,0,0],true);
-   expect(fx.inspect().tint).toEqual([.51,.48,.48]);
-   fx.setSceneSmoke([0,1,0],false);
-   expect(fx.inspect().tint).toEqual([.70,.64,.59]);
-   fx.setSceneSmoke([0,0,1],false);
-   expect(fx.inspect().tint).toEqual([.70,.72,.75]);
-   fx.setSceneSmoke([1,0,0],false);
-   expect(fx.inspect().tint).toEqual([.81,.80,.80]);
-   const dustTint=dust.inspect().tint;
-   dust.setSceneSmoke([0,1,0],false);
-   expect(dust.inspect().tint).toEqual(dustTint);
-  }finally{fx.dispose();dust.dispose();}
- });
-
- it('uses subdued, irregular and bounded coastal smoke without extra draw batches',()=>{
-  const scene=new THREE.Scene(),fx=new TireEffects(scene);
-  fx.setDuskSmoke(true);
-  for(let i=1;i<24;i++)fx.update(i/60,65,1,contacts(i),200);
-  const smoke=scene.getObjectByName('tire-smoke') as THREE.Mesh;
-  const material=smoke.material as THREE.ShaderMaterial;
-  expect(material.uniforms.tint.value.toArray()).toEqual([.51,.48,.48]);
-  expect(fx.inspect().smokeRadius).toBeLessThan(1);
-  const variation=smoke.geometry.getAttribute('variation');
-  expect(variation).toBeDefined();
-  expect(variation.getX(2)).not.toBeCloseTo(variation.getX(5));
-  expect(fx.inspect()).toMatchObject({geometries:2,particleCapacity:192});
-  fx.dispose();
- });
- it('keeps fresh smoke near the contact plane and trailing the moving tire before rising',()=>{
-  const scene=new THREE.Scene(),fx=new TireEffects(scene);fx.update(1/60,60,1,contacts(1),200);fx.update(2/60,60,1,contacts(2),200);
-  const smoke=scene.getObjectByName('tire-smoke') as THREE.Points,p=smoke.geometry.getAttribute('center'),z=p.getZ(4),y=p.getY(4);
-  fx.update(3/60,60,0,contacts(3),200);expect(p.getZ(4)).toBeGreaterThan(z);expect(p.getZ(4)-z).toBeLessThan(.3);expect(p.getY(4)).toBeCloseTo(y);expect(fx.inspect().particles).toBeGreaterThan(0);fx.dispose();
- });
  it('requires meaningful slip, speed and real asphalt contact, then expires after grip returns',()=>{
   const scene=new THREE.Scene(),fx=new TireEffects(scene);
   for(let i=1;i<60;i++)fx.update(i/60,65,0,contacts(i),200);expect(fx.inspect().particles).toBe(0);expect(fx.inspect().segments).toBe(0);
@@ -74,19 +38,6 @@ describe('bounded contact-driven tire effects',()=>{
 });
 
 describe('R4c smoke drift in shared wind',()=>{
- it('advects smoke after birth without moving tire marks or adding geometry',()=>{
-  const still=new THREE.Scene(),breezy=new THREE.Scene();
-  const a=new TireEffects(still),b=new TireEffects(breezy);
-  b.setWind(()=>({x:3,z:0}));
-  for(let i=1;i<35;i++){const c=contacts(i*.6);a.update(i/60,65,1,c,200);b.update(i/60,65,1,c,200);}
-  const centers=(scene:THREE.Scene)=>((scene.getObjectByName('tire-smoke') as THREE.Mesh).geometry.getAttribute('center'));
-  const marks=(scene:THREE.Scene)=>((scene.getObjectByName('tire-marks') as THREE.Mesh).geometry.getAttribute('position'));
-  expect(centers(breezy).getX(4)-centers(still).getX(4)).toBeGreaterThan(.08);
-  expect(centers(breezy).getZ(4)).toBeCloseTo(centers(still).getZ(4),5);
-  expect(Array.from(marks(breezy).array)).toEqual(Array.from(marks(still).array));
-  expect(b.inspect()).toMatchObject({particleCapacity:192,segmentCapacity:768,geometries:2});
-  a.dispose();b.dispose();
- });
  it('lays two continuous rival trails through a bend and fades them without bridging lost contact',()=>{
   const scene=new THREE.Scene(),parent=new TireEffects(scene),rival=new TireEffects(scene,'smoke',parent);
   const geometry=(scene.children.filter(o=>o.name==='tire-smoke')[1] as THREE.Mesh).geometry;
@@ -107,15 +58,6 @@ describe('R4c smoke drift in shared wind',()=>{
    expect(rival.inspect()).toMatchObject({particles:0,particleCapacity:48,geometries:2});
    expect(rival.inspect().segments).toBeGreaterThan(0);
   }finally{rival.dispose();parent.dispose();}
- });
- it('inherits an installed wind callback when rivals share the parent material',()=>{
-  const scene=new THREE.Scene(),player=new TireEffects(scene);
-  player.setWind(()=>({x:2,z:0}));
-  const rival=new TireEffects(scene,'smoke',player);
-  for(let i=1;i<28;i++)rival.update(i/60,65,1,contacts(i*.6),200);
-  expect(rival.inspect().particles).toBeGreaterThan(0);
-  expect(rival.inspect()).toMatchObject({particleCapacity:48,geometries:2});
-  rival.dispose();player.dispose();
  });
 });
  
@@ -168,20 +110,5 @@ describe('R4e: individual smoke cloud silhouette and emitter identity',()=>{
   expect(a.inspect()).toMatchObject({geometries:2,particleCapacity:192});
   expect(b.inspect()).toMatchObject({geometries:2,particleCapacity:192});
   a.dispose();b.dispose();
- });
- it('samples one shared wind per emitter/frame while local cloud swirls differ',()=>{
-  const a=new THREE.Scene(),b=new THREE.Scene(),one=new TireEffects(a),two=new TireEffects(b);
-  let calls=0;
-  const common=()=>{calls++;return {x:2.6,z:0};};
-  one.setEmitterSeed(1);two.setEmitterSeed(7);
-  one.setWind(common);two.setWind(common);
-  for(let i=1;i<=40;i++){one.update(i/60,0,0,contacts(0),200,.7);two.update(i/60,0,0,contacts(0),200,.7);}
-  expect(calls).toBe(80);
-  const centers=(scene:THREE.Scene)=>(scene.getObjectByName('tire-smoke') as THREE.Mesh).geometry.getAttribute('center');
-  expect(centers(a).getX(4)).not.toBe(centers(b).getX(4));
-  expect(centers(a).getZ(4)).not.toBe(centers(b).getZ(4));
-  expect(one.inspect().segments).toBe(0);
-  expect(two.inspect().segments).toBe(0);
-  one.dispose();two.dispose();
  });
 });

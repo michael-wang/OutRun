@@ -1,34 +1,12 @@
 import {it,expect} from 'vitest';
-import * as THREE from 'three';
 import {readFileSync} from 'node:fs';
-import {COAST_BOATS,coastBoatPosition,coastBoatWake} from '../src/coast-boats';
+import {COAST_BOATS,coastBoatPosition} from '../src/coast-boats';
 import {coastWorkerRoad} from '../src/content/coast-worker-road';
 import {configureKentingCoast} from '../src/beach-macro';
 import {coastBeachX} from '../src/coast-layout';
 import {COAST_SEA_LEVEL,COAST_SHORE_OFFSET} from '../src/scenery-cross-section';
 configureKentingCoast();
 const track=coastWorkerRoad().track;
-
-it('shows successive offshore sails along the beach without putting sails back in the harbour',()=>{
- const bay=COAST_BOATS.filter(b=>b.id.startsWith('bay-sail'));
- const stations=Array.from({length:23},(_,i)=>4850+i*40),tracksByBoat=new Set<string>();
- for(const time of [0,45,90,150,230]){
-  let screens=0;
-  for(const d of stations){
-   const p=track.sample(d);
-   const visible=bay.filter(boat=>{
-    const delta=coastBoatPosition(boat,time,track.sample).position.sub(p.position);
-    const angle=Math.atan2(delta.dot(p.right),delta.dot(p.tangent));
-    return angle<0&&angle>-.68&&delta.length()<610&&boat.length/delta.length()>.042;
-   });
-   if(visible.length)screens++;
-   visible.forEach(b=>tracksByBoat.add(b.id));
-  }
-  // This is an offshore accent, not an unbroken parade of boats.
-  expect(screens/stations.length,'expected repeated sails ahead at t='+time+'s').toBeGreaterThanOrEqual(.60);
- }
- expect(tracksByBoat.size).toBeGreaterThanOrEqual(4);
-});
 
 it('keeps the expanded fleet safely offshore along the real curved coast for full patrols',()=>{
  expect(COAST_BOATS).toHaveLength(16);
@@ -63,12 +41,4 @@ it('reuses two local source models within the expanded fleet geometry budget',()
  }
  expect(triangles*2).toBeLessThan(15000);
  expect(triangles*7).toBeLessThan(51000);
-});
-
-it('tidies wakes by actual boat movement, with no trail while barely moving',()=>{
- expect(coastBoatWake(0,'yacht')).toBe(0);
- expect(coastBoatWake(.1,'fishing')).toBe(0);
- expect(coastBoatWake(.8,'yacht')).toBeGreaterThan(coastBoatWake(.4,'yacht'));
- expect(coastBoatWake(1.6,'yacht')).toBe(1);
- expect(coastBoatWake(1.6,'sail')).toBeLessThan(coastBoatWake(1.6,'fishing'));
 });

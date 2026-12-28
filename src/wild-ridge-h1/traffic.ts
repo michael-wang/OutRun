@@ -1,7 +1,7 @@
-import {approachRisk,laneConflict,predictX,protest,type DriverSignals,type Obstacle} from '../civilian-driving';
+import {approachRisk,laneConflict,predictX,protest,type DriverSignals,type Obstacle,type RoadProp} from '../civilian-driving';
 import {approachTrafficSpeed} from '../traffic-flow';
 import {playerHalf,playerProjectedHalfWidth} from '../player-footprint';
-import {VEHICLE,type Kind} from '../mountain/fleet-dimensions';
+import {VEHICLE,type Kind} from './fleet-dimensions';
 import {finish,fordBed,laneLines,rim,sample,width} from './route';
 import type {Drive} from './drive';
 
@@ -140,7 +140,7 @@ function warnOncoming(a:Driver,player:Obstacle,time:number){
  if(Math.min(Math.abs(a.x-x),Math.abs(line-x))<a.halfX+player.halfX+.85)
   protest(a,time,a.speed);
 }
-function decide(f:Fleet,p:Drive){
+function decide(f:Fleet,p:Drive,hazards?:readonly RoadProp[]){
  const {m,s}=p,yaw=m.heading+m.rotation;
  const player={s,x:m.lateral,speed:m.speed,vx:m.sideSpeed,halfX:playerProjectedHalfWidth(yaw),halfZ:playerHalf.z};
  for(const a of f.cars){
@@ -148,6 +148,8 @@ function decide(f:Fleet,p:Drive){
   warnOncoming(a,player,p.elapsed);
   const d=a.dir,near:Obstacle[]=[];
   if(Math.abs(s-a.s)<370)near.push({...player,s:d*s,speed:d*m.speed});
+  if(hazards)for(const b of hazards)if(Math.abs(a.s-b.s)<370)
+   near.push({...b,s:d*b.s,speed:d*b.speed});
   for(const b of f.cars)if(b!==a&&Math.abs(a.s-b.s)<370)
    near.push({s:d*b.s,x:b.x,speed:d*b.dir*b.speed,vx:b.vx,halfX:b.halfX,halfZ:b.halfZ});
   plan(a,near,p.elapsed);
@@ -184,10 +186,10 @@ function separate(a:Driver,b:Driver){
   trail.s=lead.s-l*trail.dir;trail.speed=Math.min(trail.speed,lead.speed);
  }
 }
-export function advanceFleet(f:Fleet,p:Drive,dt:number,tour:boolean){
+export function advanceFleet(f:Fleet,p:Drive,dt:number,tour:boolean,hazards?:readonly RoadProp[]){
  for(let i=f.cars.length-1;i>=0;i--)if(!f.cars[i].rival&&f.cars[i].s<p.s-510)f.cars.splice(i,1);
  dispatch(f,p.s,tour,p.start);
- if(p.elapsed>=f.decision)decide(f,p);
+ if(p.elapsed>=f.decision)decide(f,p,hazards);
  for(const a of f.cars)move(a,dt);
  for(let i=0;i<f.cars.length;i++)for(let j=0;j<i;j++)separate(f.cars[i],f.cars[j]);
 }

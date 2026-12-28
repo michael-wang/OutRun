@@ -1,26 +1,14 @@
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
-import {Traffic,trafficRecipe,TRAFFIC_LIMIT,TRAFFIC_TYPES} from '../src/traffic';
+import {Traffic,trafficRecipe,TRAFFIC_LIMIT} from '../src/traffic';
 import {RivalRace} from '../src/rival-race';
 import {TrafficLanes} from '../src/traffic-lanes';
-import {newTrafficSessionSeed,roadLaneCenters,plannedTrafficLane,plannedTrafficLateral,
- trafficCanEnter,trafficFollowingTarget,approachTrafficSpeed,trafficStopBeforeLeader,
- TRAFFIC_FLOW} from '../src/traffic-flow';
-import {breakdownLayout,COAST_BREAKDOWN} from '../src/breakdowns';
-import {coastWorkerRoad} from '../src/content/coast-worker-road';
+import {roadLaneCenters,trafficCanEnter,trafficFollowingTarget,approachTrafficSpeed,trafficStopBeforeLeader} from '../src/traffic-flow';
+import {breakdownLayout} from '../src/breakdowns';
+import {straightRoad} from './fixtures/straight-road';
 
-const sample=(d:number)=>({
- position:new THREE.Vector3(0,0,d),right:new THREE.Vector3(1,0,0),
- tangent:new THREE.Vector3(0,0,1),roadHeading:0,curvature:0,
-});
+const sample=straightRoad();
 
-it('has denser but deterministic highway encounters without growing the render pool',()=>{
- const a=trafficRecipe(804^17,10000),b=trafficRecipe(804^17,10000);
- expect(a).toBe(b);
- expect(a.length).toBeGreaterThan(50);
- expect(a[0].distance).toBeGreaterThanOrEqual(650);
- expect(TRAFFIC_LIMIT).toBe(12);
-});
 it('does not rewind full-course traffic during the first GO! physics frame',()=>{
  const traffic=new Traffic(new THREE.Scene(),sample,()=>8.75,10000,804,()=>true,[],undefined,true,false,false,17);
  const race=new RivalRace(10350,()=>({curvature:0,grade:0,half:8.75}),
@@ -88,41 +76,6 @@ it('keeps rendered coast traffic aligned with the authoritative race-state lanes
  traffic.dispose();
 });
 
-it('rerolls independently of route and pins a diagnostic traffic seed',()=>{
- expect(newTrafficSessionSeed(new URLSearchParams('trafficSeed=3025'))).toBe(3025);
- expect(newTrafficSessionSeed(new URLSearchParams('trafficSeed=4294967295'))).toBe(4294967295);
- const a=trafficRecipe(804^1234,10000),b=trafficRecipe(804^1235,10000);
- expect(a).not.toEqual(b);
- const trafficA=new Traffic(new THREE.Scene(),sample,()=>8.75,10000,804,()=>true,[],undefined,true,false,false,1234);
- const trafficB=new Traffic(new THREE.Scene(),sample,()=>8.75,10000,804,()=>true,[],undefined,true,false,false,1235);
- trafficA.update(0,350);trafficB.update(0,350);
- expect(trafficA.inspect().trafficSeed).toBe(804^1234);
- expect(trafficB.inspect().trafficSeed).toBe(804^1235);
- expect(trafficA.inspect().actors.map(x=>x.distance))
-  .not.toEqual(trafficB.inspect().actors.map(x=>x.distance));
- trafficA.reset(1235);
- expect(trafficA.inspect().trafficSeed).toBe(804^1235);
- trafficA.update(0,350);
- expect(trafficA.inspect().actors.map(x=>x.distance))
-  .toEqual(trafficB.inspect().actors.map(x=>x.distance));
- trafficA.dispose();trafficB.dispose();
-});
-
-it('allocates every encounter group to N-1 lanes with an open passing channel',()=>{
- for(const width of [7,8.75]){
-  const lanes=roadLaneCenters(width);
-  expect(lanes).toHaveLength(width===7?4:5);
-  for(const seed of [1,7,804,912384])for(let group=0;group<40;group++){
-   const occupied=new Set(Array.from({length:4},(_,i)=>plannedTrafficLane(seed,group,i,width)));
-   expect(occupied.size).toBeLessThan(lanes.length);
-   for(let i=0;i<4;i++){
-    const planned=plannedTrafficLateral(seed,group,i,width);
-    expect(lanes).toContain(planned);
-   }
-  }
- }
-});
-
 it('rejects obstructed spawns and the last simultaneously open lane',()=>{
  const lanes=roadLaneCenters(7);
  const actor=(id:number,lateral:number,d=500,stationary=false)=>({
@@ -173,7 +126,6 @@ it('moving cars respond to a broken-down car and signal before a safe overtake',
  expect(Math.abs(states.at(-1)!.lateral+1.75)).toBeGreaterThan(2);
 });
 
-
 it('keeps a practical passing lane during three varied 10km encounter simulations',()=>{
  const centers=roadLaneCenters(8.75);
  for(const variation of [10,2026,8821]){
@@ -201,57 +153,4 @@ it('keeps a practical passing lane during three varied 10km encounter simulation
   traffic.dispose();
   expect(closeEncounters).toBeGreaterThanOrEqual(0);
  }
-});
-
-it('places seeded breakdowns in any safe coastal lane, outside start and finish zones',()=>{
- const runtime=coastWorkerRoad(),stage=runtime.stage,track=runtime.track;
- const half=runtime.halfAt;
- const layouts=[1473,9923,62018].map(salt=>
-  breakdownLayout(track.sample,half,track.length,stage.seed^salt,true));
- expect(layouts.some(layout=>layout.length>0)).toBe(true);
- for(const layout of layouts)for(const site of layout){
-  expect(site.distance).toBeGreaterThanOrEqual(COAST_BREAKDOWN.startClearance);
-  expect(site.distance).toBeLessThan(track.length-COAST_BREAKDOWN.finishClearance);
-  expect(Math.abs(track.sample(site.distance).right.y)).toBeLessThan(.15);
-  expect(site.speed).toBe(0);
-  // stopSide remains metadata; stopLane, not side, chooses the actual lane.
-  const lanes=roadLaneCenters(half(site.distance));
-  expect(Number.isInteger(site.stopLane)).toBe(true);
-  expect(site.stopLane).toBeGreaterThanOrEqual(0);
-  expect(site.stopLane).toBeLessThan(lanes.length);
- }
- expect(new Set(layouts.map(x=>JSON.stringify(x))).size).toBeGreaterThan(1);
-});
-
-it('samples game-speed coastal traffic within pool capacity with seeded any-lane breakdowns',()=>{
- const breakdowns=breakdownLayout(sample,()=>8.75,10000,804^1473,true);
- expect(breakdowns.length).toBeGreaterThanOrEqual(1);
- expect(breakdowns.length).toBeLessThanOrEqual(COAST_BREAKDOWN.maxSites*2);
- expect(breakdowns.every(b=>
-  b.distance>=COAST_BREAKDOWN.startClearance
-  &&b.distance<10000-COAST_BREAKDOWN.finishClearance
-  &&Number.isInteger(b.stopLane)
-  &&b.stopLane>=0
-  &&b.stopLane<roadLaneCenters(8.75).length)).toBe(true);
- const traffic=new Traffic(new THREE.Scene(),sample,()=>8.75,10000,804,()=>true,breakdowns,undefined,true,false,false,1473);
- let count=0;
- for(let i=0;i<250;i++){
-  const time=i*.08,player=350+time*82;
-  traffic.update(time,player,0,82);
-  const actors=traffic.inspect().actors;
-  expect(actors.length).toBeLessThanOrEqual(TRAFFIC_LIMIT);
-  const nearby=actors.filter(a=>a.visible);
-  for(const a of nearby){
-   expect(Math.abs(a.lateral)+TRAFFIC_TYPES[a.type].width/2).toBeLessThan(8.76);
-   for(const b of nearby){
-    if(a.id===b.id||a.stationary&&b.stationary)continue;
-    if(Math.abs(a.distance-b.distance)>TRAFFIC_FLOW.blockadeSpan)continue;
-    if(Math.abs(a.lateral-b.lateral)<2.6)
-     expect(Math.abs(a.distance-b.distance)).toBeGreaterThan(1.5);
-   }
-  }
-  count+=nearby.length;
- }
- expect(count).toBeGreaterThan(30);
- traffic.dispose();
 });

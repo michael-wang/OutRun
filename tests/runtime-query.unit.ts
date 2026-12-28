@@ -1,5 +1,4 @@
 import {it,expect} from 'vitest';
-import {readFileSync} from 'node:fs';
 import {GAME_QUERY_KEYS,DEV_QUERY_KEYS,canonicalGameQuery,isDevelopmentRace} from '../src/runtime-query';
 it('accepts only approved diagnostics, positioning and replayable traffic seed',()=>{
  expect(GAME_QUERY_KEYS).toEqual(['car','fpsdiag','startupdiag','at','trafficSeed','rivaldebug']);
@@ -31,15 +30,6 @@ it('exposes authored-prefab QA only in development builds',()=>{
  expect(canonicalGameQuery(new URLSearchParams('hairStyle=invalid')).has('hairStyle')).toBe(false);
  expect(canonicalGameQuery(new URLSearchParams('heroine=previous')).has('heroine')).toBe(import.meta.env.DEV);
  expect(canonicalGameQuery(new URLSearchParams('heroine=invalid')).has('heroine')).toBe(false);
-});
-it('defaults to a playable coast without the 0-speed FPS benchmark',()=>{
- const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
- expect(main).toContain('coastUltraMode=true');
- expect(main).toContain('const playerUi=!!trip;');
- expect(main).toContain('if(atDistance!==null){state.distance=atDistance;state.speed=0;}');
- expect(main).not.toContain('fpsBenchDistance');
- expect(main).not.toContain('autoShadowBenchmark');
- expect(main).not.toContain("params.get('showcase')");
 });
 
 it('preserves explicit classic rollback and defaults all other values',()=>{expect(canonicalGameQuery(new URLSearchParams('car=classic')).get('car')).toBe('classic');expect(canonicalGameQuery(new URLSearchParams('car=unknown')).has('car')).toBe(false);});

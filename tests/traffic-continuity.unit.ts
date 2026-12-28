@@ -1,8 +1,11 @@
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
-import {Traffic,trafficRecipe} from '../src/traffic';
+import {Traffic,trafficRecipe,TRAFFIC_LIMIT} from '../src/traffic';
 import {createState} from '../src/handling';
-const sample=(d:number)=>({position:new THREE.Vector3(0,0,d),right:new THREE.Vector3(-1,0,0),tangent:new THREE.Vector3(0,0,1),roadHeading:0,curvature:0});
+import {straightRoad} from './fixtures/straight-road';
+
+const sample=straightRoad(0,-1);
+
 it('signals a visible moving car clearing the rear bumper exactly once, excluding jumps and contact',()=>{
  const traffic=new Traffic(new THREE.Scene(),sample,()=>7,3500,1);
  try{
@@ -15,7 +18,7 @@ it('signals a visible moving car clearing the rear bumper exactly once, excludin
    while(traffic.inspect().actors.some(a=>a.id===0)&&t<2){
     const before=d;d+=speed*dt;t+=dt;
     const actor=traffic.inspect().actors.find(a=>a.id===0)!;
-    const x=collide&&!hit?actor.lateral:lane;
+    const x:number=collide&&!hit?actor.lateral:lane;
     if(traffic.update(t,d,x,speed))events++;
     if(collide&&!hit)hit=!!traffic.hit(t,{...createState(),distance:d,lateral:x,speed},{distance:before,lateral:x},dt);
     expect(traffic.update(t,d,x,speed)).toBe(false); // render pass at the same clock
@@ -26,22 +29,33 @@ it('signals a visible moving car clearing the rear bumper exactly once, excludin
   expect(traffic.update(1/60,2100,5,95)).toBe(false);
  }finally{traffic.dispose();}
 });
-it('tracks actual identities through slowing, overtaking and streaming re-entry',()=>{
+it('keeps identities and a bounded pool through traffic changes and streaming re-entry',()=>{
  const traffic=new Traffic(new THREE.Scene(),sample,()=>7,70000,1);
  const capacity=trafficRecipe(1,70000).length;
  const last=new Map<number,{distance:number;speed:number;frame:number}>();
- let reentries=0;
+ let reentries=0,slow=false,fast=false,left=false,right=false,silent=false;
  try{
   // Let the opening traffic leave the forward window, then catch it again.
   // Cars already passed are retired, so a constant sprint never tests re-entry.
   const wait=45;
   for(let i=0;i<(600+wait)*10;i++){
    const time=i/10;
-   traffic.update(time,350+Math.max(0,time-wait)*110,1.75,time<wait?0:110);
+   const distance=350+Math.max(0,time-wait)*110;
+   traffic.update(time,distance,1.75,time<wait?0:110);
    const now=traffic.inspect();
-   expect(now.actors.length).toBeLessThanOrEqual(12);
+   expect(now.actors.length).toBeLessThanOrEqual(TRAFFIC_LIMIT);
+   expect(now.laneChanges.length).toBeLessThanOrEqual(TRAFFIC_LIMIT);
+   for(const change of now.laneChanges)if(change.active){
+    if(change.silent)silent=true;
+    else if(change.to>change.from)right=true;
+    else if(change.to<change.from)left=true;
+   }
    expect(now.historySize).toBeLessThanOrEqual(capacity);
    for(const actor of now.actors){
+    if(actor.distance<distance+100){
+     slow ||= actor.speed*3.6<70;
+     fast ||= actor.speed*3.6>250;
+    }
     const old=last.get(actor.id);
     if(old){
      const elapsed=(i-old.frame)/10;
@@ -59,6 +73,7 @@ it('tracks actual identities through slowing, overtaking and streaming re-entry'
    }
   }
   expect(reentries).toBeGreaterThan(0);
+  expect({slow,fast,left,right,silent}).toEqual({slow:true,fast:true,left:true,right:true,silent:true});
  }finally{traffic.dispose();}
 },20000);
 it('collision sweeps use actual endpoints and require previously visible traffic',()=>{

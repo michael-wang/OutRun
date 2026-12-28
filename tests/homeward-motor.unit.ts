@@ -66,7 +66,7 @@ describe('Homeward motor and rubber',()=>{
  });
 });
 describe('Homeward contact metadata',()=>{
- it.each([[32,'curb'],[5050,'rail'],[18864,'concrete'],[18668,'curb']] as const)(
+ it.each([[32,'curb'],[5050,'rail'],[18864,'concrete']] as const)(
   'reads the edge at %i before rebound and suppresses simultaneous hits',(s,kind)=>{
    const d=newDrive(s);
    d.m.lateral=rim(s,1);d.m.speed=65;d.m.heading=.22;

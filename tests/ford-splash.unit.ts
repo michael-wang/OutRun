@@ -1,21 +1,9 @@
-import {describe,it,expect,vi} from 'vitest';
+import {describe,it,expect} from 'vitest';
 import * as T from 'three';
 import {CoastFarmSpray} from '../src/coast-farm-spray';
 
 
-describe('Wild Ridge crossing spray',()=>{
- it('samples only the real shallow-water collision surface, not mud outside the crossing',async()=>{
-  vi.resetModules();vi.stubEnv('VITE_WR_LOCAL_DEFAULT','1');
-  const {fordWaterAt,map,stationAtZ}=await import('../src/mountain/canyon-road');
-  vi.unstubAllEnvs();
-  const [a,b]=map.detour.map(stationAtZ);
-  expect(fordWaterAt(a-25,0)).toBe(0);
-  expect(fordWaterAt(b+25,0)).toBe(0);
-  const depth:number[]=[];
-  for(let s=a;s<=b;s+=3)depth.push(fordWaterAt(s,0));
-  expect(depth.filter(d=>d===0).length).toBeGreaterThan(80);
-  expect(Math.max(...depth)).toBeGreaterThan(.07);
- });
+describe('Coast crossing spray',()=>{
  it('anchors a swept burst at the rendered waterline, then stops on dry land',()=>{
   const scene=new T.Scene();
   const frame={right:new T.Vector3(1,0,0),tangent:new T.Vector3(0,0,1)};

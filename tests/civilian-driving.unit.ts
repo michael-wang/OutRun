@@ -7,8 +7,6 @@ import {trafficLine} from '../src/homeward/road-users';
 import {newDrive} from '../src/homeward/drive';
 import {PursuitCar} from '../src/homeward/rival';
 import {RaceTrafficWorld} from '../src/race-traffic-world';
-import {chooseMountainLine,newPassingState,propOccupancy,type RoadOccupant} from '../src/mountain/road-occupancy';
-import {makeRanchRockfallTrack,trafficRockfall,ranchRockfallPose} from '../src/mountain/wr-r13-ranch-rockfall';
 
 const dt=1/120;
 const car={s:400,x:2,halfX:1,halfZ:2,speed:20};
@@ -34,24 +32,6 @@ describe('shared civilian driving',()=>{
   for(let t=0;t<14;t+=.1)protest(a,t,12);
   expect(a.hornAt).toBe(0);
   protest(a,17,10);expect(a.hornAt).toBe(17);
- });
- it('keeps the moving rock on the real contact path and retires it after impact',()=>{
-  const track=makeRanchRockfallTrack(()=>0),props:RoadProp[]=[];
-  trafficRockfall(track,{age:null,contact:false},props);
-  trafficRockfall(track,{age:3,contact:true},props);
-  expect(props).toHaveLength(0);
-  trafficRockfall(track,{age:3,contact:false},props);
-  const p=ranchRockfallPose(track,3);
-  expect(props[0]).toMatchObject({avoid:true,s:p.station,x:p.u,halfX:.57});
- });
- it('brakes for crossing wildlife on the same road but not under a bridge',()=>{
-  const me:RoadOccupant={id:'bus',station:400,x:2,width:2,length:4,speed:20,surface:'race'};
-  const prop=propOccupancy({...rock,...roadUse.animal,x:-7,vx:5},'deer');
-  const decide=(obstacle:RoadOccupant)=>chooseMountainLine(me,2,20,dt,newPassingState(),[obstacle]);
-  const risk=decide(prop);
-  expect(risk.warning).toBe(true);expect(risk.speed).toBeLessThan(20);
-  expect(decide({...prop,surface:'upper'})).toMatchObject({speed:20,warning:false});
-  expect(decide({...prop,avoid:false})).toMatchObject({speed:20,warning:false});
  });
  it('feeds the same authored props to highway traffic without creating phantom collisions',()=>{
   const road=new RaceTrafficWorld([{id:0,type:0,distance:400,speed:20,group:0,startLane:2}],

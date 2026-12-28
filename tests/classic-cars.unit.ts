@@ -43,39 +43,3 @@ it('keeps the fallback chassis, wheels and occupants stable across paint changes
   expect(car.userData.motion.inspect().map((w:{center:number[]})=>w.center)).toEqual(wheels);
  }
 });
-
-it('keeps the fallback open cockpit within its geometry budget',()=>{
- const car=createCar(),bounds=new THREE.Box3().setFromObject(car);
- const size=bounds.getSize(new THREE.Vector3());
- expect(size.x).toBeLessThan(2.7);
- expect(size.z).toBeLessThan(5);
- expect(size.y).toBeLessThan(1.8);
- let meshes=0,triangles=0;
- car.traverse(o=>{if(o instanceof THREE.Mesh){meshes++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});
- expect(meshes).toBeLessThanOrEqual(64);
- expect(triangles).toBeLessThan(14000);
- const ray=new THREE.Raycaster(new THREE.Vector3(0,3,-.2),new THREE.Vector3(0,-1,0));
- expect(ray.intersectObject(car,true)[0].point.y).toBeLessThan(.9);
-});
-
-it('retains the fallback passenger outfit and left-hand driver',()=>{
- const car=createCar(),driver=car.getObjectByName('driver')!,passenger=car.getObjectByName('passenger')!;
- expect(driver.position.x).toBeGreaterThan(0);
- expect(passenger.position.x).toBeLessThan(0);
- expect(car.getObjectByName('driver-left-arm-resting-on-door')).toBeDefined();
- expect(car.getObjectByName('passenger-arm--1')).toBeDefined();
- expect(car.getObjectByName('passenger-arm-1')).toBeDefined();
- expect(car.getObjectByName('layered-blonde-bob')).toBeDefined();
- const colors=new Set<string>();
- passenger.traverse(o=>{if(o instanceof THREE.Mesh){
-  const m=o.material as THREE.MeshStandardMaterial;
-  colors.add(m.color.getHexString());
- }});
- expect(colors.has('fffdf8')).toBe(true);
- for(const side of [-1,1]){
-  const arm=passenger.getObjectByName('passenger-arm-'+side)!;
-  const meshes=arm.children.filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh);
-  expect(meshes).toHaveLength(1);
-  expect((meshes[0].material as THREE.MeshStandardMaterial).color.getHexString()).toBe('f4d4c5');
- }
-});

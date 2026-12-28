@@ -128,7 +128,6 @@ import {applyCoastShadowProfile,coastShadowTechniqueEnabled,coastShadowTechnique
 import {setCoastRoadDynamicShadowEnabled} from './coast-road-shadows';
 import type {BrakeLightController} from './car';
 import {ExhaustEffects,isHighRevUpshift} from './exhaust-effects';
-import {StreamHealthHud} from './stream-health-hud';
 import type {FeedbackAnchor} from './feedback-types';
 export async function enterCoast(onExit: () => void,recovery?:RaceCheckpoint,station?:number) {
 const lifetime=new AbortController();
@@ -456,10 +455,14 @@ let streamStartRequested=false;
 let replayPreparing=false;
 let fpsTestRequested=false;
 let preparationSince=performance.now();
-const streamStallEvents:{start:number;end?:number;durationMs?:number;distance:number;reason:string}[]=[];
 let streamHeld=false,streamHoldSince=0,streamStalls=0,streamWaitMs=0,contextLost=false;
 const roadOverlay=document.createElement('div');roadOverlay.id='road-loading';roadOverlay.setAttribute('role','status');roadOverlay.style.cssText='position:fixed;inset:35% 12% auto;z-index:150;padding:22px;background:#102a35ee;color:white;text-align:center;border:2px solid #ffd46b;border-radius:12px;pointer-events:none;font:600 18px system-ui';roadOverlay.hidden=true;document.getElementById('app')!.append(roadOverlay);
-function holdRoad(held:boolean){if(held===streamHeld)return;streamHeld=held;if(held){streamStalls++;streamHoldSince=performance.now();if(params.get('fpsdiag')==='1'){streamStallEvents.push({start:streamHoldSince,distance:state.distance,reason:contextLost?'context-lost':world.streamer?.error||'road-coverage'});if(streamStallEvents.length>128)streamStallEvents.shift();}}else{streamWaitMs+=performance.now()-streamHoldSince;const event=streamStallEvents.at(-1);if(event){event.end=performance.now();event.durationMs=event.end-event.start;}}}
+function holdRoad(held:boolean){
+ if(held===streamHeld)return;
+ streamHeld=held;
+ if(held){streamStalls++;streamHoldSince=performance.now();}
+ else streamWaitMs+=performance.now()-streamHoldSince;
+}
 renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true;driveFpsDiagnostics.cancelWindow('繪圖環境中斷');holdRoad(true);sound.silenceRoad();},{signal});
 renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;},{signal});
 
@@ -960,7 +963,6 @@ function leaveRace(){
  delete $('app').dataset.racePhase;
  for(const key of ['driveMode','playerUi','qa','inputMode','racePausedPhase'])delete document.documentElement.dataset[key];
  if(import.meta.env.DEV)delete (window as any).__drive;
- if(streamDiagnosticMode)delete (window as any).__streamDiagnostics;
  onExit();
 }
 $('results-menu').onclick=returnToMainMenu;
@@ -1284,11 +1286,10 @@ function render(dt:number,draw=true){
   if(cameraOnRival){playerCamera.copy(camera);rivalView.chase(observed,camera);}
   views?.frame(dt,state.speed,chaseMotion,phoneChase,observed<0&&!arrival&&!brickCompleted&&!inspectionView&&!bridgeInspection&&!macroOverhead);
   levelChaseCamera(camera,world.car,mode==='playing'&&observed<0&&!arrival&&!brickCompleted?input.cameraRoll:0,views?.protectTail);
-  const worldStart=perfEnabled||fpsProfiling?performance.now():0;
+  const worldStart=fpsProfiling?performance.now():0;
   if(fpsProfiling)driveFpsDiagnostics.cpu('otherRender',worldStart-prepStart);
   world.update(elapsed,state.speed,state.slip,state.distance,
    coastUltraMode?hazeSight.set(0,0,-1).applyQuaternion(camera.quaternion):undefined);
-  if(perfEnabled)worldTotal+=performance.now()-worldStart;
   if(fpsProfiling)driveFpsDiagnostics.cpu('world',performance.now()-worldStart);
   if(!draw)return;
   prefabQa?.update(camera,state.distance);
@@ -1331,9 +1332,9 @@ function render(dt:number,draw=true){
    // avoid querying and mutating DOM every game frame on Pixel 8.
   if((hintRefreshTicks++%60)===0)refreshHints();
   world.car.userData.motion.render();
-  const rayStart=perfEnabled||fpsProfiling?performance.now():0;
+  const rayStart=fpsProfiling?performance.now():0;
   groundWheels();
-  const rayEnd=perfEnabled||fpsProfiling?performance.now():0;
+  const rayEnd=fpsProfiling?performance.now():0;
   let shoulderContacts=0,roadContacts=0;
   if(mode==='playing')for(const c of wheelContacts){
    if(!c.surface||c.gap===null||Math.abs(c.gap)>=.12)continue;
@@ -1358,8 +1359,6 @@ function render(dt:number,draw=true){
   if(pendingExhaustRpm>0&&mode==='playing')exhaustEffects.burst(elapsed,pendingExhaustRpm);
   pendingExhaustRpm=0;
   exhaustEffects.update(elapsed,mode==='playing');
-  const renderStart=perfEnabled?performance.now():0;
-  if(perfEnabled)raycastTotal+=rayEnd-rayStart;
   if(fpsProfiling){
    driveFpsDiagnostics.cpu('effects',performance.now()-effectsStart);
    driveFpsDiagnostics.cpu('trafficUpdate',trafficEnd-trafficStart);
@@ -1389,7 +1388,7 @@ function render(dt:number,draw=true){
    sceneDrawCalls=renderer.info.render.calls;
    sceneTriangles=renderer.info.render.triangles;
   }
-  if(perfEnabled)renderTotal+=performance.now()-renderStart;frames++;
+  frames++;
   const displaySpeed=(cameraOnRival?followed.speed:state.speed)*3.6;
   speedHud.update(displaySpeed,cameraOnRival?followed.gearbox:state);
 }
@@ -1444,58 +1443,8 @@ const pad=new GamepadInput(input,action=>{
  const index=items.indexOf(document.activeElement as HTMLElement),delta=action==='up'||action==='left'?-1:1;items[(index<0?0:(index+delta+items.length)%items.length)]?.focus();
 },()=>setInputMode('gamepad'),()=>{if(inputMode==='gamepad')setInputMode(mobile()?'touch':'keyboard');});
 pad.analogDrive=true;
-const perfEnabled=false; // retired URL profiler
-const perf={fps:0,startupMs:0,raycastMs:0,renderMs:0,worldMs:0,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled};
-let perfFrames=0,perfSince=performance.now(),raycastTotal=0,renderTotal=0,worldTotal=0;
-const perfPanel=perfEnabled?document.createElement('pre'):undefined;
-if(perfPanel){perfPanel.id='perf';perfPanel.style.cssText='position:fixed;left:8px;top:50px;z-index:100;pointer-events:none;background:#102a35dd;color:white;padding:8px;font:12px monospace';document.getElementById('app')!.append(perfPanel);}
-const streamHudEnabled=false; // retired URL stream HUD
-const streamDiagnosticMode=false; // FPS JSON still available
-const streamLog:unknown[]=[];
-let streamSampleAt=0,streamSampleDistance=state.distance;let observedWorldTravelSpeedMps:number|null=null;
-const diagnosticSnapshot=()=>{const started=performance.now(),stream=world.streamer?.stats;const row={build:'S1-stream-diagnostics',schemaVersion:2,observedWorldTravelSpeedMps,travelSampleAt:streamSampleAt,unheldTravelSpeedMps:worldSpeed(state.speed),trip:trip?.tripCode,wall:performance.now(),elapsed,distance:state.distance,speed:state.speed,fps:perf.fps,held:streamHeld,stalls:streamStalls,waitMs:streamWaitMs+(streamHeld?performance.now()-streamHoldSince:0),contextLost,stallEvents:streamStallEvents.map(e=>({...e,durationMs:e.durationMs??performance.now()-e.start})),lifecycle:world.streamer?.diagnosticsSnapshot(worldSpeed(state.speed)),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,programs:renderer.info.programs?.length??null,gpuMemoryBytes:null,memory:{...renderer.info.memory,heap:(performance as any).memory?.usedJSHeapSize??null,heapLimit:(performance as any).memory?.jsHeapSizeLimit??null},stream:stream?{...stream,history:[...stream.history.filter(h=>h.kind.endsWith('-cpu')||h.kind==='worker-wall').slice(-12),...stream.history.filter(h=>!h.kind.endsWith('-cpu')&&h.kind!=='worker-wall').slice(-18)]}:null};return {...row,snapshotCpuMs:performance.now()-started};};
-const exportStreamLog=()=>{
-  const payload={samples:streamLog,latest:diagnosticSnapshot(),workerHistory:world.streamer?.stats.history};
-  const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
-  const link=document.createElement('a');link.href=url;link.download='outrun-stream-diagnostics.json';
-  link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-};
-const streamPanel=streamDiagnosticMode&&!streamHudEnabled?document.createElement('div'):undefined;
-if(streamPanel){
-  streamPanel.id='stream-diagnostics';
-  streamPanel.style.cssText='position:fixed;top:48px;left:8px;z-index:151;background:#102a35dd;color:white;padding:6px;font:11px monospace;max-width:70vw';
-  const text=document.createElement('pre'),button=document.createElement('button');
-  text.id='stream-diagnostic-text';button.textContent='Export stream log';button.onclick=exportStreamLog;
-  streamPanel.append(text,button);document.getElementById('app')!.append(streamPanel);
-}
-const streamHud=streamHudEnabled?new StreamHealthHud($('app'),exportStreamLog):undefined;
-if(streamDiagnosticMode)(window as any).__streamDiagnostics={snapshot:diagnosticSnapshot,exportJson:exportStreamLog};
-function recordStreamDiagnostics(now:number){if(!streamDiagnosticMode||now-streamSampleAt<1000)return;observedWorldTravelSpeedMps=streamSampleAt&&state.distance>=streamSampleDistance?(state.distance-streamSampleDistance)*1000/(now-streamSampleAt):null;streamSampleAt=now;streamSampleDistance=state.distance;const row=diagnosticSnapshot();const {records:omittedRecords,...sampleLifecycle}=row.lifecycle??{};streamLog.push({...row,lifecycle:sampleLifecycle});if(streamLog.length>900)streamLog.shift();const c=row.stream;
-  if(streamPanel)$('stream-diagnostic-text').textContent='S1 · '+Math.round(row.distance)+'m · '+Math.round(row.elapsed)+'s\nRoad '+c?.currentRoad+' / next '+c?.nextRoad+' · stalls '+row.stalls+'\nqueue '+c?.queued+' / retire '+c?.retiring+' · retries '+c?.retries+'\n'+(c?.fatal||c?.pending?.kind||'ready');
-  if(streamHud){
-    const lifecycle=row.lifecycle,desired=new Set(c?.desired??[]),near=lifecycle?.nearby??[];
-    streamHud.update({
-      roadReady:c?.chunks.filter(chunk=>desired.has(chunk.index)&&chunk.road==='ready').length??0,
-      roadDesired:desired.size,
-      sceneryReady:near.filter(chunk=>chunk.scenery==='ready').length,
-      sceneryNearby:near.length,
-      roadAheadM:lifecycle?.roadAheadM??0,
-      roadHeadroomSeconds:lifecycle?.roadHeadroomSeconds??null,
-      atRouteEnd:world.length-row.distance<=(lifecycle?.roadAheadM??0)+1,
-      roadP95Ms:lifecycle?.distributions?.road?.workerCpuMs?.p95??null,
-      roadSampleCount:lifecycle?.distributions?.road?.workerCpuMs?.count??0,
-      workerPending:c?.pending?.kind??null,
-      workerAgeMs:c?.pending?.ageMs??null,
-      roadsUnrequested:lifecycle?.queues?.roadUnrequested??0,
-      sceneryUnrequested:lifecycle?.queues?.sceneryUnrequested??0,
-      commitQueue:(lifecycle?.queues?.road??0)+(lifecycle?.queues?.scenery??0),
-      retireQueue:lifecycle?.queues?.retirement??0,
-      heapUsedBytes:row.memory.heap,heapLimitBytes:row.memory.heapLimit,
-      geometries:row.memory.geometries,textures:row.memory.textures,
-      fps:row.fps,stalls:row.stalls,
-    });
-  }
-}
+const perf={fps:0,pixelRatio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled};
+let perfFrames=0,perfSince=performance.now();
 
 // Prepare only after entering the highway; rebase on a straight after readiness.
 // Retired chapter prefetch/handoff removed. A future region transition
@@ -1625,18 +1574,10 @@ function loop(now:number){
   updatePlayerUi();
   roadOverlay.hidden=(playerUi&&mode!=='playing')||!(streamHeld&&mode==='playing')&&!world.streamer?.error&&!contextLost;
   roadOverlay.textContent=playerUi?(contextLost?'畫面暫時中斷，正在恢復…':world.streamer?.error?'道路載入失敗，請重新載入。':'道路載入中…'):(contextLost?'Graphics interrupted — restoring…':world.streamer?.error?'Road loading failed. Reload to retry. '+world.streamer.error:'Preparing road…');
-  recordStreamDiagnostics(now);
 
   // Local render diagnostics and photo metadata. The shell owns the HUD.
   perfFrames++;const span=now-perfSince;
-  if(perfEnabled&&!perf.startupMs&&(!world.streamer||world.streamer.ready))perf.startupMs=performance.now();
-  if(span>=1000){perf.fps=perfFrames*1000/span;
-   if(perfEnabled){Object.assign(perf,{raycastMs:raycastTotal/perfFrames,renderMs:renderTotal/perfFrames,worldMs:worldTotal/perfFrames});
-   const stream=world.streamer?.stats,chunks=stream?.chunks.filter(c=>stream.nearby.includes(c.index))??[];perfPanel!.textContent=`FPS ${perf.fps.toFixed(1)} · ready ${(perf.startupMs/1000).toFixed(2)}s
-Near road/scenery ${chunks.map(c=>c.index+':'+(c.road==='ready'?'R':'-')+(c.scenery==='ready'?'S':'-')).join(' ')}
-Draws ${renderer.info.render.calls} · ray ${perf.raycastMs.toFixed(1)}ms · render CPU ${perf.renderMs.toFixed(1)}ms`;}
-   perfFrames=0;perfSince=now;raycastTotal=renderTotal=worldTotal=0;
-  }
+  if(span>=1000){perf.fps=perfFrames*1000/span;perfFrames=0;perfSince=now;}
   const distanceLabel=Math.max(0,Math.round(race.rivals[observed]?.distance??state.distance)).toLocaleString('en-US')+' m';
   if($('drive-distance').textContent!==distanceLabel)$('drive-distance').textContent=distanceLabel;
   const hudText=`${Math.floor(elapsed/60)}:${String(Math.floor(elapsed%60)).padStart(2,'0')}`;

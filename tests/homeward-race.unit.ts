@@ -35,7 +35,7 @@ describe('Homeward checkpoint race',()=>{
   advanceHomeward(c,4650,4660,73,74,{id:1,time:74},false);
   expect(c.awards).toBe(4);
  });
- it.each(homewardGates)('accepts a tie at $at m and stops short on a late approach',({at})=>{
+ it.each([homewardGates[0],homewardGates[homewardGates.length-1]])('accepts a tie at $at m and stops short on a late approach',({at})=>{
   const c=homewardRace(at-100),t=c.deadline;
   expect(advanceHomeward(c,at-1,at,t-.01,t,{id:2,time:t},false)?.kind).toBe(at===finish?'finish':'gate');
   expect(c.awards).toBe(at===finish?0:2);

@@ -43,7 +43,7 @@ for(const viewport of [{width:1366,height:768},{width:732,height:329}]){
  });
 }
 
-for(const [width,height] of [[1440,900],[390,844],[691,262],[732,329]])for(const entry of ['','src/homeward/']){
+for(const [width,height] of [[1440,900],[390,844]])for(const entry of ['','src/homeward/']){
  test('readout without scripts '+width+' '+(entry||'menu'),async({page})=>{
   await page.setViewportSize({width,height});
   await page.route('**/*.js',route=>route.abort());

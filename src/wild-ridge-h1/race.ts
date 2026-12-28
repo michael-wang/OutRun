@@ -52,7 +52,7 @@ import {fleetView} from './fleet-view';
 import {bendAt,buildWorld} from './world';
 import {prepareMaps} from './prepare-maps';
 import {finish,point,rim,sample,sections,sectionAt} from './route';
-import '../mountain/stage.css';
+import './stage.css';
 import './race.css';
 
 type Phase='ready'|'playing'|'arrival'|'paused'|'finish'|'timeout';

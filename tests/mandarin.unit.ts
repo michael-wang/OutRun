@@ -7,7 +7,7 @@ import {awardMandarin,canTour,selectTouring,unlocked} from '../src/touring';
 import {playerHalf,playerEdgeReach} from '../src/player-footprint';
 import {newDrive,tick} from '../src/homeward/drive';
 import {checkpoints,finish,sample} from '../src/homeward/route';
-import {gates as mountainGates} from '../src/mountain/canyon-road';
+import {raceGates as ridgeGates} from '../src/wild-ridge-h1/stages';
 import {gates as cityGates} from '../src/city/checkpoint-race.mjs';
 import {COAST_GATES} from '../src/coast-arcade';
 import {canonicalGameQuery,isDevelopmentRace} from '../src/runtime-query';
@@ -82,7 +82,7 @@ it('passes gates beyond the old deadline without a racing bonus, and restores ti
 
 it('completes all three touring courses with arbitrarily long stops between actual gates',()=>{
  selectTouring(true);
- for(const gates of [COAST_GATES,cityGates,mountainGates]){
+ for(const gates of [COAST_GATES,cityGates,ridgeGates]){
   const clock=startCheckpointRace(gates,0);
   let s=0,t=0;
   for(const {at} of gates){

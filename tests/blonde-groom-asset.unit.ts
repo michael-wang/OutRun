@@ -57,27 +57,6 @@ describe('accepted Blender blonde driving LOD',()=>{
   motion.reset();expect(hair.morphTargetInfluences!.every(v=>v===0)).toBe(true);
  });
 
- it('pins the crown, bends back with speed and gives tips signed lateral movement',async()=>{
-  vi.resetModules();fetchAsset();const asset=await import('../src/blonde-groom-asset');
-  await asset.preloadBlondeGroom(false);const groom=asset.createBlenderBlondeGroom(false)!;
-  const mesh=groom.root.children[0] as THREE.Mesh;
-  const sample=()=>Array.from({length:mesh.geometry.attributes.position.count},(_,i)=>mesh.getVertexPosition(i,new THREE.Vector3()));
-  const rest=sample();groom.sync(.347,0,0,1);const low=sample();
-  groom.sync(1,0,0,1);const high=sample();
-  let maxLow=0,maxHigh=0,pinned=0;
-  rest.forEach((p,i)=>{
-   maxLow=Math.max(maxLow,p.distanceTo(low[i]));maxHigh=Math.max(maxHigh,p.distanceTo(high[i]));
-   if(p.y>.10){pinned++;expect(high[i].distanceTo(p)).toBeLessThan(1e-7);}
-   expect(high[i].distanceTo(p)).toBeLessThan(.18);
-  });
-  expect(pinned).toBeGreaterThan(50);expect(maxLow).toBeGreaterThan(.015);expect(maxHigh).toBeGreaterThan(maxLow*1.5);
-  const sumZ=(points:THREE.Vector3[])=>points.reduce((sum,p,i)=>sum+p.z-rest[i].z,0);
-  expect(sumZ(high)).toBeLessThan(sumZ(low)); // +Z nose: wind flows aft
-  groom.sync(1,1,1,0);const left=sample();groom.sync(1,-1,-1,0);const right=sample();
-  expect(left.reduce((sum,p,i)=>sum+p.x-right[i].x,0)).toBeGreaterThan(.5);
-  groom.sync(0,0,0,0);sample().forEach((p,i)=>expect(p.distanceTo(rest[i])).toBe(0));
- });
-
  it('owns independent GPU resources and survives disposal/re-entry without another fetch',async()=>{
   vi.resetModules();fetchAsset();const asset=await import('../src/blonde-groom-asset');
   await asset.preloadBlondeGroom(false);

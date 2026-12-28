@@ -1,6 +1,6 @@
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
-import {FARM_PLOTS,FARM_FLOWER_DETAIL} from '../src/coast-farm-layout';
+import {FARM_PLOTS} from '../src/coast-farm-layout';
 import {prepareFarmPlot,farmPrepTransferables,sampleFarmGround} from '../src/coast-farm-prep';
 import {readFarmGround} from '../src/coast-farm-ground';
 import {createFarmPlot,type FarmAssets} from '../src/coast-farm';
@@ -155,26 +155,4 @@ it('transfer lists contain each typed array once and do not include THREE object
  expect(transfers.length).toBe(7);
  expect(new Set(transfers).size).toBe(transfers.length);
  expect(transfers.every(buffer=>buffer instanceof ArrayBuffer)).toBe(true);
-});
-
-it('keeps accepted golden rice and cuts distant flower blade/mesh costs',()=>{
- const rice=FARM_PLOTS.find(p=>p.kind==='rice'&&p.band===0)!;
- const far=FARM_PLOTS.find(p=>p.kind==='flowers'&&p.band===2)!;
- const near=FARM_PLOTS.find(p=>p.kind==='flowers'&&p.band===0)!;
- expect(prepareFarmPlot(rice,sample).canopy).toBeDefined();
- expect(prepareFarmPlot(far,sample).meadow).toBeUndefined();
- const nearPrep=prepareFarmPlot(near,sample);
- expect(nearPrep.meadow?.flowerInstances).toBeDefined();
- const blooms=nearPrep.meadow!.flowerInstances!.matrices.length/16;
- expect(blooms).toBeGreaterThan(1400);
- expect(blooms).toBeLessThanOrEqual(FARM_FLOWER_DETAIL[0].maxFlowers);
- const assets=fakeAssets();
- const patch=createFarmPlot(far,sample,assets.assets,prepareFarmPlot(far,sample));
- try{
-  expect(patch.group.children.some(c=>c instanceof Grass)).toBe(false);
-  expect(patch.stats().flowers).toBe(0);
-  expect(patch.stats().blades).toBe(0);
-  const bed=patch.group.children.find(o=>o instanceof THREE.Mesh&&o.geometry.hasAttribute('flowerLayer')) as THREE.Mesh;
-  expect(new Set(bed.geometry.getAttribute('flowerLayer').array)).toEqual(new Set([0,2]));
- }finally{patch.dispose();assets.dispose();}
 });

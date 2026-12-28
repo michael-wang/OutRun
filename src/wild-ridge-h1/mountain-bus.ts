@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {VEHICLE} from '../mountain/fleet-dimensions';
+import {VEHICLE} from './fleet-dimensions';
 
 // Two end panels on the existing cream-and-teal coach. Keep the destination
 // legible from both approaches and leave the front and rear lights distinct.

@@ -1,5 +1,5 @@
 import {Group,MathUtils,Quaternion,type Mesh} from 'three';
-import {cyclistCrashFlight} from '../mountain/wild-ridge-cyclist';
+import {cyclistCrashFlight} from '../arcade/cyclist';
 import {twoWheelRider} from './kit';
 import {model} from './world';
 import {finish,point} from './route';

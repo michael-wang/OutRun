@@ -1,15 +1,14 @@
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
 import {Traffic,TRAFFIC_LIMIT} from '../src/traffic';
+import {straightRoad} from './fixtures/straight-road';
+
+const sample=straightRoad();
 
 it('a broken-down vehicle emits a soft, prominent seven-puff plume in one pooled draw',()=>{
  const scene=new THREE.Scene();
- const sample=(d:number)=>({
-  position:new THREE.Vector3(0,0,d),right:new THREE.Vector3(1,0,0),
-  tangent:new THREE.Vector3(0,0,1),roadHeading:0,curvature:0,
- });
  const broken={id:9999,type:0,distance:500,speed:0,group:9999,stationary:true as const,stopSide:1};
- const traffic=new Traffic(scene,sample as any,()=>7,69000,1,()=>true,[broken]);
+ const traffic=new Traffic(scene,sample,()=>7,69000,1,()=>true,[broken]);
  const camera=new THREE.PerspectiveCamera(47,915/412,1,1400);
  camera.position.set(0,3.6,350);
  traffic.update(0,350,0,0,camera,412);

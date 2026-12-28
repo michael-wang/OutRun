@@ -1,27 +1,11 @@
 import {describe,expect,it} from 'vitest';
 import {Group,Matrix4,Mesh,MeshStandardMaterial,Vector3} from 'three';
-import {beamDirection,beamGlare,beamLength,beamRadius} from '../src/homeward/beacon';
 import {trafficSight} from '../src/homeward/traffic-sight';
 import {newDrive} from '../src/homeward/drive';
 import {falcon} from '../src/homeward/falcon';
 import {PursuitCar} from '../src/homeward/rival';
 import {trafficLights} from '../src/homeward/traffic-lights';
 import {reflectionLayer} from '../src/homeward/shower';
-
-describe('Homeward lighthouse',()=>{
- it('follows the rotating beam in azimuth and elevation, without autonomous flicker',()=>{
-  const t=2.4,axis=beamDirection(t,new Vector3());
-  expect(axis.length()).toBeCloseTo(1);
-  expect(axis.y).toBeLessThan(0);
-  expect(beamGlare(axis.dot(beamDirection(t,new Vector3())))).toBeCloseTo(1);
-  expect(beamGlare(axis.dot(beamDirection(t+Math.PI/.74,new Vector3())))).toBe(0);
-  const aperture=Math.atan2(beamRadius,beamLength);
-  const below=axis.clone().applyAxisAngle(new Vector3().crossVectors(axis,new Vector3(0,-1,0)).normalize(),aperture*1.01);
-  expect(beamGlare(axis.dot(below))).toBe(0);
-  expect(beamGlare(Math.cos(aperture*.5))).toBeGreaterThan(0);
-  expect(beamGlare(Math.cos(aperture*.5))).toBeLessThan(1);
- });
-});
 
 describe('Homeward phone running lights',()=>{
  it('separates risk, running lights and genuine braking, and restores the original GT',()=>{

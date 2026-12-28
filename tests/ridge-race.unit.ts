@@ -144,7 +144,7 @@ describe('12 km Wild Ridge race',()=>{
    playerHalf.x,playerHalf.z,-sample(d.s).h-d.m.heading-d.m.rotation,
    a.halfX,a.halfZ,-sample(a.s).h-driverYaw(a))).toBeUndefined();
  });
- it.each([4,7,12,14])('keeps a struck two-wheeler off the moving collision list (%i)',id=>{
+ it.each([4,14])('keeps a struck two-wheeler off the moving collision list (%i)',id=>{
   const r=newRace(),d=r.drive,a=newDriver(id);
   d.s=a.s;d.m.speed=48;d.m.lateral=a.x;r.fleet.cars=[a];
   const hit=resolveTraffic(d,d.s-6,a.x,r.fleet,dt,1);

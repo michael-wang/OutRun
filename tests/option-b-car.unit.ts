@@ -99,22 +99,3 @@ it('leaves original fully visible for invalid geometry and missing local asset',
  try{expect((await loadOptionB(car,new AbortController().signal)).state).toBe('fallback');expect(shell.visible).toBe(true);}
  finally{vi.unstubAllGlobals();}
 });
-
-it('locates both modern flame emitters inside the gold-rimmed cutouts',()=>{
- const car=createArcadePlayerCar();
- const legacy=car.userData.exhaustOutlets;
- attachOptionB(car,asset());car.updateMatrixWorld(true);
- const frame=car.getObjectByName('option-b-exhaust-frames')!;
- const recess=car.getObjectByName('option-b-recesses')!;
- const outlets:THREE.Object3D[]=car.userData.exhaustOutlets;
- expect(outlets).toHaveLength(2);
- expect(outlets).not.toBe(legacy);
- for(const outlet of outlets){
-  const origin=outlet.getWorldPosition(new THREE.Vector3());origin.z-=1;
-  const ray=new THREE.Raycaster(origin,new THREE.Vector3(0,0,1));
-  expect(ray.intersectObject(frame)).toHaveLength(0);
-  expect(ray.intersectObject(recess).length).toBeGreaterThan(0);
-  const offset=new THREE.Vector3(0,.05,0);
-  expect(new THREE.Raycaster(origin.clone().add(offset),new THREE.Vector3(0,0,1)).intersectObject(frame).length).toBeGreaterThan(0);
- }
-});

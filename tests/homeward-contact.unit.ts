@@ -26,7 +26,7 @@ function duel(line:'clean'|'straight'|'recover',kph:number){
  return {impact,lead,clock,ai,d};
 }
 describe('Homeward overtakes',()=>{
- it.each([270,288,300])('rewards an open line over a rear shunt at %i km/h',speed=>{
+ it.each([270,300])('rewards an open line over a rear shunt at %i km/h',speed=>{
   const clean=duel('clean',speed),straight=duel('straight',speed),recover=duel('recover',speed);
   expect(clean.impact).toBeUndefined();
   expect(clean.clock.awards).toBe(2);

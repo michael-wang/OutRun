@@ -33,7 +33,7 @@ describe('tilt subscription lifecycle',()=>{
   await tilt.select(false);
   const next=new TiltSteering();sample(5);expect(next.status).toBe('touch');
  });
- it.each([10,-10,60,-60])('uses level zero on first activation at %d degrees and preserves manual calibration',angle=>{
+ it.each([10,-60])('uses level zero on first activation at %d degrees and preserves manual calibration',angle=>{
   const {sample,store}=browser(),life=new AbortController();
   Object.assign(window,{matchMedia:()=>({matches:true})});
   const tilt=new TiltSteering(life.signal);

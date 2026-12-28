@@ -9,7 +9,7 @@ import scoreUrl from './assets/music/sarsaparilla-outrun.ogg?url';
 import {peekStageAudio, resumeStageAudio, takeStageAudio} from './stage-audio';
 import {clampSfxLevel,createStageSfxBus} from './stage-sfx-setting';
 import {WorksiteAudio} from './worksite-audio';
-import {FordSplashAudio} from './mountain/ford-splash-audio';
+import {FordSplashAudio} from './ford-splash-audio';
 import {BicycleImpactVoice} from './arcade/bicycle-impact-voice';
 import type {RaceStartSignal} from './race-start-signals';
 import {PassBy,PassByMixer,type PassActor,type PassId} from './pass-by';

@@ -5,7 +5,6 @@ import {EngineSound} from '../src/sound';
 import {TireEffects} from '../src/tire-effects';
 import {OVERSPEED_SAFETY_LIMIT} from '../src/arcade/flow-driving';
 import {worldSpeed} from '../src/pace';
-import {gravelRutAt} from '../src/coast-gravel-rut';
 
 it('keeps every authored gravel section readable for more than five seconds at the overspeed limit',()=>{
  const gravel=COAST_ROAD_SURFACES.filter(s=>s.material==='gravel');
@@ -58,32 +57,4 @@ it('accepts relocated and additional data sections without editing effects or st
  expect(coastSurfaceAt(626,sections).gravel).toBe(1);
  expect(coastSurfaceAt(3280,sections).gravel).toBe(0);
  expect(()=>readCoastRoadSurfaces({...anchor,sections:[...sections,{id:'bad',material:'gravel',start:630,end:800,blend:8}]})).toThrow(/overlapping/);
-});
-
-it('uses clustered, bounded stone impacts instead of steady noise',async()=>{
- const {tireStoneSample}=await import('../src/arcade/tire-stone-audio');
- const pcm=tireStoneSample(24000);let energy=0,residual=0,peak=0;
- for(let i=1;i<pcm.length;i++){
-  energy+=pcm[i]**2;residual+=(pcm[i]-pcm[i-1])**2;peak=Math.max(peak,Math.abs(pcm[i]));
- }
- expect(Math.sqrt(energy/pcm.length)).toBeGreaterThan(.02);
- expect(peak).toBeLessThan(1);
- expect(residual/energy).toBeGreaterThan(.012);
- expect(residual/energy).toBeLessThan(.15);
-});
-
-it('ends the pavement unevenly and holds the farm road through the end of the runout',()=>{
- for(const d of [9241,9600,10150,10200,10750])expect(coastSurfaceAt(d).gravel).toBe(1);
- for(const d of [3185,9025,9075])expect(coastSurfaceAt(d).gravel).toBe(0);
- const band=COAST_ROAD_SURFACES.find(s=>s.material==='gravel')!;
- const seam=band.start+band.blend*.4;
- expect(coastSurfaceAt(seam,undefined,9).gravel-coastSurfaceAt(seam,undefined,0).gravel).toBeGreaterThan(.3);
- expect(coastSurfaceAt(seam,undefined,-9).gravel).not.toBeCloseTo(coastSurfaceAt(seam,undefined,9).gravel);
-});
-it('varies rut wear longitudinally and leaves the outer verge untracked',()=>{
- const samples=Array.from({length:70},(_,i)=>gravelRutAt(9210+i*1.13,.38));
- expect(Math.min(...samples.map(s=>s.track))).toBeLessThan(.03);
- expect(Math.max(...samples.map(s=>s.track))).toBeGreaterThan(.6);
- expect(Math.max(...samples.map(s=>s.lip))).toBeGreaterThan(.5);
- expect(gravelRutAt(0,11.3)).toEqual({track:0,lip:0});
 });

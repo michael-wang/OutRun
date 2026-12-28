@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {fleetLamps,fleetModels,fleetSlot} from '../arcade/civilian-fleet';
-import {VEHICLE,type Kind} from '../mountain/fleet-dimensions';
+import {VEHICLE,type Kind} from './fleet-dimensions';
 import {touring} from '../touring';
 import {fogBeam} from './daybreak';
 import {point,rim,sample} from './route';

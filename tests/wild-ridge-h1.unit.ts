@@ -1,37 +1,36 @@
-import {describe,expect,it,vi} from 'vitest';
-import {MathUtils,Mesh,MeshLambertMaterial,PerspectiveCamera,Raycaster,Scene,Texture,Vector3} from 'three';
+import {describe,expect,it} from 'vitest';
+import {MathUtils,Mesh,PerspectiveCamera,Raycaster,Scene,Texture,Vector3} from 'three';
 import {arcadeChase,poseArcadeChase} from '../src/arcade/chase-rig';
 import {playerEdgeReach} from '../src/player-footprint';
 import {bridge,finish,fordBed,isSharp,laneLines,point,retryAt,ridgeEnd,rim,road,sample,sections,starts,surface,turns,width,shoulderAt} from '../src/wild-ridge-h1/route';
-import {landmark} from '../src/wild-ridge-h1/hamlets';
-import {mountainYards} from '../src/wild-ridge-h1/mountain-yards';
 import {orchardLight} from '../src/wild-ridge-h1/orchard-light';
 import {teaSlopes} from '../src/wild-ridge-h1/plots';
-import {grow,railPoint,railStops} from '../src/wild-ridge-h1/ridge-crops';
+import {grow} from '../src/wild-ridge-h1/ridge-crops';
 import {cliffLight} from '../src/wild-ridge-h1/cliff-light';
 import {footingSection,hasFooting,roadFootings} from '../src/wild-ridge-h1/road-footing';
 import {shapeTeaSpur,upperTeaGarden} from '../src/wild-ridge-h1/tea-spur';
 import type {Grove} from '../src/wild-ridge-h1/ravine-grove';
-import {farmPoint,holdings} from '../src/wild-ridge-h1/farms';
-import {canopy} from '../src/wild-ridge-h1/cedars';
-import {cedarRows} from '../src/wild-ridge-h1/cedar-forest';
 import {cedarShapes} from '../src/wild-ridge-h1/cedar-shapes';
 import {daybreak} from '../src/wild-ridge-h1/daybreak';
-import {riverBed,streamAxis} from '../src/wild-ridge-h1/ford';
 import {sprayAmount,wheelSpray} from '../src/wild-ridge-h1/wheel-spray';
-import {whitewater} from '../src/wild-ridge-h1/creek-light';
-import {bridgeFrame,bridgePoint,makeLand,riverX,waterY} from '../src/wild-ridge-h1/land';
-import {bowLight,bowRadius,mountainShower,showerAcross} from '../src/wild-ridge-h1/rainbow';
-import {cableHeight,windBridge} from '../src/wild-ridge-h1/wind-bridge';
-import {cascadePoint,strands} from '../src/wild-ridge-h1/wind-cliff';
-import {ancientTrail,colonnade,creek,gate,highGate} from '../src/wild-ridge-h1/ancient-trail';
+import {makeLand} from '../src/wild-ridge-h1/land';
+import {ancientTrail,gate} from '../src/wild-ridge-h1/ancient-trail';
 import {wallPoint} from '../src/wild-ridge-h1/relief';
-import {bendAt,guidePoint,marked,railHeight} from '../src/wild-ridge-h1/world';
+import {bendAt,guidePoint,marked} from '../src/wild-ridge-h1/world';
 import {newDrive,tick} from '../src/wild-ridge-h1/drive';
 import {pilot,racingPilot} from './wild-ridge-h1.pilot.mjs';
 
 const K=Array.from({length:finish+200},(_,i)=>sample(i).k);
 const sharp=marked.filter(b=>b.sharp);
+
+// These checks survey placement without creating a second forest.
+function surveyGrove(plant:(point:Vector3)=>void=()=>{}):Grove{
+ return {
+  tree:plant,pine:plant,crown(){},scrub(){},fern(){},reed(){},cobble(){},ledge(){},
+  flush(){},update(){},canopy(){},
+  get leafy():never{throw new Error('Placement survey does not allocate materials');},
+ };
+}
 
 // Isolate the authored line of sight. The Chrome drive covers movement, props and HUD.
 function chaseView(s:number,land:ReturnType<typeof makeLand>,x=0){
@@ -101,14 +100,14 @@ describe('Wild Ridge H3 orchards and tea country',()=>{
   }
   const roots:Vector3[]=[];
   const plant=(p:Vector3)=>{roots.push(p);};
-  const grove={flush(){},tree:plant,pine:plant,crown(){}} as Grove;
+  const grove=surveyGrove(plant);
   upperTeaGarden(scene,hill,grove,grow(scene,hill,grove,orchardLight(dawn,grain)),cliffLight(dawn,grain));
   expect(roots.length).toBeGreaterThan(0);
   expect(roots.every(p=>hill.clear(p,5))).toBe(true);
  });
  it('joins every retaining panel to the highway lip, including after ribs and drains',()=>{
   const scene=new Scene(),art=cliffLight(daybreak(),new Texture());
-  roadFootings(scene,land,art,{flush(){},fern(){},crown(){},scrub(){}} as Grove);
+  roadFootings(scene,land,art,surveyGrove());
   const key=(p:Vector3)=>p.toArray().map(Math.fround).join(',');
   const links=new Set<string>();
   for(const mesh of scene.children){
@@ -128,43 +127,9 @@ describe('Wild Ridge H3 orchards and tea country',()=>{
   const end=footingSection(land,3482,MathUtils.smoothstep(8,0,18)).crag.at(-1)!;
   expect(end.y).toBeLessThanOrEqual(land.at(end.x,end.z)-.49);
  });
- it('keeps the same chimney and leaves overhead clearance through both edges of the finish',()=>{
-  const scene=new Scene(),up=new Vector3(0,1,0);
-  // Only the sign paint needs a canvas. Intersect the actual instanced volumes.
-  const drawing=new Proxy({},{get:()=>()=>{}});
-  vi.stubGlobal('document',{createElement:()=>({getContext:()=>drawing})});
-  try{mountainYards(scene,orchardLight(daybreak(),new Texture()));}
-  finally{vi.unstubAllGlobals();}
-  scene.updateMatrixWorld();
-  const chimney=new Raycaster(landmark.clone().addScaledVector(up,10),up.clone().negate());
-  const cap=chimney.intersectObjects(scene.children,true)[0];
-  expect(cap.point.y-landmark.y).toBeCloseTo(1.75,2);
-  for(const x of [-rim(finish,-1),-6,0,6,rim(finish,1)]){
-   const ray=new Raycaster(point(finish,x,.1),up);
-   const hit=ray.intersectObjects(scene.children,true)[0];
-   // The diagonal braces meet the posts over the rail. The centre lanes
-   // pass under the higher horizontal checkered beam.
-   expect(hit.distance).toBeCloseTo(Math.abs(x)>10?6.152:7.275,2);
-  }
- });
- it('supports both carts on nearly level sections and keeps the rail above the planted slope',()=>{
-  for(const [start,stop] of railStops){
-   let last=railPoint(land,start,0);
-   const cart=railPoint(land,start,stop);
-   for(let i=1;i<=54;i++){
-    const next=railPoint(land,start,i);
-    for(let j=0;j<=10;j++){
-     const p=last.clone().lerp(next,j/10);
-     expect(p.y-land.at(p.x,p.z)).toBeGreaterThan(1.9);
-     if(Math.hypot(p.x-cart.x,p.z-cart.z)<1.91)expect(Math.abs(p.y-cart.y)).toBeLessThan(.1);
-    }
-    last=next;
-   }
-  }
- });
  it('shows one set of tea rows at a time and restores the detailed cut on returning from across the valley',()=>{
   const scene=new Scene(),cam=new PerspectiveCamera();
-  const grove={flush(){},tree(){},pine(){}} as Grove;
+  const grove=surveyGrove();
   const art=orchardLight(daybreak(),new Texture()),crops=grow(scene,land,grove,art);
   teaSlopes(scene,land,true,crops);
   const rows=scene.children.filter((o):o is Mesh=>o instanceof Mesh&&o.material===art.hedge);
@@ -180,61 +145,6 @@ describe('Wild Ridge H3 orchards and tea country',()=>{
     crops.update(cam);
     expect([near.visible,far.visible]).toEqual([detail,!detail]);
    }
-  }
- });
-});
-
-describe('Wild Ridge H3 wind bridge',()=>{
- it('puts the rainbow behind the span from both driving lines, then yields the view to the gate',()=>{
-  const scene=new Scene(),light=daybreak(),update=mountainShower(scene,light);
-  expect(showerAcross).toBeLessThan(-rim(8900,-1));
-  for(const s of [7930,8050,8150,8250,8340]){
-   light.at(s);update(s);
-   expect(bowLight(s)).toBe(1);
-   for(const x of [-6,0,6]){
-    const rig=arcadeChase(80,x,0,0),eye=new Vector3();
-    poseArcadeChase(rig,s,road,eye,new Vector3(),point(s,x),rig.fov,16/9);
-    const back=light.sun.clone().negate();
-    const angle=(along:number)=>bridgePoint(along,0,1).sub(eye).angleTo(back)*180/Math.PI;
-    expect(angle(-147)).toBeLessThan(bowRadius);
-    expect(angle(147)).toBeGreaterThan(bowRadius);
-   }
-  }
-  for(const s of [8880,8150,bridge[0],7900,7500]){
-   update(s);
-   expect(scene.children).toHaveLength(1);
-   expect(scene.children[0].visible).toBe(s===8150||s===7900);
-  }
- });
- it('runs the main cables through the saddles and keeps both portals clear at the guardrails',()=>{
-  const scene=new Scene(),grain=new Texture(),base=new MeshLambertMaterial();
-  windBridge(scene,makeLand(),daybreak(),grain,base);scene.updateMatrixWorld();
-  expect(cableHeight(0)).toBeCloseTo(4.6);
-  const up=new Vector3(0,1,0);
-  for(const sign of [-1,1]){
-   expect(cableHeight(sign*147)).toBeCloseTo(29.44);
-   expect(cableHeight(sign*175)).toBeCloseTo(2);
-   for(const x of [-8,-5,0,5,8]){
-    const ray=new Raycaster(bridgePoint(sign*147,x,.05),up);
-    const top=ray.intersectObjects(scene.children,true)[0];
-    expect(top.distance).toBeGreaterThan(10);
-    expect(top.distance).toBeLessThan(14);
-   }
-  }
-  grain.dispose();base.dispose();
- });
- it('sends every cascade downhill to the ravine floor, away from the deck',()=>{
-  const land=makeLand();
-  for(const [axis,radius,top,source] of strands){
-   let end=cascadePoint(land,axis,radius,top,source,0);
-   expect(end.y).toBeGreaterThan(sample(bridge[0]).y+180);
-   for(let u=source+2;u<477;u+=2){
-    const p=cascadePoint(land,axis,radius,top,u,0);
-    expect(p.y).toBeLessThan(end.y);
-    expect(bridgeFrame(p.x,p.z).across).toBeGreaterThan(90);
-    end=p;
-   }
-   expect(Math.abs(end.y-land.at(end.x,end.z))).toBeLessThan(3);
   }
  });
 });
@@ -265,44 +175,9 @@ describe('Wild Ridge H3 ravine',()=>{
   update(3810,0,0,0,0);expect(mesh.visible).toBe(false);
   expect(scene.children).toHaveLength(1);
  });
- it('trails foam downstream from the rock without whitening the whole channel',()=>{
-  const {map,wake}=whitewater();
-  const {data,width:w,height:h}=map.image;
-  const center=(h*w+w)/2;
-  wake(4530,streamAxis(4530),3);
-  expect(data[center]).toBeGreaterThan(200);
-  expect(data[center-9+4*w]).toBeGreaterThan(0);
-  expect(data[center+9+4*w]).toBe(0);
-  expect(data[center+22*w]).toBe(0);
-  map.dispose();
- });
 });
 
 describe('Wild Ridge H3 cedar forest',()=>{
- it('leaves the H2 sightlines open and attaches the high branches to the shortest trees',()=>{
-  const land=makeLand(),{branches,stem}=cedarShapes();
-  stem.computeBoundingBox();
-  const top=stem.boundingBox!.max.y;
-  const positions=branches.getAttribute('position');
-  // Each limb starts with a four-sided ring, followed by a second segment.
-  let highest=0;
-  for(let i=0;i<positions.count;i+=20){
-   highest=Math.max(highest,(positions.getY(i)+positions.getY(i+2))*.5);
-  }
-  let count=0,clearance=Infinity,attachment=Infinity;
-  for(let s=5000;s<8420;s+=5)for(const side of [-1,1]){
-   const trees=cedarRows(land,s,side);
-   if(canopy(s,side)<.14)expect(trees.length).toBe(0);
-   for(const tree of trees)if(tree.row===0){
-    count++;
-    clearance=Math.min(clearance,tree.d);
-    attachment=Math.min(attachment,tree.treeY*top-tree.high*highest);
-   }
-  }
-  expect(count).toBeGreaterThan(700);
-  expect(clearance).toBeGreaterThan(4);
-  expect(attachment).toBeGreaterThan(0);
- });
  it('supplies complete indexed or unindexed mesh attributes for the forest shaders',()=>{
   for(const shape of Object.values(cedarShapes()).flat()){
    const n=shape.getAttribute('position').count;
@@ -457,55 +332,6 @@ describe('Wild Ridge H1 and H2',()=>{
    }
   }
  });
- it('keeps the same chimney in the opening, bridge and arrival sightlines',()=>{
-  const land=makeLand();
-  for(let s=0;s<=270;s+=15){
-   const target=chaseView(s,land)(landmark);
-   expect(target.x).toBeGreaterThan(-.32);
-   expect(target.x).toBeLessThan(-.1);
-  }
-  for(let s=9010;s<=9070;s+=10){
-   const view=chaseView(s,land),target=view(landmark);
-   expect(Math.abs(target.x)).toBeLessThan(.02);
-   expect(target.x).toBeGreaterThan(view(point(bridge[1]-28,-4)).x);
-   expect(target.x).toBeLessThan(view(point(bridge[1]-28,4)).x);
-  }
-  for(let s=11410;s<=11780;s+=10)expect(Math.abs(chaseView(s,land)(landmark).x)).toBeLessThan(.43);
- });
- it('opens alternate sides of the cedar climb between the hairpins',()=>{
-  for(const side of [-1,1]){
-   expect(canopy(5300,side)).toBeGreaterThan(.8);
-   expect(canopy(6730,side)).toBeGreaterThan(.64);
-  }
-  expect(canopy(6180,-1)).toBeLessThan(.1);
-  expect(canopy(6180,1)).toBeGreaterThan(.4);
-  expect(canopy(7240,1)).toBeLessThan(.1);
-  expect(canopy(7240,-1)).toBeGreaterThan(.3);
-  expect(canopy(8000,1)).toBe(0);
-  expect(canopy(8000,-1)).toBeGreaterThan(.5);
- });
- it('reveals the orchard and the high farmyards beyond the linked turns, keeping crops uphill of the road',()=>{
-  const land=makeLand();
-  const viewRoof=(s:number,field:number)=>{
-   const q=farmPoint(land,holdings[field],0,0);
-   q.y+=10;
-   return chaseView(s,land)(q);
-  };
-  for(const s of [430,475,525,570]){
-   const cabin=viewRoof(s,0);
-   expect(cabin.x).toBeGreaterThan(.2);
-   expect(cabin.x).toBeLessThan(.85);
-  }
-  for(const s of [10720,10800,10860,10900]){
-   const yard=viewRoof(s,3);
-   expect(Math.abs(yard.x)).toBeLessThan(.42);
-   expect(yard.y).toBeGreaterThan(.09);
-  }
-  for(const f of holdings){
-   for(let u=-f.half;u<=f.half;u+=10)for(let v=-f.depth;v<=f.depth;v+=10)
-    expect(land.clear(farmPoint(land,f,u,v),26)).toBe(true);
-  }
- });
  it('keeps the route, both recoverable edges and the deck above the same valley',()=>{
   const land=makeLand();
   let clear=Infinity,span=Infinity,grade=0,step=0;
@@ -528,155 +354,6 @@ describe('Wild Ridge H1 and H2',()=>{
   expect(width(9000)).toBeLessThan(width(8400));
   expect(sections.map(([s])=>sample(s).y)).toEqual([850,760,600,620,870,900]);
   expect(sample(finish).y).toBe(1020);
- });
- it('holds the outlet, both crossings and the cedar inlet in view during the descent',()=>{
-  const land=makeLand();
-  expect(retryAt(3600)).toBe(3290);
-  for(let s=3540;s<=3750;s+=10){
-   const view=chaseView(s,land);
-   const stations=[[4278,-106],[4430,0],[4730,0],[4880,streamAxis(4880)]];
-   const [mouth,first,second,head]=stations.map(([at,x])=>{
-    const {v,wet}=riverBed(land,at,x);
-    expect(wet).toBeGreaterThan(.9);
-    const p=view(v);
-    expect(Math.abs(p.x)).toBeLessThan(.88);
-    return p;
-   });
-   expect(head.x).toBeLessThan(second.x);
-   expect(second.x).toBeLessThan(first.x);
-   expect(head.y-mouth.y).toBeGreaterThan(.14);
-   expect(first.y).toBeLessThan(second.y);
-  }
-  const height=(d:number)=>{const p=point(10800,d);return land.at(p.x,p.z);};
-  expect(height(280)-height(80)).toBeLessThan(170);
- });
- it('drains both submerged crossings through the shingle to the outlet without an uphill step',()=>{
-  const land=makeLand();
-  let height=Infinity,backfall=-Infinity,cover=1;
-  // Follow the current from the headwater, including both transitions
-  // between deep water, exposed gravel and the descending side channel.
-  for(let s=4960;s>=4295;s-=.25){
-   const {v,wet,braid}=riverBed(land,s,streamAxis(s));
-   backfall=Math.max(backfall,v.y-height);
-   cover=Math.min(cover,Math.max(wet,braid));
-   height=v.y;
-  }
-  expect(backfall).toBeLessThanOrEqual(0);
-  expect(cover).toBeGreaterThan(.9);
-  for(const s of [4414,4708]){
-   const x=streamAxis(s);
-   expect(surface(s,x).wet).toBe(0);
-   expect(sprayAmount(s,x,70)).toBe(0);
-   expect(riverBed(land,s,x).braid).toBeGreaterThan(.9);
-  }
- });
- it('joins the main river, wets the foot of the stair and leaves a usable fan on both banks',()=>{
-  const land=makeLand();
-  const outlet=riverBed(land,4279,-137);
-  expect(outlet.wet).toBe(1);
-  expect(Math.abs(outlet.v.x-riverX(outlet.v.z))).toBeLessThan(4);
-  expect(outlet.v.y-waterY(outlet.v.z)+3).toBeCloseTo(.15,2);
-  const stair=riverBed(land,4446,30.8);
-  expect(stair.wet).toBeGreaterThan(.8);
-  expect(stair.v.y).toBeGreaterThan(creek(0,-.24,0).y);
-  expect(stair.v.y).toBeLessThan(creek(0,.48,0).y);
-  let narrow=Infinity,wide=0,error=0;
-  for(let s=fordBed[0];s<=fordBed[1];s++){
-   if(s>=4340&&s<=4840){
-    const span=rim(s,-1)+rim(s,1);
-    narrow=Math.min(narrow,span);wide=Math.max(wide,span);
-   }
-   for(const side of [-1,1]){
-    const limit=rim(s,side);
-    for(let i=0;i<=18;i++){
-     const x=side*limit*i/18;
-     const {v,wet}=riverBed(land,s,x);
-     error=Math.max(error,v.distanceTo(point(s,x)),Math.abs(wet-surface(s,x).wet));
-    }
-   }
-  }
-  expect(narrow).toBeGreaterThan(26);
-  expect(wide-narrow).toBeGreaterThan(7);
-  expect(error).toBeLessThan(.0001);
-  for(const side of [-1,1]){
-   const d=newDrive(4600);
-   d.m.lateral=side*13;d.m.speed=40;
-   tick(d,1/120,0,1,0);
-   expect(d.hits).toBe(0);
-   d.m.lateral=side*(rim(d.s,side)-.2);
-   tick(d,1/120,side,1,0);
-   expect(d.hits).toBe(1);
-   expect(Math.abs(d.m.lateral)+playerEdgeReach(d.m.heading+d.m.rotation)).toBeLessThanOrEqual(rim(d.s,side));
-  }
- });
- it('frames both ends and towers across the valley before the turn onto the deck',()=>{
-  const land=makeLand(),[a,b]=bridge;
-  for(let s=7920;s<=8260;s+=20){
-   const view=chaseView(s,land);
-   const targets=[point(a),point(a+28,0,30),point((a+b)/2),point(b-28,0,30),point(b)];
-   const x=targets.map(p=>view(p).x);
-   expect(x).toEqual([...x].sort((u,v)=>u-v));
-   expect(x[0]).toBeGreaterThan(0);
-   expect(x[4]).toBeLessThan(.95);
-   expect(x[4]-x[0]).toBeGreaterThan(.39);
-  }
-  for(let s=a;s<=b;s++)expect(Math.abs(sample(s).bank)).toBe(0);
- });
- it('frames the ford stair on the right and the same motif below the deck on the left',()=>{
-  const land=makeLand();
-  for(let s=4300;s<=4410;s+=10){
-   const view=chaseView(s,land),a=view(creek(-4,2,4)),b=view(creek(4,2,4));
-   expect(a.x).toBeGreaterThan(.2);
-   expect(b.x).toBeLessThan(.95);
-   expect(b.x-a.x).toBeGreaterThan(.05);
-  }
-  for(const s of [7900,8100,8250,8800,8850,8900,8950,9000]){
-   const view=chaseView(s,land);
-   const a=view(gate(-10,10,0)),b=view(gate(10,10,0)),toe=view(gate(0,-7.5,-17.8));
-   if(s<bridge[0]-100){
-    expect(a.x).toBeGreaterThan(0);
-    expect(b.x).toBeLessThan(.85);
-   }else{
-    expect(a.x).toBeGreaterThan(-.95);
-    expect(b.x).toBeLessThan(-.32);
-    expect(b.x-a.x).toBeGreaterThan(.05);
-   }
-   expect(toe.y).toBeLessThan(a.y);
-   expect(a.y).toBeLessThan(0);
-  }
-  // A screen projection alone misses a portal hidden behind the near rail.
-  for(const x of [-2,0,2]){
-   const rig=arcadeChase(80,x,0,0),eye=new Vector3();
-   poseArcadeChase(rig,8890,road,eye,new Vector3(),point(8890,x),rig.fov,16/9);
-   const target=gate(0,4,0);
-   const u=bridgeFrame(eye.x,eye.z).across,v=bridgeFrame(target.x,target.z).across;
-   const atRail=eye.lerp(target,(-rim(8890,-1)-u)/(v-u));
-   expect(atRail.y-sample(8890).y).toBeGreaterThan(railHeight+.1);
-  }
- });
- it('keeps three H3 ruins in the chase view from both sides of the road',()=>{
-  const land=makeLand(),arcade=colonnade(land);
-  for(const x of [-6,0,6]){
-   for(const s of [4320,4360,4400,10800,10860,10920]){
-    const view=chaseView(s,land,x);
-    const left=view(s<4500?creek(0,10,4.6):arcade(-12,11,-.9));
-    const right=view(s<4500?creek(6,10,4.6):arcade(6,11,-.9));
-    expect(left.x).toBeGreaterThan(.1);
-    expect(right.x).toBeLessThan(.95);
-    expect(right.x-left.x).toBeGreaterThan(.045);
-   }
-   for(let s=8820;s<=9020;s+=40){
-    const view=chaseView(s,land,x);
-    const a=view(highGate(-10,10,-2)),b=view(highGate(10,10,-2));
-    const old=view(gate(10,10,-2)).x-view(gate(-10,10,-2)).x;
-    expect(a.x).toBeGreaterThan(-.85);
-    expect(b.x).toBeLessThan(-.24);
-    expect(b.x-a.x).toBeGreaterThan(1.48*old);
-    // The step and lintel straddle the middle of the picture above the near rail.
-    expect(a.y).toBeGreaterThan(.04);
-    expect(view(highGate(0,0,0)).y).toBeLessThan(0);
-   }
-  }
  });
  it.each([false,true])('keeps chevrons clear and reveals the rear opening by parallax, H2 = %s',compose=>{
   const scene=new Scene(),ray=new Raycaster();

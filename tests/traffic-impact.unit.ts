@@ -4,7 +4,10 @@ import {Traffic,TRAFFIC_TYPES,trafficRecipe} from '../src/traffic';
 import {TrafficImpact,sweptContact,sweptVehicleContact} from '../src/traffic-impact';
 import {createState} from '../src/handling';
 import {SkidFeedback} from '../src/skid-feedback';
-const sample=(d:number)=>({position:new THREE.Vector3(0,0,d),right:new THREE.Vector3(1,0,0),tangent:new THREE.Vector3(0,0,1),roadHeading:0,curvature:0});
+import {straightRoad} from './fixtures/straight-road';
+
+const sample=straightRoad();
+
 it('sweeps fast crossings and rejects clean overtakes',()=>{
  expect(sweptContact(0,-20,0,20,3,6)?.kind).toBe('rear');expect(sweptContact(4,0,2,0,3,6)?.kind).toBe('side');expect(sweptContact(4,-20,4,20,3,6)).toBeUndefined();
 });

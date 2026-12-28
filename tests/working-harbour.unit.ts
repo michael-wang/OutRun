@@ -67,16 +67,6 @@ describe('Working Harbour whitebox uses the existing high road',()=>{
    }
   }
  });
- it('drops toward the basin soon after the unchanged guardrail shoulder',()=>{
-  for(const d of [7040,7120,7210,7290,7380]){
-   const r=track.sample(d),y=(x:number)=>coastBeachHeight(x,r.position.y,r.right.y,d);
-   expect(y(-16)).toBeGreaterThan(r.position.y-3);
-   expect(y(-49)).toBeLessThan(r.position.y-15);
-   expect(y(-57)).toBeLessThan(y(-49)+.1);
-   expect(y(shore(d)+10)).toBeLessThan(y(-57));
-   expect(y(shore(d))).toBeCloseTo(COAST_SEA_LEVEL,7);
-  }
- });
  it('holds the quay and sparse scrub on their respective ground levels and culls the kit',()=>{
   const harbour=addWorkingHarbourMacro(new Scene(),track.sample);
   expect(harbour.root.getObjectByName('rotating-lighthouse-beacon')).toBeDefined();

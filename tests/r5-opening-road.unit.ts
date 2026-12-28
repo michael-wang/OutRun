@@ -2,7 +2,7 @@ import {expect,it} from 'vitest';
 import {COAST_STAGE,validateCoastStage} from '../src/content/coast-stage';
 import {validateAuthoredRoad,sampleAuthoredRoad} from '../src/content/authored-road';
 import {createAuthoredCoastTrack} from '../src/content/authored-track';
-import {COAST_ONBOARDING,coastLessonAt,validateCoastOnboarding} from '../src/content/coast-onboarding';
+import {coastLessonAt,validateCoastOnboarding} from '../src/content/coast-onboarding';
 
 const road=COAST_STAGE.road,plan=COAST_STAGE.onboarding;
 const identity={id:'ROAD-TRIP-10M',name:'R5a first map',sceneryAct:0};
@@ -74,80 +74,6 @@ it('P0 R5a: stage authoring rejects impossible teaching or banking configuration
  invalid(s=>{s.road.turns[3].steer=0.1;});
  const broken=structuredClone(road);broken.banks![1].start=broken.banks![0].start+1;
  expect(()=>validateAuthoredRoad(broken)).toThrow();
-});
-
-it('R5a.1: dramatic beginner sweeper and longer S keep coherent entry/exit transitions',()=>{
- const [sweep,left,right]=road.turns;
- expect(sweep.start).toBe(455);
- expect(sweep.end-sweep.start).toBeGreaterThanOrEqual(240);
- expect(Math.abs(sweep.steer)).toBeGreaterThanOrEqual(.20);
- expect(Math.abs(sweep.steer)).toBeLessThan(.52); // deliberately not drift-required
- expect(left.end-left.start).toBeGreaterThanOrEqual(190);
- expect(right.end-right.start).toBeGreaterThanOrEqual(235);
- expect(Math.abs(left.steer)).toBeGreaterThan(.35);
- expect(Math.abs(right.steer)).toBeGreaterThan(.35);
- expect(left.steer*right.steer).toBeLessThan(0);
- expect(plan.lessons[2].start).toBe(sweep.end);
- expect(plan.lessons[3].end).toBe(right.end);
- const track=createAuthoredCoastTrack(road,identity);
- for(const turn of [sweep,left,right]){
-  for(const edge of [turn.start,turn.end]){
-   const prev=track.sample(edge-.1),next=track.sample(edge+.1);
-   expect(prev.position.distanceTo(next.position)).toBeLessThan(.35);
-   expect(Math.abs(prev.right.y-next.right.y)).toBeLessThan(.02);
-  }
- }
-});
-
-it('R5a.2: the left-to-right S has no neutral straight and retains smooth joins',()=>{
- const [sweep,left,right]=road.turns;
- expect(road.startDistance).toBe(350);
- expect(sweep.start).toBe(455);
- expect(left.end).toBe(right.start);
- expect(left.rampFraction).toBeLessThanOrEqual(.1);
- expect(right.rampFraction).toBeLessThanOrEqual(.1);
- expect(sampleAuthoredRoad(road,left.end).demand).toBeCloseTo(0,12);
- expect(sampleAuthoredRoad(road,left.end-50).demand).toBeLessThan(-.2);
- expect(sampleAuthoredRoad(road,right.start+50).demand).toBeGreaterThan(.2);
- const track=createAuthoredCoastTrack(road,identity);
- for(let d=left.end-110;d<=right.start+110;d+=5){
-  const p=track.sample(d);
-  expect(p.position.toArray().every(Number.isFinite)).toBe(true);
-  expect(p.right.toArray().every(Number.isFinite)).toBe(true);
- }
- for(const d of [left.end-1,left.end,left.end+1]){
-  const a=track.sample(d-.01),b=track.sample(d+.01);
-  expect(a.position.distanceTo(b.position)).toBeLessThan(.04);
-  expect(Math.abs(a.right.y-b.right.y)).toBeLessThan(.01);
- }
-});
-
-it('R5b: two drift-demanding authored turns have a long safe recovery gap',async()=>{
- const [first,second]=road.turns.slice(4,6);
- const [a5,a6]=plan.driftLessons;
- expect(first.start).toBe(a5.start);
- expect(first.end).toBe(a5.end);
- expect(second.start).toBe(a6.start);
- expect(second.end).toBe(a6.end);
- expect(a5.suggestedEntryKmh).toBeGreaterThan(a6.suggestedEntryKmh);
- expect(Math.abs(second.steer)).toBeGreaterThan(Math.abs(first.steer));
- expect(first.steer*second.steer).toBeLessThan(0);
- expect(second.start-first.end).toBeGreaterThanOrEqual(350);
- const track=createAuthoredCoastTrack(road,identity);
- const {requiredSteering}=await import('../src/challenges');
- for(const turn of [first,second]){
-  const apex=track.sample((turn.start+turn.end)/2);
-  // At high cruising speed the steering demand is intentionally above
-  // the available authority: lift/brake early instead of blindly full throttle.
-  expect(Math.abs(requiredSteering(apex.curvature,280/3.6))).toBeGreaterThan(1);
-  expect(Math.abs(apex.right.y)).toBeLessThan(.38);
-  for(const edge of [turn.start,turn.end]){
-   const before=track.sample(edge-.05),after=track.sample(edge+.05);
-   expect(before.position.distanceTo(after.position)).toBeLessThan(.12);
-  }
- }
- expect(coastLessonAt((a5.start+a5.end)/2)?.id).toBe('A5');
- expect(coastLessonAt((a6.start+a6.end)/2)?.id).toBe('A6');
 });
 
 it('R5b: no nonlocal early-road overlap before the new scenic rebuild',()=>{

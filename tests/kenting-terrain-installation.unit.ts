@@ -39,24 +39,6 @@ it('preserves the accepted shore cross-sections and the inland ridge in installe
   }
 });
 
-it('clears the old reveal and admits only the installed beach and cap with a finite return to the ordinary coast',async()=>{
-  const moved=await loadSite('relocated');
-  expect(moved.profile.beach2Weight(4850)).toBe(0);
-  expect(moved.profile.beach2Weight(5500)).toBe(1);
-  expect(moved.macro.macroMountainBlend(4350)).toBe(0);
-  expect(moved.macro.macroMountainBlend(5000)).toBe(1);
-  expect(moved.layout.coastVisibleBarrierStyle(4750,-1)).not.toBe('stone-post');
-  expect(moved.layout.coastVisibleBarrierStyle(5400,-1)).toBe('stone-post');
-  expect(moved.layout.coastDriveBounds(5400,8.75).left).toBeLessThan(-8.75);
-  const old=await loadSite('original');
-  for(let s=8450;s<14550;s+=37){
-    expect(moved.layout.coastBeachX(-26,s)).toBe(old.layout.coastBeachX(-26,s));
-    for(const x of [-75,-28,35,70,105]){
-      expect(moved.height(s,x)).toBeCloseTo(old.height(s,x),8);
-    }
-  }
-});
-
 it('isolates the harbour shore cache while preserving the A6 and Kenting terrain',async()=>{
  const original=await loadSite('original'),immediate=await loadSite('immediate'),late=await loadSite('relocated');
  expect(immediate.mask).toBe('coast-shore-working-harbour');

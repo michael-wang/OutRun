@@ -1,26 +1,11 @@
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
 import {COAST_STATIC_SHADOW_LAYER,COAST_DYNAMIC_SHADOW_LAYER,markCoastShadowCaster} from '../src/coast-shadow-layers';
-import {
- COAST_SHADOW_TECHNIQUES,coastShadowTechniqueEnabled,
- coastShadowTechniqueSnapshot,setCoastShadowTechniqueEnabled,
-} from '../src/coast-shadow-techniques';
+import {coastShadowTechniqueSnapshot,setCoastShadowTechniqueEnabled} from '../src/coast-shadow-techniques';
 import {configureCoastShadowLights,CoastShadowCache} from '../src/coast-shadow-coverage';
 
 const sample=(d:number)=>({position:new THREE.Vector3(0,4,d)});
 const mesh=()=>new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial());
-
-it('classifies costs by five independent GPU techniques, not by object kind',()=>{
- const ids=COAST_SHADOW_TECHNIQUES.map(t=>t.id);
- expect(ids).toEqual(['dynamicMap','staticMap','boatDepth','rockShader','contactDecals']);
- expect(new Set(ids).size).toBe(ids.length);
- for(const t of COAST_SHADOW_TECHNIQUES){
-  expect(t.label).not.toBe('');
-  expect(t.cost.length).toBeGreaterThan(10);
-  expect(t.expected).not.toBe('');
-  expect(coastShadowTechniqueEnabled(t.id)).toBe(true);
- }
-});
 
 it('turning a technique off does not hide meshes or disable individual casters',()=>{
  const tree=markCoastShadowCaster(mesh(),'static','vegetation');
@@ -89,29 +74,4 @@ it('static cache fully skips its camera/depth updates when off, and rebuilds on 
  expect(far.castShadow).toBe(true);
  expect(far.shadow.needsUpdate).toBe(true);
  expect(cache.stats.staticRefreshRequests).toBe(oldCount+1);
-});
-
-it('water depth, analytic rock shader and 2D decals remain separate A/B hypotheses',()=>{
- const initial=coastShadowTechniqueSnapshot();
- try{
-  for(const id of ['boatDepth','rockShader','contactDecals'] as const)expect(setCoastShadowTechniqueEnabled(id,false)).toBe(true);
-  const after=coastShadowTechniqueSnapshot();
-  expect(after.dynamicMap).toBe(true);
-  expect(after.staticMap).toBe(true);
-  expect(after.boatDepth).toBe(false);
-  expect(after.rockShader).toBe(false);
-  expect(after.contactDecals).toBe(false);
- }finally{
-  for(const t of COAST_SHADOW_TECHNIQUES)setCoastShadowTechniqueEnabled(t.id,initial[t.id]);
- }
-});
-
-it('the pause UI and FPS log record technique IDs, not the retired object-kind checkboxes',async()=>{
- const {readFileSync}=await import('node:fs');
- const dock=readFileSync(new URL('../src/trip-pause-dock.ts',import.meta.url),'utf8');
- const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
- expect(dock).toContain('data-shadow-technique');
- expect(dock).not.toContain('data-shadow-group');
- expect(main).toContain('shadowTechniques:coastShadowTechniqueSnapshot()');
- expect(main).not.toContain('shadowGroups:coastShadowGroupSnapshot()');
 });

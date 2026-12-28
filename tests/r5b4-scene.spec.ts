@@ -130,7 +130,7 @@ test('pause restart returns the field to the grid and waits for START',async({pa
 });
 
 for(const input of ['gamepad','keyboard','mouse','touch'] as const){
- test('pause exit returns three stage cards via '+input,async({page},info)=>{
+ test('pause exit returns all four stage cards via '+input,async({page},info)=>{
   await page.addInitScript(()=>{
    const buttons=Array.from({length:18},()=>({pressed:false,value:0}));
    Object.defineProperty(navigator,'getGamepads',{value:()=>[null,{connected:true,id:'Wireless Controller',mapping:'standard',buttons,axes:[0,0]}]});

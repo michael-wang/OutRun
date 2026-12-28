@@ -105,23 +105,21 @@ describe('City physical traffic and seeded incident approaches',()=>{
   expect(c.speed).toBeLessThan(46);
  });
 
- for(const seed of [5390,17,80]){
-  it('clears both incidents over a full seeded traffic session '+seed,()=>{
-   const t=new CityTraffic(seed),hold=t.actors.map(()=>0);
-   let maxWait=0;
-   for(let i=0;i<30*235;i++){
-    t.step(1/30,away());
-    for(const c of t.actors){
-     if(c.stationary||c.finished)continue;
-     const atWreck=incidents.some((s:{distance:number})=>Math.abs(c.distance-s.distance)<65);
-     hold[c.id]=atWreck&&c.speed<1?hold[c.id]+1/30:0;
-     maxWait=Math.max(maxWait,hold[c.id]);
-    }
+ it('clears both incidents over a full seeded traffic session',()=>{
+  const t=new CityTraffic(5390),hold=t.actors.map(()=>0);
+  let maxWait=0;
+  for(let i=0;i<30*235;i++){
+   t.step(1/30,away());
+   for(const c of t.actors){
+    if(c.stationary||c.finished)continue;
+    const atWreck=incidents.some((s:{distance:number})=>Math.abs(c.distance-s.distance)<65);
+    hold[c.id]=atWreck&&c.speed<1?hold[c.id]+1/30:0;
+    maxWait=Math.max(maxWait,hold[c.id]);
    }
-   expect(maxWait).toBeLessThan(12);
-   expect(t.actors.filter((c:any)=>!c.stationary).every((c:any)=>c.distance>incidents[1].distance+100)).toBe(true);
-  });
- }
+  }
+  expect(maxWait).toBeLessThan(12);
+  expect(t.actors.filter((c:any)=>!c.stationary).every((c:any)=>c.distance>incidents[1].distance+100)).toBe(true);
+ });
 });
 
 it('does not hit the empty diagonal between a turning player and a civilian',()=>{

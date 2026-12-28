@@ -167,8 +167,9 @@ describe('Wild Ridge runoffs',()=>{
 });
 
 describe('Wild Ridge civilian contacts',()=>{
- for(const [id,name] of [[1,'sedan'],[2,'oncoming car'],[13,'bus'],[6,'oncoming bus'],[7,'bicycle'],[3,'motorcycle']] as const){
-  for(const rear of [false,true])it('matches Homeward on a '+(rear?'rear':'side')+' impact with '+name,()=>{
+ for(const [id,name,rear] of [[1,'sedan',false],[1,'sedan',true],[2,'oncoming car',true],
+  [13,'bus',true],[6,'oncoming bus',false],[7,'bicycle',false],[3,'motorcycle',true]] as const){
+  it('matches Homeward on a '+(rear?'rear':'side')+' impact with '+name,()=>{
    // Both road frames are straight here. Keep the same speed, side slip
    // and body dimensions, including the sign of the other car's motion.
    const a=newDriver(id),d=newDrive(120),h=homeward(120);

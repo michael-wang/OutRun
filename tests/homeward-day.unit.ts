@@ -65,19 +65,6 @@ describe('回帆線的一天',()=>{
    }
   }
  });
- it('retains the scooter jacket and helmet through a fall, and resets rain gear',()=>{
-  const scooter=at(225),seated=scooter.rider!.children[0] as T.Mesh;
-  const torso=scooter.airborne(true)!.body.children[0] as T.Mesh;
-  expect(seated.visible).toBe(false);
-  expect(torso.material).toBe(seated.material);
-  expect(torso.geometry.index!.count).toBeLessThan(seated.geometry.index!.count);
-  expect(seated.geometry.index!.count/3).toBeLessThan(2500);
-  traffic.reset(false);
-  expect(seated.visible).toBe(true);
-  expect(at(14300).cape!.visible).toBe(false);
-  traffic.reset(true);
-  expect(at(14300).cape!.visible).toBe(true);
- });
  it('keeps the unloading bus entirely behind the rail, sharing the moving fleet finish and glazing',()=>{
   const bay=scene.getObjectByName('62 · 山海車站接送區') as T.Mesh;
   const bus=bay.children[0] as T.Mesh,panes=bus.children[0] as T.Mesh;

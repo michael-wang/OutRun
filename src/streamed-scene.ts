@@ -68,7 +68,7 @@ export class StreamedScene {
  private readonly taskProfiler=typeof location!=='undefined'&&(()=>{
   const p=new URLSearchParams(location.search);return p.get('fpsdiag')==='1'||p.get('streamdiag')==='1';
  })()?new SceneTaskProfiler():undefined;
- private diagnostics=typeof location!=='undefined'&&(()=>{const p=new URLSearchParams(location.search);return p.get('streamdiag')==='1'||(p.get('streamhud')==='1'&&(import.meta.env.DEV||p.get('qa')==='1'));})();
+ private diagnostics=typeof location!=='undefined'&&new URLSearchParams(location.search).get('streamdiag')==='1';
  private lifecycle:Lifecycle[]=[];private activeRecord?:Lifecycle;private discardedResponses=0;private discardedTasks=0;
  // Scalar records only: never retain geometry or transferable buffers.
  private recordRequest(index:number,kind:Phase,since:number){if(!this.diagnostics)return;const r:Lifecycle={index,start:index*this.chunkLength,end:Math.min(this.length,(index+1)*this.chunkLength),kind,generation:this.generation,requestedAt:since,commitCpuMs:0,attachedInstances:0,discardedTasks:0};this.lifecycle.push(r);if(this.lifecycle.length>256)this.lifecycle.shift();this.activeRecord=r;}

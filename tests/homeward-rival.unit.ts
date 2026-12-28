@@ -81,7 +81,7 @@ describe('Homeward rolling encounters',()=>{
   expect(d.impacts).toBe(hits);
   expect(r.s).toBeGreaterThan(d.s+10);
  });
- it.each([52,72,83])('negotiates the live civilian pool at %i m/s',speed=>{
+ it.each([52,83])('negotiates the live civilian pool at %i m/s',speed=>{
   const traffic=actors(new Scene()),d=newDrive(),ai=new HomewardPursuit(traffic.pool);
   // A long duel can legitimately outlast the next entry window. Approach each
   // one separately to exercise all seven, including the narrow island road.

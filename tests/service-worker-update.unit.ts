@@ -10,7 +10,6 @@ const sha256=createHash('sha256').update('gold').digest('hex');
 const normal=model+'?rev='+sha256,retry=normal+'&plain=1';
 const source=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8')
  .replace('/* MODEL_FILES */ {}',JSON.stringify({[path]:{sha256,bytes:4}}))
- .replace('/* STAGED_FILES */ []',"['runtime/wild-ridge-integrated/test.glb']")
  .replace("'BUILD_REVISION'","'new-build'")
  .replace('/* BUILD_FILES */ []',"/* BUILD_FILES */ ['index.html','assets/new-bundle.js']");
 
@@ -41,7 +40,7 @@ function harness(){
  };
  const skipWaiting=vi.fn(async()=>{});
  const claim=vi.fn(async()=>{});
- const fetch=vi.fn(async()=>new Response('latest-network-html',{status:200}));
+ const fetch=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response('latest-network-html',{status:200}));
  const self={
   registration:{scope},skipWaiting,clients:{claim},
   addEventListener:(kind:string,handler:Handler)=>{handlers.set(kind,handler);},
@@ -95,19 +94,6 @@ it('returns to the menu offline from a standalone stage with a fragment',async()
  await worker.lifecycle('install');
  worker.fetch.mockRejectedValueOnce(new Error('offline'));
  expect(await (await worker.request(scope+'#homeward','navigate')).text()).toBe('cached:'+scope+'index.html');
-});
-
-it('only caches requested mountain files after a successful download',async()=>{
- const worker=harness(),url=scope+'runtime/wild-ridge-integrated/test.glb';
- await worker.lifecycle('install');
- expect(await worker.caches.match(url)).toBeUndefined();
- worker.fetch.mockResolvedValueOnce(new Response('error',{status:503}));
- expect((await worker.request(url,'cors')).status).toBe(503);
- expect(await worker.caches.match(url)).toBeUndefined();
- worker.fetch.mockResolvedValueOnce(new Response('section'));
- await worker.request(url,'cors');
- worker.fetch.mockRejectedValueOnce(new Error('offline'));
- expect(await (await worker.request(url,'cors')).text()).toBe('section');
 });
 
 it('keeps one older release for lazy-loaded assets in still-open game tabs',async()=>{

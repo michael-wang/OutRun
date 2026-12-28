@@ -52,7 +52,6 @@ for(const stage of ['coast','city','canyon','homeward']){
   test.setTimeout(145000);
   const errors:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));
-  // Keep Canyon below the 10% learning threshold for its reminder check.
   const side=stage==='city'||stage==='homeward'?-1:1;
   const angle=stage==='canyon'?-4:stage==='city'?-10:10;
   await page.addInitScript(({side,angle})=>{
@@ -105,13 +104,6 @@ for(const stage of ['coast','city','canyon','homeward']){
    await expect(hint).toBeVisible();
   }
   await expect(hint).toBeHidden();
-  if(stage==='canyon'&&!process.env.TILT_PROD){
-   await page.waitForTimeout(950);
-   await page.evaluate(()=>(window as any).mountainRaceFixture(40,16,5));
-   await expect(hint).toBeVisible();
-   await photo('reminder');
-   await expect(hint).toBeHidden({timeout:3500});
-  }
   await pause();
   await expect(q('#tp-primary button:visible')).toHaveText(['繼續','結束','','對調','調校']);
   await expect(q('#tp-primary input[type=range]')).toHaveCount(home?1:2);

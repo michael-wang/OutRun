@@ -2,10 +2,10 @@ import {it,expect} from 'vitest';
 import * as THREE from 'three';
 import {Traffic,TRAFFIC_TYPES,TRAFFIC_LIMIT} from '../src/traffic';
 import {trafficHasBeenPassed} from '../src/traffic-flow';
-const sample=(d:number)=>({
- position:new THREE.Vector3(0,0,d),right:new THREE.Vector3(1,0,0),
- tangent:new THREE.Vector3(0,0,1),roadHeading:0,curvature:0,
-});
+import {straightRoad} from './fixtures/straight-road';
+
+const sample=straightRoad();
+
 it('does not retire a side-by-side car early, but retires it after its nose clears the rear bumper',()=>{
  expect(trafficHasBeenPassed(100,8.6,105)).toBe(false);
  expect(trafficHasBeenPassed(100,8.6,108)).toBe(true);

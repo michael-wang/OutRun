@@ -91,16 +91,15 @@ function offlineCoast():Plugin {
    const name=relative('public',path).split(sep).join('/');
    // Local bake directories can also contain many experimental shorelines.
    if(name.startsWith('generated/'))return name===shore||relocated&&name==='generated/coast-farm-ground-r1.bin';
-   // Keep archived A5 sources available for local comparisons only.
-   return name!=='runtime/wild-ridge-regions.glb'&&name!=='runtime/wild-ridge-integrated';
+   // Only the current soundtrack belongs in the public Wild Ridge runtime.
+   if(name.startsWith('runtime/wild-ridge'))return name==='runtime/wild-ridge-music'||name.startsWith('runtime/wild-ridge-music/');
+   return true;
   }});
  },async writeBundle({dir},bundle){
   if(!dir)throw Error('Missing site output directory');
-  const files=new Set(Object.keys(bundle)),onDemand:string[]=[];
+  const files=new Set(Object.keys(bundle));
   for(const path of await readdir(dir,{recursive:true})){
    const name=path.split(sep).join('/');
-   if(name.startsWith('runtime/wild-ridge-music/'))continue;
-   if(name.startsWith('runtime/wild-ridge')&&(await lstat(join(dir,name))).isFile())onDemand.push(name);
    if(/^(icons|ui)\/.*\.png$|^assets\/coast-(boats|nature|props)\/.*\.(glb|png)$|^assets\/coast-farm-probes\/[^/]+\.cube$/.test(name))files.add(name);
   }
   if(relocated)files.add('generated/coast-farm-ground-r1.bin');
@@ -111,14 +110,14 @@ function offlineCoast():Plugin {
   for(const name of ['index.html','manifest.webmanifest','ui/city-loading-cinematic.jpg','ui/coast-loading-sailboats.jpg','ui/wild-ridge-dawn-tea.webp','ui/wild-ridge-dawn-tea-portrait.webp','ui/homeward-after-rain.webp','runtime/riviera62-rear-arch-r6.glb','runtime/riviera62-forged-wheel-r5.glb',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-nature/sediment-grain.png','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb'])files.add(name);
   for(const file of homewardRawFiles)files.delete(homewardPublicDir+'/'+file);
   const paths=[...files].sort(),hash=createHash('sha256');
-  for(const name of [...paths,...onDemand.sort()])hash.update(name).update('\0').update(await readFile(join(dir,name)));
+  for(const name of paths)hash.update(name).update('\0').update(await readFile(join(dir,name)));
   const models=Object.fromEntries(await Promise.all(drivingModels.map(async file=>{
    const path='runtime/homeward-d12/'+file;
    return [path,{bytes:(await lstat(join(dir,path))).size,sha256:homewardDigests[file]}];
   })));
   const template=await readFile('public/sw.js','utf8');
   const revision=hash.update(template).digest('hex').slice(0,20);
-  await writeFile(join(dir,'sw.js'),template.replace('BUILD_REVISION',revision).replace('/* BUILD_FILES */ []',JSON.stringify(paths)).replace('/* STAGED_FILES */ []',JSON.stringify(onDemand)).replace('/* MODEL_FILES */ {}',JSON.stringify(models)));
+  await writeFile(join(dir,'sw.js'),template.replace('BUILD_REVISION',revision).replace('/* BUILD_FILES */ []',JSON.stringify(paths)).replace('/* MODEL_FILES */ {}',JSON.stringify(models)));
  }};
 }
 function buildCommit(){
@@ -126,10 +125,6 @@ function buildCommit(){
  try{return execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','ignore']}).trim();}
  catch{return null;}
 }
-const wildRidgeProductionDefaults: Record<string,string> = Object.fromEntries(
-  ["import.meta.env.VITE_WR_LOCAL_DEFAULT","import.meta.env.VITE_WR_MOBILE_TIMING","import.meta.env.VITE_WR_MOBILE_FAST","import.meta.env.VITE_WR_H3_GROUND_BAKE","import.meta.env.VITE_WR_CEDAR_BANK_BAKE","import.meta.env.VITE_WR_FORD_RELIEF_BAKE","import.meta.env.VITE_WR_UPPER_FORD_GROUND_BAKE","import.meta.env.VITE_WR_CREST_CANOPY_BAKED","import.meta.env.VITE_WR_WORKING_PASTURE_BAKE","import.meta.env.VITE_WR_RANCH_REFINE_BAKE","import.meta.env.VITE_WR_RANCH_SKIP_INTERMEDIATE_DERIVED","import.meta.env.VITE_WR_STAGED_LOAD","import.meta.env.VITE_WR_STAGED_TEA","import.meta.env.VITE_WR_STAGED_SHADOWS","import.meta.env.VITE_WR_LOWER_FORD_BAKED","import.meta.env.VITE_WR_PASTURE_LOCAL_GRID","import.meta.env.VITE_WR_UPPER_FORD_MESH_PACKET","import.meta.env.VITE_WR_RANCH_STONE_START_BAKE"]
-    .map(key => [key, JSON.stringify("1")]),
-);
 const homewardBaked = homewardCacheFiles.every(name =>
   existsSync(join(homewardBakeDir,name)));
-export default defineConfig({cacheDir:'.vite-r11-review-cache',define:{...wildRidgeProductionDefaults,'import.meta.env.VITE_GAME_VERSION':JSON.stringify(version),'import.meta.env.HOMEWARD_BAKED':JSON.stringify(homewardBaked),'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',build:{copyPublicDir:false,rollupOptions:{input:{menu:resolve('index.html'),homeward:resolve('src/homeward/index.html')}}},plugins:[homewardPackaging(),optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});
+export default defineConfig({cacheDir:'.vite-r11-review-cache',define:{'import.meta.env.VITE_GAME_VERSION':JSON.stringify(version),'import.meta.env.HOMEWARD_BAKED':JSON.stringify(homewardBaked),'import.meta.env.VITE_BUILD_SHA':JSON.stringify(buildCommit()),'import.meta.env.OUTRUN_PRIVATE_CAR_PREVIEW':JSON.stringify(process.env.OUTRUN_PRIVATE_PREVIEW==='1')},base:process.env.OUTRUN_SITE_BASE??'/',build:{copyPublicDir:false,rollupOptions:{input:{menu:resolve('index.html'),homeward:resolve('src/homeward/index.html')}}},plugins:[homewardPackaging(),optionBPackaging(),optionBLocalServer(),captureArchive(),offlineCoast()],server:{hmr:false,watch:{ignored:['**/art-prototype/output/**','**/docs/evidence/**','**/captures/**','**/test-results/**','**/*.log']}}});

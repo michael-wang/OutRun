@@ -1,5 +1,57 @@
-import {test,expect} from '@playwright/test';import {mkdirSync,writeFileSync} from 'node:fs';import {stageReady} from './stage-ready';const root='test-results/evidence/streaming-hotfix';
-for(const failure of [false,true])test(failure?'worker failure blocks after bounded retries':'slow worker freezes time and resumes on attached road',async({browser})=>{test.setTimeout(90000);mkdirSync(root,{recursive:true});const c=await browser.newContext({viewport:{width:960,height:432},deviceScaleFactor:2,isMobile:true,hasTouch:true}),p=await c.newPage();await p.goto('/?seed=1&streamdiag=1');await stageReady(p);await p.locator('#l2-play').tap();await p.evaluate(fail=>{const g=(window as any).__drive;g.streamFaults({delayMs:fail?0:4000,fromIndex:6,fail});g.manual(true);g.reset({distance:5900,speed:100,lateral:0});g.controls({gas:true,brake:false,steer:0});g.manual(false);},failure);await expect(p.locator('#road-loading')).toBeVisible();expect(await p.evaluate(()=>!document.fullscreenElement||document.fullscreenElement.contains(document.getElementById('road-loading')))).toBe(true);const read=()=>p.evaluate(()=>{const g=(window as any).__drive,s=g.snapshot();return {elapsed:s.elapsed,distance:s.distance,speed:s.speed,steer:s.appliedSteer,safety:g.streamSafety(),stream:g.streaming()};});const a=await read();await p.waitForTimeout(1500);const b=await read();expect(b.distance).toBe(a.distance);expect(b.elapsed).toBe(a.elapsed);expect(b.speed).toBe(a.speed);expect(b.steer).toBe(a.steer);expect(b.stream.currentRoad).toBe(true);if(failure){await expect(p.locator('#road-loading')).toContainText('Road loading failed',{timeout:15000});const r=await read();expect(r.stream.retries).toBe(2);expect(r.stream.errors).toHaveLength(3);await p.waitForTimeout(1500);expect((await read()).distance).toBe(a.distance);writeFileSync(root+'/failure.json',JSON.stringify(r,null,2));await p.screenshot({path:root+'/failure.png'});}else{await p.screenshot({path:root+'/preparing-road.png'});await p.waitForFunction(()=>(window as any).__drive.snapshot().distance>5950,null,{timeout:20000});const r=await read();expect(r.stream.currentRoad).toBe(true);expect(r.safety.stalls).toBeGreaterThan(0);writeFileSync(root+'/slow-recovery.json',JSON.stringify(r,null,2));}await c.close();});
-test('production stream diagnostic is available without gameplay debug hooks',async({page})=>{await page.goto('http://127.0.0.1:4173/?qa=1&streamdiag=1');await expect(page.locator('#stream-diagnostics')).toBeVisible();await page.waitForFunction(()=>(window as any).__streamDiagnostics?.snapshot().stream.currentRoad);expect(await page.evaluate(()=>typeof (window as any).__drive)).toBe('undefined');const dl=page.waitForEvent('download');await page.getByText('Export stream log',{exact:true}).click();expect((await dl).suggestedFilename()).toBe('outrun-stream-diagnostics.json');});
+import {test,expect,type Page} from '@playwright/test';
 
-test('WebGL context interruption freezes travel and restores without reset',async({page})=>{await page.goto('/?seed=1');await stageReady(page);await page.locator('#l2-play').click();await page.evaluate(()=>{const g=(window as any).__drive;g.controls({gas:true,brake:false,steer:0});const canvas=document.querySelector('canvas')!;(window as any).lostGL=(canvas.getContext('webgl2')!).getExtension('WEBGL_lose_context');(window as any).lostGL.loseContext();});await expect(page.locator('#road-loading')).toContainText('Graphics interrupted');const before=await page.evaluate(()=>(window as any).__drive.driveState());await page.waitForTimeout(500);const held=await page.evaluate(()=>(window as any).__drive.driveState());expect(held.distance).toBe(before.distance);expect(held.elapsed).toBe(before.elapsed);await page.evaluate(()=>(window as any).lostGL.restoreContext());await page.waitForFunction(d=>(window as any).__drive.driveState().distance>d,before.distance);await expect(page.locator('#road-loading')).toBeHidden();expect(await page.evaluate(()=>(window as any).__drive.streamFrame().road)).toBe(true);});
+// Exercise the live authored course. Retired sandbox URLs now land on the menu.
+async function drive(page:Page){
+ await page.goto('/?at=850&trafficSeed=1234');
+ await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing',{timeout:90000});
+ await page.waitForFunction(()=>(window as any).__drive?.streamFrame().safe);
+}
+function frame(page:Page){
+ return page.evaluate(()=> (window as any).__drive.streamFrame());
+}
+
+for(const fail of [false,true]){
+ test(fail?'permanent Worker failure holds the car after bounded retries':'slow Worker holds the clock until the road is attached',async({page})=>{
+  await drive(page);
+  await page.evaluate(fail=>{
+   const game=(window as any).__drive;
+   game.streamFaults({delayMs:fail?0:1500,fromIndex:0,fail});
+   game.reset({distance:5900,speed:65,lateral:0});
+   game.controls({gas:true,brake:false,steer:0});
+  },fail);
+  const overlay=page.locator('#road-loading');
+  await expect(overlay).toBeVisible();
+  const held=await frame(page);
+  expect(held.held).toBe(true);
+  await page.waitForTimeout(300);
+  expect(await frame(page)).toMatchObject({elapsed:held.elapsed,distance:held.distance});
+  if(fail){
+   await expect(overlay).toContainText('道路載入失敗',{timeout:20000});
+   expect(await page.evaluate(()=>(window as any).__drive.streaming().retries)).toBe(2);
+   expect(await frame(page)).toMatchObject({elapsed:held.elapsed,distance:held.distance});
+  }else{
+   await expect.poll(async()=>(await frame(page)).distance,{timeout:30000}).toBeGreaterThan(held.distance);
+   expect((await frame(page)).road).toBe(true);
+  }
+ });
+}
+
+test('WebGL loss stops travel and restores the same drive',async({page})=>{
+ await drive(page);
+ await page.evaluate(()=>{
+  const w=window as any;
+  w.__drive.controls({gas:true,brake:false,steer:0});
+  const gl=Array.from(document.querySelectorAll('canvas')).map(c=>c.getContext('webgl2')).find(g=>g);
+  w.lostGL=gl!.getExtension('WEBGL_lose_context');
+  w.lostGL.loseContext();
+ });
+ await expect(page.locator('#road-loading')).toBeVisible();
+ const held=await frame(page);
+ expect(held.contextLost).toBe(true);
+ await page.waitForTimeout(300);
+ expect(await frame(page)).toMatchObject({elapsed:held.elapsed,distance:held.distance});
+ await page.evaluate(()=>(window as any).lostGL.restoreContext());
+ await expect.poll(async()=>(await frame(page)).distance,{timeout:30000}).toBeGreaterThan(held.distance);
+ await expect(page.locator('#road-loading')).toBeHidden();
+ expect((await frame(page)).road).toBe(true);
+});

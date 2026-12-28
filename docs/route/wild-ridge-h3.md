@@ -203,7 +203,7 @@ Michael 在 [v0.12.86](http://127.0.0.1:46186/?start=8150) 找到了全線三處
 
 [從 3.81 km 出發](http://127.0.0.1:46189/?start=3810)就能試聲音。直接把 R2／RT 扣到底。若瀏覽器還在等互動，按一般按鍵或「點此開聲」即可。主動靜音會保留。
 
-[起跑判定](../../src/arcade/race-ready.ts)在扳機值超過 0.12 或按下時就讓車出發。[Chromium 的手把取樣](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/modules/gamepad/navigator_gamepad.cc#L118-L127)可在前景頁面讀到有效按鍵時認定使用者已互動，[類比按鍵的門檻](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/modules/gamepad/gamepad_comparisons.cc#L48-L62)是大於 0.9。兩者可能相差幾幀。舊版漏接較晚到的手把互動，直到[首次壓水建立音源](../../src/mountain/ford-splash-audio.ts)才符合 [Chrome 自動恢復 Web Audio 的條件](https://developer.chrome.com/blog/web-audio-autoplay/)。引擎、路面與溪水共用音訊環境，恢復時一起有聲。
+[起跑判定](../../src/arcade/race-ready.ts)在扳機值超過 0.12 或按下時就讓車出發。[Chromium 的手把取樣](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/modules/gamepad/navigator_gamepad.cc#L118-L127)可在前景頁面讀到有效按鍵時認定使用者已互動，[類比按鍵的門檻](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/modules/gamepad/gamepad_comparisons.cc#L48-L62)是大於 0.9。兩者可能相差幾幀。舊版漏接較晚到的手把互動，直到[首次壓水建立音源](../../src/ford-splash-audio.ts)才符合 [Chrome 自動恢復 Web Audio 的條件](https://developer.chrome.com/blog/web-audio-autoplay/)。引擎、路面與溪水共用音訊環境，恢復時一起有聲。
 
 [試駕入口](../../src/wild-ridge-h1/main.ts)現在會在手把取樣後檢查瀏覽器的互動狀態。若音訊仍在等操作，狀態生效就重試一次。維持原起跑時機、音量及水聲觸發點。按住「點此開聲」跨過音訊恢復的那一幀，放開時也不會誤切靜音。
 

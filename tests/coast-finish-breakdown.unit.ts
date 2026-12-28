@@ -1,14 +1,11 @@
 import {it,expect} from 'vitest';
-import * as THREE from 'three';
 import {breakdownLayout,COAST_BREAKDOWN,warningLeaders} from '../src/breakdowns';
 import {coastWorkerRoad} from '../src/content/coast-worker-road';
 import {COAST_STAGE} from '../src/content/coast-stage';
 import {ROAD_START} from '../src/road-profile';
+import {straightRoad} from './fixtures/straight-road';
 
-const flat=(d:number)=>({
- position:new THREE.Vector3(0,0,d),right:new THREE.Vector3(1,0,0),
- tangent:new THREE.Vector3(0,0,1),curvature:0,roadHeading:0,
-}) as ReturnType<typeof coastWorkerRoad>['track']['sample'] extends (d:number)=>infer R?R:never;
+const flat=straightRoad();
 
 it('seeds up to two coastal breakdowns across the whole road, in any lane',()=>{
  const length=10000;

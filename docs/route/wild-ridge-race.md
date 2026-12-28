@@ -38,7 +38,19 @@ v0.12.100 將兩車的行車配樂提高約 6 dB。音樂設定 50% 時與 v0.12
 - [選單](../../src/racing-stages.ts) 的 `canyon` 沿用原 ID。[起點與時間](../../src/wild-ridge-h1/stages.ts) 不引入場景。[賽事入口](../../src/wild-ridge-h1/race.ts) 和 [H3 對照](../../src/wild-ridge-h1/main.ts) 共用位置、坡度、路肩、車輛動力、追車構圖和三燈。全線預備妥當才開放輸入，換段使用同一場景。退出停止繪製並釋放 GPU 資源。
 - [交通](../../src/wild-ridge-h1/traffic.ts) 按里程與行駛方向放車，車種與出場順序固定。跟車及換線使用共用民車判斷，對向來車有空間才靠邊。車道跟著黃線與路緣漸縮，溯溪兩側另留停靠空間。近距離 [碰撞](../../src/wild-ridge-h1/contact.ts) 依世界座標掃掠車身，整理接觸後才判過線。擦撞保持分離，直到拉開前只觸發一次衝量。終點以 [前車速度及淨距](../../src/wild-ridge-h1/finish.ts) 控制滑行。
 - [續賽](../../src/wild-ridge-h1/race-session.ts) 沿用同一來源的共用賽事槽，驗證版本、`ridge-12000-v1`、檢查點、獎勵和車流。正式版經安全連線進場時註冊共用離線快取，完成快取後才能離線重載。重新載入後先暫停。分段不寫榜、不覆蓋全程中斷點。全程成績獨用 `outrun.mountain.ridge12.v1.finish.`，保留舊版前三名資料。
-- [車體與摔車](../../src/mountain/mountain-fleet.ts) 和 [撞擊反應](../../src/mountain/vehicle-impact.ts) 抽自原野脊線。新線不讀取舊 A5 地圖或混用舊座標。舊版產業道路的特定事故、施工與動物事件不套用。未新增外部素材。整合前版本為 `f9981a8`，舊版來源和原始檔保留在庫內。
+- [車體與摔車](../../src/wild-ridge-h1/mountain-fleet.ts) 和 [撞擊反應](../../src/wild-ridge-h1/vehicle-impact.ts) 已隨現行路線維護。共用的 [騎士](../../src/arcade/cyclist.ts) 與 [涉水聲](../../src/ford-splash-audio.ts) 可直接使用。
+
+## 舊線退役與事件重用
+
+2026-12-28 Michael 選定 12 km 版本。A5 產業道路、舊 GLB、分區開關和分區快取已撤下。保留成績資料，現行選單、計時賽、漫遊和 H3 試駕共用新版道路。此輪沒有新增在賽事中發生的事件。
+
+落石與梅花鹿可依新線里程、左右岸及當地路寬配置。參考 [兩個模擬案例](../../tests/ridge-encounters.unit.ts)，其中的里程只供測試。
+
+1. 由關卡持有 [createEncounter](../../src/wild-ridge-h1/encounters.ts) 建立的事件，傳入 `kind`（`rockfall` 或 `deer`）、`at`（公尺）、`side`（左 −1、右 +1）。用 `warning` 提前警示。選址先核實視距、護欄開口、坡面高度和可避讓空間。
+2. 每個物理步保存車輛原位置，車輛前進後呼叫 `step`，將 `traffic()` 傳給 [advanceFleet](../../src/wild-ridge-h1/traffic.ts) 的第五參數。碰撞只結算一次。將 [encounterView](../../src/wild-ridge-h1/encounter-view.ts) 的 `root` 加入場景，繪製前呼叫 `update`，重跑時 `reset`，離場隨場景釋放。
+3. 確定採用時再接入實際警示、音效及續賽狀態，實車速檢查雙向車流和新路段。模擬已驗證動態位置、避讓資訊、碰撞和重置，尚未做關卡配置驗收。
+
+其他舊元素可從 Git `ba007ff0be08da0b47e086f51746ebab8625138e` 的 `src/mountain/` 取回。`wild-ridge-events.ts` 有鳥群與鹿，`wr-r13-ranch-rockfall-scene.ts` 有落石演出，`wild-ridge-incidents.ts` 和 `wild-ridge-worksites.ts` 分別保留事故、施工。對應資料在該提交的 `content/stages/mountain/` 和 `public/runtime/`。在獨立工作區查閱，避免覆寫新版或帶回舊座標。
 
 ## 本機重驗
 
