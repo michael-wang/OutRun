@@ -1,3 +1,4 @@
+import {straightRoad} from './fixtures/straight-road';
 import {playerHalf} from '../src/player-footprint';
 import {describe,it,expect} from 'vitest';
 import {RivalRace,worldSpeed,crossingTime,raceEntries,equalRiviera,rivalDriverName,RIVAL_DRIVER_NAMES,rivalSkidDemand,type Obstacle} from '../src/rival-race';
@@ -284,7 +285,7 @@ describe('Riviera GT race',()=>{
   expect(anchor.time).toBeGreaterThan(0);
  });
  it('preserves moving traffic as a local obstacle after it leaves the player render pool',()=>{
-  const sample=(distance:number)=>({position:new THREE.Vector3(0,0,distance),right:new THREE.Vector3(-1,0,0),tangent:new THREE.Vector3(0,0,1),roadHeading:0,curvature:0});
+  const sample=straightRoad(0,-1);
   const traffic=new Traffic(new THREE.Scene(),sample,()=>7,10350,1);
   traffic.update(0,350,0,0);
   const lead=traffic.inspect().actors.find(a=>!a.stationary)!;

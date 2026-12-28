@@ -46,6 +46,7 @@ test('Homeward keeps the fullscreen owner, supports rotation, retry, pause and r
  await pause.tap();
  // A key can arrive before the first paint after dismissing the pause menu.
  const heldFocus=await frame.locator('#tp-resume').evaluate(button=>{
+  if(!(button instanceof HTMLButtonElement))throw Error('Resume button missing');
   button.focus();button.click();
   return document.activeElement===button;
  });

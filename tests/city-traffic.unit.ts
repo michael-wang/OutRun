@@ -32,7 +32,7 @@ describe('City physical traffic and seeded incident approaches',()=>{
    expect(Math.abs(p.kick)).toBeGreaterThan(1);
    for(let j=0;j<15;j++){p.oldD=p.d;p.oldX=p.x;p.d+=p.speed*dt;t.step(dt,p);}
    expect(t.contacts.filter((e:any)=>e.a==='player')).toHaveLength(1);
-   if(other===civilianCount)expect(c.incidentMotion.hits).toBe(1);
+   if(other===civilianCount)expect(c.incidentMotion?.hits).toBe(1);
    if(other===0){
     expect(c.stationary).toBeFalsy();expect(c.speed).toBeGreaterThan(0);
     const restored=new CityTraffic(5390);
@@ -101,7 +101,7 @@ describe('City physical traffic and seeded incident approaches',()=>{
   const t=fixture([0,civilianCount]),c=t.actors[0],stop=t.actors[civilianCount];
   place(c,stop.distance-4.92,stop.lateral,46);
   for(let i=0;i<12;i++)t.step(dt,away());
-  expect(stop.incidentMotion.hits).toBe(1);expect(stop.distance).toBeGreaterThan(incidents[0].distance);
+  expect(stop.incidentMotion?.hits).toBe(1);expect(stop.distance).toBeGreaterThan(incidents[0].distance);
   expect(c.speed).toBeLessThan(46);
  });
 

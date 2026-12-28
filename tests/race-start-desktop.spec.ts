@@ -1,3 +1,4 @@
+import {holdRoadWorker} from './fixtures/hold-road';
 import {test,expect,type Page} from '@playwright/test';
 
 test.use({viewport:{width:1440,height:810},serviceWorkers:'block'});
@@ -35,17 +36,7 @@ test('desktop fast loading waits for throttle, even through old Play actions',as
 
 test('a deliberately delayed road build also waits for throttle after loading',async({page})=>{
  test.setTimeout(180000);
- await page.addInitScript(()=>{
-  const NativeWorker=window.Worker;
-  window.Worker=class extends NativeWorker{
-   postMessage(message:any,transfer?:Transferable[]){
-    if(message.type==='init'){
-     (window as any).__releaseRoad=()=>super.postMessage(message,transfer);return;
-    }
-    super.postMessage(message,transfer);
-   }
-  } as typeof Worker;
- });
+ await page.addInitScript(holdRoadWorker);
  await page.goto('/');
  await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
@@ -68,7 +59,7 @@ test('a deliberately delayed road build also waits for throttle after loading',a
 });
 
 
-test('a held controller Cross from stage selection leaves the race waiting for R2',async({page})=>{
+test('a held controller Cross from car selection leaves the race waiting for R2',async({page})=>{
  test.setTimeout(180000);
  await page.addInitScript(()=>{
   const buttons=Array.from({length:18},()=>({pressed:false,value:0,touched:false}));
@@ -81,21 +72,21 @@ test('a held controller Cross from stage selection leaves the race waiting for R
  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
  await expect(page.locator('#racing-menu')).toBeVisible();
  await page.locator('[data-stage=coast]').click();
- // Allow the menu pad to sample neutral Cross once.
- await page.waitForTimeout(160);
- await page.evaluate(()=>{
-  (window as any).__stagePad.buttons[0]={pressed:true,value:1,touched:true};
- });
+ const cross=async(pressed:boolean)=>page.evaluate(async pressed=>{
+  (window as any).__stagePad.buttons[0]={pressed,value:Number(pressed),touched:pressed};
+  await new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+ },pressed);
+ // First press enters car selection. Only the second press starts loading.
+ await cross(false);await cross(true);
+ await expect(page.locator('#start-race')).toBeFocused();
+ await cross(false);await cross(true);
  await expect(page.locator('#game-loading')).toBeVisible({timeout:15000});
  await expect(page.locator('#game-loading')).toBeHidden({timeout:120000});
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','ready');
  await page.waitForTimeout(250);
  expect(await page.locator('html').getAttribute('data-drive-mode')).toBe('ready');
  expect(await page.evaluate(()=>(window as any).__drive.race().time)).toBe(0);
- await page.evaluate(()=>{
-  (window as any).__stagePad.buttons[0]={pressed:false,value:0,touched:false};
- });
- await page.waitForTimeout(100);
+ await cross(false);
  await page.evaluate(()=>{
   (window as any).__stagePad.buttons[7]={pressed:true,value:1,touched:true};
  });

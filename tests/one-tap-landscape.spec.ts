@@ -1,3 +1,4 @@
+import {holdRoadWorker} from './fixtures/hold-road';
 import {test,expect,type Browser} from '@playwright/test';
 
 const androidUA='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36';
@@ -7,7 +8,8 @@ async function mobile(browser:Browser,ua=androidUA,holdRoad=false){
   const context=await browser.newContext({
     viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:ua,serviceWorkers:'block',
   });
-  await context.addInitScript(({holdRoad})=>{
+  if(holdRoad)await context.addInitScript(holdRoadWorker);
+  await context.addInitScript(()=>{
     let actualFullscreen:Element|null=null;
     (window as any).__fullscreenRequests=0;
     (window as any).__orientationRequests=[];
@@ -28,19 +30,7 @@ async function mobile(browser:Browser,ua=androidUA,holdRoad=false){
     const lock=async(value:string)=>{(window as any).__orientationRequests.push(value);};
     if(orientation)Object.defineProperty(orientation,'lock',{configurable:true,value:lock});
     else Object.defineProperty(screen,'orientation',{configurable:true,value:{lock}});
-    if(holdRoad){
-      const NativeWorker=window.Worker;
-      window.Worker=class extends NativeWorker{
-        postMessage(message:any,transfer?:Transferable[]){
-          if(message.type==='init') {
-            (window as any).__releaseRoad=()=>super.postMessage(message,transfer);
-            return;
-          }
-          super.postMessage(message,transfer);
-        }
-      } as typeof Worker;
-    }
-  },{holdRoad});
+  });
   const page=await context.newPage();
   await page.goto('/');
   return {page,context};

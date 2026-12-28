@@ -13,8 +13,8 @@
 
 同一項風險保留一組足以抓出故障的案例。優先沿用已有案例。把一次性的美術數量、座標、顏色和截圖比較留在當輪驗收紀錄。入口退役時一併移除專屬測試，將仍可能發生的重大故障移到現行入口驗證。不同裝置或路線有獨立失敗原因時才擴充組合。
 
-Windows 可在目前 PowerShell 工作階段設定 `$env:OUTRUN_BROWSER="chrome"` 和 `$env:OUTRUN_GPU="1"`，讓 Playwright 以 D3D11 驗證實際顯卡。預設維持 SwiftShader。分開記錄兩種環境的結果與逾時。
+Windows 的 Playwright 預設走 D3D11，可設 `$env:OUTRUN_BROWSER="chrome"` 使用本機 Chrome。設 `$env:OUTRUN_GPU="0"` 或在非 Windows 環境執行時走 SwiftShader。分開記錄兩者結果。軟體繪圖允許較長的渲染等待時間，野脊線續賽測試將像素比降至 0.5，手機陰影測試維持 3。遊戲計時、測試距離、速度及畫面判定維持相同。
 
 - P0 阻擋發布，例如無法啟動、缺路或無法正常駕駛。不可歸為偶發而略過。
 - P1 重大賽事、恢復、碰撞或 AI 故障須回報，由 Michael 裁決。P2／P3 按需驗證。
-- `npm run test:p0`、`npm run test:p1` 只涵蓋指定集合。`npm test` 跑單元套件，`npm run build` 檢查型別與正式建置。`npm run verify:dev` 組合清潔度、場景、建置與單元檢查。依影響補足自動測試未覆蓋的實際入口。
+- `npm run test:p0`、`npm run test:p1` 只涵蓋指定集合。`npm test` 跑單元套件，`npm run test:types` 可獨立檢查測試、共用輔助程式與建置設定的型別，`npm run build` 檢查型別與正式建置。`npm run verify:dev` 組合清潔度、場景、建置與單元檢查。依影響補足自動測試未覆蓋的實際入口。

@@ -69,7 +69,7 @@ test('picked folder receives a PNG and losing write access falls back to a local
   const root=await navigator.storage.getDirectory();
   const dir=await root.getDirectoryHandle('test-photos');
   for await(const handle of dir.values()){
-   if(handle.kind==='file')return (await handle.getFile()).size;
+   if(handle instanceof FileSystemFileHandle)return (await handle.getFile()).size;
   }
   return 0;
  });

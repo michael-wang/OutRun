@@ -1,10 +1,14 @@
+import {angle,renderTimeout} from './webgl';
 import type {Scene,SkinnedMesh} from 'three';
 import {test,expect} from '@playwright/test';
 
 const site=new URL(process.env.OUTRUN_SITE_BASE??'/','http://127.0.0.1:4173');
+// Recovery checks cover state, not image quality. Rasterize fewer pixels in
+// software without changing CSS geometry. The phone shadow case sets DPR 3.
+if(angle==='swiftshader')test.use({deviceScaleFactor:0.5});
 for(const mode of ['race','tour']){
  test('Wild Ridge / '+mode+' restores the same drive and isolates practice',async({page,context})=>{
-  test.setTimeout(180000);
+  test.setTimeout(renderTimeout(180000,780000));
   await page.goto(site.href+'#canyon');
   await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
   if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').click();
@@ -16,7 +20,7 @@ for(const mode of ['race','tour']){
   const ready=async()=>{await expect(stage.locator('[data-gas-ready]')).toBeVisible({timeout:80000});};
   const pause=async()=>{
    await page.keyboard.down('ArrowUp');
-   await expect.poll(async()=>Number(await stage.locator('#mountain-speed strong').textContent()),{timeout:20000}).toBeGreaterThan(65);
+   await expect.poll(async()=>Number(await stage.locator('#mountain-speed strong').textContent()),{timeout:renderTimeout(20000,300000)}).toBeGreaterThan(65);
    await page.keyboard.up('ArrowUp');await page.keyboard.press('p');
    await expect(stage).toHaveAttribute('data-race-phase','paused');
   };
@@ -43,7 +47,7 @@ for(const mode of ['race','tour']){
   expect(await stage.locator('[data-cp-time]').textContent()).toBe(timer);
   expect(await stage.locator('.cp-clock').isVisible()).toBe(mode==='race');
   await page.locator('#tp-resume').click();
-  await expect.poll(async()=>(await slot()).elapsed).toBeGreaterThan(saved.elapsed);
+  await expect.poll(async()=>(await slot()).elapsed,{timeout:renderTimeout(5000,30000)}).toBeGreaterThan(saved.elapsed);
   await page.keyboard.press('p');await page.locator('#tp-end').click();
   const parked=await slot();
   await page.locator('#tp-jump').click();
@@ -59,6 +63,7 @@ for(const mode of ['race','tour']){
 test.describe('Wild Ridge on a phone',()=>{
  test.use({hasTouch:true,isMobile:true,viewport:{width:732,height:329},deviceScaleFactor:3});
  test('the cabin skin follows the car when the sun alternates between shadow updates',async({page})=>{
+  test.setTimeout(renderTimeout(120000,720000));
   await page.addInitScript(()=>{
    const observer=new EventTarget(),scenes:Scene[]=[];
    observer.addEventListener('observe',event=>{
@@ -107,7 +112,7 @@ test.describe('Wild Ridge on a phone',()=>{
   await page.waitForFunction(()=>{
    const remaining=document.querySelector('[data-cp-target]')?.textContent?.match(/檢查點\s+(\d+) m/);
    return remaining&&Number(remaining[1])<=800;
-  },null,{timeout:28000});
+  },null,{timeout:renderTimeout(28000,540000)});
   await page.keyboard.up('ArrowUp');
   const {worst,frames,reused}=await page.evaluate(()=>(window as unknown as {samples:{worst:number;frames:number;reused:number}}).samples);
   expect(frames).toBeGreaterThan(30);

@@ -1,8 +1,9 @@
+import {challengeAt} from '../src/challenges';
 import {createState} from '../src/handling';
 import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
 import {Traffic,trafficLayout,TRAFFIC_LIMIT,TRAFFIC_TYPES} from '../src/traffic';
-const sample=(d:number)=>({position:new THREE.Vector3(0,d*.1,d),right:new THREE.Vector3(1,0,0),tangent:new THREE.Vector3(0,.1,1).normalize(),roadHeading:0,curvature:0});
+const sample=(d:number)=>({position:new THREE.Vector3(0,d*.1,d),right:new THREE.Vector3(1,0,0),tangent:new THREE.Vector3(0,.1,1).normalize(),roadHeading:0,curvature:0,challenge:challengeAt(d)});
 describe('bounded, denser road trip traffic',()=>{
  it('uses a rare deterministic waffle replacement in the denser encounter schedule',()=>{
   const actors=new Map<number,ReturnType<typeof trafficLayout>[number]>();for(let d=350;d<20000;d+=500)for(const a of trafficLayout(1,0,d,69000))actors.set(a.id,a);

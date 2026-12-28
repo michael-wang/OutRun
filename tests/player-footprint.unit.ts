@@ -16,7 +16,7 @@ it('fits the approved road shell in chassis coordinates with 10 cm of contact gi
  const data=readFileSync('content/homeward-d12/'+file);
  expect(data.length).toBe(bytes);
  expect(createHash('sha256').update(data).digest('hex')).toBe(sha256);
- expect(digests[file]).toBe(sha256);
+ expect(digests).toMatchObject({[file]:sha256});
  const {scene}=await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer,'');
  scene.rotation.y=Math.PI;
  scene.updateMatrixWorld();

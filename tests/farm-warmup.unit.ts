@@ -4,7 +4,7 @@ import {farmWarmupRepresentatives} from '../src/farm-warmup-plan';
 import {warmFarmMeshes,type FarmPatch} from '../src/coast-farm';
 
 it('skips a retired chunk even if its mesh still has a parent when compilation finishes',async()=>{
- const scene=new THREE.Scene(),group=new THREE.Group(),mesh=new THREE.Mesh();
+ const scene=new THREE.Scene(),group=new THREE.Group(),mesh=new THREE.Mesh(undefined,new THREE.MeshBasicMaterial());
  group.add(mesh);scene.add(group);
  const renderer={compileAsync:vi.fn(async()=>group.removeFromParent()),render:vi.fn()};
  vi.stubGlobal('requestAnimationFrame',(f:FrameRequestCallback)=>f(0));

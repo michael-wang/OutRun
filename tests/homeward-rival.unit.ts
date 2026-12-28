@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {Box3,Mesh,Scene} from 'three';
+import {Box3,Mesh,Scene,type BufferGeometry,type MeshStandardMaterial,type MeshBasicMaterial} from 'three';
 import {actors} from '../src/homeward/traffic';
 import {newDrive,tick} from '../src/homeward/drive';
 import {HomewardPursuit,PursuitCar,encounters,rivalHalf,pursuitStation} from '../src/homeward/rival';
@@ -11,7 +11,7 @@ import {finish} from '../src/homeward/route';
 const dt=1/120;
 describe('Homeward rolling encounters',()=>{
  it('holds at the grid, waits for a clear approach, resets passes and skips earlier encounters',()=>{
-  const d=newDrive(),blocked={active:true,s:592,x:0,halfX:20,halfZ:1,speed:0,d:0,at:592,type:'car' as const};
+  const d=newDrive(),blocked={active:true,s:592,x:0,halfX:20,halfZ:1,speed:0,d:0,at:592,contactAt:-Infinity,vx:0,steer:0,nextPlan:0,type:'car' as const};
   const ai=new HomewardPursuit([blocked],'red');
   d.s=460;ai.step(d,0);expect(ai.active).toBeUndefined();
   ai.step(d,dt);expect(ai.active).toBeUndefined();
@@ -103,11 +103,12 @@ describe('Homeward rolling encounters',()=>{
   }
  },20000);
  it('retains the wheels, glass and lights across paint changes',()=>{
-  const car=falcon(),body=car.root.getObjectByName('Body') as Mesh;
+  type Part=Mesh<BufferGeometry,MeshStandardMaterial|MeshBasicMaterial>;
+  const car=falcon(),body=car.root.getObjectByName('Body') as Part;
   const bounds=new Box3().setFromObject(body);
   expect(bounds.max.z).toBeCloseTo(rivalHalf.z+.1,1);
   expect(bounds.max.x).toBeLessThan(rivalHalf.x+.25);
-  const colours=()=>car.root.children.filter(c=>c!==body).map(c=>(c as Mesh).material.color.getHex());
+  const colours=()=>car.root.children.filter(c=>c!==body).map(c=>(c as Part).material.color.getHex());
   const baseline=colours();
   for(const color of ['red','silver'] as const){
    car.finish(color);

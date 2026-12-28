@@ -1,3 +1,4 @@
+import {renderTimeout} from './webgl';
 import {test,expect,type Page} from '@playwright/test';
 
 const site=new URL(process.env.OUTRUN_SITE_BASE??'/','http://127.0.0.1:4173');
@@ -16,7 +17,7 @@ async function enter(page:Page,stage:'coast'|'homeward'|'canyon',navigate=true){
 }
 
 async function reopenRidge(page:Page){
- test.setTimeout(300000);
+ test.setTimeout(renderTimeout(300000,480000));
  const errors:string[]=[];
  page.on('pageerror',err=>errors.push(err.message));
  page.on('console',msg=>{if(msg.type()==='error'&&/Shader Error|not compiled|redefinition/.test(msg.text()))errors.push(msg.text());});
@@ -24,7 +25,7 @@ async function reopenRidge(page:Page){
  for(let attempt=0;attempt<2;attempt++){
   await enter(page,'canyon',attempt===0);
   await page.keyboard.down('ArrowUp');
-  await expect.poll(async()=>Number(await page.locator('#mountain-speed strong').textContent()),{timeout:15000}).toBeGreaterThan(25);
+  await expect.poll(async()=>Number(await page.locator('#mountain-speed strong').textContent()),{timeout:renderTimeout(15000,90000)}).toBeGreaterThan(25);
   await page.keyboard.up('ArrowUp');
   await page.keyboard.press('p');
   await page.locator('#tp-end').click();await page.locator('#tp-exit').click();
@@ -55,7 +56,7 @@ test.describe('Wild Ridge mobile fog',()=>{
 });
 
 test('Homeward production settings cannot silently change the starting gate',async({page})=>{
- test.setTimeout(180000);
+ test.setTimeout(renderTimeout(180000,300000));
  const errors:string[]=[];
  page.on('pageerror',err=>errors.push(err.message));
  await page.addInitScript(()=>{
@@ -70,7 +71,8 @@ test('Homeward production settings cannot silently change the starting gate',asy
   for(const value of [1,0]){
    if(typeof key==='number')pad.buttons[key]={pressed:!!value,value};
    else pad.axes[key==='x'?0:1]=value;
-   await frame();await frame();
+   // One polling frame per edge. Two slow frames can trigger held-button repeat.
+   await frame();
   }
  },button);
  const grid=home.locator('#trial-toggle'),pick=home.locator('#startAt');

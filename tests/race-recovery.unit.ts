@@ -1,3 +1,4 @@
+import {RivalRace,raceEntries} from '../src/rival-race';
 import {describe,it,expect} from 'vitest';
 import {CHECKPOINT_MAX_AGE_MS,RACE_CHECKPOINT_KEY,clearRaceCheckpoint,readAnyRaceCheckpoint,readRaceCheckpoint,saveRaceCheckpoint,saveStageRaceCheckpoint,type RaceCheckpointData} from '../src/race-recovery';
 import {createState} from '../src/handling';
@@ -11,10 +12,12 @@ function memoryStore(){
  };
 }
 function stub():RaceCheckpointData{
+ const race=new RivalRace(10350,()=>({curvature:0,grade:0,half:7}),()=>[],[raceEntries[1]]);
+ race.reset(4800);
  return {stage:'coast',elapsed:84,trafficSessionVariation:42,
   player:{...createState(),distance:4800,speed:62},
-  race:{time:84,playerFinish:null,duels:{next:2,passed:['RIVAL 1'],escaped:[],active:'RIVAL 2'},rivals:[{id:'RIVAL 2'}]} as RaceCheckpointData['race'],
-  traffic:{time:84,trafficSeed:42,world:{cars:[]}} as RaceCheckpointData['traffic'],
+  race:{time:84,playerFinish:null,duels:{next:2,passed:['RIVAL 1'],escaped:[],active:'RIVAL 2'},rivals:race.snapshot().rivals},
+  traffic:{time:84,trafficSeed:42,world:{time:84,decisionAt:84,spawnAt:null,spawnIndex:0,nextId:1,cars:[]}},
   cones:null,triangles:null,stats:{speedMetres:300,peak:82,collisions:2},rivalPassCount:3};
 }
 describe('race interruption recovery storage',()=>{

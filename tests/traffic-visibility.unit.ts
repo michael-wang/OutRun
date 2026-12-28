@@ -1,13 +1,10 @@
+import {straightRoad} from './fixtures/straight-road';
 import {it,expect} from 'vitest';
 import * as THREE from 'three';
 import {Traffic,TRAFFIC_TYPES} from '../src/traffic';
 import {trafficPopulationAhead,trafficRevealIsHidden,TRAFFIC_REVEAL_BUFFER} from '../src/traffic-visibility';
 
-const flat=(d:number)=>({
- position:new THREE.Vector3(0,0,d),
- right:new THREE.Vector3(1,0,0),
- tangent:new THREE.Vector3(0,0,1),roadHeading:0,curvature:0,
-});
+const flat=straightRoad();
 const fog=()=>new THREE.Fog('#a8796e',250,1450);
 const cameraAt=(d:number,far=1400)=>{
  const camera=new THREE.PerspectiveCamera(47,915/412,.1,far);
