@@ -23,7 +23,7 @@
         "This commit adds the canonical binary at art/source/characters/r6d-cover-locks.blend. Remote and native restore evidence, and independent review, are tracked in Issue #70.",
         "The SHA-256 is pinned to the original Windows-local .blend; any future binary change requires fresh identity and review.",
         "Custody status is intentionally held pending independent review by Julia of the Git and native restore evidence.",
-        "R6d exporter consumes already-tracked R6b core and R6c upper GLBs; full source-to-export parity is not established.",
+        "The R6b inputs and exporter reproduced the runtime GLB in Blender 4.5.13. The .blend is an editable output, not the source of this rebuild.",
         "Owner-accepted gameplay look is unchanged; GitHub-first custody does not certify licensing of unrelated private third-party artwork."
       ],
       "upstreamInputs": [

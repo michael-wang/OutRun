@@ -44,12 +44,15 @@ function fixture(t) {
   return {dir, asset, receipts, put, check: () => validateManifest({schemaVersion: 1, assets: [asset]}, dir)};
 }
 
-test('existing opt-in pilot is valid with explicit source/device/license gaps and warnings', () => {
+test('existing opt-in pilot is valid with explicit review/device/license gaps and warnings', () => {
   const result = validateManifest(pilot, root);
   assert.deepEqual(result.errors, []);
   assert.match(result.warnings.join('\n'), /acceptance incomplete/);
   assert.equal(pilot.assets[0].level, 'L1');
-  assert.equal(pilot.assets[0].source.file, null);
+  const custody = JSON.parse(readFileSync(join(root, 'asset-pipeline/source-custody.json'), 'utf8'));
+  const {editableSource, runtimeExport} = custody.assets.find(asset => asset.id === 'r6d-hair');
+  assert.deepEqual(pilot.assets[0].source.file, {path: editableSource.path, sha256: editableSource.sha256});
+  assert.deepEqual(pilot.assets[0].export, runtimeExport);
 });
 
 test('complete synthetic production record passes structural validation, not art certification', t => {
@@ -58,6 +61,7 @@ test('complete synthetic production record passes structural validation, not art
 
 test('promoting the real pilot to production without editable source is rejected', () => {
   const input = structuredClone(pilot); input.assets[0].declaration = 'production';
+  input.assets[0].source.file = null;
   assert.match(validateManifest(input, root).errors.join('\n'), /production: traceable editable source/);
 });
 
@@ -155,6 +159,6 @@ test('real CLI succeeds with caveats and exits nonzero for deliberately invalid 
   const path = join(dir, 'invalid.json'); writeFileSync(path, JSON.stringify(invalid));
   const bad = spawnSync(process.execPath, [script, path], {cwd: root, encoding: 'utf8'});
   assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /INVALID r6d-hair-pilot: production: traceable editable source file required/);
+  assert.match(bad.stderr, /INVALID r6d-hair-pilot: production: license identification and evidence required/);
   console.log('Expected negative CLI exit=1:', bad.stderr.trim());
 });

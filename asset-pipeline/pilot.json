@@ -8,10 +8,13 @@
       "level": "L1",
       "source": {
         "kind": "blend",
-        "file": null,
-        "reportedLocation": "C:/astra-dev/outrun/art-prototype/output/r6d-cover-locks.blend (documented only; not available in this checkout)",
+        "file": {
+          "path": "art/source/characters/r6d-cover-locks.blend",
+          "sha256": "5f45360a12be38a7a02777b5b9599964d051a05370f4ab5dd974e56c8017f261"
+        },
+        "reportedLocation": "art/source/characters/r6d-cover-locks.blend",
         "author": "Codex (reported by the existing R6d review; authorship/provenance not independently audited)",
-        "tool": "Blender 4.5.13; scripts/blender/export_r6d_locks.py (reported workflow; not executed in P0-2)",
+        "tool": "Blender 4.5.13 LTS and scripts/blender/export_r6d_locks.py",
         "provenance": {
           "path": "docs/art-review/r6d/README.md",
           "sha256": "c78b0cda2c9610b1619f3df424103f88cd5d3973eb394d5c3fb27f2ae960c823"
@@ -35,7 +38,7 @@
         "technical": {
           "status": "pending",
           "evidence": null,
-          "notes": "Historical report records export/tests; editable source and complete reproduction are not verified here."
+          "notes": "The Git master reopened after a test edit to a copy. Downstream runtime capabilities still require separate review."
         },
         "visual": {
           "status": "pending",
@@ -50,12 +53,12 @@
         "repeatability": {
           "status": "pending",
           "evidence": null,
-          "notes": "A script and local source path are documented; original inputs and repeated exports are not verified here."
+          "notes": "The versioned R6b inputs and exporter reproduced the runtime GLB byte for byte. The .blend is an editable output. See docs/ASSET_SOURCE_CUSTODY.md for the scope and outstanding review."
         }
       },
       "blockers": [
-        "Editable Blender source is documented on C: only; no verified local source hash/backup.",
-        "License/provenance of all source inputs remains unverified.",
+        "Independent review of the Git and native restore evidence remains open (#70).",
+        "No complete rights record for the upstream hair inputs. Permission to store the R6d master does not clear other works.",
         "Pixel 8 R6d/WILD release-performance evidence is missing."
       ]
     }
