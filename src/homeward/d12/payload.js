@@ -14,7 +14,7 @@ export default {
   "road": {
     "file": "r8-grip.glb",
     "bytes": 714272,
-    "sha256": "05d2eeb0cdd95f15fe40808cc7bde2f3d5fb3eb96fc7284fdf0e8965d28ebcce",
+    "sha256": "739613c388c7405c8c2b3834ae206ed2b106953df4028b2169b13b35c8b3312c",
     "vertices": 12532,
     "triangles": 23782
   },

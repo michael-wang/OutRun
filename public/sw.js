@@ -15,22 +15,49 @@ async function digestOf(bytes) {
   return Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Only the map directory moves with every game version. Match the same
+// filename in the preceding build, then verify it against the NEW manifest.
+const mapFile = /^homeward-data\/\d+\.\d+\.\d+\/(atlas\.json|[^/]+\.bin\.gz)$/;
+async function previousMaps(cache) {
+  const maps = new Map();
+  for (const {url} of await cache.keys()) {
+    if (!url.startsWith(scope)) continue;
+    const name = mapFile.exec(url.slice(scope.length))?.[1];
+    if (name) maps.set(name, url);
+  }
+  return maps;
+}
+
+async function previousBuild() {
+  try {
+    const prior = (await caches.keys()).filter(key => key.startsWith(prefix) && key !== cacheName).at(-1);
+    if (prior) return await caches.open(prior);
+  } catch { return; }
+}
+
 // A stable URL alone cannot identify the bytes. Check one file at a time so
 // large model and map buffers do not all occupy memory during an upgrade.
 async function reuseAssets(cache, pending) {
-  let previous;
-  try {
-    const prior = (await caches.keys()).filter(key => key.startsWith(prefix) && key !== cacheName).at(-1);
-    if (!prior) return;
-    previous = await caches.open(prior);
-  } catch { return; }
-  for (const [path, expected] of Object.entries(assetHashes)) {
+  const previous = await previousBuild();
+  if (!previous) return;
+  let maps;
+  for (const [path, digest] of Object.entries(assetHashes)) {
     const url = new URL(path, scope).href;
     if (!pending.has(url)) continue;
     try {
-      const hit = await previous.match(url);
+      let hit = await previous.match(url);
+      const name = mapFile.exec(path)?.[1];
+      if (!hit && name) {
+        maps ??= await previousMaps(previous);
+        const old = maps.get(name);
+        if (old) hit = await previous.match(old);
+      }
       if (hit?.status !== 200 || hit.redirected) continue;
       if (path.endsWith('.js') && !/^(?:application|text)\/(?:java|ecma)script(?:;|$)/i.test(hit.headers.get('content-type') || '')) continue;
+      // Fetch already decoded .gz served with Content-Encoding: gzip.
+      // A bare .gz and a decoded response are different byte sequences.
+      const expected = typeof digest === 'string' ? digest :
+        hit.headers.get('content-encoding') === 'gzip' ? digest.decoded : digest.stored;
       if (await digestOf(await hit.clone().arrayBuffer()) !== expected) continue;
       await cache.put(url, hit);
       pending.delete(url);
@@ -105,9 +132,18 @@ self.addEventListener('fetch', event => {
   const model = models.get(key);
   if (model) {
     const params = new URLSearchParams(query);
+    const rev = params.get('rev');
     const repair = event.request.cache === 'reload' &&
-      params.get('plain') === '1' && params.get('rev') === model.sha256;
+      params.get('plain') === '1' && rev === model.sha256;
     event.respondWith((async () => {
+      // A tab opened before activation can still ask for an older model at
+      // the same URL. This lookup is read-only and never repairs either cache.
+      if (rev && rev !== model.sha256 && /^[a-f0-9]{64}$/.test(rev)) {
+        try {
+          const old = await (await previousBuild())?.match(key);
+          if (old?.status === 200 && !old.redirected && await digestOf(await old.clone().arrayBuffer()) === rev) return old;
+        } catch { /* The current release remains available. */ }
+      }
       const cache = await caches.open(cacheName);
       if (!repair) {
         const hit = await cache.match(key);
@@ -134,5 +170,5 @@ self.addEventListener('fetch', event => {
 
   // A tab still running the previous release may lazy-load its old hashed
   // assets after the update. Keep those requests working until it reloads.
-  event.respondWith(caches.match(key).then(hit => hit || fetch(event.request)));
+  event.respondWith(previousBuild().then(async previous => (await previous?.match(key)) || fetch(event.request)));
 });

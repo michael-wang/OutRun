@@ -5,7 +5,7 @@ import {defineConfig, type Plugin} from 'vite';
 import {cp, mkdir, open, realpath, lstat, link, unlink, readdir, readFile, writeFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import homewardDigests from './content/homeward-d12/sha256.json';
+import {checkedD12,drivingAssets,drivingModels} from './scripts/homeward/d12-pack.mjs';
 import {version} from './package.json';
 import {join,relative,resolve,sep} from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
@@ -59,20 +59,13 @@ function captureArchive():Plugin {
 }
 const homewardBakeDir='content/homeward-d12';
 const homewardCacheFiles=['atlas.json','far.bin.gz','journey.bin.gz','journey-land.bin.gz'] as const;
-const homewardRawFiles=['far.bin','journey.bin','journey-land.bin'] as const;
 const homewardPublicDir='homeward-data/'+version;
-const drivingModels=['Mandarin-SUN-062-road.glb','Swallow62-Riviera-road.glb','r8-grip.glb','r7.driver','r12.sea'] as const;
 function homewardPackaging():Plugin{
  return {name:'homeward-packaging',apply:'build',async buildStart(){
-  async function checked(file:keyof typeof homewardDigests){
-   const data=await readFile(join(homewardBakeDir,file));
-   if(createHash('sha256').update(data).digest('hex')!==homewardDigests[file])throw Error('Unexpected D12 payload: '+file);
-   return data;
-  }
-  for(const file of [...drivingModels,'THREE-LICENSE.txt','MESHOPT-LICENSE.md','HUMANOIT-LICENSE.txt'] as const)
-   this.emitFile({type:'asset',fileName:'runtime/homeward-d12/'+file,source:await checked(file)});
+  for await(const {file,source} of drivingAssets())
+   this.emitFile({type:'asset',fileName:'runtime/homeward-d12/'+file,source});
   for(const file of homewardCacheFiles){
-   const source=await checked(file);
+   const source=await checkedD12(file);
    this.emitFile({type:'asset',fileName:homewardPublicDir+'/'+file,source});
    if(file.endsWith('.gz'))this.emitFile({type:'asset',fileName:homewardPublicDir+'/'+file.slice(0,-3),source:gunzipSync(source)});
   }
@@ -109,21 +102,24 @@ function offlineCoast():Plugin {
   // A first drive can load its cue before a worker has claimed the page.
   for(const cue of ['swallow','mandarin'])files.add('runtime/wild-ridge-music/'+cue+'.hwm');
   for(const name of ['index.html','manifest.webmanifest','ui/city-loading-cinematic.jpg','ui/coast-loading-sailboats.jpg','ui/wild-ridge-dawn-tea.webp','ui/wild-ridge-dawn-tea-portrait.webp','ui/homeward-after-rain.webp','runtime/riviera62-rear-arch-r6.glb','runtime/riviera62-forged-wheel-r5.glb',shore,'assets/coast-nature/models.json','assets/coast-nature/headland-grove.json','assets/coast-nature/sediment-grain.png','assets/coast-farm/rice-near.glb','assets/coast-farm/scarecrow.glb'])files.add(name);
-  for(const file of homewardRawFiles)files.delete(homewardPublicDir+'/'+file);
+  for(const file of homewardCacheFiles)if(file.endsWith('.gz'))files.delete(homewardPublicDir+'/'+file.slice(0,-3));
   const paths=[...files].sort(),hash=createHash('sha256');
-  const assetHashes:Record<string,string>={};
+  const assetHashes:Record<string,string|{stored:string,decoded:string}>={};
   for(const name of paths){
    const data=await readFile(join(dir,name));
    hash.update(name).update('\0').update(data);
    // Hash scripts and large binary assets. Always fetch documents and styles afresh.
    if(name.endsWith('.js')||(data.length>=64*1024&&/\.(sea|hwm|shore|gz|png|ogg|glb|jpg|driver|json|webp|mp3|cube|bin|wav)$/.test(name))){
-    assetHashes[name]=createHash('sha256').update(data).digest('hex');
+    const stored=createHash('sha256').update(data).digest('hex');
+    if(name.startsWith(homewardPublicDir+'/')&&name.endsWith('.gz')){
+     // Hosts may serve the same map with or without Content-Encoding.
+     const raw=bundle[name.slice(0,-3)];
+     if(raw?.type!=='asset')throw Error('Missing unpacked map: '+name);
+     assetHashes[name]={stored,decoded:createHash('sha256').update(raw.source).digest('hex')};
+    }else assetHashes[name]=stored;
    }
   }
-  const models=Object.fromEntries(await Promise.all(drivingModels.map(async file=>{
-   const path='runtime/homeward-d12/'+file;
-   return [path,{bytes:(await lstat(join(dir,path))).size,sha256:homewardDigests[file]}];
-  })));
+  const models=Object.fromEntries(drivingModels.map(({file,bytes,sha256})=>['runtime/homeward-d12/'+file,{bytes,sha256}]));
   const template=await readFile('public/sw.js','utf8');
   const revision=hash.update(template).digest('hex').slice(0,20);
   await writeFile(join(dir,'sw.js'),template.replace('BUILD_REVISION',revision).replace('/* BUILD_FILES */ []',JSON.stringify(paths))

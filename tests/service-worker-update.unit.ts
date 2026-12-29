@@ -7,12 +7,16 @@ const scope='https://example.org/OutRun/';
 const prefix='outrun:'+scope+':';
 const path='runtime/homeward-d12/r12.sea',model=scope+path;
 const sha256=createHash('sha256').update('gold').digest('hex');
+const oldMap='homeward-data/0.12.102/',newMap='homeward-data/0.12.103/';
+const mapHashes={
+ [newMap+'atlas.json']:sha256,[newMap+'journey.bin.gz']:{stored:sha256,decoded:createHash('sha256').update('raw').digest('hex')},
+};
 const normal=model+'?rev='+sha256,retry=normal+'&plain=1';
 const source=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8')
  .replace('/* MODEL_FILES */ {}',JSON.stringify({[path]:{sha256,bytes:4}}))
- .replace('/* ASSET_HASHES */ {}',JSON.stringify({'assets/shared.js':sha256,'assets/new-bundle.js':sha256,'road.bin':sha256}))
+ .replace('/* ASSET_HASHES */ {}',JSON.stringify({'assets/shared.js':sha256,'assets/new-bundle.js':sha256,'road.bin':sha256,...mapHashes}))
  .replace("'BUILD_REVISION'","'new-build'")
- .replace('/* BUILD_FILES */ []',"/* BUILD_FILES */ ['index.html','assets/new-bundle.js','assets/shared.js','road.bin']");
+ .replace('/* BUILD_FILES */ []',JSON.stringify(['index.html','assets/new-bundle.js','assets/shared.js','road.bin',...Object.keys(mapHashes)]));
 
 function harness(){
  type Handler=(event:any)=>void;
@@ -23,6 +27,7 @@ function harness(){
   if(!entries.has(name))entries.set(name,new Map());
   const items=entries.get(name)!;
   return {
+   keys:async()=>[...items.keys()].map(url=>new Request(url)),
    addAll:async(requests:Request[])=>{for(const req of requests)items.set(req.url,new Response('cached:'+req.url));},
    match:async(key:Request|string)=>items.get(urlOf(key))?.clone(),
    put:async(key:Request|string,value:Response)=>{items.set(urlOf(key),value.clone());},
@@ -32,12 +37,6 @@ function harness(){
   open,
   keys:async()=>[...entries.keys()],
   delete:async(name:string)=>entries.delete(name),
-  match:async(key:Request|string)=>{
-   for(const items of entries.values()){
-    const found=items.get(urlOf(key));if(found)return found.clone();
-   }
-   return undefined;
-  },
  };
  const skipWaiting=vi.fn(async()=>{});
  const claim=vi.fn(async()=>{});
@@ -87,6 +86,18 @@ it('precaches the new release before activating and claiming existing tabs',asyn
  expect(worker.claim).toHaveBeenCalledTimes(1);
 });
 
+it('reuses only verified maps across version directories, including HTTP-decoded gzip',async()=>{
+ const worker=harness(),old=await worker.caches.open(prefix+'previous');
+ await old.put(scope+oldMap+'atlas.json',new Response('fold'));
+ await old.put('https://example.org/Other/'+oldMap+'atlas.json',new Response('gold'));
+ await old.put(scope+oldMap+'journey.bin.gz',new Response('raw',{headers:{'Content-Encoding':'gzip'}}));
+ await worker.lifecycle('install');
+ const current=await worker.caches.open(prefix+'new-build');
+ expect(await (await current.match(scope+newMap+'atlas.json'))?.text()).toBe('cached:'+scope+newMap+'atlas.json');
+ expect(await (await current.match(scope+newMap+'journey.bin.gz'))?.text()).toBe('raw');
+ expect(await (await old.match(scope+oldMap+'atlas.json'))?.text()).toBe('fold');
+});
+
 it('refreshes navigation from the network but still starts offline from the complete cache',async()=>{
  const worker=harness();
  await worker.lifecycle('install');
@@ -109,8 +120,11 @@ it('returns to the menu offline from a standalone stage with a fragment',async()
 
 it('keeps one older release for lazy-loaded assets in still-open game tabs',async()=>{
  const worker=harness();
+ await (await worker.caches.open('other-app')).put(scope+'assets/previous.js',new Response('unrelated'));
  await (await worker.caches.open(prefix+'obsolete')).put(scope+'assets/obsolete.js',new Response('obsolete'));
- await (await worker.caches.open(prefix+'previous')).put(scope+'assets/previous.js',new Response('previous-code'));
+ const old=await worker.caches.open(prefix+'previous');
+ await old.put(scope+'assets/previous.js',new Response('previous-code'));
+ await old.put(model,new Response('past'));
  await worker.lifecycle('install');
  await worker.lifecycle('activate');
  const keys=await worker.caches.keys();
@@ -119,6 +133,13 @@ it('keeps one older release for lazy-loaded assets in still-open game tabs',asyn
  expect(keys).not.toContain(prefix+'obsolete');
  const previous=await worker.request(scope+'assets/previous.js');
  expect(await previous.text()).toBe('previous-code');
+ const current=await worker.caches.open(prefix+'new-build');
+ await current.put(model,new Response('gold'));
+ const oldURL=model+'?rev='+createHash('sha256').update('past').digest('hex');
+ expect(await (await worker.request(oldURL)).text()).toBe('past');
+ expect(await (await worker.request(normal)).text()).toBe('gold');
+ await old.put(model,new Response('corrupt'));
+ expect(await (await worker.request(oldURL)).text()).toBe('gold');
  expect(worker.fetch).not.toHaveBeenCalled();
 });
 

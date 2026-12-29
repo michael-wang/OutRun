@@ -22,11 +22,12 @@ import {kites} from './kites';
 import {reflectionLayer} from './shower';
 import type {Headlamps} from './headlamps';
 import {stationRamps} from './places';
+import {GAME_VERSION} from '../build-info';
 import {Kit,onRoad,type Label} from './kit';
 import {checkpoints,finish,laneWidth,opening,point,sample,turns} from './route';
 import {lanes,guard,rim,guideOffset,gateFoot,frontage,localEdges,driveway,bridgePath,pathWidth,pathHeight,bridgeCycle,access,canopy,cycleway,bikeway,cycleWidth,crossingOpen,urbano} from './network';
 
-const base=import.meta.env.BASE_URL+(import.meta.env.DEV?'content/homeward-d12/':'homeward-data/'+import.meta.env.VITE_GAME_VERSION+'/');
+const base=import.meta.env.BASE_URL+(import.meta.env.DEV?'content/homeward-d12/':'homeward-data/'+GAME_VERSION+'/');
 const box=new T.BoxGeometry(1,1,1);
 const flag=new T.BufferGeometry();
 flag.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));flag.computeVertexNormals();

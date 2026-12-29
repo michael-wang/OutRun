@@ -75,6 +75,8 @@ const hands = JSON.parse(fs.readFileSync(file('hands.json'), 'utf8')),
 const from = (a) => new T.Vector3(...a)
 for (const [side, hand] of Object.entries(hands)) {
   const right = side === 'R',
+    palmBone = names.indexOf('D_hand_' + side),
+    wristBone = names.indexOf(right ? 'D_twist_R' : 'D_fore_L'),
     wrist = from(hand.wrist),
     elbow = right ? from([-159, 904.5, 291]) : from([-899.4, 1053.7, 414]),
     shaft = wrist.clone().sub(elbow).normalize()
@@ -102,7 +104,8 @@ for (const [side, hand] of Object.entries(hands)) {
       result[0].push(...point.map((x) => x / 1e3))
       result[1].push(...mesh.attributes.normal.array.subarray(j * 3, j * 3 + 3))
       result[2].push(...col.map((x) => Math.round(x * 65535 * (tag ? 1 : 1 - 0.34 * hand.ao[j]))), 65535)
-      result[3].push(names.indexOf('D_hand_' + side), names.indexOf(right ? 'D_twist_R' : 'D_fore_L'), 0, 0)
+      // Clear unused joint indices after rounding the weights to bytes.
+      result[3].push(hold ? palmBone : 0, hold < 255 ? wristBone : 0, 0, 0)
       result[4].push(hold, 255 - hold, 0, 0)
       result[5].push(3, ao, tag ? 114 : 161, tag ? 100 : Math.min(220, Math.round(100 + 142 * hand.ao[j])))
     }

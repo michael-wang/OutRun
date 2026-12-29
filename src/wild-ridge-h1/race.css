@@ -4,6 +4,11 @@
  font-size:clamp(17px,min(4.4vh,4.4vw),46px);pointer-events:none;
  display:grid;justify-items:center;gap:.22em;filter:drop-shadow(0 .1em .08em #091b2670)
 }
+/* Paint the gradients and shadows under the opaque loading cover during
+   its final 300 ms. The lights stay hidden once the cover leaves, until gas. */
+html[data-loading=true] #mountain-stage[data-phase=ready] #ridge-lights[hidden]{
+ display:grid!important;visibility:visible
+}
 #ridge-lights b{
  display:block;font:italic 1000 1.64em/.93 "Arial Black",Arial,sans-serif;letter-spacing:-.05em;
  color:var(--type);transform:skewX(-7deg);-webkit-text-stroke:.085em #102034;paint-order:stroke fill;
