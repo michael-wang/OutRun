@@ -1,16 +1,16 @@
 {
-  "version": "0.12.100",
+  "version": "0.12.112",
   "channel": "open",
-  "sourceDigest": "011f6d79ed7b528c5c610f4d8ea02fe7a6f82832ec0a4ccb03279fe01982e006",
-  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/a3746b1a3d6d12abe8705ec026c688d82715cdc6/docs/releases/wild-ridge-0.12.100.md#L3",
-  "rights": "https://github.com/michael-wang/OutRun/blob/a3746b1a3d6d12abe8705ec026c688d82715cdc6/docs/releases/wild-ridge-0.12.100.md#L5",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/29c9b1472dd5b9fe44de5240faa7cf76eaa5f72a",
+  "sourceDigest": "451304a638bca2af84ed4cc29f5be7d6114050f6e2048d95500f3f2316f745bd",
+  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/888786bbf289dbb20e59ea5d82930948816d8503/docs/releases/driving-0.12.112.md#L3",
+  "rights": "https://github.com/michael-wang/OutRun/blob/888786bbf289dbb20e59ea5d82930948816d8503/docs/releases/driving-0.12.112.md#L5",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/fbecbe8c8be4a694c5ff38b61b649c6913250434",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "The owner accepted the Wild Ridge drive and the observed phone performance, required the crew fix in v0.12.98 and explicitly approved v0.12.100 with both cars’ driving music and final volume adjustment for the existing public Pages site after checks. No claim of a separate owner listening test or a new device benchmark."
+    "notes": "The owner reported the distant dodge in v0.12.108. After the v0.12.111 comparison, the owner accepted the nine shoulders with terrain blending deferred, the headlamps and the reflex rule, requested the rear lamps, glazed traffic and previous loading work in the same release, and authorized a new beta after checks. This records scope acceptance and earlier play feedback. It does not claim a separate owner drive or a phone benchmark of the integrated v0.12.112."
   },
-  "candidate": "a3746b1a3d6d12abe8705ec026c688d82715cdc6",
-  "publication": "Wild Ridge 12 km race and touring with the approved driving mix for each car, the v0.12.98 mobile crew fix, and the existing Homeward release including its finish music. Only converted Wild Ridge game cues are included.",
-  "technicalChecks": "The Node 22 locked install, production project-site build, 1078 unit tests, 47 P0, 52 P1 and 36 asset tests passed for the game code at 30532cc7f2dce23f62c9b701f969d62296b53653. The only later change outside this record waits for the loading overlay to close before verifying a restored race clock in the browser test. The owner’s road feedback and baseline phone measurements predate the audio update.",
-  "rollbackPlan": "Restore the approved v0.12.73 contents in a new patch through the release workflow, keeping tags intact."
+  "candidate": "888786bbf289dbb20e59ea5d82930948816d8503",
+  "publication": "Update the existing publicly accessible friends-and-family Pages beta with standard races and touring. Preserve the v0.12.100 music and the regular RIVAL rules. Include the R8 grip, loading, cache, traffic and scenery changes. Exclude the story and duel experiments, nitro, alternative hair and private content.",
+  "technicalChecks": "Node 22 locked install, verify:dev with 813 unit cases, P0 47, P1 52, test types, 36 asset tests, asset validation and local source audit passed. The 53 selected Chrome release tests passed on the project-site build, including map and sky retry and offline recovery. The fog run used simulated gamepad inputs. No blanket resolution of historic stutters is claimed.",
+  "rollbackPlan": "Restore the approved v0.12.100 contents through a new patch release, preserving existing tags."
 }
