@@ -3,6 +3,7 @@ import {hillsideView} from './sight';
 import {bendGuides} from '../arcade/bend-guides';
 import {bridge,deck,finish,ford,isSharp,point,ridgeEnd,rim,sample,turns,fordBed,laneLines,laneWidth,width,shoulderAt} from './route';
 import {Faces,Props,rgb,spike,stone} from './mesh';
+import {vergeBed,vergeClumps} from './verge-bed';
 import {cut,headland,openSide,makeLand,windowAt,type Land} from './land';
 import {floodplain} from './ford';
 import {gorge,valleyMist} from './gorge';
@@ -140,7 +141,6 @@ function light(s:number){
  const wood=sm(s,5000,5300)*(1-sm(s,8070,8580));
  return galleryShade(s)*(.78+.24*sm(s,7800,9140)-wood*.17)*(1-(.14+wood*.26)*sm(sin(s*.26)+sin(s*.092),.25,1.21));
 }
-const vergeTint={grass:0x94aa4e,sand:0xdab88a,soil:0xb37b50,gravel:0xa49f94};
 function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material,floor?:T.Material,loam?:T.Material){
  const f=new Faces(),p=new Props();
  const soil=new Faces(),bank=new Faces();
@@ -170,8 +170,7 @@ function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material,floor?
    strip(0,u,0,v,span?joint?0x89887f:0x787a78:0x6e757e);
    const outer=side*rim(s,side),next=side*rim(t,side);
    const shoulder=shoulderAt(s+1,side);
-   if(shoulder)strip(u,outer,v,next,vergeTint[shoulder.kind],0,1,from.edge,to.edge);
-   else strip(u,outer,v,next,span?joint?0x797971:0x696d6c:0x606770,0,1,abs(outer),abs(next));
+   if(!shoulder)strip(u,outer,v,next,span?joint?0x797971:0x696d6c:0x606770,0,1,abs(outer),abs(next));
    line(u,v,.105,0xfffbea,1.43);
    const l=from.shift+side*laneWidth,r=to.shift+side*laneWidth;
    if(dash&&side*(u-l)>.48&&side*(v-r)>.48)line(l,r,.087,0xfffae7,1.33);
@@ -181,7 +180,13 @@ function highway(scene:T.Scene,land:Land,compose:boolean,wood?:T.Material,floor?
     const ledge=openSide(s,side)>.12;
     const tint=ledge?0xb6b19f:s>5000&&s<8500?0x686c53:s>1550&&s<4200?0x928c7c:0x95a457;
     const field=loam&&(s<1550||s>9550)?bank:f;
-    field.quad(edge,shelf,end,shelfEnd,tint,.83);
+    if(shoulder){
+     const mesh=textured?asphalt:f,attrs=textured?ribbon:undefined;
+     const a=vergeBed(mesh,attrs,shoulder,s,u,outer,lit(s),tint);
+     const b=vergeBed(mesh,attrs,shoulder,t,v,next,lit(t),tint);
+     for(let j=0;j<b-a-1;j++)mesh.pair(a+j,a+j+1,b+j,b+j+1);
+     vergeClumps(f,shoulder,s,(outer+next)*.5);
+    }else field.quad(edge,shelf,end,shelfEnd,tint,.83);
     if(!(textured&&side<0&&hasFooting(s))){
      const retaining=(m:number,edge:number,top:T.Vector3)=>{
       if(!openSide(m,side))return top;

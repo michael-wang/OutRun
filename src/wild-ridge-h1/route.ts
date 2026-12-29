@@ -159,18 +159,27 @@ const vergeNames={grass:'草地',sand:'砂土',soil:'黃土',gravel:'碎石'} as
 export type Verge=keyof typeof vergeNames;
 // Fast sweeps only. Start and end on the same 2 m stations as the mesh.
 // Keep the gallery, bridge, hairpin braking zones and dry creek lines clear.
-const sweeps:[number,number,number,Verge,number][]=[
- // turn, start, end, surface, extra width at apex
- [380,262,504,'grass',.8],[895,744,1058,'grass',1.1],
- [2010,1950,2148,'gravel',.6],[3525,3448,3608,'soil',.8],
- [3835,3756,3918,'gravel',.6],[4100,3992,4204,'sand',0],
- [8360,8264,8448,'grass',.6],[10740,10660,10830,'grass',1.2],
- [11620,11522,11728,'soil',.8],
+// Extra formation width in metres, measured out from the usual barrier
+// line. Broad on the cultivated benches, shallow on the exposed cuts.
+type WidthKey=[station:number,metres:number];
+const sweeps:[number,number,number,Verge,...WidthKey[]][]=[
+ [380,262,504,'grass',[334,.95],[412,1.75]],
+ [895,744,1058,'grass',[822,1.7],[892,1.25],[966,1.95]],
+ [2010,1950,2148,'gravel',[2002,.46],[2076,.97]],
+ [3525,3448,3608,'soil',[3490,.32],[3548,1.18]],
+ [3835,3756,3918,'gravel',[3810,.62],[3860,1.26]],
+ // The existing flare supplies most of the fan into the stream bed.
+ [4100,3992,4204,'sand',[4064,.24],[4146,.64]],
+ [8360,8264,8448,'grass',[8334,.53],[8396,1.12]],
+ [10740,10660,10830,'grass',[10724,1.87],[10778,1.16]],
+ [11620,11522,11728,'soil',[11582,.84],[11648,1.63]],
 ];
-export const shoulders=sweeps.map(([turn,start,end,kind,extra])=>{
+export const shoulders=sweeps.map(([turn,start,end,kind,...keys])=>{
  const side=-Math.sign(turns.find(([c])=>c===turn)![2]);
- return {turn,start,end,side,kind,extra};
+ keys.unshift([start,0]);keys.push([end,0]);
+ return {turn,start,end,side,kind,keys};
 });
+export type Shoulder=typeof shoulders[number];
 export function shoulderAt(s:number,side:number){
  for(const b of shoulders)if(s>=b.start&&s<b.end&&side===b.side)return b;
 }
@@ -184,7 +193,15 @@ export function rim(s:number,side:number){
   extra=2.8*band(s,b.s-66,b.s+96,112);break;
  }
  const sweep=shoulderAt(s,side);
- if(sweep)extra+=sweep.extra*sm(s,sweep.start,sweep.turn)*sm(sweep.end-s,0,sweep.end-sweep.turn);
+ if(sweep){
+  const keys=sweep.keys;
+  for(let i=1;i<keys.length;i++){
+   const [b,y]=keys[i];
+   if(s>b)continue;
+   const [a,x]=keys[i-1];
+   extra+=lerp(x,y,sm(s,a,b));break;
+  }
+ }
  const flat=band(s,4300,4820,96);
  if(flat)extra+=flat*(3.5+2*sin(.023*s+side*1.82)+1.1*sin(.044*s+side*.3)+
   (side<0?5*band(s,4450,4530,86):4.2*band(s,4678,4770,78)));

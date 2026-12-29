@@ -132,8 +132,8 @@ const pierLight=/* glsl */`
 const start=sample(gallery[0]);
 const pierFrame=new T.Vector4(start.x,start.z,Math.sin(start.h),-Math.cos(start.h));
 
-// Geometry and strip widths come directly from the H2 road builder. UVs
-// carry metres from the centre, route distance and a paint flag.
+// Ribbon stores lateral offset, station, paint (or negative verge coverage)
+// and the roadside boundary in metres (negative for turf).
 export function cedarPavement(light:Daybreak,grain:T.Texture){
  const m=morningMaterial(true,light);
  const base=m.onBeforeCompile;
@@ -161,26 +161,36 @@ export function cedarPavement(light:Daybreak,grain:T.Texture){
     float distanceToEye=distance(worldPoint,cameraPosition);
     float near=1.-smoothstep(50.,220.,distanceToEye);
     float cover=throughBranches(worldPoint,sunDirection);
-    float gravel=smoothstep(worn.w,worn.w+.05,x);
-    float rim=smoothstep(worn.w-3.95,worn.w,x);
+    float boundary=abs(worn.w);
+    float paint=max(0.,worn.z);
+    vec3 daylight=outgoingLight;
+    float rim=smoothstep(boundary-3.95,boundary,x);
     float gap=1.-.87*smoothstep(6900.,7100.,station)*(1.-smoothstep(7380.,7565.,station));
-    vec4 coarse=texture2D(grainMap,worn.xy*vec2(.091,.013));
-    vec4 grit=texture2D(grainMap,worn.xy*vec2(.137,.092));
+    // Follow the hill rather than dragging the asphalt grain around
+    // the turn. Keep the same two filtered samples for both surfaces.
+    vec2 broadUV=worn.xy*vec2(.091,.013);
+    vec2 fineUV=worn.xy*vec2(.137,.092);
+    if(worn.z<0.){
+     broadUV=worldPoint.xz*.066;
+     fineUV=vec2(worldPoint.x+worldPoint.z,worldPoint.z-worldPoint.x)*.108;
+    }
+    vec4 coarse=texture2D(grainMap,broadUV);
+    vec4 grit=texture2D(grainMap,fineUV);
     float run=smoothstep(.24,.65,coarse.r);
     float track=1.-smoothstep(.12,.53,abs(abs(mod(worn.x,4.)-2.)-.81));
     float bare=.89+.17*run+.14*(coarse.g-.5)+.88*(grit.b-.5)+.12*(grit.g-.5);
     bare*=1.-.109*track*(1.-rim)-rim*.135;
-    vec3 tar=outgoingLight*mix(vec3(1.04,.97,.82),vec3(.97,.98,1.),gravel);
+    vec3 tar=outgoingLight*vec3(1.04,.97,.82);
     vec3 canopyLight=mix(vec3(.32,.49,.62),vec3(1.34,1.16,.95),cover);
     float breakup=(.065+.83*clearSky)*gap;
     vec3 pools=mix(vec3(1.),canopyLight,breakup);
-    float leaf=smoothstep(.49,.73,grit.g+.36*(coarse.r-.5))*smoothstep(worn.w-.55,worn.w,x);
+    float leaf=smoothstep(.49,.73,grit.g+.36*(coarse.r-.5))*smoothstep(boundary-.55,boundary,x);
     vec3 dry=tar*bare*pools;
     dry=mix(dry,vec3(.196,.119,.046)*pools,leaf*.49);
     // A broken glint in the road grain. No change to grip or water coverage.
     float eyeLight=max(0.,dot(normalize(worldPoint-cameraPosition),sunDirection));
     float sheen=pow(eyeLight,11.)*burst*(.10+.90*cover);
-    dry+=vec3(.516,.302,.124)*sheen*(.09+run*.58+.47*grit.g)*(1.-.84*gravel);
+    dry+=vec3(.516,.302,.124)*sheen*(.09+run*.58+.47*grit.g);
     dry+=vec3(.015,.022,.026)*(1.-clearSky)*run;
     vec3 stripe=outgoingLight*mix(vec3(1.),pools,.47)*(.86+.27*grit.g);
     if(station<5000.){
@@ -197,7 +207,7 @@ export function cedarPavement(light:Daybreak,grain:T.Texture){
      high+=vec3(.47,.27,.081)*inner*(1.-pier.y);
      vec3 ambient=mix(vec3(1.),high,vault);
      vec3 shine=vec3(.086,.134,.182)*(.19+seep)*(.27+.73*grit.g);
-     dry=tar*bare*damp*ambient*(1.-.092*inner)+shine*(1.-.65*gravel);
+     dry=tar*bare*damp*ambient*(1.-.092*inner)+shine;
      dry+=vec3(.27,.18,.076)*(wet+.31*grit.b)*pow(eyeLight,7.)*clearSky;
      dry=mix(dry,vec3(.251,.224,.188)*(.44+grit.b),sand*smoothstep(.29,.81,grit.g+.35*rim)*.78);
      stripe=outgoingLight*mix(vec3(1.),ambient,.41)*(.96+.18*grit.g);
@@ -214,7 +224,7 @@ export function cedarPavement(light:Daybreak,grain:T.Texture){
      vec3 stone=mix(vec3(.96,1.,1.05),vec3(.89,.96,1.1),deck);
      vec3 ash=outgoingLight*stone*bare*(1.-.36*joint-.22*water);
      ash+=vec3(.057,.091,.12)*water*(.31+grit.b);
-     vec3 exposed=mix(ash,outgoingLight*(.92+.2*grit.g),worn.z)*beam;
+     vec3 exposed=mix(ash,outgoingLight*(.92+.2*grit.g),paint)*beam;
      float transition=smoothstep(7830.,8110.,station)*(1.-smoothstep(9500.,9700.,station));
      outgoingLight=mix(outgoingLight,exposed,transition);
     }
@@ -222,20 +232,25 @@ export function cedarPavement(light:Daybreak,grain:T.Texture){
     float estate=max(groveRoad,smoothstep(9500.,9700.,station));
     vec3 glance=normalize(worldPoint-cameraPosition);
     float warm=pow(max(dot(glance.xz,sunDirection.xz),0.),8.);
-    vec3 fleck=mix(outgoingLight*bare,outgoingLight*(.84+.31*grit.g),worn.z);
+    vec3 fleck=mix(outgoingLight*bare,outgoingLight*(.84+.31*grit.g),paint);
     float path=(.53+.47*track)*(.61+grit.b)*(.8+.4*coarse.g);
-    fleck+=mix(vec3(.092,.066,.032),vec3(.127,.052,.023),groveRoad)*warm*path*(1.-worn.z);
+    fleck+=mix(vec3(.092,.066,.032),vec3(.127,.052,.023),groveRoad)*warm*path*(1.-paint);
     outgoingLight=mix(outgoingLight,fleck,estate*(.64+.36*near));
-    outgoingLight=mix(outgoingLight,mix(dry,stripe,worn.z),wood*(.74+.26*near));
-    // Reuse the road grain. Mottled turf grows thinner at the tyre line,
-    // while loose earth has short, pale flecks instead of asphalt sheen.
-    if(gravel>0.){
-     float turf=step(diffuseColor.r,diffuseColor.g);
-     float clump=smoothstep(.32,.74,.65*coarse.g+.35*grit.b);
-     float fringe=smoothstep(.0,.65,x-worn.w);
-     vec3 blades=mix(vec3(1.08,.81,.60),vec3(.67,1.04,.82),fringe*(.5+.5*clump));
-     vec3 stones=vec3(.84+.35*grit.b+.14*clump);
-     outgoingLight*=mix(vec3(1.),mix(stones,blades*(.81+.33*clump),turf),gravel*near);
+    outgoingLight=mix(outgoingLight,mix(dry,stripe,paint),wood*(.74+.26*near));
+    // One continuous ground texture under the rail. Only the special
+    // sections use negative coverage. Both noise samples are already live.
+    if(worn.z<0.){
+     float turf=step(worn.w,0.);
+     float clump=smoothstep(.31,.67,coarse.r*.59+grit.r*.41);
+     float blade=smoothstep(.31,.73,grit.g+.43*(coarse.g-.5));
+     float chips=smoothstep(.57,.78,grit.g+.55*(grit.b-.5));
+     float rough=.78+.45*grit.b+.23*(coarse.g-.5)+.17*(clump-.5);
+     vec3 stones=vec3(rough+.67*chips+.26*(grit.a-.5));
+     vec3 grass=mix(vec3(1.07,.90,.74),vec3(.72,1.15,.88),.56*clump+.44*blade);
+     vec3 ground=daylight*mix(stones,grass*(rough+.29*(blade-.5)),turf);
+     float shade=1.-.23*(1.-smoothstep(.04,.58,abs(x-boundary-.08)));
+     float amount=smoothstep(0.,1.,-worn.z+.47*(coarse.r-.5)+.23*(grit.g-.5));
+     outgoingLight=mix(outgoingLight,ground*shade,amount*(.84+.16*near));
     }
     #include <opaque_fragment>`);
  };
