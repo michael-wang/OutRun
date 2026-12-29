@@ -27,11 +27,12 @@ describe('回帆線的一天',()=>{
  });
  it('shares one finish, keeps the wheels round and uses inexpensive silhouettes at distance',()=>{
   const material=models(225).near.material;
-  for(const s of [225,1550,882,3860]){
+  for(const s of [225,1550,15050,15885,882,3860]){
    const {near,far}=models(s);
    expect(near.material).toBe(material);
    expect(far.material).toBe(material);
-   expect(far.geometry.index!.count/3).toBeLessThan(200);
+   expect(far.position.y).toBe(near.position.y);
+   expect(far.geometry.index!.count/3).toBeLessThanOrEqual(at(s).type==='scooter'?48:120);
    expect(near.geometry.index!.count/3).toBeLessThan(9500);
    const bounds=new T.Box3().setFromObject(near);
    expect(Math.abs(.048+bounds.min.y)).toBeLessThan(.02);
@@ -40,6 +41,7 @@ describe('回帆線的一天',()=>{
   expect(a.position).toBe(b.position);
   expect(a.color).not.toBe(b.color);
   expect(models(2780).near.geometry.index).toBe(models(3860).near.geometry.index);
+  expect(models(2780).far.geometry).toBe(models(3860).far.geometry);
  });
  it('has separate glass and recessed occupants behind both the side and rear bus windows',()=>{
   const {near}=models(1550);

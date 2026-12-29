@@ -9,6 +9,9 @@ export const shop=(fish:boolean):Tile=>[212,fish?2:99,265,91];
 export const service:Tile=[212,196,265,55];
 export const cooler:Tile=[487,224,254,29];
 export const stationBay:Tile=[487,2,254,54],shuttlePlate:Tile=[487,62,81,23];
+// The gap between the bay sign and the cooler. Leave gutters for the small mips.
+export const backWindow:Tile=[490,98,144,52],sideWindows:Tile=[490,174,246,31];
+export const tailStack:Tile=[659,96,18,55],hub:Tile=[703,105,32,32];
 export const plate=(i:number):Tile=>[751+87*(i%3),31+28*Math.floor(i/3),81,23];
 export function daySigns(){
  if(typeof document==='undefined')return null;
@@ -66,6 +69,33 @@ export function daySigns(){
   text('山海車站',160,29,167,39,cream);
  });
  tile(shuttlePlate,'#15755a',()=>text('HF-6260',40,12,76,20,'white'));
+ // At road distance the seated passengers read as heads, seat backs and
+ // patches of daylight. Leave the detailed cabin and clear panes for close-up.
+ rect(484,89,260,131,'#101a27');
+ tile(backWindow,'#152538',()=>{
+  rect(0,0,27,43,'#526477');rect(117,0,27,43,'#526477');
+  rect(52,1,40,4,'#a02824');
+  for(const x of [7,42,132]){
+   disc(x,20,9,x===7?'#b78b4f':'#24212b');
+   disc(x,39,14,x===42?'#864c42':'#427683');
+  }
+  for(const x of [0,32,64,96,128]){
+   rect(x,35,27,17,'#1d384e');rect(x,35,27,5,'#6d8c8e');
+  }
+ });
+ tile(sideWindows,'#465e70',()=>{
+  for(let i=0;i<7;i++){
+   const x=i*35;
+   rect(x,0,3,31,'#131c28');rect(x+4,24,31,7,'#244455');
+   disc(x+17,22,6,'#292934');rect(x+10,27,14,4,'#799ba2');
+  }
+ });
+ tile(tailStack,'#10141d',()=>{
+  for(const [i,col] of ['#d82117','#941309','#ce6912','#736b5e'].entries())rect(2,3+13*i,14,10,col);
+ });
+ tile(hub,'#181b22',()=>{
+  disc(16,16,10,'#a2acb0');disc(16,16,7,'#596372');
+ });
  for(let i=0;i<24;i++)tile(plate(i),i<3?'#15755a':'#fffef4',()=>{
   text((i<3?'HF':i<12?'BT':'MU')+'-'+(6231+73*i),40,12,76,20,i<3?'white':'#122238');
  });

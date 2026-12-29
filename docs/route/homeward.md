@@ -1,5 +1,11 @@
 # 回帆線｜灰模 07 與全線美術 07
 
+## v0.12.105｜民車遠近銜接（本機 dev）
+
+追近潮聲 62 時，約在距車 134 m 切換模型。遠景沿用[同一張圖集](../../src/homeward/day-signs.ts)的站牌、車隊字樣和車牌，以空白區補上乘客剪影、窗框和尾燈。[遠景車身](../../src/homeward/day-bodies.ts)對齊近景的車頂、腰線與輪位，靠近後才畫透明車窗和立體內裝。廂型車與機車也沿用原切換距離。每輛遠車維持一次繪製，公車、廂型車各最多 120 個三角形，機車 48 個。
+
+從正常選單進回帆線，海燕 62 起跑後直行，約 1.4 km 留意海風國小公車的後窗。原速與慢放對照見本機 `test-results/evidence/fleet-lod-1229/bus-lod.mp4`。
+
 ## v0.12.62｜雨滴打上鏡頭（本機候選）
 
 [從茶村試駕](http://127.0.0.1:46060/src/homeward/?approach=13400)。[鏡頭上的水](../../src/homeward/lens-water.ts)會附著、匯合，再受氣流與重力帶走。進入明隧道後會保留玻璃上的餘水。最多 64 滴共用[一次繪製](../../src/homeward/lens-splash.ts)，有水才複製上方畫面供折射，手機擷取高度上限 720 像素。沿用四輪排水與積水撞擊時機。參考[攝影師 Greig Fraser 的追車攝影訪談](https://theasc.com/article/greig-fraser-batman/)與[視效總監 Dan Lemmon 的光線觀察](https://vfxwire.com/insight/vfx-supervisor-dan-lemmon-on-the-making-of-the-batman)，控制水滴在燈光下的亮斑並保留中央視野。未使用電影素材。Pixel 8 對照與桌面原速影片見本機 `test-results/evidence/rain062/`。

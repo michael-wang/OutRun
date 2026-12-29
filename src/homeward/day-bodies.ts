@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {Press,ink,silver,ivory,glass,amber,steel,black,type XYZ} from './haiching-body';
-import {destination,line,shop,plate,service,shuttlePlate} from './day-signs';
+import {destination,line,shop,plate,service,shuttlePlate,backWindow,sideWindows,tailStack,hub} from './day-signs';
 import {passengerCabin} from './bus-cabin';
 
 const pi=Math.PI,cream=0xfff1c9,sea=0x087f80,deep=0x0a4352,coral=0xf34d2f,sun=0xffb52a;
@@ -9,6 +9,10 @@ const hole=new T.CircleGeometry(1,6).rotateY(pi/2);
 const disk=new T.CylinderGeometry(1,1,1,12);
 const oval=new T.SphereGeometry(.5,12,7);
 const lens=0xef231d;
+const busPaint=(route:number)=>route===1?0xc35325:sea;
+const busSkirt=(route:number)=>route===1?0x722935:deep;
+const vanPaint=(fish:boolean)=>fish?0x0b7888:0xb13825;
+const vanBody=(fish:boolean)=>fish?0xfffbec:0xfff2ce;
 function wheels(p:Press,half:number,r:number,front:number,back:number){
  for(const t of [-1,1])for(const z of [front,back]){
   const ring=(c:number,x:number,size:number,width:number,f=0)=>
@@ -37,8 +41,8 @@ function tail(p:Press,t:number,x:number,y:number,z:number,w:number){
 
 // 潮聲 62. Rear engine, split passenger doors and a low floor between axles.
 export function localBus(route:number,atBay=false){
- const p=new Press(),box=p.box.bind(p),colour=route===1?0xc35325:sea;
- const skirt=route===1?0x722935:deep;
+ const p=new Press(),box=p.box.bind(p),colour=busPaint(route);
+ const skirt=busSkirt(route);
  box(ink,0,.427,0,2.29,.336,10.24,0,.11);
  box(cream,0,.906,0,2.462,1.171,10.28,1,.073);
  box(colour,0,.774,0,2.477,1.013,10.31,1,.102);
@@ -130,7 +134,7 @@ export function localBus(route:number,atBay=false){
 // colour-coded rub strip. Fish vans have a compressor over the cab.
 export function courier(fish:boolean){
  const p=new Press(),box=p.box.bind(p);
- const colour=fish?0x0b7888:0xb13825,base=fish?0xfffbec:0xfff2ce,edge=fish?deep:0x632734;
+ const colour=vanPaint(fish),base=vanBody(fish),edge=fish?deep:0x632734;
  box(black,0,.364,0,1.68,.263,4.418,0,.08);
  box(base,0,.737,0,1.868,.843,4.49,1,.094);
  box(base,0,1.436,.828,1.864,1.505,2.876,1,.102);
@@ -236,5 +240,108 @@ export function cityScooter(){
  box(steel,-.149,.273,.333,.163,.196,.624,0,.07);
  box(ink,.193,.339,.514,.145,.143,.639,0,.066,[-.147,0,0]);
  box(silver,.263,.351,.55,.032,.085,.458,1,0,[-.147,0,0]);
+ return p.finish();
+}
+
+// At the LOD boundary the few pixels of a route board or a delivery logo
+// matter more than the hidden faces of stacked boxes. Keep the same atlas,
+// finish ids, belt lines and axle positions in one opaque draw.
+class Outline extends Press {
+ end(c:number,z:number,x:number,y:number,w:number,h:number,f=0,facing=Math.sign(z)){
+  const a=x-w/2,b=x+w/2;
+  this.face(c,[[a,y,z],[b,y,z],[b,y+h,z],[a,y+h,z]],[0,0,facing],f);
+ }
+ side(c:number,x:number,y:number,a:number,b:number,h:number,f=0){
+  this.face(c,[[x,y,a],[x,y,b],[x,y+h,b],[x,y+h,a]],[Math.sign(x),0,0],f);
+ }
+ belt(c:number,x:number,z:number,lo:number,hi:number,f=0){
+  for(const t of [-1,1]){
+   this.end(c,t*z,0,lo,x*2,hi-lo,f);
+   this.side(c,t*x,lo,-z,z,hi-lo,f);
+  }
+ }
+ tyres(x:number,r:number,front:number,rear:number){
+  // Keep the shaded gap between the rear tyres dark without a shadow pass.
+  this.end(0x303c4b,rear+r,0,.04,x*1.86,.225);
+  for(const t of [-1,1]){
+   this.end(ink,front-r,t*(x-.09),0,.22,r);
+   this.end(ink,rear+r,t*(x-.09),0,.22,r);
+   for(const z of [front,rear])this.mark(hub,[t*(x+.04),r,z],r*1.72,r*2,t*pi/2);
+  }
+ }
+}
+
+export function busOutline(route:number){
+ const p=new Outline(),skirt=busSkirt(route);
+ p.tyres(1.231,.483,-3.09,3.015);
+ p.belt(skirt,1.24,5.16,.264,.578,1);
+ p.belt(busPaint(route),1.24,5.16,.578,1.28,1);
+ p.belt(ink,1.24,5.16,1.28,2.865);
+ p.belt(cream,1.24,5.16,2.865,3.131,1);
+ p.face(cream,[[-1.24,3.131,-5.16],[1.24,3.131,-5.16],[1.24,3.131,5.16],[-1.24,3.131,5.16]],[0,1,0],1);
+ p.box(0xe6e6d6,0,3.17,.16,1.78,.234,4.5,1);
+ p.end(glass,-5.18,0,1.323,2.13,1.021,2);
+ p.mark(backWindow,[0,1.984,5.18],2.056,.733,0,4);
+ p.end(route===1?0x9b3e2d:0x096069,5.18,0,.707,1.591,.312,1);
+ p.end(ink,5.18,0,.289,2.25,.074);
+ p.mark(line,[0,1.337,5.19],1.676,.455);
+ p.mark(plate(route),[0,.519,5.203],.567,.187);
+ for(const t of [-1,1]){
+  p.mark(destination(route),[0,2.596,t*5.181],1.864,.422,t<0?pi:0,3);
+  p.end(black,-5.21,t*1.39,2.224,.177,.534);
+  p.end(glass,-5.13,t*1.39,2.224,.177,.534,2,1);
+  p.mark(tailStack,[t*1.034,.947,5.19],.219,.686,0,3);
+  p.end(lens,5.18,t*.959,2.966,.236,.064,3);
+  p.end(ivory,-5.19,t*.839,.772,.307,.14,3);
+  p.mark(sideWindows,[t*1.25,2.12,0],9.72,1.188,t*pi/2,4);
+  p.side(sun,t*1.25,1.217,-5.046,5.046,.092);
+  p.mark(line,[t*1.262,.937,t===1?1.615:-.74],1.83,.487,t*pi/2);
+  p.mark(destination(route),[t*1.27,2.284,-2.805],1.286,.344,t*pi/2,3);
+ }
+ for(const z of [-4.195,-.01])p.side(glass,1.267,.415,z-.66,z+.66,2.32,2);
+ return p.finish();
+}
+
+export function vanOutline(fish:boolean){
+ const p=new Outline(),base=vanBody(fish);
+ p.tyres(.934,.337,-1.439,1.472);
+ p.belt(black,.946,2.28,.264,.496);
+ p.belt(vanPaint(fish),.946,2.28,.496,.686,1);
+ p.belt(base,.946,2.28,.686,1.15,1);
+ p.box(base,0,1.665,.828,1.864,1.05,2.876,1);
+ p.box(base,0,1.983,-.942,1.81,.213,1.288,1);
+ if(fish)p.box(base,0,2.185,-.857,1.354,.307,1.068,1);
+ p.face(glass,[[-.87,1.15,-2.12],[.87,1.15,-2.12],[.87,1.94,-1.508],[-.87,1.94,-1.508]],[0,1,-1],2);
+ p.face(base,[[-.946,1.15,-2.28],[.946,1.15,-2.28],[.946,1.15,-2.11],[-.946,1.15,-2.11]],[0,1,0],1);
+ p.end(ink,-2.29,0,.714,.831,.37);
+ p.mark(shop(fish),[0,1.42,2.308],1.381,.544);
+ p.end(ink,2.32,0,.91,.032,1.19);
+ p.end(ink,2.32,0,.546,.537,.195);
+ p.mark(plate(fish?4:5),[0,.645,2.33],.483,.146);
+ p.end(lens,2.29,0,2.087,.431,.053,3);
+ if(fish)p.mark(service,[0,.957,2.328],.786,.163);
+ for(const t of [-1,1]){
+  const x=t*.87;
+  p.face(glass,[[x,1.15,-2.12],[x,1.15,-.586],[x,1.94,-.586],[x,1.94,-1.508]],[t,0,0],2);
+  p.mark(shop(fish),[t*.956,1.382,.839],2.493,.902,t*pi/2);
+  p.end(ink,2.326,t*.404,1.794,.681,.194);
+  p.mark(tailStack,[t*.828,1.231,2.331],.174,.545,0,3);
+  p.end(lens,2.29,t*.682,.369,.201,.038,3);
+  p.end(ivory,-2.3,t*.594,.883,.31,.127,3);
+ }
+ return p.finish();
+}
+
+export function scooterOutline(paint:number){
+ const p=new Outline();
+ p.box(ink,0,.258,0,.133,.516,1.676);
+ p.box(paint,0,.663,.381,.477,.307,.82,1);
+ p.box(paint,0,.694,-.52,.48,.673,.287,1);
+ p.end(0x6a1426,.8,0,.639,.385,.133);
+ p.end(lens,.812,0,.683,.331,.076,3);
+ p.end(ivory,-.68,0,.939,.318,.143,3);
+ p.mark(plate(12),[0,.513,.86],.253,.098);
+ p.end(ink,.79,0,.265,.197,.173);
+ p.end(steel,.827,.201,.272,.156,.149);
  return p.finish();
 }
