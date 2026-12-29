@@ -9,6 +9,13 @@ html[data-town] #alternate{font-weight:700;color:#ffe0a4}
 html[data-town=straight] #trial-options{display:none}
 html[data-town] #summary{line-height:1.7}
 html[data-town] .result #menu{gap:8px}
+/* A fully pressed pedal has no gradient left to show. On desktop Chrome
+   the first paint of each gradient stalled the approach to the stop. */
+@media(pointer:fine){
+ html[data-town] #app #touch #pedals button[data-control][data-pedal-level="3"]{
+  background:var(--pedal-on)
+ }
+}
 @media(max-width:940px){
  html[data-town] .result #content{grid-template-columns:auto 1fr;max-width:630px}
  html[data-town] .result #menu{grid-column:1/-1;grid-template-columns:1fr auto}
