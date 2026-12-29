@@ -1,7 +1,7 @@
 import type {PauseAudio} from '../arcade/pause-audio';
 import {shoulderPanel} from './shoulder-panel';
 import {shoulderLab} from './shoulder-settings';
-import {requestLeave} from './boot';
+import {requestLeave,trial} from './boot';
 import {pedalIcon,steeringFace} from '../driving-control-faces';
 import {raceHudFullscreenIcon,raceHudPauseIcon} from '../arcade/race-hud-actions';
 import type {PadAction} from '../gamepad';
@@ -28,7 +28,7 @@ export function mountPauseMenu(pick:HTMLSelectElement,resume:()=>void,restart:()
  let volume=readStageSfxLevel();
  const dock=new TripPauseDock(document.body,{
   tilt,
-  practice:{route:'homeward',current:()=>Number(pick.value),jump:at=>{
+  practice:trial?undefined:{route:'homeward',current:()=>Number(pick.value),jump:at=>{
    pick.value=String(at);restart();
   }},
   resume,restart,exitToMenu:requestLeave,swap,input:()=>device,music,

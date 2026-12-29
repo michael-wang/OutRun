@@ -6,7 +6,8 @@ import {mountRuntimeReadout} from '../runtime-readout';
 import {confirmExit} from '../arcade/exit-confirm';
 
 const host=(window.frameElement as HomewardFrame|null)?.homewardHost;
-export const initialStation=(import.meta.env.DEV?host?.station:undefined)??sightStart();
+export let initialStation=(import.meta.env.DEV?host?.station:undefined)??sightStart();
+export let trial:ReturnType<typeof import('./town').townTrial>|undefined;
 export const touringEntry=host?.touring===true;
 export const display=host?.display??immersive;
 const meter=document.querySelector<HTMLProgressElement>('#home-progress')!;
@@ -44,6 +45,13 @@ rotate.append(landscapeControl(display));
 document.documentElement.dataset.loading='true';
 // A direct comparison link skips the menu gesture used to authorise tilt.
 async function enter(){
+ if(import.meta.env.DEV&&window.parent===window&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)){
+  const route=new URLSearchParams(location.search).get('town');
+  if(route==='straight'||route==='right'){
+   trial=(await import('./town')).townTrial(route);
+   initialStation=trial.start;
+  }
+ }
  if(!host&&initialStation){
   meter.hidden=true;
   document.getElementById('title')!.textContent='回帆線　'+(initialStation/1000).toFixed(2)+' km';
@@ -51,6 +59,7 @@ async function enter(){
    compareSight?'進入後可在暫停選單切換車輛視覺、追車鏡頭與危險感知。':'橫握手機，按下「進入試駕」準備起跑。';
   const join=document.createElement('button');
   join.id='sight-enter';join.type='button';join.textContent='進入試駕';
+  trial?.intro(join);
   summary.after(join);
   await new Promise<void>(resolve=>{
    join.onclick=()=>{join.disabled=true;void prepareTiltPermission().then(()=>resolve());};

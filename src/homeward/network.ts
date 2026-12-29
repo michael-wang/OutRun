@@ -86,6 +86,7 @@ export const valley={fork:6360,end:6672,offset:78};
 export function oldStreet(s:number){
  return MathUtils.lerp(14.55,valley.offset,MathUtils.smoothstep(s,valley.fork,valley.end));
 }
+export const accessHalf=2.37;
 export function access(s:number,side:number){
  const b=lanes(s).branch;
  if(!b||b.side!==side||b.drop===6200&&s>valley.end||b.drop===14744&&s>=b.drop&&s<b.join)return;

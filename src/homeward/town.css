@@ -1,0 +1,26 @@
+html[data-town] #town-cue{
+ position:absolute;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));
+ font-weight:800;font-size:clamp(14px,1.35vw,21px);font-variant-numeric:tabular-nums;
+ color:#ffe5a0;white-space:nowrap;text-shadow:0 2px 2px #001926;
+ background:#092739cf;padding:.28em .95em;border-radius:1.4em;border:1px solid #dff5f044
+}
+html[data-town] #town-next{white-space:nowrap;font-size:clamp(12px,1.25vw,17px);padding:.55em .78em}
+html[data-town] #alternate{font-weight:700;color:#ffe0a4}
+html[data-town=straight] #trial-options{display:none}
+html[data-town] #summary{line-height:1.7}
+html[data-town] .result #menu{gap:8px}
+@media(max-width:940px){
+ html[data-town] .result #content{grid-template-columns:auto 1fr;max-width:630px}
+ html[data-town] .result #menu{grid-column:1/-1;grid-template-columns:1fr auto}
+ html[data-town] .result select{max-width:100%}
+ html[data-town] .result #go{font-size:13px}
+}
+@media(max-width:680px){
+ html[data-town] .stage-segment-hud{max-width:30vw;font-size:12px}
+ html[data-town] #town-cue{padding:.27em .58em;top:10px}
+}
+@media(max-width:460px){
+ html[data-town] #town-cue{top:65px}
+ html[data-town] .result #menu{display:flex;flex-wrap:wrap}
+ html[data-town] #trial-actions{flex:1}
+}

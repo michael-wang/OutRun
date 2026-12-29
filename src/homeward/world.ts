@@ -1,4 +1,5 @@
 import {stripAt} from './shoulder-zones';
+import {accessHalf} from './network';
 import {requiredAsset} from './required-asset';
 import {dressGround} from './shoulder-ground';
 import {visible as showBlock} from './d12/spacing.js'
@@ -300,7 +301,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
      }
     }else if(!deck&&s<finish+120)v(limit,limit+3,endLimit,endLimit+3,-.06,0xa39d81,-.73);
     if(mouth){
-     const w=2.37;
+     const w=accessHalf;
      v(ramp-w,ramp-w,next-w,next-w,-1.12,0x8c8376,.015);
      v(ramp+w,ramp+w,next+w,next+w,-1.12,0x8c8376,.015);
      v(ramp-w,ramp+w,next-w,next+w,.016,0x626970);
@@ -609,6 +610,7 @@ export function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamp
   loading.set(t.key,promise);return promise;
  }
  let last=-1000;
+ const lastPosition=new T.Vector3();
  return {
   async warmTimber(renderer:T.WebGLRenderer,camera:T.Camera){
    if(!trees)return;
@@ -649,18 +651,19 @@ export function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamp
     }
    });
   },
-  async ready(s:number){
+  async ready(s:number,required?:T.Vector3){
    const p=point(s);
-   await Promise.all(atlas.tiles.filter(t=>dist(t,p)<960).map(request));last=-1000;
+   await Promise.all(atlas.tiles.filter(t=>dist(t,p)<960||required&&dist(t,required)<720).map(request));last=-1000;
   },
-  update(s:number,elapsed:number,showers:boolean){
+  update(s:number,elapsed:number,showers:boolean,position?:T.Vector3){
    wild?.dusk(T.MathUtils.smoothstep(s,18750,21100));
    evening.color.setScalar(.15+1.35*streetPower(s,showers));
    pier?.(s,elapsed);wind(elapsed);festival(elapsed,s);herbs?.(s,elapsed);
    detail?.(s,elapsed);
-   if(Math.abs(s-last)<30)return;
+   if(Math.abs(s-last)<30&&(!position||position.distanceToSquared(lastPosition)<900))return;
    quay?.(s);farms?.(s);ridge?.(s);grove?.update(s);trees?.update(s);station?.(s);
-   last=s;const p=point(s),ahead=point(s+410);
+   last=s;const p=position??point(s),ahead=point(s+410);
+   if(position)lastPosition.copy(position);
    roadside(p);
    for(const t of atlas.tiles){
     const d=dist(t,p),g=live.get(t.key);

@@ -1,0 +1,52 @@
+import {test,expect} from '@playwright/test';
+import {existsSync} from 'node:fs';
+
+test.use({viewport:{width:915,height:412},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+test('R0 keeps the short restart local and leaves the comparison and main menu clean',async({page})=>{
+ test.skip(!existsSync('content/homeward-d12/atlas.json'),'Homeward bake required');
+ const errors:string[]=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const snapshot=()=>page.evaluate(()=>(window as any).homewardReview.state());
+ const gas=page.locator('[data-gas-ready]').first();
+ async function enter(){
+  await page.locator('#sight-enter').tap();
+  await expect(gas).toBeVisible({timeout:90000});
+  await expect(page.locator('#homeward-timer')).toBeHidden();
+ }
+ await page.goto('/src/homeward/?town=right');
+ await enter();
+ expect(await snapshot()).toMatchObject({start:1100,town:{distance:0,parked:false}});
+ await page.locator('#trial-toggle').tap();
+ await page.locator('#startAt').selectOption('1640');
+ await page.locator('#go').tap();
+ await gas.tap();
+ await page.locator('#pause').tap();
+ await page.locator('#tp-end').tap();
+ await expect(page.locator('#tp-jump')).toBeHidden();
+ await page.locator('#tp-end-back').tap();
+ await page.locator('#tp-resume').tap();
+ await page.keyboard.down('w');
+ await expect.poll(async()=>(await snapshot()).s).toBeGreaterThan(1642);
+ await page.keyboard.up('w');
+ await page.keyboard.press('r');
+ await page.locator('#tp-accept').tap();
+ await expect(gas).toBeVisible();
+ expect(await snapshot()).toMatchObject({start:1640,s:1640,m:{speed:0},town:{distance:0,parked:false,missed:false}});
+ await page.locator('#trial-toggle').tap();
+ await page.locator('#town-next').tap();
+ await expect(page).toHaveURL(/\?town=straight$/);
+ await enter();
+ expect((await snapshot()).start).toBe(1100);
+ expect((await snapshot()).town).toBeUndefined();
+ await gas.tap();
+ await page.locator('#pause').tap();
+ await page.locator('#tp-end').tap();
+ await page.locator('#tp-exit').tap();
+ await page.locator('#exit-accept').tap();
+ await expect(page).toHaveURL(/\/#homeward$/);
+ await expect(page.locator('#boot-enter')).toBeVisible();
+ await page.goto('/src/homeward/?town=right');
+ await enter();
+ expect(await snapshot()).toMatchObject({start:1100,s:1100,town:{distance:0,parked:false}});
+ expect(errors).toEqual([]);
+});

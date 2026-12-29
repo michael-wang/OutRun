@@ -11,7 +11,7 @@ import {playStats} from '../play-stats';
 import {GamepadInput} from '../gamepad';
 import {mountSpeedHud} from '../arcade/speed-hud';
 import {awardMandarin,selectTouring,touring} from '../touring';
-import {bindShell,display,progress,ready,touringEntry,initialStation} from './boot';
+import {bindShell,display,progress,ready,touringEntry,initialStation,trial} from './boot';
 import {exitAction} from '../arcade/exit-confirm';
 import {mountCheckpointHud} from '../arcade/checkpoint-hud';
 import {homewardSound} from './sound';
@@ -101,6 +101,7 @@ export async function main(){
 }
 async function enterSession(){
  selectTouring(touringEntry);
+ const branch=trial?.branch;
  await progress(14,'正在準備海灣與光線');
  document.documentElement.dataset.buildCommit=BUILD_COMMIT??'';
  document.documentElement.dataset.gameVersion=GAME_VERSION;
@@ -113,6 +114,7 @@ async function enterSession(){
  const [look,atlas]=await Promise.all([afterglow(heroSession.signal),loadAtlas(heroSession.signal)]);
  const data=await loadWorldData(atlas,look.journey,heroSession.signal);
  if(heroSession.signal.aborted)return;
+ trial?.prepare?.(data);
  const renderer=new T.WebGLRenderer({canvas:el('drive'),antialias:true,powerPreference:'high-performance'});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(gridFov(),1,.12,10500);
  const sparks=new ImpactSparks(scene,true,true);
@@ -163,20 +165,21 @@ async function enterSession(){
   return progress(loaded,title);
  }
  const map=world(scene,weather.mat,lamps,data,look);
+ trial?.install?.(scene);
  await Promise.all([advance(24,'正在準備沿途風景'),
   preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look).then(()=>advance(12,'正在準備海岸公路'))]);
  look.enamel(car);map.shadeCar(car);weather.attachCar(car);
  const leaves=camphorWake(scene,map.shadeFoliage,heroSession.signal);
- const traffic=actors(scene,look),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
- const pursuit=new HomewardPursuit(traffic.pool,touring?'off':'auto');
+ const traffic=actors(scene,look,!!branch),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
+ const pursuit=new HomewardPursuit(traffic.pool,touring||trial?'off':'auto');
  pursuit.reset(initialStation);
- const rival=touring?undefined:pursuitView(scene);
+ const rival=touring||trial?undefined:pursuitView(scene);
  if(rival)map.shadeCar(rival.body);
  const panels=bendGuides(scene,turns.filter(([,l,d])=>Math.abs(d)/l>.14).map(([s,l,d])=>({entry:s-l/2,right:d>0,length:l})),(s,side)=>point(s,guideOffset(s,side)));
  for(const panel of scene.getObjectByName('approach-bend-guides')!.children)lamps.receive((panel as T.Mesh).material as T.Material,'panel');
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(touring?1.03:1.25,touring?2.14:2.63,1);scene.add(shadow);
- const stance=roadStance(car,shadow);
+ const stance=roadStance(car,shadow,branch?.ground);
  const debris=shoulderFX(scene,compact,heroSession.signal);
  let wasLegacy=false;
  const axles=stance.wheels.map(({rest})=>({x:-rest.x,z:rest.z}));
@@ -186,6 +189,7 @@ async function enterSession(){
  const timerRoot=el('homeward-timer'),timer=mountCheckpointHud(timerRoot);
  let clock=homewardRace(initialStation);
  let drive=newDrive(initialStation),lastFrame=performance.now(),selectedStart=initialStation;
+ branch?.reset(drive);
  drive.verge.axles=axles;
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,heroSession.signal,true);
@@ -236,14 +240,16 @@ async function enterSession(){
  const grid=el('home-grid'),go=el('go'),touch=el('touch');
  pick.hidden=pick.disabled=false;
  document.querySelector<HTMLElement>('label[for=startAt]')!.hidden=pick.hidden;
- pick.add(new Option('全程　潮汐街口　0.00 km','0'));
- {
+ if(trial)trial.mount(pick);
+ else{
+  pick.add(new Option('全程　潮汐街口　0.00 km','0'));
   const {homewardPoints}=await import('./practice-points');
   for(const {at,name} of homewardPoints.slice(1))pick.add(new Option(name+'　'+km(Math.round(at/10)*10)+' km',String(at)));
  }
  function openSettings(){
-  sheet('回帆線',touring?'小橘觀光　·　不限時間':'過檢查點最多保留 6 秒\n乾淨超越 RIVAL 加 '+overtakeSeconds+' 秒');
-  (pick.hidden?go:pick).focus();
+  if(trial)sheet(trial.title,'回帆線 R0　／　海燕 62');
+  else sheet('回帆線',touring?'小橘觀光　·　不限時間':'過檢查點最多保留 6 秒\n乾淨超越 RIVAL 加 '+overtakeSeconds+' 秒');
+  (pick.getClientRects().length?pick:go).focus();
  }
  function trialAudio(activated?:boolean){
   try{
@@ -258,6 +264,7 @@ async function enterSession(){
  function showGrid(visible:boolean){
   grid.hidden=!visible;
   el('sheet').hidden=visible;hudRoot.hidden=!visible;
+  if(visible&&trial&&document.activeElement instanceof HTMLElement)document.activeElement.blur();
   if(visible&&(pauseMenu.volume()||music.setting.level))trialAudio(false);
   showLaunch(visible);
   if(visible)pick.value=String(selectedStart);
@@ -307,6 +314,12 @@ async function enterSession(){
  function result(){
   phase='finished';
   sound?.pause();
+  if(trial){
+   music.stop();
+   const [title,summary]=trial.result(drive);
+   sheet(title,summary);
+   go.focus();return;
+  }
   const duels='乾淨超車 '+clock.won.size+' 次　+'+clock.awards+' 秒';
   if(clock.outcome==='timeout'){
    music.stop();
@@ -323,6 +336,7 @@ async function enterSession(){
   stance.reset();sparks.clear();nextScrape=0;
   sound?.reset();
   drive=newDrive(s);drive.verge.axles=axles;debris.clear();clock=homewardRace(s);rewardMessage='';
+  branch?.reset(drive);
   leaves.reset(drive);
   timer.reset();timerRoot.removeAttribute('data-frozen');
   pursuit.reset(s);orbit.reset();
@@ -336,7 +350,7 @@ async function enterSession(){
   music.reset();
   phase='loading';menu.hidden=true;sheet('回帆線','正在準備起跑區…');
   try{
-   await map.ready(s);
+   await map.ready(s,trial?.required);
    if(!fromCheckpoint)selectedStart=s;
    resetRace(s);
    weather.reset();tires.clear();dust.clear();traffic.reset(rain);chase.reset();car.userData.motion.reset();camera.fov=gridFov();camera.updateProjectionMatrix();
@@ -401,11 +415,12 @@ async function enterSession(){
   car.userData.applyChassisMotion(body.bodyY+tremor,body.bodyPitch+pitch);
   stance.settle(s,p);
   views.prepare();
-  const rig=arcadeChase(m.speed,m.lateral,m.heading,m.rotation,sight.camera);
+  const local=branch?.chase(drive,dt),viewRoad=local?.road??road;
+  const rig=arcadeChase(m.speed,local?.lateral??m.lateral,local?.heading??m.heading,m.rotation,sight.camera);
   camera.fov=phoneChase===sight.camera?followArcadeFov(camera.fov,rig.fov,dt):rig.fov;
   phoneChase=sight.camera;camera.updateProjectionMatrix();
-  poseArcadeChase(rig,s,road,camera.position,aim,car.position,camera.fov,camera.aspect);
-  views.adapt(dt,s,m.speed,brake,road,camera.position,aim,sight.camera);
+  poseArcadeChase(rig,s,viewRoad,camera.position,aim,car.position,camera.fov,camera.aspect);
+  views.adapt(dt,s,m.speed,brake,viewRoad,camera.position,aim,sight.camera);
   if(playing())orbit.frame(camera.position,aim,car.position,camera.fov,camera.aspect);
   if(finale>=0){
    const lift=T.MathUtils.smoothstep(t,0,2.3);
@@ -421,7 +436,7 @@ async function enterSession(){
   }
   camera.lookAt(aim);
   if(playing()){
-   const h=p.h-orbit.angle;
+   const h=p.h+(local?m.heading-local.heading:0)-orbit.angle;
    chase.apply(camera,aim,null,new T.Vector3(Math.cos(h),0,Math.sin(h)));
    camera.rotateZ(.20*Math.atan(p.bank)*Math.cos(orbit.angle));
   }
@@ -448,7 +463,7 @@ async function enterSession(){
   else if(wasLegacy)dust.clear();
   wasLegacy=setup.legacy;
   if(playing())debris.update(dt,m.speed,m.rotation,brake,sky.wet,contacts);
-  panels.update(s);map.update(s,elapsed+t,rain);
+  panels.update(s);map.update(s,elapsed+t,rain,branch?car.position:undefined);
   const {sun,horizon}=ocean(camera,dt,s,rain);
   weather.update(camera,s,elapsed+t,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59),rain,contacts,sun,horizon,stance.normal,p.h+m.heading);
   skyLife(s,elapsed);
@@ -459,11 +474,14 @@ async function enterSession(){
    const name=places.find(a=>s>=a[0])![1];
    const message=elapsed-pursuit.deniedAt<1.1?'碰撞超車　不加秒':
     drive.cooldown>.3&&drive.impact?impactLabel(drive.impact):drive.gravel>.04?'路肩減速':'';
-   if(place.textContent!==name)place.textContent=name;
-   timer.update(clock,elapsed,drive.s,drive.start);
-   if(notice.textContent!==message)notice.textContent=message;
-   const progress=km(drive.s)+' / 21.60 km';
-   if(watch.textContent!==progress)watch.textContent=progress;
+   if(trial)trial.hud(drive,name,message);
+   else{
+    if(place.textContent!==name)place.textContent=name;
+    timer.update(clock,elapsed,drive.s,drive.start);
+    if(notice.textContent!==message)notice.textContent=message;
+    const progress=km(drive.s)+' / 21.60 km';
+    if(watch.textContent!==progress)watch.textContent=progress;
+   }
   }
   if(car.userData.seaBreeze){car.userData.seaBreeze(dt,playing()||finale>=0,drive,p.k,sample(Math.min(21600,s+m.speed*.48)).k,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59));car.userData.swallowLights?.();car.userData.coastLight(sun,sky,camera,p,grade,brake);}renderer.render(scene,camera);
  }
@@ -471,6 +489,7 @@ async function enterSession(){
   const dt=Math.min(.12,Math.max(0,(now-lastFrame)/1000));lastFrame=now;
   pad.poll(playing());
   const from=drive.s;
+  let travel=0;
   if(playing()){
    if(from>=finish-2000)music.prepareFinish();
    orbit.update(pad.orbitAxis,pad.cameraResetHeld,dt);
@@ -479,12 +498,13 @@ async function enterSession(){
    const gas=input.pedal('gas',pad.throttle),brake=input.pedal('brake',pad.braking);
    for(let remain=dt;remain>.000001;){
     const station=drive.s,begin=drive.elapsed,deadline=clock.deadline,awards=clock.awards;
-    const step=raceStep(clock,begin,remain,touring);
+    const step=raceStep(clock,begin,remain,touring||!!trial);
     remain-=step;
     const hits=drive.impacts;
-    tick(drive,step,input.arcadeAxis,gas,brake);
+    if(branch)travel+=branch.step(drive,step,input.arcadeAxis,gas,brake);
+    else tick(drive,step,input.arcadeAxis,gas,brake);
     traffic.update(drive,step,pursuit.active);
-    const pass=pursuit.step(drive,step,station);
+    const pass=trial?undefined:pursuit.step(drive,step,station);
     if(drive.impacts>hits&&drive.impact){
      const {force,side,glance}=drive.impact;
      chase.kick(force*(.76-.33*glance)*(.48+.52*Math.abs(side)),side);
@@ -496,6 +516,10 @@ async function enterSession(){
      const car=traffic.pool.find(a=>a.active&&a.touchingPlayer);
      if(car&&Math.abs(car.x-drive.m.lateral)<car.halfX+1.1&&Math.abs(car.s-drive.s)<car.halfZ+2.1)
       scatter(Math.sign(car.x-drive.m.lateral),drive.impact.force,'side',true);
+    }
+    if(trial){
+     if(trial.finished(drive))break;
+     continue;
     }
     const event=advanceHomeward(clock,station,drive.s,begin,drive.elapsed,pass,touring);
     const bonus=clock.awards-awards;
@@ -523,7 +547,10 @@ async function enterSession(){
    render(dt,drive.s-from+dt*drive.m.speed*Math.exp(-finale*drive.m.speed/59));
    finale+=dt;
    if(finale>=finaleDuration)result();
-  }else if(playing()||phase==='ready'||drive.s!==from)render(dt,drive.s-from);
+  }else if(playing()||phase==='ready'||drive.s!==from){
+   render(dt,branch?travel:drive.s-from);
+   if(playing()&&trial?.finished(drive))result();
+  }
   requestAnimationFrame(frame);
  }
  el('build').textContent=badge();
@@ -536,7 +563,7 @@ async function enterSession(){
   return vehicle?[vehicle.obj]:[];
  })]:[];
  await progress(80,'正在準備起跑區');
- await map.ready(selectedStart);
+ await map.ready(selectedStart,trial?.required);
  map.update(selectedStart,0,rain);
  // Compile the assembled grid once, including currently hidden effects,
  // traffic and signs. The first drift must not link both tyre programs.
@@ -574,11 +601,12 @@ async function enterSession(){
    sparks:()=>sparks.inspect(),
    traffic:()=>traffic.pool.filter(a=>a.active).map(({at,type,s,x,speed,hornAt,crashedAt})=>({at,type,s,x,speed,hornAt,crashedAt})),
    cameraOrbit:()=>({angle:orbit.angle,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),car:car.position.toArray()}),
-   state:()=>({phase,particles:debris.stats(),tuning:setup,...drive,selectedStart,rival:pursuit.active,passes:pursuit.passes,leaves:leaves.stats(),
+   state:()=>({phase,town:branch?.inspect(),particles:debris.stats(),tuning:setup,...drive,selectedStart,rival:pursuit.active,passes:pursuit.passes,leaves:leaves.stats(),
     clock:{...clock,won:[...clock.won],remaining:touring?null:Math.max(0,clock.deadline-drive.elapsed)},
     memory:{...renderer.info.memory,programs:renderer.info.programs?.length},
     stream:map.inspect(),weather:weather.inspect(),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}),
    async view(s:number){
+    if(trial)throw Error('R0 請由試駕起點重跑');
     phase='loading';finale=-1;music.reset();await map.ready(s);resetRace(s);
     weather.reset();traffic.reset(rain);traffic.update(drive,0);chase.reset();tires.clear();dust.clear();
     showGrid(false);phase='paused';el('hud').hidden=false;el('sheet').hidden=true;
