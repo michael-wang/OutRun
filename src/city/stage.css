@@ -2,6 +2,13 @@
 *{box-sizing:border-box}:host{margin:0;background:#323941;color:#fff9ec;font:16px/1.5 "Segoe UI",system-ui,sans-serif}canvas{position:fixed;inset:0}#timing,#info{position:fixed;text-shadow:0 2px 6px #121a20,0 0 2px #252a2c}#timing{right:30px;top:24px;display:grid;gap:3px;text-align:right;font-variant-numeric:tabular-nums}#feedback{color:#ffe3a5}#info{bottom:24px;right:30px;font-weight:650;font-variant-numeric:tabular-nums}#panel{position:fixed;left:5%;bottom:9%;max-width:560px;padding:22px 28px;border-left:4px solid #e9ac54;background:linear-gradient(100deg,#14232bed,#17262bdc);box-shadow:0 12px 55px #18202049}#panel h1{font:italic 800 48px/1.15 "Segoe UI",system-ui;margin:4px 0 12px}#panel p{margin:0 0 16px;color:#e8ebe4}button{cursor:pointer;border:0;background:#f1bd70;color:#192428;font:700 16px system-ui;padding:9px 22px}a{color:#ffe4ae;margin-left:16px}#best{font-size:13px}button:focus-visible,a:focus-visible{outline:3px solid white}
 #phoneControls{display:none}@media(pointer:coarse){#phoneControls{position:fixed;inset:0;z-index:1;pointer-events:none;touch-action:none}#phoneControls button:not(.race-hud-action){pointer-events:auto;touch-action:none;user-select:none}#timing{top:48px;right:13px;font-size:12px}#info{right:14px;bottom:89px;font-size:12px}#panel{left:4%;bottom:6%;max-width:90%;padding:12px 15px}#panel h1{font-size:29px}#panel p{font-size:13px}:host{overscroll-behavior:none}}
 
+/* As on Homeward, paint the same 8px checks without compiling a conic
+   gradient for the first checkpoint card during the race. */
+#raceTimer .cp-pass i{background:none;overflow:hidden}
+#raceTimer .cp-pass i::before{
+ content:"";display:block;width:4px;height:4px;margin-left:4px;background:var(--accent);
+ box-shadow:-4px 4px var(--accent),4px 4px var(--accent),0 8px var(--accent)
+}
 #phoneFullNote{display:none}
 @media(pointer:coarse){
 

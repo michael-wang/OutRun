@@ -218,7 +218,7 @@ function verge(mask:T.Texture,compact:boolean){
  const shapes=[lily(false),lily(true)];
  const paint=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});
  shade(paint,mask);
- return (v:ArrayLike<number>,tile:T.Group)=>{
+ function plant(v:ArrayLike<number>,tile:T.Group){
   const groups:T.Matrix4[][]=[[],[]],rand=sequence(214);
   for(let i=0;i<v.length;i+=12){
    if(v[i]!==6||v[i+6]>5||v[i+2]<178||v[i+2]>1080||v[i+4]>-4270||v[i+4]<-4530)continue;
@@ -237,7 +237,8 @@ function verge(mask:T.Texture,compact:boolean){
    items.forEach((m,j)=>mesh.setMatrixAt(j,m));
    mesh.name='camphor-verge';tile.add(mesh);
   });
- };
+ }
+ return {plant,vergeSample:()=>new T.InstancedMesh(shapes[0],paint,1)};
 }
 
 export function camphor(scene:T.Scene,look:Afterglow,compact:boolean){
@@ -250,7 +251,7 @@ export function camphor(scene:T.Scene,look:Afterglow,compact:boolean){
  const mask=look.uniforms.grit.value;
  shade(timber,mask);
  return {
-  branches,bush,trunk,leaf,timber,distantTrunk:bark(5,2),distantLeaves:cluster(2),plant:verge(mask,compact),
+  branches,bush,trunk,leaf,timber,distantTrunk:bark(5,2),distantLeaves:cluster(2),...verge(mask,compact),
   // Recognise the grove, hillside and settlement trees here. Preserve stone, buoys,
   // trees elsewhere and all original tile transforms and ownership.
   type(v:ArrayLike<number>,i:number){

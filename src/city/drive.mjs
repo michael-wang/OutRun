@@ -1622,10 +1622,19 @@ function resize(){
  const launchFX=[scene.getObjectByName('tire-smoke'),scene.getObjectByName('tire-marks'),mobileTrafficCue?.lines].filter(Boolean);
  car.traverse(node=>{if(node.name.startsWith('exhaust-')||node.name==='wheel-roll-blur')launchFX.push(node);});
  for(const p of pacers){if(p?.tag)launchFX.push(p.tag);if(p?.far)launchFX.push(p.far);}
- // The first few hundred metres reveal new street furniture over the
- // horizon. Warm this narrow next band behind the loading card on desktop.
- if(!handset)for(const {at,mesh} of cityChunks){
-  if(at>=entry+CITY_AHEAD_DRAW_RANGE&&at<=entry+CITY_AHEAD_DRAW_RANGE+340)launchFX.push(mesh);
+ // Draw the next narrow band behind the loading card on desktop. For the
+ // first distant views, compile just one example per shader variant.
+ const upcoming=[];
+ if(!handset){
+  const horizon=entry+CITY_AHEAD_DRAW_RANGE;
+  for(const {at,mesh} of cityChunks){
+   if(at>=horizon&&at<=horizon+340)launchFX.push(mesh);
+  }
+  const tower=cityChunks.find(({mesh})=>mesh.isMesh&&mesh.material===faces.get('tower'));
+  const board=scene.getObjectByName('approach-bend-guides')?.children[0];
+  if(tower)upcoming.push(tower.mesh);
+  if(board)upcoming.push(board);
+  upcoming.push(quayMesh,metro.cars[0]);
  }
  // The parked hatch includes a plain bonnet and warning lights. Compile
  // their distant materials alongside the standard body before starting.
@@ -1645,7 +1654,8 @@ function resize(){
    for(const [node,visible,cull] of restore){node.visible=visible;node.frustumCulled=cull;}
   }
  }
- await withLaunchFX(()=>Promise.all(launchFX.map(node=>renderer.compileAsync(node,camera,scene))));
+ await withLaunchFX(()=>Promise.all([...launchFX,...upcoming].map(node=>renderer.compileAsync(node,camera,scene))));
+ if(!closed&&!handset)for(const program of renderer.info.programs??[])program.getUniforms();
  if(!closed)withLaunchFX(()=>warmImpactSparks(renderer,scene,camera,trafficSparks));
 
  if(!closed){

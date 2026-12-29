@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {requiredAsset} from './required-asset';
 import {passage,passageSky} from './passage';
 import {stationWalk} from './places';
 import {point,sample} from './route';
@@ -80,12 +81,18 @@ export const summerSky=`
   vec3 c=mix(air,cloud,(1.-smoothstep(.79,1.,v))*(1.-smoothstep(1.6,2.72,abs(az))));
   return mix(vec3(.91,.965,.88),c,smoothstep(-.053,.067,ray.y));
  }`;
-export async function afterglow(){
+export async function afterglow(signal:AbortSignal){
  const loader=new T.TextureLoader();
+ function plate(url:URL){
+  return requiredAsset(signal,retry=>{
+   if(retry)url.searchParams.set('retry','1');
+   return loader.loadAsync(url.href);
+  });
+ }
  const [sky,summer,night]=await Promise.all([
-  loader.loadAsync(new URL('./western-squall.webp',import.meta.url).href),
-  loader.loadAsync(new URL('./harbour-cumulus.webp',import.meta.url).href),
-  loader.loadAsync(new URL('./lantern-sky.webp',import.meta.url).href),
+  plate(new URL('./western-squall.webp',import.meta.url)),
+  plate(new URL('./harbour-cumulus.webp',import.meta.url)),
+  plate(new URL('./lantern-sky.webp',import.meta.url)),
  ]);
  for(const map of [sky,summer,night])map.colorSpace=T.SRGBColorSpace;
  const radiance=summerSky+westernSky+passageSky+`

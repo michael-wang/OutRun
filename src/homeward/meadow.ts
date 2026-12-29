@@ -108,6 +108,8 @@ export function meadow(scene:T.Scene,raw:Float32Array,trees:Pick<Camphor,'shade'
  trees.shade(mat);
  const perSide=compact?15:24,steps=compact?80:98;
  const mesh=new T.InstancedMesh(shape,mat,steps*perSide*2);
+ // Compile with the same instance-colour attribute as the first grassy row.
+ mesh.setColorAt(0,new T.Color());
  mesh.name='山徑 · 芒草';mesh.frustumCulled=false;
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);
  const matrix=new T.Matrix4(),p=new T.Vector3(),size=new T.Vector3(),color=new T.Color();

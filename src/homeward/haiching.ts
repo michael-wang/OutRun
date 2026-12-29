@@ -222,12 +222,15 @@ export function cabinGlass(opacity=.43){
  const glazing=new T.MeshPhongMaterial({color:0x143756,transparent:true,opacity,depthWrite:false,
   side:T.DoubleSide,forceSinglePass:true,specular:0x86a9c2,shininess:29});
  glazing.onBeforeCompile=s=>{
-  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+  // Fade the glancing reflection with the vehicle. Full opacity keeps
+  // the original Homeward glass response on the coach and pickup.
+  s.uniforms.cabinOpacity={value:opacity};
+  s.fragmentShader='uniform float cabinOpacity;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 eye=normalize(vViewPosition);
    vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
    float edge=1.-clamp(dot(normal,eye),0.,1.);
    outgoingLight+=vec3(.18,.32,.46)*(.35+.65*edge)*smoothstep(-.08,.19,ray.y);
-   diffuseColor.a+=.28*edge;
+   diffuseColor.a+=.28*edge*min(1.,opacity/max(.001,cabinOpacity));
    #include <opaque_fragment>`);
  };
  return glazing;

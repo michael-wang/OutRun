@@ -2,13 +2,13 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Common passenger-car silhouettes. Service vehicles have distinct physical footprints.
-export function civilianGeometry(kind,bodyColour){
+export function civilianGeometry(kind,bodyColour,panes){
  const parts=[],rubber=0x262d30,alloy=0xc2c3b9,glass=0x526c76,trim=0x424d50;
  const paint=kind==='taxi'?0xe5b345:kind==='parcel-van'?0xe6deba:kind==='dropside'?0x4d8b8c:bodyColour;
  function part(geo,colour,x=0,y=0,z=0){
   const g=geo.index?geo.toNonIndexed():geo;if(g!==geo)geo.dispose();g.deleteAttribute('uv');
   g.translate(x,y,z);const v=g.attributes.position.count,colors=new Float32Array(v*3),c=new T.Color(colour);
-  for(let i=0;i<v;i++)c.toArray(colors,i*3);g.setAttribute('color',new T.BufferAttribute(colors,3));parts.push(g);
+  for(let i=0;i<v;i++)c.toArray(colors,i*3);g.setAttribute('color',new T.BufferAttribute(colors,3));(panes&&colour===glass?panes:parts).push(g);
  }
  function box(w,h,l,c,x,y,z){part(new T.BoxGeometry(w,h,l),c,x,y,z);}
  function quad(a,b,c,d,colour){
@@ -19,7 +19,8 @@ export function civilianGeometry(kind,bodyColour){
   const ring=([z,base,b,shoulder,h,top,y])=>[[-base,b,z],[base,b,z],[shoulder,h,z],[top,y,z],[-top,y,z],[-shoulder,h,z]];
   const a=rows.map(ring);
   for(let j=1;j<a.length;j++)for(let k=0;k<6;k++){const n=(k+1)%6;
-   quad(a[j-1][k],a[j-1][n],a[j][n],a[j][k],colours(j-1,k));}
+   const colour=colours(j-1,k);
+   if(colour!==null)quad(a[j-1][k],a[j-1][n],a[j][n],a[j][k],colour);}
   for(const i of [0,a.length-1]){const r=a[i],col=colours(i?i-1:0,1);
    quad(r[0],r[1],r[2],r[5],col);quad(r[5],r[2],r[3],r[4],col);}
  }
@@ -81,18 +82,22 @@ export function civilianGeometry(kind,bodyColour){
  const rr=(z,half,h)=>[z,.80,foot,.83,foot+.06,half,h];
  shell([rr(rear,.77,foot+.14),rr(roofBack,.70,cap-.06),rr(roofBack+.14,.70,cap),
   rr(roofFront-.12,.69,cap),rr(roofFront,.69,cap-.045),rr(front,.78,foot+.13)],
-  (j,k)=>k===3?(j===4?glass:j===0&&!van?glass:paint):k===2||k===4?(j===2?(van?paint:glass):j===0&&van?paint:glass):paint);
+  (j,k)=>k===3?(j===4?glass:j===0&&!van?glass:paint):k===2||k===4?(j===2?(van?(panes?null:paint):glass):j===0&&van?paint:glass):paint);
  for(const s of [-1,1]){
   const sidePanel=(z1,z2,colour)=>quad([s*.838,foot+.085,z1],[s*.838,foot+.085,z2],[s*.711,cap-.092,z2],[s*.711,cap-.092,z1],colour);
   for(const z of [roofBack+.12,roofFront-.10,...(truck||van?[]:[(roofBack+roofFront)/2])])sidePanel(z-.042,z+.042,paint);
-  if(van){sidePanel(roofFront-.89,roofFront-.12,glass);sidePanel(roofBack+.22,roofFront-1.03,0xc7ba95);}
+  if(van&&panes){
+   sidePanel(roofBack+.12,roofFront-.89,paint);
+   sidePanel(roofFront-.89,roofFront-.10,glass);
+   sidePanel(roofFront-.96,roofFront-.89,trim);
+  }else if(van){sidePanel(roofFront-.89,roofFront-.12,glass);sidePanel(roofBack+.22,roofFront-1.03,0xc7ba95);}
   box(.13,.105,.20,paint,s*.92,foot+.17,front-.25);
   box(.04,.046,.18,alloy,s*.934,belt-.10,.22);
   box(.30,.12,.047,0xffdfab,s*.60,belt-.17,nose+.005);
  }
  if(van){
   box(1.61,1.05,.055,paint,0,1.45,tail+.064);
-  for(const s of [-1,1]){box(.60,.38,.061,glass,s*.36,1.66,tail+.024);box(.16,.45,.084,0xb53b2c,s*.77,1.12,tail+.008);}
+  for(const s of [-1,1]){box(.60,.38,.061,panes?trim:glass,s*.36,1.66,tail+.024);box(.16,.45,.084,0xb53b2c,s*.77,1.12,tail+.008);}
   box(.034,.89,.07,trim,0,1.43,tail+.010);
  }else if(truck){
   const bed=0x859997;box(1.79,.12,2.25,0x656f69,0,.98,-.81);
@@ -113,6 +118,21 @@ export function civilianGeometry(kind,bodyColour){
  }
  box(1.54,.14,.07,trim,0,.46,tail+.005);box(.45,.135,.06,0xebead7,0,.62,tail-.025);
  box(.66,.11,.05,trim,0,.54,nose+.008);
+ }
+ if(panes&&!service){
+  // Opt-in glazed cars have an interior behind the same exterior shell.
+  const truck=kind==='dropside',van=kind==='parcel-van',tall=kind==='hatch'||kind==='crossover';
+  const z=truck?.82:van?.04:-.16,y=truck?1.12:van?1.25:tall?1.09:.95;
+  for(const x of [-.405,.405]){
+   box(.52,.4,.17,0x32383c,x,y,z);
+   box(.26,.17,.15,0x454849,x,y+.216,z);
+  }
+  box(1.42,.19,.21,trim,0,y-.045,z+.79);
+  if(van)box(1.54,.92,.06,0x565552,0,1.51,-.47);
+  const head=new T.SphereGeometry(.152,8,6);
+  part(head,0xb87c58,.4,y+.248,z+.198);
+  part(new T.SphereGeometry(.158,8,4,0,Math.PI*2,0,1.66),0x231e1c,.4,y+.27,z+.198);
+  box(.39,.3,.24,0x354760,.4,y+.019,z+.185);
  }
  const geometry=mergeGeometries(parts);for(const p of parts)p.dispose();
  return geometry;

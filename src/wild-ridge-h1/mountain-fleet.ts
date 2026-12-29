@@ -1,8 +1,6 @@
 import {BoxGeometry,Group,Mesh,MeshStandardMaterial,CylinderGeometry,TorusGeometry,SphereGeometry,Vector3} from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {fleetModels,fleetSlot} from '../arcade/civilian-fleet';
 import {civilianCueHeight,showsMobileTrafficCue,type MobileTrafficCue} from '../mobile-traffic-cue';
-import {civilianCar} from '../city/civilian-cars.mjs';
 import {createCyclistRig} from '../arcade/cyclist';
 import {VEHICLE,type Kind} from './fleet-dimensions';
 export {VEHICLE,type Kind};
@@ -124,7 +122,7 @@ export function blink(model:Group,kind:Kind,stopped:boolean,time:number,opacity:
  }
  if(lamps)lamps.visible=stopped&&opacity>.48&&time%.82<.41;
 }
-export function trafficModel(kind:Kind,index:number){
+export function trafficModel(kind:'bicycle'|'motorcycle',index:number){
  const group=new Group(),root=new Group();root.name='Mountain mixed traffic | '+kind;root.add(group);
  const paint=dress[index%dress.length],jacket=dress[(index+3)%dress.length];
  if(kind==='bicycle'){
@@ -132,16 +130,6 @@ export function trafficModel(kind:Kind,index:number){
   cyclingRigs.set(root,createCyclistRig(group,paint,jacket,index));
   buildBikeCrash(root,paint,jacket);
   root.visible=false;return root;
- }
- if(kind==='bus'||kind==='car'){
-  const slot=fleetSlot(index,kind==='bus'?'bus':undefined);
-  const appearance=fleetModels[slot],spec=VEHICLE[kind];
-  const fleetBody=civilianCar(appearance.name,appearance.colour);
-  fleetBody.scale.set(spec.width/appearance.width,1,spec.length/appearance.length);
-  ((fleetBody.children[0] as Mesh).material as MeshStandardMaterial).alphaHash=true;
-  root.userData.fleetAppearance=appearance.name;
-  group.add(fleetBody);root.visible=false;
-  return root;
  }
  {
   const moto=kind==='motorcycle',r=moto?.32:.355,tt=moto?.16:.056,ax=moto?.78:.66,y=moto?1.04:1.16;

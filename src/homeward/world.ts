@@ -1,4 +1,5 @@
 import {stripAt} from './shoulder-zones';
+import {requiredAsset} from './required-asset';
 import {dressGround} from './shoulder-ground';
 import {visible as showBlock} from './d12/spacing.js'
 import {present,castBlock} from './d12/blocks'
@@ -468,16 +469,24 @@ function turbines(scene:T.Scene,rotors:number[][]){
  });
  return (elapsed:number)=>hubs.forEach((hub,i)=>{hub.rotation.z=1.44*i-elapsed*(.81+.043*i)});
 }
-async function load(file:string){
- const r=await fetch(base+file,{cache:'no-store'});
- if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('找不到灰模資料 '+file+'，請先執行 node scripts/homeward/bake.mjs');
+async function load(file:string,signal?:AbortSignal){
+ const r=await fetch(base+file,{cache:'no-store',signal});
+ if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('回帆線地圖載入失敗 '+file+' (HTTP '+r.status+')');
  return r;
 }
-export async function loadAtlas():Promise<Atlas>{return (await load('atlas.json')).json()}
-async function binary(name:string,bytes?:number){
+export function loadAtlas(signal:AbortSignal):Promise<Atlas>{
+ return requiredAsset(signal,async()=>{
+  const atlas=await (await load('atlas.json',signal)).json();
+  if(!Array.isArray(atlas?.tiles)||!atlas.tiles.length||!Array.isArray(atlas.labels)||
+     !Array.isArray(atlas.lettering)||!Array.isArray(atlas.river)||
+     !Array.isArray(atlas.rotors)||!Array.isArray(atlas.anchors))throw Error('回帆線地圖索引不完整');
+  return atlas;
+ });
+}
+async function binary(name:string,bytes?:number,signal?:AbortSignal){
  if(bytes){
   try{
-   const response=await load(name+'.bin.gz');
+   const response=await load(name+'.bin.gz',signal);
    // Vite serves .gz with Content-Encoding, so fetch already decoded it.
    // A plain static file server may instead send the gzip stream unchanged.
    const decoded=response.headers.get('content-encoding')==='gzip'
@@ -486,21 +495,28 @@ async function binary(name:string,bytes?:number){
    if(buffer.byteLength!==bytes)throw Error('Unexpected survey length');
    return new Float32Array(buffer);
   }catch(e){
+   signal?.throwIfAborted();
    // A partial bake or a browser without stream support can still use raw data.
    console.warn('回帆線改用未壓縮資料',name,e);
   }
  }
- const buffer=await (await load(name+'.bin')).arrayBuffer();
+ const buffer=await (await load(name+'.bin',signal)).arrayBuffer();
  if(bytes&&buffer.byteLength!==bytes)throw Error('回帆線資料長度不符 '+name);
  return new Float32Array(buffer);
 }
-export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,atlas:Atlas,look?:Afterglow){
+export async function loadWorldData(atlas:Atlas,journey:boolean,signal:AbortSignal){
+ const gzip=journey?atlas.gzip:undefined;
+ const [raw,far,survey]=await Promise.all([
+  binary(journey?'journey-land':'land',gzip?.['journey-land'],signal),
+  binary('far',gzip?.far,signal),
+  journey?binary('journey',gzip?.journey,signal):null
+ ]);
+ return {atlas,raw,far,packed:survey?tileIndex(atlas.tiles,survey):undefined};
+}
+export function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,data:Awaited<ReturnType<typeof loadWorldData>>,look?:Afterglow){
+ const {atlas,raw,far,packed}=data;
  const pier=look?.journey?nightPier(scene,model):undefined;
  const detail=look?strait(scene,model):undefined;
- const gzip=look?.journey?atlas.gzip:undefined;
- const [raw,far,survey]=await Promise.all([binary(look?.journey?'journey-land':'land',gzip?.['journey-land']),
-  binary('far',gzip?.far),look?.journey?binary('journey',gzip?.journey):null]);
- const packed=survey?tileIndex(atlas.tiles,survey):undefined;
  if(look?.journey){
   if(!atlas.lettering)throw new Error('請重新執行 npm run dev:homeward 載入全線美術');
   atlas.labels.push(...atlas.lettering);
@@ -598,10 +614,28 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
    if(!trees)return;
    // Starts above the camphor grove first see this instanced shader beyond
    // the gallery. Match the tile's per-instance colours without loading it.
-   const trunk=new T.InstancedMesh(trees.distantTrunk,trees.timber,1);
+   const trunk=new T.InstancedMesh(trees.distantTrunk,trees.timber,1),verge=trees.vergeSample();
    trunk.setColorAt(0,new T.Color());
-   try{await renderer.compileAsync(trunk,camera,scene)}
-   finally{trunk.dispose()}
+   try{await renderer.compileAsync(new T.Group().add(trunk,verge),camera,scene)}
+   finally{trunk.dispose();verge.dispose()}
+  },
+  async warmReflections(compile:(group:T.Group)=>Promise<unknown>){
+   // Reuse the real materials without pulling the tea hills or pier tiles into memory.
+   const group=new T.Group(),seen=new Set<T.Material>();
+   function instance(geometry:T.BufferGeometry,material:T.Material){
+    const mesh=new T.InstancedMesh(geometry,material,1);
+    mesh.setColorAt(0,new T.Color());group.add(mesh);seen.add(material);
+   }
+   if(wild)instance(wild.near[1],wild.materials[1]);
+   instance(flag,sail);
+   scene.traverse(o=>{
+    if(!(o instanceof T.Mesh)||!o.layers.isEnabled(reflectionLayer)||
+       !(o.material instanceof T.MeshBasicMaterial)||seen.has(o.material))return;
+    if(o instanceof T.InstancedMesh&&o.instanceColor)instance(o.geometry,o.material);
+    else if(o.material.map){group.add(new T.Mesh(o.geometry,o.material));seen.add(o.material);}
+   });
+   try{await compile(group)}
+   finally{for(const m of group.children)if(m instanceof T.InstancedMesh)m.dispose()}
   },
   shadeFoliage(material:T.Material){trees?.shade(material);},
   shadeCar(car:T.Group){
@@ -630,13 +664,33 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
    roadside(p);
    for(const t of atlas.tiles){
     const d=dist(t,p),g=live.get(t.key);
-    if(!g&&(d<840||dist(t,ahead)<890))void request(t).catch(console.error);
-    if(g&&proxies){
+    const pierTile=t.key==='-4_5'||t.key==='-3_5';
+    if(!g||!g.parent){
+     if(d<840||dist(t,ahead)<890){
+      if(g)scene.add(g);
+      else void request(t).catch(console.error);
+     }
+     if(!g)continue;
+    }
+    if(d>1480||!g.parent){
+     // The hairpin briefly faces away from the finish pier. Keep only its
+     // two dense batches detached if the road will return to view shortly.
+     // They still count towards live memory and rejoin at the usual range.
+     g.removeFromParent();
+     if(pierTile&&dist(t,point(Math.min(finish,s+1850)))<890)continue;
+     g.traverse(o=>{
+      if(o instanceof T.InstancedMesh)o.dispose();
+      if(o instanceof T.Mesh&&o.name==='街屋題字')o.geometry.dispose();
+     });
+     live.delete(t.key);
+     continue;
+    }
+    if(proxies){
      // Hide detail only behind effectively opaque forest mist. The nearest
      // corner of a 400 m tile must still be more than 600 m away.
      if(trees)g.visible=s<4680||s>5410||d<910;
      const table=d>treeLimit?proxies:originals;
-     const pierCrowd=compact&&(t.key==='-4_5'||t.key==='-3_5');
+     const pierCrowd=compact&&pierTile;
      for(const m of g.children)if(m instanceof T.InstancedMesh){
       if(m.name==='camphor-verge')m.visible=d<(compact?430:535);
       if(m.name==='small-crowd'){
@@ -645,12 +699,6 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
        m.geometry=pierCrowd&&gap>125?distantSpectator:gap>65?proxies.get(orb)!:orb;
       }else m.geometry=table.get(m.geometry)??m.geometry;
      }
-    }
-    if(g&&d>1480){
-     g.traverse(o=>{
-      if(o instanceof T.InstancedMesh)o.dispose();
-      if(o instanceof T.Mesh&&o.name==='街屋題字')o.geometry.dispose();
-     });g.removeFromParent();live.delete(t.key);
     }
    }
   },

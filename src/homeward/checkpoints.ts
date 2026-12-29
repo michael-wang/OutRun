@@ -3,9 +3,9 @@ import {checkpoints,point,sample} from './route';
 import {gateFoot,lanes} from './network';
 
 const navy='#09263f',wave='#05ced2',foam='#fffce4',gold='#ffcf41',coral='#fc4934';
-function canvas(width:number,height:number){
+function canvas(width:number,height:number,readback=false){
  const el=document.createElement('canvas');el.width=width;el.height=height;
- const ink=el.getContext('2d')!,map=new T.CanvasTexture(el);
+ const ink=el.getContext('2d',{willReadFrequently:readback})!,map=new T.CanvasTexture(el);
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  return {ink,map};
 }
@@ -85,7 +85,9 @@ export function checkpointView(s:number){
  return index<0?null:{index,at:checkpoints[index],lead:checkpoints[index]-s};
 }
 export function arcadeGates(scene:T.Scene){
- const art=canvas(1536,256),sideMap=pennant(),feedback=canvas(768,144);
+ // Repainted canvases go straight to WebGL. Avoid synchronizing a second
+ // GPU drawing surface each time the banner number or split changes.
+ const art=canvas(1536,256,true),sideMap=pennant(),feedback=canvas(768,144,true);
  const group=new T.Group();group.name='回帆 · 計時旗';scene.add(group);
  const flat=(map:T.Texture)=>new T.MeshBasicMaterial({map,fog:false,transparent:true,depthWrite:false});
  const banner=new T.Mesh(new T.PlaneGeometry(1,1),flat(art.map));
@@ -98,20 +100,29 @@ export function arcadeGates(scene:T.Scene){
  const flash=new T.Sprite(new T.SpriteMaterial({map:feedback.map,fog:false,depthTest:false,depthWrite:false,transparent:true}));
  flash.renderOrder=200;scene.add(flash);
  let current=-1,stamp=-1,stampAt=-1;
+ function select(index:number){
+  if(current===index)return;
+  const at=checkpoints[index];
+  current=index;crest(art.ink,index+1);art.map.needsUpdate=true;
+  group.position.copy(point(at));group.rotation.y=-sample(at).h;
+  for(const {side,p} of flags){
+   const edge=side*gateFoot(at,side),ground=point(at,edge);
+   p.position.set(edge+side*.78,ground.y-group.position.y+3.9,0);
+   p.scale.set(-side*1.98,7.8,1);
+  }
+ }
+ function warm(renderer:T.WebGLRenderer,start:number){
+  const first=checkpoints.findIndex(cp=>start<cp+6);
+  if(first<0)return;
+  select(first);
+  renderer.initTexture(art.map);renderer.initTexture(sideMap);
+ }
  function update(camera:T.PerspectiveCamera,s:number,clock:number,passed:number,split:number,time:string){
   const near=checkpointView(s);
   group.visible=near!==null;
   if(near){
    const {at,index,lead}=near;
-   if(current!==index){
-    current=index;crest(art.ink,index+1);art.map.needsUpdate=true;
-    group.position.copy(point(at));group.rotation.y=-sample(at).h;
-    for(const {side,p} of flags){
-     const edge=side*gateFoot(at,side),ground=point(at,edge);
-     p.position.set(edge+side*.78,ground.y-group.position.y+3.9,0);
-     p.scale.set(-side*1.98,7.8,1);
-    }
-   }
+   select(index);
    const fade=1-T.MathUtils.smoothstep(lead,263,406);
    const span=lanes(at).edge*1.91;
    banner.position.y=9.05+.18*Math.sin(clock*2.6);
@@ -143,5 +154,5 @@ export function arcadeGates(scene:T.Scene){
    .applyQuaternion(camera.quaternion).add(camera.position);
   flash.material.opacity=pop*(1-out);flash.scale.set(width,width*144/768,1);
  }
- return {group,update};
+ return {group,update,warm};
 }

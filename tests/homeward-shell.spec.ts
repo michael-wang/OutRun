@@ -3,6 +3,24 @@ import {test,expect} from '@playwright/test';
 const site=new URL(process.env.OUTRUN_SITE_BASE??'/','http://127.0.0.1:4173');
 test.use({viewport:{width:880,height:400},hasTouch:true,isMobile:true,serviceWorkers:'block'});
 
+test('Homeward recovers a broken map response and one failed sky plate before enabling the pedals',async({page})=>{
+ test.setTimeout(120000);
+ const url=new URL(site);url.search='?stats=local';
+ await page.goto(url.href);
+ await page.locator('#boot-enter').tap();
+ await page.locator('button[data-stage=homeward]').tap();
+ let atlas=0,sky=0;
+ await page.route(/\/atlas\.json$/,route=>++atlas===1?
+  route.fulfill({contentType:'application/json',body:'{"tiles":['}):route.continue());
+ await page.route(/western-squall[^/]*\.webp/,route=>++sky===1?
+  route.fulfill({status:503}):route.continue());
+ await page.locator('#start-race').tap();
+ await expect(page.frameLocator('#homeward-stage').locator('[data-gas-ready]').first()).toBeVisible({timeout:90000});
+ await expect(page.locator('#game-loading')).toBeHidden();
+ expect({atlas,sky}).toEqual({atlas:2,sky:2});
+ expect(await page.evaluate(()=>(window as any).outrunLocalStats.filter((row:any)=>row.properties.fault))).toEqual([]);
+});
+
 test('Homeward keeps the fullscreen owner, supports rotation, retry, pause and return without navigation',async({page})=>{
  test.setTimeout(180000);
  const errors:string[]=[];

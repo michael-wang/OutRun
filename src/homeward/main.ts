@@ -51,7 +51,7 @@ import {headlamps} from './headlamps';
 import {shower} from './shower';
 import {afterglow} from './afterglow';
 import {environment} from './environment';
-import {loadAtlas,world} from './world';
+import {loadAtlas,loadWorldData,world} from './world';
 import {point,road,sample,finish,sections,turns} from './route';
 import {ImpactSparks} from '../impact-sparks';
 import {newDrive,tick,type Impact} from './drive';
@@ -76,6 +76,21 @@ function impactLabel({kind,face,glance}:Impact){
  return (glance>.63?'擦過':'撞上')+surface;
 }
 const bootError=(e:unknown)=>{summary.textContent='載入失敗　'+String(e);console.error(e)};
+// A compiled program doesn't upload the geometry of a hidden LOD. Three
+// updates the shared vertex buffers before testing material visibility.
+// Use the grid's one real render, without drawing or moving any actor.
+function primeVehicleBuffers(scene:T.Scene,models:(T.Object3D|undefined)[],draw:()=>void){
+ const hidden=new T.MeshBasicMaterial({visible:false}),group=new T.Group();
+ const seen=new Set<T.BufferGeometry>();
+ for(const model of models)model?.traverse(node=>{
+  if(!(node instanceof T.Mesh)||seen.has(node.geometry))return;
+  seen.add(node.geometry);
+  const mesh=new T.Mesh(node.geometry,hidden);
+  mesh.frustumCulled=false;group.add(mesh);
+ });
+ scene.add(group);
+ try{draw()}finally{group.removeFromParent();hidden.dispose()}
+}
 export async function main(){
  try{await enterSession();}
  catch(error){
@@ -92,6 +107,12 @@ async function enterSession(){
  const compact=matchMedia('(pointer: coarse)').matches;
  const sight=readSight(compact);
  const gridFov=()=>arcadeChase(0,0,0,0,sight.camera).fov;
+ // A failed download leaves its frame mounted for the retry screen. Don't
+ // reserve a WebGL context until these prerequisites are available.
+ await progress(23,'正在讀取路線與天空');
+ const [look,atlas]=await Promise.all([afterglow(heroSession.signal),loadAtlas(heroSession.signal)]);
+ const data=await loadWorldData(atlas,look.journey,heroSession.signal);
+ if(heroSession.signal.aborted)return;
  const renderer=new T.WebGLRenderer({canvas:el('drive'),antialias:true,powerPreference:'high-performance'});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(gridFov(),1,.12,10500);
  const sparks=new ImpactSparks(scene,true,true);
@@ -116,12 +137,10 @@ async function enterSession(){
  }
  let phase:'ready'|'playing'|'paused'|'finished'|'celebrating'|'loading'='ready';
  fit();window.addEventListener('resize',()=>{fit();if(phase==='finished'||phase==='paused')renderer.render(scene,camera)});
- const car=createArcadePlayerCar();scene.add(car);
+ const car=createArcadePlayerCar();
  const views=mountDrivingViews(camera,car,orbit,()=>phase==='ready'||phase==='playing',heroSession.signal);
  document.title='回帆線 ｜ 朝潮・暮燈';
  el('hud').classList.add('sunset');
- await progress(23,'正在讀取路線與天空');
- const [look,atlas]=await Promise.all([afterglow(),loadAtlas()]);
  const ocean=environment(scene,renderer,look),celebrate=celebration(scene,true);
  let audio:AudioContext|undefined,finale=-1;
  let sound:ReturnType<typeof homewardSound>|undefined;
@@ -143,12 +162,9 @@ async function enterSession(){
   loaded+=weight;
   return progress(loaded,title);
  }
- const [map]=await Promise.all([
-  world(scene,weather.mat,lamps,atlas,look).then(async map=>{
-   await advance(24,'正在準備沿途風景');return map;
-  }),
-  preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look).then(()=>advance(12,'正在準備海岸公路')),
- ]);
+ const map=world(scene,weather.mat,lamps,data,look);
+ await Promise.all([advance(24,'正在準備沿途風景'),
+  preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look).then(()=>advance(12,'正在準備海岸公路'))]);
  look.enamel(car);map.shadeCar(car);weather.attachCar(car);
  const leaves=camphorWake(scene,map.shadeFoliage,heroSession.signal);
  const traffic=actors(scene,look),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
@@ -512,9 +528,6 @@ async function enterSession(){
  }
  el('build').textContent=badge();
  el('alternate').hidden=true;
- // A glimpse of the distant wet highway through the first clearing otherwise
- // compiles its full rain/reflection shader in the middle of the approach.
- const paving=scene.children.find(o=>o instanceof T.Mesh&&o.material===weather.mat);
  const coach=traffic.coachworkSample;
  // Roadside stops still use the original fleet material. Prime that as well
  // as the phone vehicles for BOTH views before the wet station approach.
@@ -523,28 +536,35 @@ async function enterSession(){
   return vehicle?[vehicle.obj]:[];
  })]:[];
  await progress(80,'正在準備起跑區');
- await Promise.all([map.ready(selectedStart),paving&&renderer.compileAsync(paving,camera,scene),
-  map.warmTimber(renderer,camera),
-  ...samples.map(obj=>renderer.compileAsync(obj,camera,scene)),
-  rival&&renderer.compileAsync(rival.body,camera,scene),
-  renderer.compileAsync(flags.group,camera,scene),
-  renderer.compileAsync(leaves.mesh,camera,scene),
-  traffic.truckSample&&renderer.compileAsync(traffic.truckSample,camera,scene),
-  coach&&renderer.compileAsync(coach,camera,scene)]);
+ await map.ready(selectedStart);
+ map.update(selectedStart,0,rain);
+ // Compile the assembled grid once, including currently hidden effects,
+ // traffic and signs. The first drift must not link both tyre programs.
+ await Promise.all([renderer.compileAsync(scene,camera),map.warmTimber(renderer,camera)]);
+ if(heroSession.signal.aborted)return;
+ // Draw only the selected car. Compiling its hidden fallback cabin as well
+ // would reserve a second set of physical materials for the whole drive.
+ scene.add(car);
  traffic.update(drive,0);
  sheet('回帆線','朝潮・暮燈　 /　全程 21.60 km　 /　44 彎');
- render(.016,0);
+ const vehicles=['car','van','bus','pickup'].map(kind=>traffic.pool.find(a=>a.type===kind&&a.at>=selectedStart)?.obj);
+ primeVehicleBuffers(scene,[rival?.body,...vehicles],()=>render(.016,0));
  await progress(94,'正在準備雨景與路面反光');
  // The first wet stretch can see both the GT and the tea pickup, even
  // when neither is visible at the selected start.
  await Promise.all([
-  weather.warm(camera,selectedStart,coach,rival?.body,traffic.truckSample,...samples),
+  map.warmReflections(group=>weather.warm(camera,selectedStart,coach,rival?.body,traffic.truckSample,...samples,group)),
   tiresReady.then(()=>{
    // An automatic resume must never consume the later throttle gesture's retry.
    if(!heroSession.signal.aborted&&(pauseMenu.volume()||music.setting.level))trialAudio(false);
   })
  ]);
  if(heroSession.signal.aborted)return;
+ // Three defers the first link-status and uniform queries until first use,
+ // even after compileAsync. Pay these driver waits before releasing the grid.
+ for(const program of renderer.info.programs??[])program.getUniforms();
+ flags.warm(renderer,selectedStart);
+ if(rival)renderer.initTexture(rival.plaque);
  await ready();
  menu.hidden=false;showGrid(true);
  if(import.meta.env.PROD&&isSecureContext&&'serviceWorker' in navigator){void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(console.warn);}

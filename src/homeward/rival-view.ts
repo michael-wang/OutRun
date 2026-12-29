@@ -49,5 +49,5 @@ export function pursuitView(scene:T.Scene){
   tag.scale.set(width,width*336/512,1);
   tag.material.opacity=fade*(1-T.MathUtils.smoothstep(gap,210,295))*T.MathUtils.smoothstep(gap,-4,2);
  }
- return {update,body:car.root};
+ return {update,body:car.root,plaque:map};
 }

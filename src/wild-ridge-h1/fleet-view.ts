@@ -5,7 +5,8 @@ import {MOBILE_RIVAL_PLATE_WIDTH_PX,MOBILE_RIVAL_PLATE_HEIGHT_PX,rivalPlaquePixe
 import {MobileTrafficCue} from '../mobile-traffic-cue';
 import {trafficModel,restoreBike,poseBikeCrash,cyclingRigs,cueTraffic,setTrafficOpacity} from './mountain-fleet';
 import {cyclistCrashFlight} from '../arcade/cyclist';
-import {markMountainBus} from './mountain-bus';
+import {cabinFleet} from './ridge-cabin';
+import {tailMist,tailSocket} from './tail-mist';
 import {skipHiddenRig} from './sight';
 import {point,sample,width} from './route';
 import {driverYaw,newDriver,dispatchAt,roster,type Driver,type Fleet} from './traffic';
@@ -43,6 +44,8 @@ function ridgeFalcon(paint:number){
 // Only simulate a dispatched group. Only draw cars in the local sight window.
 export function fleetView(scene:T.Scene,phone:boolean,player:T.Group){
  const lamps=fogLamps(scene,player,roster.length+1);
+ const cabins=cabinFleet(),tails=tailMist(scene,roster.length);
+ const rears=roster.map(([,kind,,paint])=>tailSocket(kind,paint));
  const fronts=roster.map(([,kind,,paint])=>sockets(kind,paint));
  const cue=phone?new MobileTrafficCue(scene):undefined;
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=344;drawRivalPlaque(canvas);
@@ -53,7 +56,10 @@ export function fleetView(scene:T.Scene,phone:boolean,player:T.Group){
  const list=roster.map(([,,,paint],i)=>{
   const a=newDriver(i);
   const gt=a.rival?ridgeFalcon(paint):undefined;
-  const car=gt?.car??trafficModel(a.kind,paint);
+  const model=gt??(a.kind==='bus'||a.kind==='car'
+   ?cabins(a.kind==='bus',paint,a.dir)
+   :{car:trafficModel(a.kind,paint)});
+  const {car}=model;
   if(phone)skipHiddenRig(car);
   if(gt){
    const tag=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,sizeAttenuation:!phone,fog:!phone}));
@@ -61,14 +67,14 @@ export function fleetView(scene:T.Scene,phone:boolean,player:T.Group){
    car.visible=false;scene.add(car);
    return {car,tag,gt,shade:undefined};
   }
-  if(a.kind==='bus')markMountainBus(car,a.dir);
+  const fadeCabin='fade' in model?model.fade:undefined;
   const shade=new T.Mesh(contact,new T.MeshBasicMaterial({color:0x0d1c24,transparent:true,opacity:.54,depthWrite:false,side:T.DoubleSide}));
   shade.scale.set(a.halfX*1.1,a.halfZ*1.06,1);
   scene.add(car,shade);car.visible=shade.visible=false;
-  return {car,tag:undefined,shade,gt:undefined};
+  return {car,tag:undefined,shade,gt:undefined,fadeCabin};
  });
  function reset(){
-  lamps.reset();
+  lamps.reset();tails.reset();
   for(const {car,shade} of list){
    car.visible=false;
    if(shade){shade.visible=false;restoreBike(car);}
@@ -77,19 +83,21 @@ export function fleetView(scene:T.Scene,phone:boolean,player:T.Group){
  }
  function present(fleet:Fleet,s:number,time:number,camera:T.PerspectiveCamera,hud:RaceHudBounds|null,x=0,yaw=0){
   lamps.begin(s,x,yaw,camera);
+  tails.begin(s);
   for(const {car,shade} of list){car.visible=false;if(shade)shade.visible=false;}
   cue?.begin();
   if(phone)camera.updateMatrixWorld();
   for(const a of fleet.cars){
    const gap=a.s-s,range=Math.abs(gap);
    if(range>475)continue;
-   const {car,tag,shade,gt}=list[a.id],p=sample(a.s);
+   const {car,tag,shade,gt,fadeCabin}=list[a.id],p=sample(a.s);
    const fade=1-T.MathUtils.smoothstep(range,350,475);
    car.visible=true;point(a.s,a.x,.035,car.position);
    if(a.crash){fall(car,a,time);continue;}
    const heading=driverYaw(a);
    car.rotation.set(-Math.atan(p.g*a.dir),(a.dir===1?Math.PI:0)-p.h-heading,-a.dir*Math.atan(p.bank),'YXZ');
    lamps.add(car,fronts[a.id],a.s,a.x,a.dir,heading,camera,fade);
+   tails.add(car,rears[a.id],a.s,camera,fade,a.braking);
    if(gt){
     gt.update(a,fade);
     tag.material.opacity=rivalPlateOpacity(gap,8,158);
@@ -109,12 +117,13 @@ export function fleetView(scene:T.Scene,phone:boolean,player:T.Group){
     shade.quaternion.copy(car.quaternion);shade.rotateX(-Math.PI/2);
     const rig=cyclingRigs.get(car);
     if(rig)rig.apply((a.s-dispatchAt(a.id,fleet.legacy))*a.dir,a.speed,-p.k*a.dir,p.g*a.dir,fade);
+    else if(fadeCabin)fadeCabin(fade);
     else setTrafficOpacity(car,fade);
     cueTraffic(cue,car,a.kind,gap,fade);
    }
   }
   cue?.finish();
-  lamps.finish();
+  lamps.finish();tails.finish();
  }
  return {present,reset,dispose(){
   lamps.reset();map.dispose();cue?.dispose();

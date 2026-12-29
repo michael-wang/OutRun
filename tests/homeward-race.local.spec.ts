@@ -2,6 +2,30 @@ import {test,expect} from '@playwright/test';
 import {existsSync} from 'node:fs';
 
 test.use({viewport:{width:915,height:412},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+test('Homeward keeps the finish pier around the last hairpin and releases it on a return to the start',async({page})=>{
+ test.skip(!existsSync('content/homeward-d12/atlas.json'),'Homeward bake required');
+ await page.goto('/');
+ await page.locator('#boot-enter').tap();
+ await page.locator('button[data-stage=homeward]').tap();
+ await page.locator('#start-race').tap();
+ await page.frameLocator('#homeward-stage').locator('[data-gas-ready]').first().waitFor({timeout:90000});
+ const home=page.frame({url:/\/src\/homeward\/$/})!;
+ const pier=await home.evaluate(async()=>{
+  const review=(window as any).homewardReview;
+  const results=[];
+  for(const s of [17600,19650,21100,0]){
+   await review.view(s);
+   const {stream}=review.state();
+   results.push({s,failures:stream.failures,pier:stream.keys.filter((key:string)=>key==='-4_5'||key==='-3_5').length});
+  }
+  return results;
+ });
+ expect(pier).toEqual([
+  {s:17600,failures:0,pier:2},{s:19650,failures:0,pier:2},
+  {s:21100,failures:0,pier:2},{s:0,failures:0,pier:0}
+ ]);
+});
+
 for(const touring of [false,true]){
  test(touring?'Homeward touring outlasts the race clock':'Homeward expires on the approach and retries with a fresh clock',async({page})=>{
   test.skip(!existsSync('content/homeward-d12/atlas.json'),'Homeward bake required');

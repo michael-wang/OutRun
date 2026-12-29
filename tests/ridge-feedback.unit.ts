@@ -12,12 +12,35 @@ import {rolling,shoulderState} from '../src/homeward/shoulder';
 import {lanes} from '../src/homeward/network';
 import {laneEdge,rim,shoulders,shoulderAt,sample,surface} from '../src/wild-ridge-h1/route';
 import {newRace,saveRace,restoreRace} from '../src/wild-ridge-h1/race-session';
-import {Group,Mesh,MeshStandardMaterial,PerspectiveCamera,Scene} from 'three';
+import {Group,Mesh,MeshStandardMaterial,PerspectiveCamera,Scene,type Material} from 'three';
+import {saloonBody,coachBody} from '../src/wild-ridge-h1/ridge-cabin';
+import {tailMist,tailSocket} from '../src/wild-ridge-h1/tail-mist';
 import {fogBeam,daybreak} from '../src/wild-ridge-h1/daybreak';
 import {fogLamps,sockets} from '../src/wild-ridge-h1/fog-lamps';
 
 const dt=1/120;
 describe('Wild Ridge fog',()=>{
+ it('keeps the tinted glazing separate from the cabin on every road vehicle body',()=>{
+  for(const {shell,windows} of [coachBody(),...Array.from({length:8},(_,i)=>saloonBody(i))]){
+   expect(windows.attributes.position.count).toBeGreaterThan(8);
+   expect(shell.attributes.position.count).toBeGreaterThan(windows.attributes.position.count);
+   expect(windows.attributes.position.array.every(Number.isFinite)).toBe(true);
+   windows.dispose();shell.dispose();
+  }
+ });
+ it('renders two occludable rear lenses through fog and none from the front or on clear road',()=>{
+  const scene=new Scene(),lamps=tailMist(scene,1),cam=new PerspectiveCamera(),car=new Group();
+  const mesh=scene.getObjectByName('ridge-tail-lights') as Mesh;
+  const frame=(station:number,z:number)=>{
+   cam.position.z=z;lamps.begin(station);
+   lamps.add(car,tailSocket('bus',1),station+36,cam,1,false);lamps.finish();
+   return mesh.geometry.drawRange.count;
+  };
+  expect(frame(6090,-36)).toBe(12);
+  expect((mesh.material as Material).depthTest).toBe(true);
+  expect(frame(6090,36)).toBe(0);expect(frame(2000,-36)).toBe(0);
+  lamps.reset();expect(mesh.visible).toBe(false);
+ });
  it('follows the immersion keys through jumps and returns to daylight',()=>{
   const sky=daybreak();
   for(const s of [0,5850,5900,5950,5960,6100,6280,6372,8150,6200,0]){
