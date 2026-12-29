@@ -9,7 +9,7 @@ export const clean=(scene)=>{
  scene.removeFromParent()
  for(const r of resources)r.dispose()
 }
-export async function travellers(signal,bytes){
+export async function travellers(signal,bytes,touring){
  const level='road',start=performance.now()
  const {scene,animations}=await new GLTFLoader().parseAsync(bytes,'')
  if(signal.aborted){clean(scene);throw signal.reason}
@@ -33,7 +33,8 @@ export async function travellers(signal,bytes){
    let dead=false
    const state={level,tailored:pair.userData.tailoredR7===true,skin:pair.skeleton.bones.length,bytes:bytes.byteLength,vertices:pair.geometry.attributes.position.count,
      triangles:pair.geometry.index.count/3,fetchMS:null,parseMS:performance.now()-start}
-   const live=rig({skeleton:pair.skeleton,morphTargetInfluences:[0,0,0,0]},mixer,control,state)
+   state.poseVersion=pair.userData.grip
+   const live=rig({skeleton:pair.skeleton,morphTargetInfluences:[0,0,0,0]},mixer,control,state,wheel,touring)
    const updateLight=await attach(pair,live,state,level,signal,baseLight)
    return {scene,updateLight,...live,wheel,pair,state,dispose(){
      if(dead)return;dead=true;mixer.stopAllAction();mixer.uncacheRoot(scene);clean(scene)

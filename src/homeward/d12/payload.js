@@ -12,11 +12,11 @@ export default {
     "outlet": [.746,.254,-2.389]
   },
   "road": {
-    "file": "r7-jacket.glb",
-    "bytes": 495272,
-    "sha256": "fdfc6e286e6f4ee311ff117db9f6ddec567e33d4932948c13962400af3e9b5e7",
-    "vertices": 8600,
-    "triangles": 16120
+    "file": "r8-grip.glb",
+    "bytes": 714272,
+    "sha256": "05d2eeb0cdd95f15fe40808cc7bde2f3d5fb3eb96fc7284fdf0e8965d28ebcce",
+    "vertices": 12532,
+    "triangles": 23782
   },
   "driver": {
     "file": "r7.driver",

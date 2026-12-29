@@ -1,4 +1,5 @@
 import {performanceRig} from './gesture.js'
+import {driverArms} from './driver-arms.js'
 import {Vector3,Quaternion,MathUtils} from 'three'
 const rad=Math.PI/180,{sin,cos,exp,abs}=Math
 const cap=(x,max=1)=>MathUtils.clamp(x,-max,max)
@@ -13,10 +14,18 @@ function spring(){
  }}
 }
 const group=n=>Array.from({length:n},spring)
-// Follow the rib cage at the shoulders. Solve back to the 4B steering elbow,
-// then restore the original forearm transform in cockpit space.
+function torso(b,a){
+ const spine=b[a+'spine'],chest=b[a+'chest'],rest=chest.position.clone()
+ return (breath,pitch,lean)=>{
+  spine.rotation.set(.31*pitch*rad,0,.31*lean*rad)
+  chest.position.copy(rest);chest.position.y+=breath*.00145
+  chest.rotation.set((.69*pitch+.22*breath)*rad,0,.69*lean*rad)
+ }
+}
+// Retain the passenger's authored elbow and forearm while the rib cage moves.
 function armSolver(b,a){
  const spine=b[a+'spine'],chest=b[a+'chest'],rest=chest.position.clone()
+ const move=torso(b,a)
  const q=new Quaternion(),iq=new Quaternion(),d=new Vector3(),r=new Quaternion()
  const elbow=new Vector3(),toward=new Vector3(),sh=new Vector3(),qArm=new Quaternion()
  const limbs=['L','R'].map(side=>{
@@ -38,18 +47,16 @@ function armSolver(b,a){
   }
  })
  return {restore(){for(const l of limbs)l.restore()},follow(breath,pitch,lean){
-  spine.rotation.set(.31*pitch*rad,0,.31*lean*rad)
-  chest.position.copy(rest);chest.position.y+=breath*.00145
-  chest.rotation.set((.69*pitch+.22*breath)*rad,0,.69*lean*rad)
+  move(breath,pitch,lean)
   q.copy(spine.quaternion).multiply(chest.quaternion);iq.copy(q).invert()
   d.copy(chest.position).applyQuaternion(spine.quaternion).sub(rest)
   for(const l of limbs)l.follow()
  }}
 }
-export function rig(pair,mixer,control,state){
+export function rig(pair,mixer,control,state,wheel,touring){
  const b=Object.fromEntries(pair.skeleton.bones.map(b=>[b.name,b]))
  const act=performanceRig(b,pair,state)
- const D=armSolver(b,'D_'),P=armSolver(b,'P_')
+ const driver=torso(b,'D_'),arms=driverArms(b,pair.skeleton,wheel,touring),P=armSolver(b,'P_')
  const roots=group(5),tips=group(5),waves=group(11),sways=group(11),tails=group(2),ear=group(2)
  const pressure=spring(),side=spring(),pitch=spring(),gaze=spring(),buffet=spring()
  const springs=[pressure,side,pitch,gaze,buffet,...roots,...tips,...waves,...sways,...tails,...ear]
@@ -95,7 +102,7 @@ export function rig(pair,mixer,control,state){
  }
  function apply(sceneTime=-1,portTime=-1,visit=null){
   b.P_clav_R.quaternion.identity();b.P_hand_R.quaternion.identity()
-  D.restore();P.restore()
+  P.restore()
   control.time=1+turn;mixer.update(0)
   const a=Math.max(0,pressure.x),c=buffet.x,g=side.x,u=pitch.x
   const rot=(name,x,y,z)=>b[name].rotation.set(x*rad,y*rad,z*rad,'YXZ')
@@ -109,7 +116,8 @@ export function rig(pair,mixer,control,state){
   state.visit=visit?.id||'';state.rise=up
   const lead=-gaze.x*10+.52*sin(t*.83)
   const tilt=sin(.84*t+.47*sin(t*1.7)),dip=sin(1.58*t+.31*sin(t*1.2))
-  D.follow(breathD,u*1.37,1.26*g)
+  driver(breathD,u*1.37,1.26*g)
+  arms(turn)
   P.follow(breathP,u*2.22,2.41*g-.026*view)
   rot('D_neck',u*1.03,lead*.34,-.5*g)
   rot('D_head',u*.62+.43*dip,lead*.66,-1.43*g+.41*tilt)

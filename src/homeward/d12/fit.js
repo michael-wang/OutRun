@@ -17,7 +17,7 @@ export async function preparePlayerCarPresentation(car,signal,road,look,race){
  try{
    const pair=await Promise.all([fetchModel(touring?'mandarin':'car',lifecycle.signal),fetchModel('road',lifecycle.signal)])
    transfer=pair.map(p=>p.meta)
-   crew=await travellers(lifecycle.signal,pair[1].data)
+   crew=await travellers(lifecycle.signal,pair[1].data,touring)
    lifecycle.signal.throwIfAborted()
    lamps=await swallow(car,lifecycle.signal,pair[0].data)
    lifecycle.signal.throwIfAborted()

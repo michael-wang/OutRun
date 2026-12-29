@@ -4,6 +4,21 @@
 
 模型為《極速漫遊》專案原創，使用 Blender 製作。保留附隨的 Three.js 與 meshoptimizer MIT 聲明。未收錄原始參考照片、建模母檔、近景試驗模型、私人封存及試玩證據；遊戲發布不代表授權散布這些未納入資料。
 
+## 四線駕駛手部 R8 · v0.12.103 本機 dev
+
+Michael 同意採用 R8。海燕 62 和小橘沿用 R7 頭部、修肩衣身和 R12 副駕。衣身行駛版改為 `r8-grip.glb`，714,272 bytes，12,532 頂點，23,782 三角形，SHA-256 `05d2eeb0cdd95f15fe40808cc7bde2f3d5fb3eb96fc7284fdf0e8965d28ebcce`。車款識別仍為 R7，動作版號在 `breezeReview().actor.poseVersion`。細髮試驗未納入。
+
+原創手部沿用實車握點和手錶尺寸，補足掌根至袖口的厚度。每手 15 個製作用指節，匯出時固定指姿。[行駛解算](../../src/homeward/d12/driver-arms.js)由方向盤角度、身體動作和兩車不同的門沿位置帶動肩、肘和前臂，沒有回寫車控或新增遊戲骨骼。沿用 R7 既有來源與署名，無新增第三方模型。
+
+從專案根目錄以 Blender 4.5.13 和 Node 22 依序執行下列指令。[手部母檔程式](../../scripts/blender/r8-hands.py)和[打包程式](../../scripts/blender/pack-r8.mjs)從保留的 `r7-jacket.glb` 重建。輸出在 `test-results/r8-rebuild/`，已有的 Blender 母檔請另存後再重建。用 sha256.json 核對成品。可編輯雙手、比對圖及驗證見本機 `test-results/evidence/r8-wind-1229/`。
+
+```powershell
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/blender/r8-hands.py
+node scripts/blender/pack-r8.mjs
+```
+
+回復時以 `1befe039691c46c631a5b5c89163b45fad0552cb` 為基準，一起還原 D12 的載入與動作程式、打包清單和野脊線試玩腳本。原衣身和雜湊保留供重建，正式打包只含 R8 衣身。Riviera 62 A/r6 載入失敗備援不變。
+
 ## 四線副駕 R12 · v0.12.59 本機 dev
 
 Michael 已驗收 R12。四線的海燕 62 與小橘共用 R7 駕駛、修肩衣身及 R12 副駕。只打包行駛用的 `r12.sea`，共 7,707,930 bytes、15,719 頂點、29,746 三角形和 52 組動作樣本。SHA-256 為 `a6f8f184b65be7f9661b58bb530d3327acb3f80141fe71667ca2483fbf5f3228`。

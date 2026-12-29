@@ -16,7 +16,7 @@ if(!process.argv.includes('--serve')){
  const from='content/homeward-d12/',to=outDir+'/runtime/homeward-d12/';
  const digests=JSON.parse(await readFile(from+'sha256.json','utf8'));
  await mkdir(to,{recursive:true});
- for(const file of ['Swallow62-Riviera-road.glb','r7-jacket.glb','r7.driver','r12.sea',
+ for(const file of ['Swallow62-Riviera-road.glb','r8-grip.glb','r7.driver','r12.sea',
    'THREE-LICENSE.txt','MESHOPT-LICENSE.md','HUMANOIT-LICENSE.txt']){
   const bytes=await readFile(from+file);
   if(createHash('sha256').update(bytes).digest('hex')!==digests[file])throw Error('Unexpected asset '+file);
