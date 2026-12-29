@@ -80,7 +80,7 @@ function waterStone(){
   const d=.94+.05*sin(x*15+z*3)+.061*sin(y*9+z*11);
   v.setXYZ(i,x*d+.06*y,y*d+.114*x,z*d);
   const vein=.61+.72*y+.26*sin(17*x+11*y+8*z);
-  color.push(vein,vein,vein);data.push(.34+y*.56,.23,1);
+  color.push(vein,vein,vein);data.push(.34+y*.56,.23,810);
  }
  g.setAttribute('profile',new T.Float32BufferAttribute(data,3));
  g.setAttribute('color',new T.Float32BufferAttribute(color,3));
@@ -92,7 +92,7 @@ export function ravineGrove(scene:T.Scene,kit:ForestKit,light:Daybreak,grain:T.T
  const group=new T.Group();group.name='岩壁與溪岸';scene.add(group);
  const leafy=forestMaterials(light,broadleaf(),grain).green,foliage=fan(handset),rounded=waterStone();
  const stands=new Props(),brush=new Props(),roots=new Props(),under=new Props(),rocks=new Props();
- const small:{mesh:T.InstancedMesh,range:number,bounds?:T.Sphere}[]=[];
+ const small:{mesh:T.InstancedMesh,range:number}[]=[];
  const drawLeaves=(layer:Props,material:T.Material,cell:number)=>{
   const first=group.children.length;
   layer.flush(group,material,handset?cell:0);
@@ -115,12 +115,12 @@ export function ravineGrove(scene:T.Scene,kit:ForestKit,light:Daybreak,grain:T.T
   if(!handset)canopy();
   drawLeaves(under,ink.green,72);
   const at=group.children.length;
-  const ledges=handset?rocks.bounds(art.rock):undefined,stones=handset?rocks.bounds(rounded):undefined;
+  // Once the last rock has eased out we can skip its own cell. No need
+  // to submit an invisible bank because a different cell is still close.
   rocks.flush(group,ink.wood,handset?148:0);
   for(let i=at;i<group.children.length;i++){
    const mesh=group.children[i] as T.InstancedMesh;
-   const wet=mesh.geometry===rounded;
-   small.push({mesh,range:wet?810:480,bounds:wet?stones:ledges});
+   small.push({mesh,range:mesh.geometry.getAttribute('profile').getZ(0)});
   }
  };
  const crown=(v:T.Vector3,r:number,k:number)=>{
@@ -155,8 +155,8 @@ export function ravineGrove(scene:T.Scene,kit:ForestKit,light:Daybreak,grain:T.T
   brush.put(v,h/27,h/32,h/27,0x98cebc,k,art.spires[+(sin(k)>0)]);
  }
  function update(camera:T.Camera){
-  for(const {mesh,range,bounds} of small){
-   const b=bounds??mesh.boundingSphere!;
+  for(const {mesh,range} of small){
+   const b=mesh.boundingSphere!;
    mesh.visible=b.center.distanceToSquared(camera.position)<(range+b.radius)**2;
   }
  }

@@ -732,8 +732,63 @@ function updateHandsetChunks(start,end){
  chunkStart=first;chunkEnd=last;
 }
 const CITY_AHEAD_DRAW_RANGE=1160;
+// The long view across the river exposes the far bank right at the draw
+// boundary. Only touch roots passing through that band, even on a seek.
+const farBank=cityChunks.filter(({at,mesh})=>at>=5600&&at<7000&&mesh.isMesh&&!Array.isArray(mesh.material))
+ .sort((a,b)=>a.at-b.at);
+let bankStart=0,bankEnd=0;
+function bankBoundary(at){
+ let lo=0,hi=farBank.length;
+ while(lo<hi){const i=(lo+hi)>>>1;if(farBank[i].at<at)lo=i+1;else hi=i;}
+ return lo;
+}
+// Prime each skyline shader once under the loading card. On phones most
+// roots are detached, so borrow them only for the synchronous warm draw.
+function prepareBank(launchFX){
+ const seen=new Set(),samples=[],opaque=new T.Group();
+ for(const chunk of farBank){
+  const {mesh}=chunk,m=mesh.material;
+  const key=[m.type,m.side,m.vertexColors,!!m.map,!!m.roughnessMap,!!m.alphaTest,
+   !!mesh.isInstancedMesh,!!mesh.instanceColor,m.customProgramCacheKey()].join('/');
+  if(seen.has(key))continue;
+  seen.add(key);
+  // Blending and solid depth writes compile different pipelines. Warm both
+  // in the same frame, including the instanced colour attribute.
+  chunk.fade?.(0);
+  const sample=mesh.isInstancedMesh?new T.InstancedMesh(mesh.geometry,mesh.material,1):new T.Mesh(mesh.geometry,mesh.material);
+  if(mesh.instanceColor)sample.setColorAt(0,new T.Color());
+  sample.frustumCulled=false;
+  opaque.add(sample);
+  chunk.fade??=horizonFade(mesh,CITY_AHEAD_DRAW_RANGE);
+  samples.push({chunk,detached:!mesh.parent});
+  if(!launchFX.includes(mesh))launchFX.push(mesh);
+ }
+ launchFX.push(opaque);
+ return warming=>{
+  if(warming)scene.add(opaque);else opaque.removeFromParent();
+  for(const {chunk,detached} of samples){
+   const gap=chunk.at-d;
+   chunk.fade(warming?CITY_AHEAD_DRAW_RANGE-50:gap<CITY_AHEAD_DRAW_RANGE?gap:0);
+   if(detached){
+    if(warming)scene.add(chunk.mesh);else chunk.mesh.removeFromParent();
+   }
+  }
+  if(!warming)for(const m of opaque.children)if(m.isInstancedMesh)m.dispose();
+ };
+}
 function visibleCity(d){
  const rearRange=370+790*(1-Math.cos(orbit.angle))*.5;
+ const horizon=d+CITY_AHEAD_DRAW_RANGE;
+ if(bankStart!==bankEnd||(horizon>=5600&&horizon<=7100)){
+  const start=bankBoundary(horizon-100),end=bankBoundary(horizon);
+  for(let i=bankStart;i<bankEnd;i++)if(i<start||i>=end)farBank[i].fade(0);
+  for(let i=start;i<end;i++){
+   const chunk=farBank[i];
+   chunk.fade??=horizonFade(chunk.mesh,CITY_AHEAD_DRAW_RANGE);
+   chunk.fade(chunk.at-d);
+  }
+  bankStart=start;bankEnd=end;
+ }
  if(handset){updateHandsetChunks(d-rearRange,d+CITY_AHEAD_DRAW_RANGE);return;}
  for(const {at,mesh} of cityChunks)mesh.visible=at>d-rearRange&&at<d+CITY_AHEAD_DRAW_RANGE;
 }
@@ -867,11 +922,13 @@ trafficSparks.clear();teardown.push(()=>trafficSparks.dispose());
 // including its contact patch and warning lights. Keep the opaque materials
 // for nearby cars and never change the materials shared by the fleet.
 const trafficHorizon=610;
-function horizonFade(group){
+function horizonFade(group,range=trafficHorizon){
  const parts=[];
  group.traverse(node=>{
   if(!node.isMesh)return;
   const solid=node.material,fade=solid.clone();
+  fade.onBeforeCompile=solid.onBeforeCompile;
+  fade.customProgramCacheKey=solid.customProgramCacheKey;
   fade.transparent=true;
   fade.forceSinglePass=true; // The double-sided body still uses one draw.
   parts.push({node,solid,fade});
@@ -879,7 +936,7 @@ function horizonFade(group){
  teardown.push(()=>{for(const {node,solid,fade} of parts){node.material=solid;fade.dispose();}});
  let fading=false;
  return gap=>{
-  const alpha=1-sm(gap,trafficHorizon-100,trafficHorizon);
+  const alpha=1-sm(gap,range-100,range);
   if(alpha===1&&!fading)return;
   fading=alpha<1;
   for(const {node,solid,fade} of parts){
@@ -1574,14 +1631,17 @@ function resize(){
  // their distant materials alongside the standard body before starting.
  const horizonSample=pack[civilianCount];
  horizonSample.g.traverse(node=>launchFX.push(node));
+ const warmBank=prepareBank(launchFX);
  function withLaunchFX(run){
   const restore=launchFX.map(node=>[node,node.visible,node.frustumCulled]);
   try{
    horizonSample.fade(trafficHorizon-50);
+   warmBank(true);
    for(const node of launchFX){node.visible=true;node.frustumCulled=false;}
    return run();
   }finally{
    horizonSample.fade(cityTraffic.actors[civilianCount].distance-d);
+   warmBank(false);
    for(const [node,visible,cull] of restore){node.visible=visible;node.frustumCulled=cull;}
   }
  }

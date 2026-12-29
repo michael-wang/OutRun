@@ -1,5 +1,9 @@
 # 製作紀錄索引
 
+## v0.12.108 · 場景遠近銜接 · 2026-12-30
+
+本機 dev。處理回帆線樹林和岸岩、城際線港灣大橋對岸樓群、暮潮線椰林和岸石、野脊線溪床石塊的突然變化。沿用原視距和批次。[逐線檢查位置](route/README.md#場景遠近銜接)與 PC、Pixel 8 的本機量測見 `test-results/evidence/scenery-lod-1230/README.md`。
+
 ## v0.12.107 · RIVAL 遠近銜接 · 2026-12-29
 
 本機 dev。暮潮線、城際線對齊手機遠近車身的材質，平順處理對手入鏡。兩線與野脊線的車名牌分別漸顯。回帆線維持原設計。[四線機制](route/README.md#rival-遠近銜接)與本機對照紀錄 `test-results/evidence/rival-lod-1229/README.md`。

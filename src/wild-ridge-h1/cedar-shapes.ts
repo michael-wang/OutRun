@@ -170,7 +170,7 @@ function boulder(){
   const band=sin(9*x+13*y+1.7*z),d=.95+.064*band+.069*sin(7*z-8*x+3*y);
   const height=Math.min(y*d,.69+.078*band)+.21*x-.06*z;
   v.setXYZ(i,x*d+.15*y,height,z*d);
-  profile.push(.51+.48*height,.82+.17*cos(6*x+z),1);
+  profile.push(.51+.48*height,.82+.17*cos(6*x+z),470);
   new T.Color(0x716e65).multiplyScalar(.58+.24*y+.18*band).toArray(colors,colors.length);
  }
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));

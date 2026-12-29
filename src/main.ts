@@ -1248,7 +1248,7 @@ function render(dt:number,draw=true){
   if(import.meta.env.DEV&&optionBDaylight){world.scene.background=new THREE.Color('#b8d4e9');world.scene.fog?.color.set('#b8d4e9');}
   const savedFog=world.scene.fog;
   if(import.meta.env.DEV&&macroOverhead)world.scene.fog=null; // labelled geometry-only QA overview
-  if(deferTrafficDraw)world.streamer?.updateNatureView(camera,coastShadowTechniqueEnabled('staticMap')||coastShadowTechniqueEnabled('dynamicMap'));
+  world.streamer?.updateNatureView(camera,!deferTrafficDraw||coastShadowTechniqueEnabled('staticMap')||coastShadowTechniqueEnabled('dynamicMap'));
   farmProbeTime.value=elapsed+ceremonyTime;
   renderer.render(world.scene,camera);
   if(!contextLost)recoveryFramePending=false;

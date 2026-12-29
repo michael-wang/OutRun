@@ -17,6 +17,20 @@ it('keeps every visible instance when reversing the camera and restores the full
  set.update(look(400),false);expect(m.count).toBe(0);
  set.update(look(-100),false);expect(positions()).toEqual([-100]);
  set.update(center,true);expect(positions()).toEqual([-100,-5,5,100]);expect(m.instanceMatrix.array).toEqual(original);
+
+ // A hidden suffix must not retain its partial scale when the camera turns back.
+ const entering=new CoastVisibleInstances(m,original,100);
+ entering.update(center,true,140);
+ expect(positions()).toEqual([-100,-5,5,100]);
+ expect(m.instanceMatrix.array[48]).toBeGreaterThan(0);
+ expect(m.instanceMatrix.array[48]).toBeLessThan(1);
+ entering.update(look(-100),false,200);
+ expect(positions()).toEqual([-100]);
+ entering.update(center,true,200);
+ expect(m.instanceMatrix.array).toEqual(original);
+ const version=m.instanceMatrix.version;
+ entering.update(center,true,205);
+ expect(m.instanceMatrix.version).toBe(version);
 });
 
 it('reuses immutable wheel faces and detects changed buffered geometry at the same station',()=>{

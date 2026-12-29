@@ -32,10 +32,12 @@ export class CoastMobileResolution {
  }
 }
 
+export function natureRange(d:number,mobile:boolean){
+ return !mobile?d:d===600?360:d===420?280:d===260?160:d===650?420:d;
+}
 /** Matching near/far tree thresholds avoid a hole at the mobile LOD switch. */
 export function natureVisible(n:{center:number;near:number;far:number;verge?:boolean},position:number,mobile:boolean){
  const delta=n.center-position,range=Math.abs(delta);
  if(n.verge)return delta>-250&&range<(mobile?245:n.far);
- const limit=(d:number)=>!mobile?d:d===600?360:d===420?280:d===260?160:d===650?420:d;
- return delta>-250&&range>=limit(n.near)&&range<limit(n.far);
+ return delta>-250&&range>=natureRange(n.near,mobile)&&range<natureRange(n.far,mobile);
 }

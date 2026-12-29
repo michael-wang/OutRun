@@ -9,6 +9,7 @@ import {highlands} from './highlands';
 import {twinCreeks} from './twin-creeks';
 import {harbourScene} from './harbour';
 import {hillside,type Hillside} from './hillside';
+import {alignBark,alignBasalt,featherCrown,smoothOrb} from './scenery-lod';
 import {meadow} from './meadow';
 import {camphor,type Camphor} from './camphor';
 import {slopes,windbreak} from './windbreak';
@@ -36,7 +37,7 @@ flag.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3)
 const orb=mergeVertices(new T.IcosahedronGeometry(.52,1));
 // At the pier the distant heads and coats subtend only a few pixels.
 // Keep every spectator and the same cell bounds in all three detail levels.
-const distantSpectator=mergeVertices(new T.OctahedronGeometry(.52));
+const distantSpectator=smoothOrb(new T.OctahedronGeometry(.65));
 const solids=[box,new T.CylinderGeometry(.5,.5,1,9),orb,new T.ConeGeometry(.5,1,9),flag,box,new T.IcosahedronGeometry(.56,0),box];
 // Small light boxes share one unlit instance batch per tile.
 const lit=new T.MeshBasicMaterial(),evening=new T.MeshBasicMaterial();
@@ -516,17 +517,27 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
  // Switch shared geometry on distant scenery batches. Instance transforms, tint
  // and bounds remain valid, and the tile still owns and recycles its buffers.
  const proxies=look?new Map([
-  [solids[2],new T.IcosahedronGeometry(.52,0) as T.BufferGeometry],
+  [solids[2],smoothOrb(new T.IcosahedronGeometry(.56,0))],
   [grove!.near,grove!.far],
   [solids[1],new T.CylinderGeometry(.5,.5,1,5)],
   [solids[3],new T.ConeGeometry(.5,1,5)],
  ]):undefined;
  if(trees){
-  proxies?.set(trees.branches,trees.bush.clone());
+  proxies?.set(trees.branches,trees.distantLeaves.clone());
   proxies?.set(trees.bush,trees.distantLeaves);
   proxies?.set(trees.trunk,trees.distantTrunk);
  }
  wild?.near.forEach((g,i)=>proxies?.set(g,wild.far[i]));
+ const treeLimit=compact?490:755;
+ if(grove)featherCrown(grove.material,grove.far,treeLimit);
+ if(trees){
+  featherCrown(trees.leaf,trees.distantLeaves,treeLimit);
+  alignBark(trees.trunk,trees.distantTrunk,trees.timber,treeLimit);
+ }
+ if(wild){
+  featherCrown(wild.materials[0],wild.far[0],treeLimit);
+  alignBasalt(wild.near[3],wild.far[3],wild.materials[3],treeLimit);
+ }
  const originals=new Map(proxies&&Array.from(proxies,([from,to])=>[to,from]));
  const farmModel=(draw:(k:Kit)=>void)=>{
   // Share the verge foliage and rice materials with the existing field tiles.
@@ -624,7 +635,7 @@ export async function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:He
      // Hide detail only behind effectively opaque forest mist. The nearest
      // corner of a 400 m tile must still be more than 600 m away.
      if(trees)g.visible=s<4680||s>5410||d<910;
-     const table=d>(compact?490:755)?proxies:originals;
+     const table=d>treeLimit?proxies:originals;
      const pierCrowd=compact&&(t.key==='-4_5'||t.key==='-3_5');
      for(const m of g.children)if(m instanceof T.InstancedMesh){
       if(m.name==='camphor-verge')m.visible=d<(compact?430:535);

@@ -8,7 +8,7 @@ import {waffleSignTexture} from './vehicle-model';
 import {makeCoastDrainWaterMaterial,type CoastCanalFftUniforms} from './coast-drain-water';
 import type {NatureBatch} from './coast-nature';
 import {CoastVisibleInstances} from './coast-visible-instances';
-import {natureVisible} from './coast-performance';
+import {natureRange,natureVisible} from './coast-performance';
 import {shadeMeadowGround,vergeBladeMaterial} from './coast-meadow-material';
 import {markCoastShadowCaster} from './coast-shadow-layers';
 import * as THREE from 'three';
@@ -50,14 +50,17 @@ export class StreamedScene {
  get ahead(){return this.mobile?3000:5000;}
  readonly groups:Record<string,THREE.Group>={};
  readonly history:{kind:string;index:number;ms:number}[]=[];
- private readonly mobileNature=new WeakMap<Chunk,{mesh:THREE.InstancedMesh;batch:CoastVisibleInstances}[]>();
+ private readonly natureBatches=new WeakMap<Chunk,{mesh:THREE.InstancedMesh;batch:CoastVisibleInstances}[]>();
  private readonly natureFrustum=new THREE.Frustum();
  private readonly viewProjection=new THREE.Matrix4();
- updateNatureView(camera:THREE.PerspectiveCamera,shadowPass:boolean){
-  camera.updateWorldMatrix(true,false);
-  this.natureFrustum.setFromProjectionMatrix(this.viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-  for(const chunk of this.chunks.values())for(const {mesh,batch} of this.mobileNature.get(chunk)??[]){
-   if(mesh.visible||shadowPass)batch.update(this.natureFrustum,shadowPass);
+ updateNatureView(camera:THREE.PerspectiveCamera,keepAll:boolean){
+  if(!keepAll){
+   camera.updateWorldMatrix(true,false);
+   this.natureFrustum.setFromProjectionMatrix(this.viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  }
+  const station=this.spectatorDistance??this.position;
+  for(const chunk of this.chunks.values())for(const {mesh,batch} of this.natureBatches.get(chunk)??[]){
+   if(mesh.visible||keepAll&&this.mobile)batch.update(this.natureFrustum,keepAll,station);
   }
  }
  private worker!:Worker;private bank?:BankStrength;private pending?:{kind:string;index:number;since:number};private retries=0;private failures:{message:string;kind:string;index:number;at:number}[]=[];private testFaults={delayMs:0,fromIndex:0,fail:false};private chunks=new Map<number,Chunk>();private desired=new Set<number>();private work:Work[]=[];
@@ -363,9 +366,13 @@ export class StreamedScene {
     mesh.layers.enable(COAST_FARM_REFLECTION_LAYER);
    if(data.nature){mesh.userData.nature=data.nature;mesh.name='coast-nature';mesh.visible=natureVisible(data.nature,this.position,this.mobile);}
    const faces=(geometry.index?.count??geometry.getAttribute('position').count)/3;
-   if(this.mobile&&data.nature&&mesh.count>=4&&faces*mesh.count>=4000){
-    const list=this.mobileNature.get(c)??[];
-    list.push({mesh,batch:new CoastVisibleInstances(mesh,data.matrices)});this.mobileNature.set(c,list);
+   // The untextured palms and rocks enter in 200 m groups. Fold their
+   // transition into instance selection without a new material or shader.
+   const n=data.nature;
+   const edge=n&&!n.verge&&!n.texture&&n.near===0&&n.far<1000?n.center-natureRange(n.far,this.mobile):undefined;
+   if(edge!==undefined||this.mobile&&n&&mesh.count>=4&&faces*mesh.count>=4000){
+    const list=this.natureBatches.get(c)??[];
+    list.push({mesh,batch:new CoastVisibleInstances(mesh,data.matrices,edge)});this.natureBatches.set(c,list);
    }
    if(data.coastDrainWater){mesh.name='coast-drain-flowing-water';mesh.userData.coastDrainWater=true;}
    if(data.lampGround)mesh.userData.lampGround=true;

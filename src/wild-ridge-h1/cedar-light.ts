@@ -36,6 +36,15 @@ export function forestMaterials(light:Daybreak,atlas:T.Texture,grain:T.Texture){
    // the triangle so these edges don't extrapolate through the mist.
    const vars='centroid varying vec3 forestPos; centroid varying vec3 detail; centroid varying vec3 fieldNormal;\n';
    shader.vertexShader=vars+'attribute vec3 profile;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+    #ifndef USE_MAP
+     // Rock centres carry the same reach as the CPU's conservative batch
+     // test. Ease the exposed relief into the terrain before that test fires.
+     if(profile.z>1.){
+      vec3 delta=instanceMatrix[3].xyz-cameraPosition;
+      float radius2=profile.z*profile.z;
+      transformed*=1.-smoothstep(.62*radius2,radius2,dot(delta,delta));
+     }
+    #endif
     #include <project_vertex>
     forestPos=cameraPosition+mvPosition.xyz*mat3(viewMatrix);
     detail=profile;
