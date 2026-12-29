@@ -1,9 +1,8 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-// Beyond a few dozen metres a wheel spoke or passenger hand covers less than
-// a pixel. Keep their geometry and silhouette in a parked pose in the far mesh.
-// Glass, lit lamps and mapped parts retain their original material.
+// Batch the parked wheel pose. Only pool colour variants of the same matte
+// finish (tyres and trim). Glass, alloys, live paint and lamps stay shared.
 export function distantRoadster(model, livePaints){
  const far=new T.Group(),bins=new Map(),common=new Map();
  let supported=true;
@@ -18,13 +17,12 @@ export function distantRoadster(model, livePaints){
   const original=child.material;
   if(!original.visible)return;
   let paint=original;
-  const tint=!livePaints?.has(original)&&original.isMeshStandardMaterial&&!original.map&&!original.alphaMap&&!original.normalMap&&!original.roughnessMap&&!original.metalnessMap&&!original.transparent&&
+  const tint=!livePaints?.has(original)&&original.isMeshStandardMaterial&&!original.isMeshPhysicalMaterial&&original.metalness===0&&
+   !original.map&&!original.alphaMap&&!original.normalMap&&!original.roughnessMap&&!original.metalnessMap&&!original.transparent&&
    !original.emissive?.getHex()&&!original.vertexColors;
   if(tint){
-   const key=original.isMeshPhysicalMaterial?'body':original.metalness>.45?'alloy':'trim';
-   const id=key+'-'+original.side;
-   if(!common.has(id))common.set(id,new T.MeshStandardMaterial({vertexColors:true,
-    metalness:key==='alloy'?.65:.14,roughness:key==='body'?.31:.56,side:original.side}));
+   const id=original.roughness+'-'+original.side;
+   if(!common.has(id))common.set(id,new T.MeshStandardMaterial({vertexColors:true,roughness:original.roughness,side:original.side}));
    paint=common.get(id);
   }
   const parts=bins.get(paint)??[];bins.set(paint,parts);

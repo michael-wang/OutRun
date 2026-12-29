@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {falcon} from '../homeward/falcon';
 import {drawRivalPlaque} from '../arcade/rival-plaque';
-import {MOBILE_RIVAL_PLATE_WIDTH_PX,MOBILE_RIVAL_PLATE_HEIGHT_PX,rivalPlaquePixelUnit,mobileRivalPlatePlacement,type RaceHudBounds} from '../rival-tag-layout';
+import {MOBILE_RIVAL_PLATE_WIDTH_PX,MOBILE_RIVAL_PLATE_HEIGHT_PX,rivalPlaquePixelUnit,rivalPlateOpacity,mobileRivalPlatePlacement,type RaceHudBounds} from '../rival-tag-layout';
 import {MobileTrafficCue} from '../mobile-traffic-cue';
 import {trafficModel,restoreBike,poseBikeCrash,cyclingRigs,cueTraffic,setTrafficOpacity} from './mountain-fleet';
 import {cyclistCrashFlight} from '../arcade/cyclist';
@@ -46,7 +46,7 @@ export function fleetView(scene:T.Scene,phone:boolean,player:T.Group){
  const fronts=roster.map(([,kind,,paint])=>sockets(kind,paint));
  const cue=phone?new MobileTrafficCue(scene):undefined;
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=344;drawRivalPlaque(canvas);
- const map=new T.CanvasTexture(canvas),label=new T.SpriteMaterial({map,transparent:true,depthWrite:false,sizeAttenuation:!phone,fog:!phone});
+ const map=new T.CanvasTexture(canvas);
  map.colorSpace=T.SRGBColorSpace;
  const anchor=new T.Vector3();
  const contact=new T.CircleGeometry(1,18);
@@ -56,7 +56,7 @@ export function fleetView(scene:T.Scene,phone:boolean,player:T.Group){
   const car=gt?.car??trafficModel(a.kind,paint);
   if(phone)skipHiddenRig(car);
   if(gt){
-   const tag=new T.Sprite(label);
+   const tag=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,sizeAttenuation:!phone,fog:!phone}));
    tag.center.set(.5,0);tag.position.y=1.57;car.add(tag);
    car.visible=false;scene.add(car);
    return {car,tag,gt,shade:undefined};
@@ -92,7 +92,8 @@ export function fleetView(scene:T.Scene,phone:boolean,player:T.Group){
    lamps.add(car,fronts[a.id],a.s,a.x,a.dir,heading,camera,fade);
    if(gt){
     gt.update(a,fade);
-    tag.visible=gap>8&&gap<158;
+    tag.material.opacity=rivalPlateOpacity(gap,8,158);
+    tag.visible=tag.material.opacity>0;
     if(phone&&tag.visible){
      const unit=rivalPlaquePixelUnit(camera.projectionMatrix.elements[5],innerHeight);
      tag.scale.set(MOBILE_RIVAL_PLATE_WIDTH_PX*unit,MOBILE_RIVAL_PLATE_HEIGHT_PX*unit,1);
@@ -116,6 +117,7 @@ export function fleetView(scene:T.Scene,phone:boolean,player:T.Group){
   lamps.finish();
  }
  return {present,reset,dispose(){
-  lamps.reset();map.dispose();label.dispose();cue?.dispose();
+  lamps.reset();map.dispose();cue?.dispose();
+  for(const {tag} of list)tag?.material.dispose();
  }};
 }

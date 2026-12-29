@@ -136,3 +136,21 @@ export function createArcadeRival(color:number,ridgeVariant?:number){
 
 /** The recognizable opponent roster shared by all three stages. */
 export function createCompetitionRival(slot=0){return createArcadeRival(0,((slot%ridgeRivals.length)+ridgeRivals.length)%ridgeRivals.length);}
+
+/** Capture both poses before attaching the nameplate or shared shadow caster.
+ * Keep one opaque pass, including during a distant handoff. */
+export function rivalBodyFade(model:T.Group,distant:T.Group|null){
+ const materials=new Set<T.Material>();
+ function collect(o:T.Object3D){
+  if(o instanceof T.Mesh)materials.add(o.material);
+ }
+ model.traverse(collect);
+ distant?.traverse(collect);
+ for(const m of materials)m.alphaHash=true;
+ let last=1;
+ return (opacity:number)=>{
+  if(opacity===last)return;
+  for(const m of materials)m.opacity=opacity;
+  last=opacity;
+ };
+}

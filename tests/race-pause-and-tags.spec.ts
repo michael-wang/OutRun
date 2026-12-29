@@ -2,9 +2,8 @@ import {test,expect,type Page} from '@playwright/test';
 
 test.use({viewport:{width:915,height:412},isMobile:true,hasTouch:true,serviceWorkers:'block'});
 
-async function ready(page:Page,query=''){
- await page.goto('/?'+query);
- if(query){await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing',{timeout:120000});return;}
+async function ready(page:Page){
+ await page.goto('/');
  await page.locator('#boot-enter:visible,#start-race:visible').first().waitFor();
  if(await page.locator('#boot-enter').isVisible())await page.locator('#boot-enter').tap();
  await page.locator('[data-stage=coast]').tap();
@@ -69,8 +68,11 @@ test('pause in a running race keeps the live HUD and checkpoint target visible',
 
 test('mobile opponent tags avoid the center HUD without entering the traffic sightline',async({page})=>{
  test.setTimeout(180000);
- await ready(page,'at=2400&trafficSeed=17');
+ // A distance seek spawns the next duel at 225 m, outside the badge window.
+ // Use the opening grid so the test sees a real plate after the loading art clears.
+ await ready(page);
  await expect(page.locator('html')).toHaveAttribute('data-drive-mode','playing',{timeout:process.env.CI?90000:10000});
+ await expect.poll(()=>page.evaluate(()=>(window as any).__drive.rivalTags()[0].visible)).toBe(true);
  const tags=await page.evaluate(()=>(window as any).__drive.rivalTags());
  expect(tags.map((tag:{name:string})=>tag.name)).toEqual(['Aaron','Bruno','Cody','Damon']);
  for(const tag of tags){

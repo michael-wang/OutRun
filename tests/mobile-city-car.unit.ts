@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import * as T from 'three';
-import {createArcadeRival,arcadeRivalPaints} from '../src/arcade-rival';
+import {createArcadeRival,arcadeRivalPaints,createCompetitionRival,rivalBodyFade} from '../src/arcade-rival';
 import {distantRoadster} from '../src/city/distant-roadster.mjs';
 import {roadsterCasterGeometry,installRoadsterCaster} from '../src/city/vehicle-shadow.mjs';
 
@@ -53,4 +53,20 @@ it('keeps the sequential rival livery live in the far mesh during handoff',()=>{
  expect(model.userData.brakeLights.inspect().braking).toBe(false);
  model.userData.brakeLights.set(true);expect(model.userData.brakeLights.inspect().emissiveIntensity).toBe(1);
  model.userData.motion.dispose();
+ for(const slot of [0,1,2]){
+  const car=createCompetitionRival(slot);
+  const far=distantRoadster(car.model,car.paints)!;
+  const parts=far.children as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>[];
+  const glass=car.model.getObjectByName('curved-windows') as T.Mesh;
+  const brake=car.model.getObjectByName('rival-brake-lamps') as T.Mesh;
+  expect(parts.length).toBeLessThanOrEqual(6);
+  expect(parts.some(p=>p.material===glass.material)).toBe(true);
+  expect(parts.some(p=>p.material===brake.material)).toBe(true);
+  const fade=rivalBodyFade(car.model,far);
+  for(const opacity of [.5,1]){
+   fade(opacity);
+   expect(parts.every(p=>p.material.opacity===opacity)).toBe(true);
+   car.model.traverse(o=>{if(o instanceof T.Mesh)expect(o.material.opacity).toBe(opacity);});
+  }
+ }
 });

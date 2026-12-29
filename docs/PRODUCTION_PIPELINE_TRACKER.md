@@ -1,5 +1,9 @@
 # 製作紀錄索引
 
+## v0.12.107 · RIVAL 遠近銜接 · 2026-12-29
+
+本機 dev。暮潮線、城際線對齊手機遠近車身的材質，平順處理對手入鏡。兩線與野脊線的車名牌分別漸顯。回帆線維持原設計。[四線機制](route/README.md#rival-遠近銜接)與本機對照紀錄 `test-results/evidence/rival-lod-1229/README.md`。
+
 ## v0.12.106 · 城際線遠車入鏡 · 2026-12-29
 
 本機 dev。核對[四線民車銜接](route/README.md#民車遠近銜接)，只有城際線需要調整遠車入鏡。沿用原本 610 m 上限，距離縮到 510 m 時恢復原材質。港灣大橋定點對照與 PC、Pixel 8 短程量測見本機 `test-results/evidence/traffic-lod-1229/README.md`。

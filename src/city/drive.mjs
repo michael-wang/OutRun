@@ -59,7 +59,7 @@ import * as T from 'three';
 import {createArcadePlayerCar} from '../car';
 import {preparePlayerCarPresentation} from '../player-car-presentation';
 import {RivalOvertakes} from '../rival-overtakes';
-import {createCompetitionRival} from '../arcade-rival';
+import {createCompetitionRival,rivalBodyFade} from '../arcade-rival';
 import {MobileTrafficCue,civilianCueHeight,showsMobileTrafficCue} from '../mobile-traffic-cue';
 import {sceneDisposal} from '../dispose-scene';
 import {loadingFinished,loadingStep} from '../loading';
@@ -75,7 +75,7 @@ import {steeringFace,pedalIcon} from '../driving-control-faces';
 import dialLayout from '../arcade/driver-dial.css?inline';
 import actionStyle from '../arcade/race-hud-actions.css?inline';
 import {drawRivalPlaque} from '../arcade/rival-plaque';
-import {MOBILE_RIVAL_PLATE_WIDTH_PX,MOBILE_RIVAL_PLATE_HEIGHT_PX,rivalPlaquePixelUnit} from '../rival-tag-layout';
+import {MOBILE_RIVAL_PLATE_WIDTH_PX,MOBILE_RIVAL_PLATE_HEIGHT_PX,rivalPlaquePixelUnit,rivalPlateOpacity} from '../rival-tag-layout';
 import {raceHudFullscreenIcon,raceHudPauseIcon} from '../arcade/race-hud-actions';
 import controlInk from '../driving-control-ink.css?inline';
 import touchPedalCss from '../touch-pedals.css?inline';
@@ -844,14 +844,16 @@ function strikeRail(span,at,h,now,sparkTime){
 
 // Fixed-distance reference run, sampled once. Its pace never responds to the player.
 function makePacer(slot){
-const {model:rival}=createCompetitionRival(slot);
-teardown.push(()=>rival.userData.motion.dispose());
-if(!handset){scene.add(rival);return {rival,model:rival};}
-const far=distantRoadster(rival);
-const rivalMobileCaster=roadsterCasterGeometry(rival);
-if(!far){installRoadsterCaster(rival,rivalMobileCaster,casterMaterial);scene.add(rival);return {rival,model:rival};}
-const root=new T.Group();root.add(rival,far);far.visible=false;installRoadsterCaster(root,rivalMobileCaster,casterMaterial);scene.add(root);
-return {rival:root,model:rival,far};}
+ const {model,paints}=createCompetitionRival(slot);
+ teardown.push(()=>model.userData.motion.dispose());
+ const far=handset?distantRoadster(model,paints):null;
+ const fade=rivalBodyFade(model,far);
+ const rival=far?new T.Group():model;
+ if(far){rival.add(model,far);far.visible=false;}
+ if(handset)installRoadsterCaster(rival,roadsterCasterGeometry(model),casterMaterial);
+ scene.add(rival);
+ return {rival,model,far,fade};
+}
 const firstPacer=makePacer(0),leader=enabled('traffic')?makePacer(2):null;
 
 const seedParam=new URLSearchParams(location.search).get('trafficSeed');
@@ -956,8 +958,11 @@ function advanceRoadUsers(h,oldD,oldX,now){
 const pacers=[firstPacer,leader];
 const namePlate=document.createElement('canvas');namePlate.width=512;namePlate.height=344;drawRivalPlaque(namePlate);
 const nameMap=new T.CanvasTexture(namePlate);nameMap.colorSpace=T.SRGBColorSpace;
-const nameMaterial=new T.SpriteMaterial({map:nameMap,depthTest:true,depthWrite:false,transparent:true,toneMapped:false,fog:false,sizeAttenuation:!handset});
-for(const v of pacers){if(!v)continue;v.tag=new T.Sprite(nameMaterial);v.tag.name='rival identifier';v.tag.position.y=1.84;v.tag.center.set(.5,0);v.rival.add(v.tag);}
+for(const v of pacers){
+ if(!v)continue;
+ v.tag=new T.Sprite(new T.SpriteMaterial({map:nameMap,depthTest:true,depthWrite:false,transparent:true,toneMapped:false,fog:false,sizeAttenuation:!handset}));
+ v.tag.name='rival identifier';v.tag.position.y=1.84;v.tag.center.set(.5,0);v.rival.add(v.tag);
+}
 
 function renderTraffic(){
  mobileTrafficCue?.begin();
@@ -992,7 +997,9 @@ function renderTraffic(){
   const driven=phase==='drive'?Math.max(0,c.distance-(visual.lastDistance??c.distance)):0;
   visual.lastDistance=c.distance;
   if(visual.rival.visible){
-   visual.tag.visible=phase==='drive'&&a>-5&&a<155;
+   visual.fade(sm(a,-13,-9)*(1-sm(a,380,470)));
+   visual.tag.material.opacity=rivalPlateOpacity(a,-5,155);
+   visual.tag.visible=phase==='drive'&&visual.tag.material.opacity>0;
    if(!handset){
     const tagWidth=clamp((a+8)*.025,.23,1.65)*3.69;
     visual.tag.scale.set(tagWidth,tagWidth*344/512,1);

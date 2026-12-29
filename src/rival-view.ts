@@ -1,11 +1,11 @@
 import * as T from 'three';
-import {createCompetitionRival} from './arcade-rival';
+import {createCompetitionRival,rivalBodyFade} from './arcade-rival';
 import {distantRoadster} from './city/distant-roadster.mjs';
 import {TireEffects,driftTrailIntensity,type TireContact} from './tire-effects';
 import type {RivalRace,RaceStanding} from './rival-race';
 import type {createTrack} from './track';
 import {chaseTargets} from './chase';
-import {mobileRivalPlatePlacement,MOBILE_RIVAL_PLATE_HEIGHT_PX,MOBILE_RIVAL_PLATE_WIDTH_PX,type RaceHudBounds} from './rival-tag-layout';
+import {mobileRivalPlatePlacement,rivalPlateOpacity,MOBILE_RIVAL_PLATE_HEIGHT_PX,MOBILE_RIVAL_PLATE_WIDTH_PX,type RaceHudBounds} from './rival-tag-layout';
 
 import {drawRivalPlaque} from './arcade/rival-plaque';
 
@@ -28,13 +28,16 @@ export class RivalView {
   // The four coastal duels do not overlap. One display swaps the shared roster.
   private readonly variants=[0,1,2].map(slot=>{
     const vehicle=createCompetitionRival(slot);
-    return {vehicle,distant:matchMedia('(pointer:coarse)').matches?distantRoadster(vehicle.model,vehicle.paints) as T.Group|null:null};
+    const distant=matchMedia('(pointer:coarse)').matches?distantRoadster(vehicle.model,vehicle.paints):null;
+    return {vehicle,distant,fade:rivalBodyFade(vehicle.model,distant)};
   });
   private slot=0;
   private get vehicle(){return this.variants[this.slot].vehicle;}
   private get distant(){return this.variants[this.slot].distant;}
   private readonly display=new T.Group();
   private readonly rideBody=new T.Group();
+  private readonly shade=new T.MeshBasicMaterial({color:0x120f12,transparent:true,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+  private revealedAt=0;
   private lastDistance=0;
   private lastTime=0;
   private readonly cars;
@@ -45,10 +48,9 @@ export class RivalView {
     // Ground the shared coupe in the same banked plane as the former coastal rivals.
     const footprint=new T.CircleGeometry(1,24);
     footprint.rotateX(-Math.PI/2);footprint.scale(1.2,1,2.48);footprint.translate(0,.025,0);
-    const shade=new T.MeshBasicMaterial({color:0x120f12,transparent:true,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
     for(const {vehicle,distant} of this.variants){this.rideBody.add(vehicle.model);if(distant){distant.visible=false;this.rideBody.add(distant);}}
     this.selectVariant(0);
-    this.display.add(this.rideBody,new T.Mesh(footprint,shade));
+    this.display.add(this.rideBody,new T.Mesh(footprint,this.shade));
     this.group.add(this.display);this.display.visible=false;
     scene.add(this.group);
     this.cars=race.entries.map((entry,i)=>{
@@ -98,9 +100,11 @@ export class RivalView {
     this.cars.forEach(car=>{
       const i=this.race.rivals.findIndex(r=>r.entry===car.entry),r=this.race.rivals[i],root=car.root;
       if(!r){if(root.visible)car.effects.clear(time);root.visible=false;return;}
-      const dist=Math.abs(r.distance-focus);
-      const visible=dist<720&&ready(r.distance)&&(r.finishTime===null||this.race.time-r.finishTime<8);
+      const gap=r.distance-focus,dist=Math.abs(gap);
+      const finishedFor=r.finishTime===null?0:this.race.time-r.finishTime;
+      const visible=dist<720&&ready(r.distance)&&finishedFor<8;
       if(!visible){if(root.visible)car.effects.clear(time);root.visible=false;return;}
+      if(!root.visible||this.display.parent!==root)this.revealedAt=time;
       root.visible=true;
       if(this.display.parent!==root){
         root.add(this.display);
@@ -109,6 +113,13 @@ export class RivalView {
         this.lastDistance=r.distance;this.lastTime=time;
       }
       this.display.visible=true;
+      // Later duels enter at +225 m. The grid, a nearby resume and a
+      // spectator's own car must be solid from the very first frame.
+      const sm=T.MathUtils.smoothstep;
+      const reveal=Math.max(sm(time-this.revealedAt,0,.42),1-sm(gap,155,210));
+      const opacity=reveal*sm(gap,-135,-100)*(1-sm(gap,620,720))*(1-sm(finishedFor,7.5,8));
+      this.variants[car.slot].fade(opacity);
+      this.shade.opacity=.32*opacity;
       if(this.distant){
         if(dist>54)this.distant.visible=true;else if(dist<47)this.distant.visible=false;
         this.vehicle.model.visible=!this.distant.visible;
@@ -125,7 +136,8 @@ export class RivalView {
       this.rideBody.rotation.x=surface?.pitch??0;
       // The Sprite material disables perspective size attenuation; off-screen tags
       // are naturally frustum-culled and road geometry may occlude them.
-      car.label.visible=observed!==i&&r.distance>=focus-2&&dist<155;
+      car.label.material.opacity=opacity*rivalPlateOpacity(gap,-2,155);
+      car.label.visible=observed!==i&&car.label.material.opacity>0;
       car.label.scale.set(tagWidth,tagHeight,1);
       car.label.position.y=1.84;car.label.center.set(.5,0);
       car.markerDropPx=0;car.markerHiddenForHud=false;

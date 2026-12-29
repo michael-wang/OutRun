@@ -1,8 +1,14 @@
+import {MathUtils} from 'three';
+
 /** Screen-space opponent marker placement. Keep the car pointer near the roof.
  * Never push a distant marker down across traffic to dodge the race HUD. */
 export interface RaceHudBounds {left:number;right:number;bottom:number}
 export const MOBILE_RIVAL_PLATE_WIDTH_PX=108;
 export const MOBILE_RIVAL_PLATE_HEIGHT_PX=72;
+/** Ease the badge inside the stage's existing visibility window. */
+export function rivalPlateOpacity(gap:number,near:number,far:number){
+ return MathUtils.smoothstep(gap,near,near+6)*(1-MathUtils.smoothstep(gap,far-25,far));
+}
 /** World-space sprite scale for a non-attenuated plane rendered in CSS pixels. */
 export function rivalPlaquePixelUnit(projectionY:number,viewportHeight:number){
  return 2/Math.abs(projectionY)/Math.max(1,viewportHeight);
