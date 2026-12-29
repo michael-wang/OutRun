@@ -861,6 +861,31 @@ let cityTraffic=new CityTraffic(trafficSeed,0,trafficContactPose),trafficKick=0;
 const trafficSparks=new ImpactSparks(scene,true,true),sparkOrigin=new T.Vector3(),sparkNormal=new T.Vector3(),sparkTangent=new T.Vector3();
 trafficSparks.clear();teardown.push(()=>trafficSparks.dispose());
 
+// The long bridge exposes the 610 m traffic cutoff. Fade the entire car,
+// including its contact patch and warning lights. Keep the opaque materials
+// for nearby cars and never change the materials shared by the fleet.
+const trafficHorizon=610;
+function horizonFade(group){
+ const parts=[];
+ group.traverse(node=>{
+  if(!node.isMesh)return;
+  const solid=node.material,fade=solid.clone();
+  fade.transparent=true;
+  fade.forceSinglePass=true; // The double-sided body still uses one draw.
+  parts.push({node,solid,fade});
+ });
+ teardown.push(()=>{for(const {node,solid,fade} of parts){node.material=solid;fade.dispose();}});
+ let fading=false;
+ return gap=>{
+  const alpha=1-sm(gap,trafficHorizon-100,trafficHorizon);
+  if(alpha===1&&!fading)return;
+  fading=alpha<1;
+  for(const {node,solid,fade} of parts){
+   fade.opacity=solid.opacity*alpha;
+   node.material=fading?fade:solid;
+  }
+ };
+}
 const fleetTemplates=new Map(),mobileTrafficCue=handset?new MobileTrafficCue(scene):null;
 if(mobileTrafficCue)teardown.push(()=>mobileTrafficCue.dispose());
 const pack=cityTraffic.actors.slice(0,rivalStart).map((actor,i)=>{
@@ -891,7 +916,7 @@ const pack=cityTraffic.actors.slice(0,rivalStart).map((actor,i)=>{
   beacon=new T.Mesh(new T.BoxGeometry(.57,.13,.36),new T.MeshBasicMaterial({color:0xffaa42,toneMapped:false}));
   beacon.position.set(.29,2.58,1.36);g.add(beacon);
  }
- scene.add(g);return {g,lamps,beacon,model};
+ scene.add(g);return {g,lamps,beacon,model,fade:horizonFade(g)};
 });
 // Free-standing roadside warning triangles and reflective taper drums precede each stopped car.
 for(const [i,stop] of incidents.entries()){
@@ -939,12 +964,13 @@ function renderTraffic(){
  nearMix=0;let nearestAid=EMERGENCY_AUDIBLE_METERS,aidAhead=Infinity,aidSide=0,closing=0,listener;
  for(const [i,t] of pack.entries()){
   const c=cityTraffic.actors[i],gap=c.distance-d,side=c.lateral-x;
-  t.g.visible=!c.finished&&gap>-18&&gap<610&&c.distance<L+40;
+  t.g.visible=!c.finished&&gap>-18&&gap<trafficHorizon&&c.distance<L+40;
   if(t.g.visible){t.g.position.fromArray(physicalPos(c.distance,c.lateral,grade(c.distance)));
    t.g.rotation.set(-Math.atan(grade(c.distance+1)-grade(c.distance)),pose(c.distance)[2]+(c.stopYaw||0),0,'YXZ');
    if(mobileTrafficCue&&phase==='drive'&&showsMobileTrafficCue(gap)){
     t.g.updateMatrix();mobileTrafficCue.add(gap,t.g.matrix,t.model.width,civilianCueHeight(t.model.name),t.model.length);
    }
+   t.fade(gap);
    if(t.beacon)t.beacon.material.color.setRGB(1,.29+.28*(1+Math.sin(cityTraffic.time*Math.PI*2*.85)),.12);
    if(t.lamps)t.lamps.visible=c.stationary&&(cityTraffic.time+i*.12)% .85<.43;
   }
@@ -1507,7 +1533,7 @@ function resize(){
  renderer.setSize(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();
  // setSize clears the drawing buffer; the paused loop deliberately skips drawing.
  if(phase==='paused')renderer.render(scene,camera);
-}window.addEventListener("resize",resize,scope);resize();if(import.meta.env.DEV)window.cityDrive=()=>({orbit:orbit.angle,chaseFeel:{motion:{...chaseFeel.motion},target:chaseFeel.target},variant,bar:{...wheelBar},modules:[...activeModules],flowCount:densityMarks.filter(s=>s>=425&&s<=680).length,trafficSeed,bendGuides:curveGuides.inspect(),brakeLock,brakeSmoke:wheelSmoke.inspect().particles,tireEffects:wheelSmoke.inspect(),shoulder:{width:civicShoulderWidth(d,-1),concrete:civicConcrete,edge:drivableEdge(d,-1)},handlingProfile:EASY_HANDLING_PROFILE,velocityHeading:headingError,bodyHeading:headingError+slip,slideBlend:flowMotion.slideBlend,checkpoint:{next:clockRace.next,deadline:clockRace.deadline,outcome:clockRace.outcome,awards:clockRace.awards,events:[...clockRace.events],timeout:timeoutEvent},metroCross:terminalLine.centre,traffic:pack.map((t,i)=>{const c=cityTraffic.actors[i];return {id:i,body:t.g.userData.bodyType,d:c.distance,x:c.lateral,speed:c.speed,stationary:!!c.stationary,visible:t.g.visible,opacity:1}}),rivals:cityTraffic.actors.slice(rivalStart).map((c,i)=>({id:c.id,d:c.distance,x:c.lateral,speed:c.speed,modelVariant:pacers[i]?.model.name})),roadContacts:cityTraffic.contacts.slice(),rivalPassCount,trafficSparks:trafficSparks.inspect(),mobileCueCount:mobileTrafficCue?.count??0,wheels:car.userData.motion.inspect(),occupants:car.userData.motion.occupants(),passes:[...cityTraffic.passIds],transfers:[...transfers],fov:camera.fov,nearMix,audioNodes:!!raceSound,audio:raceSound?.state(),exhaust:exhaustEffects.inspect(),gear:gearbox.gear,rpm:gearbox.rpm,traction:gearbox.tractionFactor,phase,d,speed,x,vel,elapsed,edgeTime,splits:[...splits],best,leaderDistance:cityTraffic.actors[rivalStart+1].distance,ghostDistance:cityTraffic.actors[rivalStart].distance,ghostFinish:cityTraffic.finishedRivals.get(rivalStart)??null,curvature:bend(d),steering,slip,driftDir,driftEnds:[...driftEnds],hits:[...hits],impact});if(!closed)raf=requestAnimationFrame(frame);
+}window.addEventListener("resize",resize,scope);resize();if(import.meta.env.DEV)window.cityDrive=()=>({orbit:orbit.angle,chaseFeel:{motion:{...chaseFeel.motion},target:chaseFeel.target},variant,bar:{...wheelBar},modules:[...activeModules],flowCount:densityMarks.filter(s=>s>=425&&s<=680).length,trafficSeed,bendGuides:curveGuides.inspect(),brakeLock,brakeSmoke:wheelSmoke.inspect().particles,tireEffects:wheelSmoke.inspect(),shoulder:{width:civicShoulderWidth(d,-1),concrete:civicConcrete,edge:drivableEdge(d,-1)},handlingProfile:EASY_HANDLING_PROFILE,velocityHeading:headingError,bodyHeading:headingError+slip,slideBlend:flowMotion.slideBlend,checkpoint:{next:clockRace.next,deadline:clockRace.deadline,outcome:clockRace.outcome,awards:clockRace.awards,events:[...clockRace.events],timeout:timeoutEvent},metroCross:terminalLine.centre,traffic:pack.map((t,i)=>{const c=cityTraffic.actors[i];return {id:i,body:t.g.userData.bodyType,d:c.distance,x:c.lateral,speed:c.speed,stationary:!!c.stationary,visible:t.g.visible,opacity:t.g.visible?t.g.children[0].material.opacity:0}}),rivals:cityTraffic.actors.slice(rivalStart).map((c,i)=>({id:c.id,d:c.distance,x:c.lateral,speed:c.speed,modelVariant:pacers[i]?.model.name})),roadContacts:cityTraffic.contacts.slice(),rivalPassCount,trafficSparks:trafficSparks.inspect(),mobileCueCount:mobileTrafficCue?.count??0,wheels:car.userData.motion.inspect(),occupants:car.userData.motion.occupants(),passes:[...cityTraffic.passIds],transfers:[...transfers],fov:camera.fov,nearMix,audioNodes:!!raceSound,audio:raceSound?.state(),exhaust:exhaustEffects.inspect(),gear:gearbox.gear,rpm:gearbox.rpm,traction:gearbox.tractionFactor,phase,d,speed,x,vel,elapsed,edgeTime,splits:[...splits],best,leaderDistance:cityTraffic.actors[rivalStart+1].distance,ghostDistance:cityTraffic.actors[rivalStart].distance,ghostFinish:cityTraffic.finishedRivals.get(rivalStart)??null,curvature:bend(d),steering,slip,driftDir,driftEnds:[...driftEnds],hits:[...hits],impact});if(!closed)raf=requestAnimationFrame(frame);
 
 
  // Directed shoulder verification uses the real stage, after a normal launch.
@@ -1537,12 +1563,20 @@ function resize(){
  if(!handset)for(const {at,mesh} of cityChunks){
   if(at>=entry+CITY_AHEAD_DRAW_RANGE&&at<=entry+CITY_AHEAD_DRAW_RANGE+340)launchFX.push(mesh);
  }
+ // The parked hatch includes a plain bonnet and warning lights. Compile
+ // their distant materials alongside the standard body before starting.
+ const horizonSample=pack[civilianCount];
+ horizonSample.g.traverse(node=>launchFX.push(node));
  function withLaunchFX(run){
   const restore=launchFX.map(node=>[node,node.visible,node.frustumCulled]);
   try{
+   horizonSample.fade(trafficHorizon-50);
    for(const node of launchFX){node.visible=true;node.frustumCulled=false;}
    return run();
-  }finally{for(const [node,visible,cull] of restore){node.visible=visible;node.frustumCulled=cull;}}
+  }finally{
+   horizonSample.fade(cityTraffic.actors[civilianCount].distance-d);
+   for(const [node,visible,cull] of restore){node.visible=visible;node.frustumCulled=cull;}
+  }
  }
  await withLaunchFX(()=>Promise.all(launchFX.map(node=>renderer.compileAsync(node,camera,scene))));
  if(!closed)withLaunchFX(()=>warmImpactSparks(renderer,scene,camera,trafficSparks));

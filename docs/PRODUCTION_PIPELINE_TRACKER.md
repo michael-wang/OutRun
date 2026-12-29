@@ -1,5 +1,9 @@
 # 製作紀錄索引
 
+## v0.12.106 · 城際線遠車入鏡 · 2026-12-29
+
+本機 dev。核對[四線民車銜接](route/README.md#民車遠近銜接)，只有城際線需要調整遠車入鏡。沿用原本 610 m 上限，距離縮到 510 m 時恢復原材質。港灣大橋定點對照與 PC、Pixel 8 短程量測見本機 `test-results/evidence/traffic-lod-1229/README.md`。
+
 ## v0.12.105 · 回帆線民車遠近銜接 · 2026-12-29
 
 本機 dev。[公車、廂型車與機車](route/homeward.md)維持遠景繪製預算。三輛公車同鏡位比較，遠近模型的像素差異降低 60–66%。1.20–1.70 km 自動試跑各版兩趟，桌機平均皆為 60 FPS，Pixel 8 真機由 56.4 到 56.7 FPS。短段對照與量測限制見本機 `test-results/evidence/fleet-lod-1229/README.md`。
