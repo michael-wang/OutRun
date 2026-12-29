@@ -63,6 +63,7 @@ function validDriver(a:Driver,elapsed:number,next:number){
     a.dir!==spec.dir||a.halfX!==spec.halfX||a.halfZ!==spec.halfZ||a.cruise!==spec.cruise||
     !between(a.s,-25,finish+175)||!between(a.speed,0,90)||Math.abs(a.x)>rim(a.s,Math.sign(a.x))||
     !between(a.vx,-20,20)||!between(a.yieldX,-24,24)||(a.line!==0&&a.line!==1)||a.hitAt>elapsed)return false;
+ if(a.refuge!==undefined&&(a.dir>0||!between(a.refuge,-24,24)))return false;
  if([a.hornAt,a.blockedAt].some(t=>t!==undefined&&!between(t,0,elapsed)))return false;
  return a.crash===undefined||((a.kind==='bicycle'||a.kind==='motorcycle')&&a.crash&&
   between(a.crash.time,0,elapsed)&&between(a.crash.speed,0,30)&&between(a.crash.closing,0,140)&&Math.abs(a.crash.push)===1);

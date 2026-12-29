@@ -26,7 +26,7 @@ export type Driver=DriverSignals & {
  id:number;kind:Kind;rival:boolean;dir:number;halfX:number;halfZ:number;
  cruise:number;s:number;x:number;speed:number;vx:number;from:number;fromX:number;
  target:number;line:number;yieldX:number;braking:boolean;mergeUntil:number;hitAt:number;locked:boolean;
- passed:boolean;crash?:{time:number;push:number;closing:number;speed:number};
+ passed:boolean;refuge?:number;crash?:{time:number;push:number;closing:number;speed:number};
 };
 // A suspended v1 run must retain its original dispatch order and cursor.
 const formerStations:Partial<Record<number,number>>={12:5980,14:6660,15:7060};
@@ -84,7 +84,36 @@ export function constrain(a:Driver){
  const reach=a.halfX+a.halfZ*Math.abs(Math.sin(driverYaw(a)));
  a.x=roadLimit(a.s,a.x,reach);
 }
-function plan(a:Driver,bodies:Obstacle[],time:number){
+const reflexRange=(closing:number)=>Math.min(50,.55*closing);
+// The player is a threat only if both cars occupy the same strip now
+// and will still do so when the bumpers meet. Never swerve for a distant
+// steering input or steer straight back into a car we are passing.
+function oncomingReflex(a:Driver,me:Obstacle,player:Obstacle,bodies:Obstacle[]){
+ const previous=a.refuge;
+ a.refuge=undefined;
+ const gap=player.s-me.s,length=a.halfZ+player.halfZ,room=gap-length;
+ const closing=me.speed-player.speed,span=a.halfX+player.halfX;
+ if(gap < -length||room>reflexRange(closing))return;
+ const t=Math.max(0,room)/Math.max(.1,closing);
+ const clear=(x:number)=>!bodies.some(b=>b!==player&&laneConflict(me,b,x,t+.32));
+ if(previous!==undefined&&Math.abs(player.x-lane(a,a.s))<span+.3&&clear(previous)){
+  a.refuge=previous;
+  return;
+ }
+ const x=predictX(player,t);
+ if(gap<0||Math.abs(a.x-player.x)>=span||Math.abs(a.x+a.vx*t-x)>=span)return;
+ // Prefer the nearer escape on our own side of the road. If both
+ // exits are blocked, brake rather than making a normal lane change.
+ const first=a.x>x+.1?1:-1;
+ for(const side of [first,-first]){
+  const aim=roadLimit(a.s-a.speed*t,x+side*(span+.42),a.halfX+.28);
+  if((aim-x)*side<span+.05||Math.abs(aim-a.x)>3.45||!clear(aim))continue;
+  a.refuge=aim;
+  return;
+ }
+ return 'brake';
+}
+function plan(a:Driver,bodies:Obstacle[],time:number,oncomingPlayer?:Obstacle){
  const d=a.dir,me={...a,s:d*a.s};
  let desired=Math.min(a.cruise,Math.sqrt(10*Math.max(0,toTurnout(a,a.s))));
  // Look ahead in the direction of travel, including the braking distance.
@@ -95,7 +124,11 @@ function plan(a:Driver,bodies:Obstacle[],time:number){
  const target=(t:number)=>lane(a,a.s+d*a.speed*t);
  let limit=desired,blocked=false;
  a.yieldX=0;
+ if(!oncomingPlayer)a.refuge=undefined;
+ const brake=oncomingPlayer&&oncomingReflex(a,me,oncomingPlayer,bodies)==='brake';
+ if(brake)limit=0;
  for(const b of bodies){
+  if(b===oncomingPlayer)continue;
   const risk=approachRisk(me,desired,b,target);
   if(!risk)continue;
   if(b.speed<0){
@@ -118,7 +151,7 @@ function plan(a:Driver,bodies:Obstacle[],time:number){
   limit=Math.min(limit,risk.limit);blocked||=risk.blocked;
  }
  const home=a.rival?0:1,other=a.line?0:1;
- if(time>a.mergeUntil&&a.kind!=='bicycle'&&(blocked||a.line!==home)){
+ if(!brake&&a.refuge===undefined&&time>a.mergeUntil&&a.kind!=='bicycle'&&(blocked||a.line!==home)){
   const x=lane(a,a.s+d*32,other);
   if(Math.abs(x-a.x)>3&&Math.abs(x-lane(a,a.s+d*75,other))<.8&&
    !bodies.some(b=>laneConflict(me,b,x,1.65,desired))){
@@ -129,7 +162,7 @@ function plan(a:Driver,bodies:Obstacle[],time:number){
  a.target=limit;
 }
 // Warn late enough to hear the horn just before meeting. Include the lane
-// being vacated: an early, successful dodge can already be on the shoulder.
+// being vacated: a successful dodge can already be on the shoulder.
 function warnOncoming(a:Driver,player:Obstacle,time:number){
  if(a.dir>0||a.kind==='bicycle')return;
  const gap=a.s-player.s,room=gap-a.halfZ-player.halfZ;
@@ -142,19 +175,28 @@ function warnOncoming(a:Driver,player:Obstacle,time:number){
 }
 function decide(f:Fleet,p:Drive,hazards?:readonly RoadProp[]){
  const {m,s}=p,yaw=m.heading+m.rotation;
+ let next=p.elapsed+.075;
  const player={s,x:m.lateral,speed:m.speed,vx:m.sideSpeed,halfX:playerProjectedHalfWidth(yaw),halfZ:playerHalf.z};
  for(const a of f.cars){
   if(a.crash)continue;
   warnOncoming(a,player,p.elapsed);
   const d=a.dir,near:Obstacle[]=[];
-  if(Math.abs(s-a.s)<370)near.push({...player,s:d*s,speed:d*m.speed});
+  const driver=Math.abs(s-a.s)<370?{...player,s:d*s,speed:d*m.speed}:undefined;
+  if(driver)near.push(driver);
+  // At racing speed the regular planning interval costs up to 8 m.
+  // Wake at the reaction threshold without starting the dodge early.
+  if(d<0&&driver&&Math.abs(a.x-driver.x)<a.halfX+driver.halfX){
+   const closing=a.speed+m.speed;
+   const remaining=a.s-s-a.halfZ-player.halfZ-reflexRange(closing);
+   if(remaining>0&&closing>0)next=Math.min(next,p.elapsed+remaining/closing);
+  }
   if(hazards)for(const b of hazards)if(Math.abs(a.s-b.s)<370)
    near.push({...b,s:d*b.s,speed:d*b.speed});
   for(const b of f.cars)if(b!==a&&Math.abs(a.s-b.s)<370)
    near.push({s:d*b.s,x:b.x,speed:d*b.dir*b.speed,vx:b.vx,halfX:b.halfX,halfZ:b.halfZ});
-  plan(a,near,p.elapsed);
+  plan(a,near,p.elapsed,d<0?driver:undefined);
  }
- f.decision=p.elapsed+.075;
+ f.decision=next;
 }
 function move(a:Driver,dt:number){
  a.from=a.s;a.fromX=a.x;
@@ -163,9 +205,11 @@ function move(a:Driver,dt:number){
  a.braking=delta<-.8;
  a.speed=a.rival?a.speed+clamp(delta,-17*dt,8*dt):approachTrafficSpeed(a.speed,a.target,dt);
  a.s+=a.dir*Math.min(Math.max(0,toTurnout(a,a.s)),dt*a.speed);
- const tx=lane(a,a.s+a.dir*.24*a.speed)+a.yieldX;
- const steer=clamp((tx-a.x)*3,-4.6,4.6);
- a.vx+=clamp(steer-a.vx,-dt*10,dt*10);
+ const tx=a.refuge??(lane(a,a.s+a.dir*.24*a.speed)+a.yieldX);
+ const quick=a.refuge!==undefined;
+ const steer=quick?clamp((tx-a.x)*9,-7,7):clamp((tx-a.x)*3,-4.6,4.6);
+ const change=dt*(quick?27:10);
+ a.vx+=clamp(steer-a.vx,-change,change);
  a.x+=dt*a.vx;
  constrain(a);
 }

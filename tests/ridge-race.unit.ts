@@ -43,6 +43,25 @@ describe('12 km Wild Ridge race',()=>{
    expect(a.hornAt).toBe(shouldWarn?1.6:undefined);
   }
  });
+ it('keeps oncoming traffic in lane until a head-on impact is imminent',()=>{
+  for(const tour of [false,true]){
+   selectTouring(tour);
+   const encounter=(gap:number,sideSpeed=0,offset=0,blocked=false)=>{
+    const d=newRace().drive,a=newDriver(2),f={next:roster.length,cars:[a],decision:0};
+    d.m.speed=tour?32:80;d.m.lateral=a.x+offset;d.m.sideSpeed=sideSpeed;d.s=a.s-gap;d.elapsed=1;
+    const sides=[-3,3].map(dx=>({s:a.s,x:a.x+dx,halfX:1,halfZ:2,speed:0,avoid:true}));
+    advanceFleet(f,d,dt,tour,blocked?sides:undefined);
+    return a;
+   };
+   const near=tour?30:46;
+   for(const a of [encounter(150),encounter(58),encounter(near,9),encounter(near,-6,3)]){
+    expect([a.line,a.vx,a.target]).toEqual([1,0,a.cruise]);
+   }
+   expect(encounter(near).vx).toBeLessThan(0);
+   const boxed=encounter(near,0,0,true);
+   expect(boxed.braking).toBe(true);expect(boxed.vx).toBe(0);
+  }
+ });
  it('uses the same painted lanes for two-way traffic through both tapers',()=>{
   for(const a of [newDriver(17),newDriver(18)]){
    for(let s=8300;s<9620;s+=5){
