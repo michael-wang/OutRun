@@ -1,12 +1,12 @@
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {mint,playerHalf} from '../player-footprint';
+import {shuttle,playerHalf} from '../player-footprint';
 import {seats} from './practice-trip';
 import {streetAtlas} from './tiles';
 
-const paint=0x44dbb6,deep=0x16867f,milk=0xfff1c8,ink=0x19323b,amber=0xffac34;
-const {halfX,halfZ,axle,tyre,doorZ,driverX,driverZ}=mint;
+const paint=0xfb6322,deep=0x963416,milk=0xffedd0,ink=0x1c2935,amber=0xffab28,chrome=0xd2dcda;
+const {halfX,halfZ,axle,tyre,doorZ,driverX,driverZ}=shuttle;
 const pi=Math.PI;
 const enamel=new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.12});
 
@@ -77,12 +77,12 @@ function dashCat(){
   toy.oval(ink,s*.031,.096,-.05,.012,.017,.009);
   toy.oval(0xff8055,s*.046,.082,-.039,.021,.011,.009);
  }
- toy.oval(deep,0,.141,0,.106,.056,.116);
+ toy.oval(0x117778,0,.141,0,.106,.056,.116);
  toy.oval(ink,0,.13,-.037,.117,.012,.101);
  toy.oval(milk,0,.168,0,.015,.013,.015);
- toy.oval(deep,0,.024,0,.071,.062,.062);
+ toy.oval(0x117778,0,.024,0,.071,.062,.062);
  const mesh=toy.mesh();
- mesh.position.set(-.06,1.216,1.593);mesh.rotation.y=-.44;
+ mesh.position.set(-.052,1.368,driverZ+.62);mesh.rotation.y=-.44;
  return mesh;
 }
 
@@ -93,7 +93,7 @@ function runningGear(){
   p.add(c,new T.TorusGeometry(r,w,8,24).rotateY(pi/2),x,0,0);
  }
  p.add(milk,new T.CylinderGeometry(.193,.193,.024,24).rotateZ(pi/2),.115,0,0);
- p.oval(paint,.135,0,0,.055,.197,.197);p.oval(amber,.16,0,0,.018,.08,.08);
+ p.oval(chrome,.133,0,0,.081,.241,.241);p.oval(ink,.17,0,0,.014,.072,.072);
  for(let i=0;i<6;i++)p.oval(ink,.13,.159*Math.cos(i*pi/3),.159*Math.sin(i*pi/3),.01,.035,.035);
  const wheel=p.mesh(),pivots:T.Group[]=[];
  for(const z of [-axle,axle])for(const side of [-1,1]){
@@ -114,111 +114,160 @@ function runningGear(){
  return {wheelPivots:pivots,motion};
 }
 
-function cabin(shell:Panel){
- // Raked screen, upright hatch and a little tumblehome at the roof.
- const window=new RoundedBoxGeometry(1.89,.79,4.31,3,.16);
+// Round off the short nose in plan, then stamp the two colours and chrome
+// reveal on the same surface. The belt rises smoothly to meet the sides.
+function nose(p:Panel){
+ const n=64;
+ function ribbon(color:number,bottom:(v:number)=>number,top:(v:number)=>number,lift=0){
+  const sheet=new T.PlaneGeometry(1,1,n,1);
+  const a=sheet.attributes.position;
+  for(let i=0;i<=n;i++){
+   const u=i*2/n-1,v=Math.abs(u);
+   const theta=Math.max(0,(v-.68)/.32)*pi/2;
+   const x=Math.sign(u)*(Math.min(.68,v)+.298*Math.sin(theta));
+   const z=halfZ-.049*x*x-.235*(1-Math.cos(theta));
+   const at=(k:number,y:number)=>a.setXYZ(k,x,y,z+lift-.029*(y-.845)**2);
+   at(i,top(v));at(i+n+1,bottom(v));
+  }
+  sheet.computeVertexNormals();
+  p.add(color,sheet,0,0,0);
+ }
+ const edge=(v:number)=>.432+.786*Math.sin(v*pi/2)**1.26;
+ ribbon(paint,()=>.28,edge);
+ ribbon(milk,edge,()=>1.345);
+ ribbon(ink,u=>edge(u)-.025,u=>edge(u)+.022,.003);
+ ribbon(chrome,u=>edge(u)-.012,u=>edge(u)+.019,.009);
+ // Seabreeze roundel with two gull wings over a wave.
+ p.oval(ink,0,1.024,2.584,.421,.421,.038);
+ p.oval(0x245761,0,1.024,2.604,.362,.362,.041);
+ p.add(chrome,new T.TorusGeometry(.19,.016,8,36),0,1.024,2.611);
+ for(const s of [-1,1]){
+  p.box(milk,s*.062,1.031,2.632,.157,.032,.021,.01,0,s*.716);
+  p.box(milk,s*.113,1.076,2.632,.058,.032,.021,.01,0,-s*.035);
+  p.box(chrome,s*.066,.948,2.63,.137,.019,.023,.009,0,s*.24);
+  p.oval(ink,s*.636,.775,2.548,.383,.383,.071);
+  p.add(chrome,new T.TorusGeometry(.163,.022,8,28),s*.636,.775,2.581);
+  p.oval(ink,s*.693,1.058,2.552,.182,.149,.055);
+  p.oval(chrome,s*.693,1.058,2.575,.165,.133,.05);
+  p.oval(amber,s*.693,1.058,2.593,.132,.103,.049);
+ }
+}
+
+function cabin(p:Panel){
+ // A slim centre mullion, a shallow two-pane windscreen and a ring
+ // of individual windows below the high, rounded clerestory roof.
+ const window=new RoundedBoxGeometry(1.895,.654,4.985,3,.195);
  const a=window.attributes.position;
  for(let i=0;i<a.count;i++){
-  const u=a.getY(i)/.79+.5,z=a.getZ(i);
-  a.setXYZ(i,a.getX(i)*(1-.095*u),1.461+a.getY(i),z-.32+u*(z>0?-.66:.215));
+  const u=a.getY(i)/.654+.5,z=a.getZ(i);
+  a.setXYZ(i,a.getX(i)*(1-.064*u),1.626+a.getY(i),z+u*(z>0?-.245:.101));
  }
  window.computeVertexNormals();
- const glass=new T.Mesh(window,new T.MeshStandardMaterial({color:0x28768b,roughness:.23,
-  transparent:true,opacity:.42,depthWrite:false}));
- shell.add(milk,new RoundedBoxGeometry(1.853,.52,3.845,3,.258).scale(1,.408,1),0,1.91,-.515);
- shell.box(ink,0,1.813,-.521,1.766,.058,3.7,.029);
- shell.box(milk,0,1.872,-2.367,1.715,.079,.21,.039);
- shell.box(ink,0,1.106,-2.46,1.62,.055,.069,.025);
- shell.box(ink,0,1.191,-2.484,.93,.03,.028);
- shell.oval(ink,.39,1.174,-2.493,.15,.078,.042);
+ const glass=new T.Mesh(window,new T.MeshStandardMaterial({color:0x28566c,roughness:.18,
+  transparent:true,opacity:.48,depthWrite:false}));
+ // The lower frame bridges the corner radii and ties into the front V.
+ p.add(milk,new RoundedBoxGeometry(1.943,.496,5.018,3,.235).scale(1,.348,1),0,1.286,.014);
+ p.add(ink,new RoundedBoxGeometry(1.905,.46,4.966,2,.218).scale(1,.113,1),0,1.368,0);
+ p.add(ink,new RoundedBoxGeometry(1.819,.478,4.732,2,.228).scale(1,.112,1),0,1.89,-.075);
+ p.add(milk,new RoundedBoxGeometry(1.89,.571,4.802,3,.27).scale(1,.56,1),0,2.048,-.077);
+ p.add(chrome,new RoundedBoxGeometry(1.914,.52,4.852,3,.25).scale(1,.07,1),0,1.94,-.075);
+ p.add(ink,new RoundedBoxGeometry(1.867,.483,4.811,3,.241).scale(1,.07,1),0,1.916,-.08);
+ // Inset fabric sunroof with a rolled leading edge and transverse seams.
+ p.add(ink,new RoundedBoxGeometry(1.198,.242,3.238,2,.118).scale(1,.19,1),0,2.204,-.23);
+ p.box(0x4a5057,0,2.228,-.23,1.13,.014,3.158,.007);
+ for(let i=-2;i<=2;i++)p.box(0x62666b,0,2.237,-.23+.59*i,1.12,.011,.018,.005);
+ p.box(ink,0,2.257,1.422,1.224,.089,.096,.044);
+ p.box(milk,0,1.629,2.382,.035,.625,.066,.017,-.36);
+ p.box(ink,0,1.628,2.422,.023,.605,.025,.012,-.36);
+ p.box(milk,0,1.369,-2.459,1.657,.085,.077,.028,.149);
+ p.box(ink,0,1.406,-2.483,1.503,.041,.05,.019,.149);
+ p.box(ink,0,1.868,-2.411,1.503,.039,.05,.018,.149);
+ p.box(milk,0,1.901,-2.404,1.657,.061,.065,.029,.149);
  for(const s of [-1,1]){
-  shell.box(milk,s*.82,1.47,-2.321,.156,.85,.176,.07,.268,.09*s);
-  shell.box(milk,s*.823,1.46,1.435,.118,1.08,.119,.052,-.703,.09*s);
-  for(const z of [-1.284,-.624,.526])shell.box(ink,s*.897,1.46,z,.081,.757,.092,.023,0,s*.11);
-  shell.box(ink,s*.76,2.067,-.504,.062,.066,2.944,.032);
-  for(const z of [-1.772,.78])shell.box(ink,s*.76,2.032,z,.086,.105,.216,.042);
-  shell.box(ink,1.005*s,1.235,1.415,.293,.051,.07,.024,0,.24*s);
-  shell.box(ink,1.136*s,1.312,1.4,.23,.19,.127,.061);
-  shell.box(milk,1.136*s,1.32,1.45,.237,.183,.109,.054);
-  shell.box(0x7da3aa,1.136*s,1.312,1.335,.193,.142,.035,.017);
+  p.box(milk,s*.849,1.626,2.307,.111,.639,.132,.055,-.36,.091*s);
+  p.box(ink,s*.797,1.634,2.344,.03,.555,.074,.015,-.36,.091*s);
+  p.box(milk,s*.817,1.629,-2.384,.198,.615,.206,.09,.149,.092*s);
+  p.box(ink,s*.725,1.636,-2.452,.047,.475,.047,.022,.149);
+  // Twin wiper arms with black rubber blades.
+  p.box(ink,s*.439,1.434,2.461,.403,.016,.022,.008,-.36,-s*.259);
+  p.oval(chrome,s*.263,1.364,2.501,.046,.046,.041);
+  for(const z of [-2.23,-1.507,-.872,-.287,.827,1.75]){
+   const w=z===.827||z===-.287?.102:.068;
+   p.box(ink,s*.916,1.626,z,.079,.539,w+.043,.024,0,s*.092);
+   p.box(milk,s*.945,1.626,z,.053,.552,w,.023,0,s*.092);
+  }
+  for(let i=0;i<5;i++){
+   const z=-1.74+i*.825;
+   p.box(ink,s*.877,2.121,z,.059,.195,.665,.029,0,s*.889);
+   p.box(0x3c5864,s*.886,2.134,z,.058,.154,.613,.028,0,s*.889);
+  }
+  p.box(chrome,1.023*s,1.522,1.94,.292,.028,.035,.013,0,.73*s);
+  p.oval(ink,1.147*s,1.642,1.938,.219,.219,.085);
+  p.oval(chrome,1.147*s,1.642,1.954,.214,.214,.103);
+  p.oval(0x91b7bc,1.147*s,1.642,1.897,.185,.184,.015);
  }
- // Sunroof with a warm painted rim and stamped roof ribs behind it.
- shell.box(0x233e49,0,2.009,.305,1.295,.022,1.136,.011);
- shell.box(0x427581,0,2.02,.3,1.224,.012,1.062);
- for(let i=-2;i<=2;i++)shell.box(0xffe2a7,i*.265,2.011,-1.239,.047,.032,1.41,.016);
  return glass;
 }
 
 function bodywork(p:Panel){
- // Cut both wheel wells through the sill. The upper shoulder bridges the openings.
  const sill=new T.Shape();
- sill.moveTo(-2.45,.29);
+ sill.moveTo(-2.351,.286);
  for(const z of [-axle,axle]){
-  sill.lineTo(z-.431,.29);
-  sill.absarc(z,.36,.431,pi,0,true);
-  sill.lineTo(z+.431,.29);
+  sill.lineTo(z-.431,.286);
+  sill.absarc(z,tyre,.431,pi,0,true);
+  sill.lineTo(z+.431,.286);
  }
- sill.lineTo(2.45,.29);sill.lineTo(2.45,.893);sill.lineTo(-2.45,.893);
- sill.closePath();
- const panel=new T.ExtrudeGeometry(sill,{depth:1.82,curveSegments:12,bevelSize:.032,bevelThickness:.042,bevelSegments:3});
- p.add(paint,panel.rotateY(-pi/2),.91,0,0);
+ sill.lineTo(2.334,.286);sill.lineTo(2.334,.9);sill.lineTo(-2.351,.9);sill.closePath();
+ const panel=new T.ExtrudeGeometry(sill,{depth:1.844,curveSegments:12,bevelSize:.031,bevelThickness:.05,bevelSegments:3});
+ p.add(paint,panel.rotateY(-pi/2),.922,0,0);
  p.box(ink,0,.429,0,1.216,.43,4.725,.121);
- p.box(paint,0,.933,0,2*halfX,.393,2*halfZ,.145);
+ p.box(paint,0,.987,-.037,2*halfX,.505,4.922,.132);
+ p.box(paint,0,.775,-2.289,1.955,.948,.573,.222);
+ p.box(paint,0,.77,2.174,1.947,.948,.503,.185);
+ nose(p);
  for(const s of [-1,1]){
   for(const z of [-axle,axle]){
-   p.add(deep,new T.TorusGeometry(.418,.039,8,22,pi).rotateY(pi/2),s*.953,tyre,z);
-   p.box(deep,s*.64,.507,z,.12,.59,.874,.055);
+   p.add(deep,new T.TorusGeometry(.412,.029,8,22,pi).rotateY(pi/2),s*.969,tyre,z);
+   p.box(ink,s*.64,.507,z,.12,.59,.874,.055);
   }
-  p.box(deep,s*.929,.277,0,.093,.095,2.304,.041);
-  p.box(milk,s*.968,.329,0,.064,.044,2.21,.019);
-  p.box(milk,s*.973,1.019,-.308,.022,.08,4.199);
-  p.box(amber,s*.975,.945,-.307,.021,.04,4.205);
-  p.box(ink,s*.969,.89,.738,.059,.058,.229,.026);
-  p.box(deep,s*.959,.671,.515,.019,.602,.015);
-  p.box(deep,s*.959,.671,-.602,.019,.602,.015);
-  if(s>0)p.box(ink,.969,.89,-.398,.059,.058,.229,.026);
-  p.box(amber,s*.965,.766,2.074,.024,.072,.151,.012);
+  p.box(deep,s*.949,.267,0,.091,.083,2.298,.04);
+  p.box(milk,s*.968,.297,0,.054,.032,2.214,.016);
+  p.box(ink,s*.978,1.21,.012,.02,.054,4.59);
+  p.box(chrome,s*.987,1.217,.012,.019,.027,4.59);
+  p.box(chrome,s*.994,1.112,1.009,.045,.045,.196,.022);
+  for(const z of [doorZ-.554,doorZ+.554,2.106])p.box(deep,s*.98,.78,z,.01,.862,.015);
+  if(s>0)p.box(chrome,.993,1.112,doorZ-.38,.045,.045,.185,.022);
+  for(let i=0;i<6;i++){
+   p.box(deep,s*.983,1.117-.044*i,-2.005,.014,.024,.39,.007);
+   p.box(0xff8440,s*.987,1.13-.044*i,-2.005,.016,.01,.392);
+  }
+  // Wraparound bumpers, rubber inserts and chrome overriders.
+  p.add(milk,new RoundedBoxGeometry(2.015,.491,.65,3,.243).scale(1,.287,1),0,.383,s*2.334);
+  p.box(ink,0,.374,s*2.652,1.516,.035,.023,.011);
+  for(const d of [-1,1])p.box(chrome,d*.541,.384,s*2.647,.058,.223,.066,.028);
+  p.oval(ink,s*.774,.749,-2.543,.201,.365,.099);
+  p.oval(chrome,s*.774,.749,-2.562,.179,.345,.092);
+  p.oval(amber,s*.774,.836,-2.603,.124,.109,.059);
+  p.oval(0xfff5d9,s*.774,.635,-2.596,.099,.047,.054);
+  p.oval(0xe52b16,s*.75,1.157,-2.556,.082,.082,.025);
  }
- for(const sign of [-1,1]){
-  p.box(paint,0,.653,sign*2.292,1.931,.722,.534,.157);
-  p.box(deep,0,.33,sign*2.396,1.935,.157,.369,.078);
-  p.box(milk,0,.432,sign*2.397,1.969,.143,.416,.068);
- }
- // Tailgate, recessed number plate and round lamp clusters.
- p.box(milk,0,1.02,-2.564,1.722,.078,.034,.016);
- p.box(amber,0,.952,-2.576,1.708,.037,.02);
- p.box(deep,0,.628,-2.56,.659,.219,.053,.026);
- p.box(milk,0,.753,-2.57,.584,.038,.065,.017);
- p.box(ink,0,.292,-2.553,1.073,.053,.038,.019);
- for(const s of [-1,1]){
-  p.box(ink,s*.753,.787,-2.545,.285,.538,.099,.049);
-  p.box(milk,s*.753,.787,-2.572,.251,.502,.097,.048);
-  p.oval(amber,s*.753,.963,-2.627,.174,.114,.048);
-  p.oval(0xfffcf1,s*.753,.64,-2.626,.164,.083,.044);
-  p.box(0xdc3019,s*.735,.318,-2.573,.182,.05,.038,.018);
-  // Two round headlamps with a small amber indicator on the outer cheek.
-  p.oval(deep,s*.64,.839,2.552,.46,.463,.103);
-  p.oval(milk,s*.64,.842,2.582,.403,.411,.104);
-  p.oval(ink,s*.64,.843,2.609,.346,.347,.098);
-  p.oval(amber,s*.809,.592,2.551,.12,.07,.047);
-  p.oval(0xff9674,s*.633,.589,2.564,.154,.051,.024);
- }
- p.box(paint,0,1.072,1.912,1.882,.207,1.207,.103,.055);
- p.box(ink,0,1.121,1.742,1.69,.104,.205,.049);
- p.oval(milk,0,.933,2.593,.199,.185,.03);
- p.oval(amber,0,.935,2.608,.135,.129,.026);
- p.add(ink,new T.TorusGeometry(.446,.038,8,22,1.48).rotateZ(1.5*pi-.74),0,1.104,2.59);
- for(const s of [-1,1])p.oval(ink,s*.3,.775,2.59,.076,.076,.076);
+ p.box(chrome,0,1.21,-2.574,1.582,.026,.022,.01);
+ p.box(deep,0,.673,-2.569,1.146,.33,.042,.02);
+ p.box(paint,0,.672,-2.587,1.13,.302,.037,.018);
+ p.box(ink,0,.666,-2.607,.613,.183,.036,.018);
+ p.box(milk,0,.781,-2.626,.665,.046,.063,.021);
+ p.box(chrome,0,1.312,-2.493,.24,.033,.063,.016);
 }
 
 function slidingDoor(){
  const door=new Panel();
- door.box(paint,-.973,.712,doorZ,.069,.702,1.092,.034);
- for(const z of [doorZ-.509,doorZ+.509])door.box(ink,-.945,1.43,z,.033,.748,.05,.014,0,-.116);
- door.box(ink,-.908,1.796,doorZ,.04,.045,1.064,.015);
- door.box(milk,-1.012,1.017,doorZ,.014,.08,1.067);
- door.box(amber,-1.012,.948,doorZ,.014,.044,1.067);
- door.box(ink,-1.023,.89,-.398,.051,.058,.229,.025);
+ door.box(paint,-.979,.778,doorZ,.063,.901,1.073,.031);
+ door.box(milk,-.972,1.281,doorZ,.065,.136,1.074,.025);
+ for(const z of [doorZ-.506,doorZ+.506])door.box(milk,-.968,1.625,z,.055,.552,.063,.024,0,-.086);
+ door.box(milk,-.938,1.893,doorZ,.06,.047,1.067,.015);
+ door.box(ink,-1.011,1.207,doorZ,.015,.054,1.068);
+ door.box(chrome,-1.018,1.216,doorZ,.017,.023,1.068);
+ door.box(chrome,-1.023,1.112,doorZ-.38,.046,.045,.185,.022);
  return door.mesh();
 }
 
@@ -238,43 +287,43 @@ function passenger(i:number){
 
 export function teamCoach(){
  const coach=new T.Group(),body=new T.Group(),gear=runningGear();
- coach.name='海風少棒・薄荷號';
+ coach.name='海風少棒・海風號';
  coach.add(body,...gear.wheelPivots);
  const shell=new Panel(),door=slidingDoor();
  bodywork(shell);
  body.add(cabin(shell),door);
- shell.box(ink,-.985,.713,doorZ,.016,.672,1.055);
+ shell.box(ink,-.989,.78,doorZ,.016,.87,1.055);
  shell.box(0x88a89d,-.995,.391,doorZ,.022,.054,.988);
- shell.box(ink,0,1.067,.01,1.757,.09,4.672,.045);
+ shell.box(ink,0,1.196,.01,1.773,.084,4.695,.042);
  for(const [x,z] of seats){
-  shell.box(0x295761,x,1.156,z-.176,.498,.328,.134,.065);
-  shell.box(0x254552,x,1.311,z-.188,.303,.169,.135,.065);
+  shell.box(0x295761,x,1.217,z-.176,.498,.328,.134,.065);
+  shell.box(0x254552,x,1.383,z-.188,.303,.169,.135,.065);
  }
  const riders=seats.map(([x,z],i)=>{
   const head=passenger(i);
-  head.position.set(x,1.404+.039*(i%3),z);
+  head.position.set(x,1.502+.029*(i%3),z);
   head.rotation.y=(i%3-1)*-.23;
   body.add(head);return head;
  });
  // The other front spot is a low equipment well, not a tenth seat.
- shell.box(0x294e52,driverX,1.22,driverZ-.24,.567,.49,.167,.08);
- shell.box(0xf19335,-.461,1.194,.915,.54,.287,.736,.11);
- for(const z of [.706,1.117])shell.box(milk,-.461,1.198,z,.561,.29,.049,.022);
- shell.box(ink,0,1.131,1.579,1.684,.141,.374,.064);
- shell.box(0x20697a,driverX,1.187,driverZ,.451,.332,.3,.108);
- shell.box(milk,driverX,1.288,driverZ+.102,.226,.118,.115,.055);
- shell.oval(ink,driverX,1.219,1.561,.5,.199,.255);
+ shell.box(0x294e52,driverX,1.319,driverZ-.24,.567,.49,.167,.08);
+ shell.box(0xf19335,-.461,1.262,1.379,.54,.287,.736,.11);
+ for(const z of [1.18,1.578])shell.box(milk,-.461,1.269,z,.561,.29,.049,.022);
+ shell.box(ink,0,1.278,driverZ+.664,1.74,.169,.524,.072);
+ shell.box(0x20697a,driverX,1.296,driverZ,.451,.332,.3,.108);
+ shell.box(milk,driverX,1.39,driverZ+.102,.226,.118,.115,.055);
+ shell.oval(ink,driverX,1.364,driverZ+.541,.5,.199,.255);
  for(const s of [-1,1]){
-  shell.oval(0x20697a,driverX+s*.214,1.256,driverZ+.067,.164,.186,.222);
-  shell.box(0xf1a473,driverX+s*.193,1.225,1.226,.102,.105,.29,.05,.225);
-  shell.oval(0xffba80,driverX+s*.177,1.261,1.356,.109,.119,.139);
+  shell.oval(0x20697a,driverX+s*.214,1.364,driverZ+.067,.164,.186,.222);
+  shell.box(0xf1a473,driverX+s*.193,1.325,driverZ+.206,.102,.105,.29,.05,.225);
+  shell.oval(0xffba80,driverX+s*.177,1.361,driverZ+.336,.109,.119,.139);
  }
  const rim=new Panel();
  rim.add(ink,new T.TorusGeometry(.183,.019,8,32),0,0,0);
  rim.box(ink,0,0,0,.361,.043,.027,.013);
  rim.oval(deep,0,0,-.011,.127,.127,.059);
  rim.oval(milk,0,0,-.043,.057,.057,.017);
- const wheel=rim.mesh();wheel.rotation.x=-.44;wheel.position.set(driverX,1.265,1.367);
+ const wheel=rim.mesh();wheel.rotation.x=-.44;wheel.position.set(driverX,1.365,driverZ+.347);
  const cat=dashCat();body.add(wheel,cat);
  const pilot=new Panel();
  pilot.oval(0xffba80,0,0,0,.346,.416,.357);
@@ -282,26 +331,27 @@ export function teamCoach(){
  pilot.oval(ink,0,.151,0,.404,.23,.409);
  pilot.oval(ink,0,.094,.155,.413,.054,.317);
  for(const s of [-1,1])pilot.oval(ink,.077*s,.005,.156,.03,.047,.023);
- const driver=pilot.mesh();driver.name='driver-head';driver.position.set(driverX,1.463,driverZ);
+ const driver=pilot.mesh();driver.name='driver-head';driver.position.set(driverX,1.563,driverZ);
  body.add(shell.mesh(),driver);
  const badge=mascot();
- badge(body,0,.958,-2.603,.412,pi);
- badge(door,-1.016,.703,doorZ,.48,-pi/2);
- badge(body,.998,.703,doorZ,.48,pi/2);
- const signs=[{text:'MNT 009',color:0x164c54,x:0,y:.63,z:-2.591,w:.568,h:.169,angle:pi}];
+ badge(body,0,1.021,-2.602,.406,pi);
+ badge(door,-1.016,.803,doorZ,.48,-pi/2);
+ badge(body,.998,.803,doorZ,.48,pi/2);
+ const plate={text:'SEA 009',color:0x183c4a,x:0,y:.667,z:-2.628,w:.569,h:.15,angle:pi};
+ const signs=[plate,{...plate,y:.379,z:2.674,angle:0}];
  body.add(streetAtlas(signs,false)(signs));
 
  const rear=new T.MeshStandardMaterial({color:0xe51316,emissive:0xff1e09,emissiveIntensity:.04});
  const front=new T.MeshStandardMaterial({color:milk,emissive:0xffedc6,emissiveIntensity:.38});
  const tail=new Panel(),lights=new Panel();
  for(const s of [-1,1]){
-  tail.oval(0xffffff,s*.753,.802,-2.621,.209,.208,.111);
-  lights.oval(0xffffff,s*.64,.843,2.628,.312,.312,.105);
+  tail.oval(0xffffff,s*.774,.722,-2.61,.148,.148,.072);
+  lights.oval(0xffffff,s*.636,.775,2.585,.287,.287,.102);
  }
- tail.box(0xffffff,0,1.846,-2.466,.626,.049,.034,.016);
+ tail.box(0xffffff,0,1.894,-2.445,.514,.043,.034,.016);
  body.add(tail.mesh(rear),lights.mesh(front));
  Object.assign(coach.userData,{...gear,collisionHalf:playerHalf,optionBLights:{front,rear},
-  viewAnchors:{1:{z:-9.4,y:4.93},2:{z:1.72,y:1.575},4:{z:driverZ-.045,y:1.575}},
+  viewAnchors:{1:{z:-9.4,y:4.93},2:{z:2.562,y:1.651},4:{z:driverZ+.042,y:1.672}},
   brakeLights:{set(on:boolean){rear.emissiveIntensity=on?2.45:.04;}},
   applyChassisMotion(y:number,pitch:number){
    body.position.y=y;body.rotation.x=pitch;
@@ -309,7 +359,7 @@ export function teamCoach(){
    cat.rotation.z=-wheel.rotation.z*.34;cat.rotation.x=6*pitch;
   },
  });
- document.documentElement.dataset.playerCar='Seabreeze-Mint-09';
+ document.documentElement.dataset.playerCar='Seabreeze-Classic-09';
  return {coach,show(count:number,leaving:number,slide:number){
   riders.forEach((r,i)=>r.visible=i>=leaving&&i<count);
   door.position.set(-.062*Math.min(1,slide*6),0,-1.11*slide);

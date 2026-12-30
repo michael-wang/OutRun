@@ -23,7 +23,7 @@ export function townTrial(route:'straight'|'right'|'practice'){
  const touring=practice||new URLSearchParams(location.search).get('car')!=='swallow';
  selectCoach(practice);
  const bus=practice?teamCoach():undefined;
- const carName=bus?'薄荷號・九人座休旅車':touring?'小橘 SUN-062':'海燕 62';
+ const carName=bus?'海風號・復古九人座':touring?'小橘 SUN-062':'海燕 62';
  const branch=route!=='straight'?schoolDrive(practice,story):undefined;
  const other=story?'一般接送':bus?'小橘右轉':branch?'主線直行':'主線右轉';
  const title=story?'阿北，你的機車咧？':bus?'少棒接送':branch?'主線右轉':'主線直行';
@@ -41,14 +41,14 @@ export function townTrial(route:'straight'|'right'|'practice'){
   const alt=el('alternate') as HTMLAnchorElement;
   alt.textContent=other;alt.href=otherUrl;
   if(bus){
-   document.documentElement.dataset.townCar='mint';
+   document.documentElement.dataset.townCar='classic';
+   document.documentElement.dataset.episode='uncle';
    document.title='回帆線 R1 ｜ '+title;
-   set('build','回帆線 R1 · 九人座休旅車');
+   set('build','回帆線 R1 · 復古九人座');
    set('summary','天橋後靠右停進黃框，接 '+team+' 位小球員。\n沿金色護欄右轉，穿過住宅街去練球。');
-   join.textContent='開薄荷號出發';
+   join.textContent='開海風號出發';
    if(story){
-    document.documentElement.dataset.episode='uncle';
-    set('build','少棒接送　／　九人座休旅車');
+    set('build','少棒接送　／　復古九人座');
     set('summary',team+' 位小球員都上車了。\n從文具店街出發，沿中線直行。');
    }
   }

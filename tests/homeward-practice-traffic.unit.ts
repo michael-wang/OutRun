@@ -54,6 +54,7 @@ describe('R1 mixed traffic',()=>{
   r.step(d,1/120,0,0,0);
   expect(d.impact?.kind).toBe('light');
   expect(a.active).toBe(false);expect(a.fall).not.toBeNull();
+  expect(r.residents!.chase.phase).toBe('idle');
   expect(d.s).toBe(junction);
   expect(r.streetCar!.t-t).toBeLessThan(.25);
   r.reset(newDrive(junction));

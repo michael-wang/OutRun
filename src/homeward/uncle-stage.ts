@@ -18,6 +18,7 @@ export function uncleStage(scene:Scene,coach:Object3D,c:UncleChase,signal:AbortS
  frame.hidden=line.hidden=true;
  let voices:ReturnType<typeof streetVoices>|undefined;
  let active=false;
+ let current:UncleChase['fall'];
  function attach(ctx:AudioContext,bus:AudioNode){
   voices??=streetVoices(ctx,bus,signal);
  }
@@ -33,6 +34,7 @@ export function uncleStage(scene:Scene,coach:Object3D,c:UncleChase,signal:AbortS
  signal.addEventListener('abort',()=>{cut();line.remove();frame.remove();},{once:true});
 
  function update(playing:boolean){
+  if(c.fall!==current){cut();current=c.fall;}
   actor.pose(c);
   display(playing&&c.mirror&&c.age>.55);
   if(!active)return;

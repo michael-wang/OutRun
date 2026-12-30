@@ -76,12 +76,13 @@ export function practiceTraffic(story=false){
  // neighbourhoods' waves, including normal overtaking and collision.
  const script:Entry[]=story?[[0,uncle.at,0,10.4,'scooter',uncle.paint],[0,218,1,12.8,'car',0x407576],
   ...street.filter(a=>a[1]>=347)]:street;
- const chase=story?new UncleChase():undefined;
+ // The shortcut changes the approach and initial traffic, never eligibility.
+ const chase=new UncleChase();
  const pool=[...script.map(a=>resident(a,false)),...(story?[]:approach.map(a=>resident(a,true)))];
  const active:Resident[]=[],road:Obstacle[]=[];
  let short=false;
  function reset(park:boolean){
-  chase?.reset();
+  chase.reset();
   short=park&&!story;
   for(const a of pool){
    Object.assign(a,driverState(a.v));
@@ -133,7 +134,7 @@ export function practiceTraffic(story=false){
    const face=meetVehicle(d,a,a.type,halfX,halfZ,a.previousS,a.vx,halfRoad(d.s));
    if(face&&a.type!=='car'){
     a.fall={s:a.s,x:a.x,time:d.elapsed,side:Math.sign(a.steer)||1,speed,launch};
-    if(a.type==='scooter'&&a.at===uncle.at)chase?.begin(a.fall);
+    if(a.type==='scooter')chase.begin(a.fall,a);
     a.active=false;continue;
    }
    // Preserve contact during a merge even if a corner or sudden braking
@@ -165,7 +166,7 @@ export function streetVehicles(fleet:StreetFleet,traffic:ReturnType<typeof actor
  return (time:number)=>{
   for(const [i,a] of fleet.pool.entries()){
    const {obj,rider,frame,airborne}=views[i],fall=a.fall;
-   const star=fall&&fall===fleet.chase?.fall?fleet.chase:undefined;
+   const star=fall&&fall===fleet.chase.fall?fleet.chase:undefined;
    obj.visible=a.active||!!fall&&(star?star.phase!=='done':time-fall.time<4);
    if(!obj.visible)continue;
    if(rider)rider.visible=!star?.walk;

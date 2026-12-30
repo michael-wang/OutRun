@@ -172,7 +172,7 @@ export function schoolDrive(practice=false,story=false){
   d.previous.s=previous?.t??q.t;d.s=q.t;
   m.lateral=q.x;m.heading=heading;m.sideSpeed=m.speed*sin(heading);
   residents.step(d,dt);
-  residents.chase?.step(d.elapsed,dt,d.s,m.lateral,m.heading+m.rotation,m.speed);
+  residents.chase.step(d.elapsed,dt,d.s,m.lateral,m.heading+m.rotation,m.speed);
   d.previous.s=previousS;
   publish(d,d.s,m.lateral,clamp(m.heading,heading-1.2*dt,heading+1.2*dt));
   if(car!.x!==q.x||car!.yaw!==q.yaw)edges(d,car!,dt);

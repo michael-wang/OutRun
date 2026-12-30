@@ -1,17 +1,18 @@
 import {afterEach,beforeEach,describe,expect,it} from 'vitest';
 import {newDrive} from '../src/homeward/drive';
 import {schoolDrive} from '../src/homeward/town-drive';
+import {practiceTraffic} from '../src/homeward/practice-traffic';
 import {junction} from '../src/homeward/town-road';
 import {coachAt,beepEnd,replyAt,subtitle,voicePosition} from '../src/homeward/uncle-lines';
 import {curtain,getUp,scooterAt,UncleChase,uncle} from '../src/homeward/uncle-chase';
-import {mint,selectCoach} from '../src/player-footprint';
+import {shuttle,selectCoach} from '../src/player-footprint';
 import {selectTouring} from '../src/touring';
 
-describe('R1 optional scooter encounter',()=>{
+describe('R1 scooter encounters',()=>{
  beforeEach(()=>{selectTouring(true);selectCoach(true);});
  afterEach(()=>{selectTouring(false);selectCoach(false);});
  it('requires a real contact and restores the same rider and passengers after a retry',()=>{
-  expect(schoolDrive(true).residents?.chase).toBeUndefined();
+  expect(schoolDrive().residents).toBeUndefined();
   const route=schoolDrive(true,true),fleet=route.residents!,c=fleet.chase!;
   for(let i=0;i<2;i++){
    const d=newDrive(junction);route.reset(d);
@@ -24,9 +25,61 @@ describe('R1 optional scooter encounter',()=>{
    expect(c.fall).toBe(rider.fall);expect(d.impact?.kind).toBe('light');
    for(let n=0;n<600;n++)route.step(d,1/120,0,0,1);
    expect(c.phase).toBe('window');expect(d.impacts).toBe(1);
-   expect(Math.abs(-c.gap-mint.driverZ)).toBeLessThan(.12);
-   expect(c.dx).toBeLessThan(-mint.halfX);
+   expect(Math.abs(-c.gap-shuttle.driverZ)).toBeLessThan(.12);
+   expect(c.dx).toBeLessThan(-shuttle.halfX);
   }
+ });
+ it('follows the actual scooter and its colours on both routes, including park practice',()=>{
+  for(const [shortcut,park] of [[false,false],[false,true],[true,false]]){
+   const fleet=practiceTraffic(shortcut);
+   const scooters=fleet.pool.filter(a=>a.short===park&&a.type==='scooter');
+   expect(scooters.length).toBeGreaterThan(0);
+   for(const a of scooters){
+    fleet.reset(park);
+    const d=newDrive(0);
+    d.previous.s=d.s=a.at-3.1;d.previous.dt=1/120;
+    d.m.lateral=a.x;d.m.speed=25;a.active=a.started=true;
+    fleet.step(d,1/120);
+    expect(a.fall,'scooter at '+a.at).not.toBeNull();
+    expect(fleet.chase.fall).toBe(a.fall);
+    expect(fleet.chase.rider).toEqual({at:a.at,paint:a.paint});
+   }
+  }
+ });
+ it('keeps a single speaker through the fall and reply, skips the second hit and accepts a fresh third one',()=>{
+  const fleet=practiceTraffic(),c=fleet.chase,d=newDrive(0);
+  fleet.reset(false);
+  const [first,second,third]=fleet.pool.filter(a=>a.type==='scooter');
+  function contact(a:typeof first,t:number){
+   d.elapsed=t;d.previous.s=d.s=a.s-3.4;d.previous.dt=1/120;
+   d.m.lateral=a.x;d.m.heading=d.m.rotation=0;d.m.speed=25;a.active=a.started=true;
+   fleet.step(d,1/120);
+   c.step(t,1/120,d.s,d.m.lateral,0,25);
+   expect(a.active).toBe(false);expect(a.fall).not.toBeNull();
+  }
+  contact(first,2);
+  c.begin({...first.fall!},second);
+  expect(c.fall).toBe(first.fall);
+  contact(second,9);
+  expect(c.fall).toBe(first.fall);expect(c.age).toBe(7);
+  expect(second.fall).not.toBe(first.fall);
+  c.begin({...second.fall!,time:2+coachAt},second);
+  expect(c.rider?.at).toBe(first.at);
+  c.step(2+curtain+.1,.01,d.s,0,0,25);
+  expect(c.mirror).toBe(false);expect(c.fall).toBe(first.fall);
+  contact(third,2+curtain+1);
+  expect(c.fall).toBe(third.fall);expect(c.rider?.at).toBe(third.at);
+  expect(c.read()).toMatchObject({age:0,phase:'fall',mirror:true});
+  expect(c.stride).toBe(0);expect(c.turn).toBe(0);
+  fleet.reset(false);expect(c.rider).toBeUndefined();expect(c.phase).toBe('idle');
+  expect(fleet.pool.every(a=>!a.fall)).toBe(true);
+ });
+ it('allows a new collision when the mirror closes even if the previous rider is walking back',()=>{
+  const c=new UncleChase(),f={s:310,x:0,speed:10,launch:16,time:12,side:1};
+  c.begin(f);
+  c.step(f.time+curtain-.001,.01,316,0,0,0);
+  c.begin({...f,time:f.time+curtain},{at:347,paint:0x427ea9});
+  expect(c.read()).toMatchObject({age:0,phase:'fall',rider:{at:347},mirror:true});
  });
  it('leaves a stopped bus on the driver side and returns around its back bumper',()=>{
   const r=schoolDrive(true,true),d=newDrive(junction),c=r.residents!.chase!;
@@ -34,7 +87,7 @@ describe('R1 optional scooter encounter',()=>{
   for(let i=0;i<46*120;i++){
    r.step(d,1/120,0,+!c.fall,+!!c.fall);
    if(c.phase==='down')down+=1/120;
-   if(c.walk&&Math.abs(c.gap)<mint.halfZ+.27&&Math.abs(c.dx)<mint.halfX+.205)crossing=true;
+   if(c.walk&&Math.abs(c.gap)<shuttle.halfZ+.27&&Math.abs(c.dx)<shuttle.halfX+.205)crossing=true;
   }
   expect(down).toBeGreaterThan(.5);expect(down).toBeLessThan(1);
   expect(crossing).toBe(false);expect(c.phase).toBe('home');expect(c.mirror).toBe(false);

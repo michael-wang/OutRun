@@ -5,12 +5,12 @@ html[data-loading][data-town-car=mandarin] #sheet{
 }
 html[data-town] #content header{letter-spacing:.035em}
 /* Chase camera at the school pickup, captured in the local R1 session. */
-html[data-loading][data-town-car=mint] #sheet{
+html[data-loading][data-town-car=classic] #sheet{
  background:linear-gradient(90deg,#081f30 14vw,transparent 49vw),
   url('./town-coach.webp') 14vw center/auto 100% no-repeat,#081f30;
 }
 @media(orientation:portrait){
- html[data-loading][data-town-car=mint] #sheet{
+ html[data-loading][data-town-car=classic] #sheet{
   background:linear-gradient(#081f30,transparent 40%) bottom/100% 51vw no-repeat,
    url('./town-coach.webp') center bottom/auto 51vw no-repeat,#081f30;
  }

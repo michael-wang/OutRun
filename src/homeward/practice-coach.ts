@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {mint} from '../player-footprint';
+import {shuttle} from '../player-footprint';
 import {Kit} from './kit';
 import type {teamCoach} from './family-wagon';
 import {duration,interval,team,walk,type practiceTrip} from './practice-trip';
@@ -49,7 +49,7 @@ export function ballTeam(scene:T.Scene,trip:Trip,bus:ReturnType<typeof teamCoach
   const school=phase==='pickup'||phase==='boarding';
   for(const mesh of meshes){mesh.count=0;mesh.visible=school||phase==='unloading'||phase==='arrived';}
   if(!meshes[0].visible)return;
-  door.set(-mint.halfX-.02,.02,mint.doorZ).applyQuaternion(bus.coach.quaternion).add(bus.coach.position);
+  door.set(-shuttle.halfX-.02,.02,shuttle.doorZ).applyQuaternion(bus.coach.quaternion).add(bus.coach.position);
   for(let i=0;i<team;i++){
    const f=T.MathUtils.clamp((time-i*interval)/walk,0,1);
    if(school?f>=1:f<=0)continue;

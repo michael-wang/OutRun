@@ -71,11 +71,14 @@ test('R1 switches between empty school pickup, loaded park practice and an ordin
   await expect(gas).toBeVisible();
  }
  await page.goto('/src/homeward/?town=practice');
- await expect(page.locator('#sight-enter')).toHaveText('開薄荷號出發');
+ await expect(page.locator('#sight-enter')).toHaveText('開海風號出發');
  await expect(page.locator('#summary')).toContainText('接 8 位小球員');
  await page.locator('#sight-enter').tap();
  await expect(gas).toBeVisible({timeout:90000});
- await expect(page.locator('html')).toHaveAttribute('data-player-car','Seabreeze-Mint-09');
+ await expect(page.locator('html')).toHaveAttribute('data-player-car','Seabreeze-Classic-09');
+ await expect(page.locator('#coach-mirror')).toHaveCount(1);
+ await expect(page.locator('#coach-mirror')).toBeHidden();
+ await expect(page.locator('#coach-line')).toBeHidden();
  await expect(page.locator('#homeward-timer')).toBeHidden();
  expect(await state()).toMatchObject({start:1100,town:{trip:{phase:'pickup',riders:0}}});
  await select('1752');
@@ -98,6 +101,7 @@ test('R1 switches between empty school pickup, loaded park practice and an ordin
  await page.locator('#sight-enter').tap();
  await expect(gas).toBeVisible({timeout:90000});
  await expect(page.locator('html')).toHaveAttribute('data-player-car','Mandarin-SUN-062-R7');
+ await expect(page.locator('#coach-mirror,#coach-line')).toHaveCount(0);
  expect((await state()).town.trip).toBeUndefined();
  expect(errors).toEqual([]);
 });

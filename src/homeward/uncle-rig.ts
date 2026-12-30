@@ -1,5 +1,5 @@
-import {Group,MathUtils,Mesh,MeshLambertMaterial,Quaternion,type Scene} from 'three';
-import {riderJacket} from './scooter-rider';
+import {CylinderGeometry,Group,MathUtils,Mesh,MeshLambertMaterial,Quaternion,type Scene} from 'three';
+import {riderJacket,riderShirt} from './scooter-rider';
 import {origin} from './town-road';
 import {plan,practicePoint} from './practice-road';
 import {model} from './world';
@@ -19,6 +19,19 @@ export function uncleRig(scene:Scene,paint:number){
  root.name='小滿騎士';root.visible=false;scene.add(root);
  const {geometry,shirt}=riderJacket(paint);
  const coat=new Mesh(geometry,new MeshLambertMaterial({vertexColors:true}));
+ const trim=new MeshLambertMaterial({color:shirt});
+ const band=new CylinderGeometry(.5,.5,1,12);
+ function stripe(parent:Group,y:number,w:number,h:number){
+  const part=new Mesh(band,trim);
+  part.scale.set(w,h,w);part.position.y=y;parent.add(part);
+ }
+ let uniform=shirt;
+ function dress(paint:number){
+  if(uniform===riderShirt(paint))return;
+  const next=riderJacket(paint);
+  coat.geometry.dispose();coat.geometry=next.geometry;
+  uniform=next.shirt;trim.color.setHex(uniform);
+ }
  coat.rotation.x=.31;coat.position.set(0,-.858,-.391);
  chest.add(coat);
  const neck=joint(chest,0,.575,-.025),hat=joint(neck,0,.185,0),jaw=joint(neck,0,.031,-.165);
@@ -43,10 +56,10 @@ export function uncleRig(scene:Scene,paint:number){
   k.box(cream,0,-.036,-.02,.119,.03,.014);
   k.orb(0xec6758,0,-.109,-.011,.093,.041,.029);
  }));
+ stripe(hat,-.019,.469,.023);
  hat.add(model(k=>{
   k.orb(cream,0,.064,0,.467,.33,.461);
   k.pole(navy,0,.007,0,.471,.048,.47);
-  k.pole(shirt,0,-.019,0,.469,.023,.47);
   k.orb(black,0,-.006,-.18,.398,.041,.295);
   for(const d of [-1,1]){
    k.orb(cream,d*.192,-.056,.04,.078,.17,.204);
@@ -73,9 +86,9 @@ export function uncleRig(scene:Scene,paint:number){
  });
  const arms=[-1,1].map(d=>{
   const upper=joint(chest,d*.196,.406,0),elbow=joint(upper,0,-.315,0);
+  stripe(upper,-.206,.16,.115);
   upper.add(model(k=>{
    k.orb(navy,0,-.089,0,.178,.337,.183);
-   k.pole(shirt,0,-.206,0,.16,.115,.166);
    k.pole(cream,0,-.262,0,.163,.023,.164);
    k.orb(tan,0,-.293,0,.132,.151,.133);
   }));
@@ -94,6 +107,7 @@ export function uncleRig(scene:Scene,paint:number){
  function pose(c:UncleChase){
   root.visible=shade.visible=c.walk;
   if(!c.walk)return;
+  dress(c.rider!.paint);
   const t=c.age,pace=c.stride*PI*2,up=step(t,getUp,getUp+.48),launch=step(t,runAt-.28,runAt+.15);
   const tired=step(t,winded-.57,winded+.24),back=step(t,lookBack,lookBack+.71);
   const leave=step(t,curtain,curtain+.62),rest=tired*(1-leave);

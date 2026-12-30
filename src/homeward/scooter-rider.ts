@@ -79,8 +79,9 @@ function riderShape(shirt:number,torsoOnly:boolean|'jacket'){
  return p.finish();
 }
 
+export const riderShirt=(paint:number)=>shirts[paint%shirts.length];
 export function riderJacket(paint:number){
- const shirt=shirts[paint%shirts.length];
+ const shirt=riderShirt(paint);
  return {shirt,geometry:riderShape(shirt,'jacket')};
 }
 
@@ -104,7 +105,7 @@ export function scooterWardrobe(mesh:(g:T.BufferGeometry)=>T.Mesh){
   return mesh(shapes.get(key)!);
  }
  function rider(paint:number,torsoOnly=false){
-  const colour=shirts[paint%shirts.length];
+  const colour=riderShirt(paint);
   return wear(colour+'-'+torsoOnly,()=>riderShape(colour,torsoOnly));
  }
  function cape(at:number){
