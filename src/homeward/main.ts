@@ -176,6 +176,7 @@ async function enterSession(){
  const leaves=camphorWake(scene,map.shadeFoliage,heroSession.signal);
  const traffic=actors(scene,look,branch?.contact),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
  const localVehicles=trial?.vehicles(traffic);
+ const episode=trial?.episode(scene,heroSession.signal);
  const pursuit=new HomewardPursuit(traffic.pool,touring||trial?'off':'auto');
  pursuit.reset(initialStation);
  const rival=touring||trial?undefined:pursuitView(scene);
@@ -262,6 +263,7 @@ async function enterSession(){
    audio??=new AudioContext();
    if(audio.state!=='running')void resumeStageAudio(audio,activated).catch(()=>{});
    sound??=homewardSound(audio,pauseMenu.volume(),touring,motor,music.mix.attach(audio,audio.destination).drive);
+   episode?.attach(audio,sound.bus);
    motor=undefined;
    return audio;
   }catch(error){console.warn('Homeward audio unavailable',error);return undefined;}
@@ -311,6 +313,8 @@ async function enterSession(){
   if(!playing()&&!pausedAtGrid)return;
   if(pausedAtGrid){grid.hidden=true;showLaunch(false);}
   orbit.suspend();
+  episode?.pause();
+  if(episode)music.dialogue(false);
   music.mix.menu(()=>sound?.pause());
   timerRoot.setAttribute('data-frozen','');
   phase='paused';pauseMenu.show(true);input.clear();pad.neutralize();
@@ -319,6 +323,7 @@ async function enterSession(){
  let rewardMessage='';
  function result(){
   phase='finished';
+  episode?.cut();
   sound?.pause();
   if(trial){
    music.stop();
@@ -352,6 +357,7 @@ async function enterSession(){
  async function start(s:number,fromCheckpoint=false){
   if(phase==='loading'||phase==='celebrating')return;
   playStats.end('restart');
+  episode?.cut();
   finale=-1;
   music.reset();
   phase='loading';menu.hidden=true;sheet('回帆線','正在準備起跑區…');
@@ -412,6 +418,10 @@ async function enterSession(){
   const grade=stance.set(s,m.lateral,m.heading+m.rotation,m.steering,m.speed,brake,dt,p,branch?.localPosition());
   passengers?.();
   localVehicles?.(elapsed);
+  if(episode){
+   episode.update(playing());
+   music.dialogue(!!branch?.residents?.chase?.mirror&&pauseMenu.volume()>0);
+  }
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
   const beam=lamps.update(car,s,rain,true);car.userData.beam=beam;
   car.userData.brakeLights?.set(brake>.22);
@@ -562,6 +572,7 @@ async function enterSession(){
    if(finale>=finaleDuration)result();
   }else if(playing()||phase==='ready'||drive.s!==from){
    render(dt,branch?travel:drive.s-from);
+   episode?.draw(renderer);
    if(playing()&&trial?.finished(drive))result();
   }
   requestAnimationFrame(frame);
@@ -589,6 +600,8 @@ async function enterSession(){
  sheet('回帆線','朝潮・暮燈　 /　全程 21.60 km　 /　44 彎');
  const vehicles=['car','van','bus','pickup'].map(kind=>traffic.pool.find(a=>a.type===kind&&a.at>=selectedStart)?.obj);
  primeVehicleBuffers(scene,[rival?.body,...vehicles],()=>render(.016,0));
+ // Compile the inset pass behind the loading sheet, before the stunt.
+ if(episode){episode.draw(renderer,true);renderer.render(scene,camera);}
  await progress(94,'正在準備雨景與路面反光');
  // The first wet stretch can see both the GT and the tea pickup, even
  // when neither is visible at the selected start.
@@ -614,6 +627,7 @@ async function enterSession(){
    sparks:()=>sparks.inspect(),
    traffic:()=>traffic.pool.filter(a=>a.active).map(({at,type,s,x,speed,hornAt,crashedAt})=>({at,type,s,x,speed,hornAt,crashedAt})),
    streetTraffic:()=>branch?.residents?.inspect()??[],
+   episode:()=>episode?.inspect(),
    cameraOrbit:()=>({angle:orbit.angle,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),car:car.position.toArray()}),
    state:()=>({phase,town:branch?.inspect(),particles:debris.stats(),tuning:setup,...drive,selectedStart,rival:pursuit.active,passes:pursuit.passes,leaves:leaves.stats(),
     clock:{...clock,won:[...clock.won],remaining:touring?null:Math.max(0,clock.deadline-drive.elapsed)},

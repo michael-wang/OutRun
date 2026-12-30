@@ -39,9 +39,9 @@ function rub(d:Drive,dt:number,side:number,relative:number,curving:boolean){
  return relative-side*Math.min(into,dt*2.8*smoothstep(m.speed,0,3));
 }
 
-export function schoolDrive(practice=false){
+export function schoolDrive(practice=false,story=false){
  const trip=practice?practiceTrip():undefined,roadPoint=practice?practicePoint:routePoint;
- const residents=practice?practiceTraffic():undefined;
+ const residents=practice?practiceTraffic(story):undefined;
  let car:Car|undefined,previous:Car|undefined;
  let previousRotation=0,distance=0,parked=false,done=false;
  function reset(d:Drive){
@@ -49,7 +49,7 @@ export function schoolDrive(practice=false){
   const atPark=practice&&d.start===junction;
   trip?.reset(atPark);
   residents?.reset(atPark);
-  if(atPark){publish(d,1690,0,0);parked=true;}
+  if(atPark){publish(d,story?56:1690,0,0);parked=true;}
   else if(d.s>=turnStart)car=locate(d);
  }
  function locate(d:Drive){
@@ -172,6 +172,7 @@ export function schoolDrive(practice=false){
   d.previous.s=previous?.t??q.t;d.s=q.t;
   m.lateral=q.x;m.heading=heading;m.sideSpeed=m.speed*sin(heading);
   residents.step(d,dt);
+  residents.chase?.step(d.elapsed,dt,d.s,m.lateral,m.heading+m.rotation,m.speed);
   d.previous.s=previousS;
   publish(d,d.s,m.lateral,clamp(m.heading,heading-1.2*dt,heading+1.2*dt));
   if(car!.x!==q.x||car!.yaw!==q.yaw)edges(d,car!,dt);

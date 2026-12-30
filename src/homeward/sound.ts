@@ -198,7 +198,7 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
   shots.clear();
  }
  return {
-  drive,
+  drive,bus,
   start(volume:number){
    setLevel(volume);active=volume>0;target(master.gain,active?1:0,.02);
    target(playerBus.gain,playerLevel,.04);

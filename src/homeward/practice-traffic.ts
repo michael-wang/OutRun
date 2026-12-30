@@ -7,6 +7,7 @@ import type {Drive} from './drive';
 import type {actors} from './traffic';
 import {curvature,dropX,halfRoad,plan,practicePoint,streetLanes} from './practice-road';
 import {origin} from './town-road';
+import {UncleChase,scooterAt,uncle,type Spill} from './uncle-chase';
 
 const {clamp,smoothstep,lerp}=MathUtils;
 type Kind='car'|'bike'|'scooter';
@@ -66,20 +67,26 @@ function resident([gate,at,d,v,type,paint]:Entry,short:boolean){
  };
  return {gate,short,at,d,v,type,paint,path,halfX:car?1:.41,halfZ:car?2.33:bike?1.02:.95,
   ...driverState(v),s:at,x:path.centre(at),touchingPlayer:false,active:false,started:false,
-  fall:null as null|{s:number;x:number;side:number;speed:number;launch:number;time:number}};
+  fall:null as null|Spill};
 }
 type Resident=ReturnType<typeof resident>;
 
-export function practiceTraffic(){
- const pool=[...street.map(a=>resident(a,false)),...approach.map(a=>resident(a,true))];
+export function practiceTraffic(story=false){
+ // One rider in clear view from the shop street. Keep the other
+ // neighbourhoods' waves, including normal overtaking and collision.
+ const script:Entry[]=story?[[0,uncle.at,0,10.4,'scooter',uncle.paint],[0,218,1,12.8,'car',0x407576],
+  ...street.filter(a=>a[1]>=347)]:street;
+ const chase=story?new UncleChase():undefined;
+ const pool=[...script.map(a=>resident(a,false)),...(story?[]:approach.map(a=>resident(a,true)))];
  const active:Resident[]=[],road:Obstacle[]=[];
  let short=false;
  function reset(park:boolean){
-  short=park;
+  chase?.reset();
+  short=park&&!story;
   for(const a of pool){
    Object.assign(a,driverState(a.v));
    a.s=a.at;a.x=a.path.centre(a.at);a.fall=null;
-   a.started=a.active=park&&a.short;a.touchingPlayer=false;
+   a.started=a.active=short?a.short:story&&park&&a.gate===0;a.touchingPlayer=false;
   }
  }
 
@@ -126,6 +133,7 @@ export function practiceTraffic(){
    const face=meetVehicle(d,a,a.type,halfX,halfZ,a.previousS,a.vx,halfRoad(d.s));
    if(face&&a.type!=='car'){
     a.fall={s:a.s,x:a.x,time:d.elapsed,side:Math.sign(a.steer)||1,speed,launch};
+    if(a.type==='scooter'&&a.at===uncle.at)chase?.begin(a.fall);
     a.active=false;continue;
    }
    // Preserve contact during a merge even if a corner or sudden braking
@@ -139,7 +147,7 @@ export function practiceTraffic(){
    }
   }
  }
- return {step,reset,pool,inspect:()=>pool.filter(a=>a.active).map(a=>({
+ return {step,reset,pool,chase,inspect:()=>pool.filter(a=>a.active).map(a=>({
   at:a.at,s:a.s,x:a.x,type:a.type,speed:a.speed,touch:a.touchingPlayer,
  }))};
 }
@@ -157,14 +165,16 @@ export function streetVehicles(fleet:StreetFleet,traffic:ReturnType<typeof actor
  return (time:number)=>{
   for(const [i,a] of fleet.pool.entries()){
    const {obj,rider,frame,airborne}=views[i],fall=a.fall;
-   obj.visible=a.active||!!fall&&time-fall.time<4;
+   const star=fall&&fall===fleet.chase?.fall?fleet.chase:undefined;
+   obj.visible=a.active||!!fall&&(star?star.phase!=='done':time-fall.time<4);
    if(!obj.visible)continue;
+   if(rider)rider.visible=!star?.walk;
    let s=a.s,x=a.x;
    const flight=airborne(!!fall);
    if(frame&&rider){
     if(fall){
-     const t=time-fall.time,slide=fall.launch*.57*(1-Math.exp(-t*2.3))/2.3;
-     s=fall.s+slide;x=fall.x+fall.side*Math.min(1.3,slide*.18);
+     const t=time-fall.time;
+     ({s,x}=scooterAt(fall,t));
      const pitch=.85*Math.sin(Math.min(1,t/.19)*1.57)*(1-smoothstep(t,.13,.57));
      const tip=smoothstep(t,.13,.57);
      frame.rotation.set(-pitch,fall.side*tip*.36,-fall.side*tip*1.48,'YXZ');

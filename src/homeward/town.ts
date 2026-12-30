@@ -8,6 +8,7 @@ import {clearPractice,installPractice} from './practice-street';
 import {corners,drop,practicePoint,pickupX,dropX} from './practice-road';
 import {team} from './practice-trip';
 import {streetVehicles} from './practice-traffic';
+import {uncleStage} from './uncle-stage';
 import type {Drive} from './drive';
 import './town.css';
 
@@ -17,15 +18,16 @@ const set=(id:string,text:string)=>{const node=el(id);if(node.textContent!==text
 
 export function townTrial(route:'straight'|'right'|'practice'){
  const practice=route==='practice';
+ const story=practice&&new URLSearchParams(location.search).get('event')==='uncle';
  const touring=practice||new URLSearchParams(location.search).get('car')!=='swallow';
  selectCoach(practice);
  const bus=practice?teamCoach():undefined;
  const carName=bus?'海風少棒・接送小巴':touring?'小橘 SUN-062':'海燕 62';
- const branch=route!=='straight'?schoolDrive(practice):undefined;
- const other=bus?'小橘右轉':branch?'主線直行':'主線右轉';
- const title=bus?'少棒接送':branch?'主線右轉':'主線直行';
+ const branch=route!=='straight'?schoolDrive(practice,story):undefined;
+ const other=story?'一般接送':bus?'小橘右轉':branch?'主線直行':'主線右轉';
+ const title=story?'阿北，你的機車咧？':bus?'少棒接送':branch?'主線右轉':'主線直行';
  const end=2100;
- const otherUrl='?town='+(branch&&!bus?'straight':'right')+(touring?'':'&car=swallow');
+ const otherUrl=story?'?town=practice':'?town='+(branch&&!bus?'straight':'right')+(touring?'':'&car=swallow');
  const switchTrip=()=>location.assign(otherUrl);
  function intro(join:HTMLButtonElement){
   document.documentElement.dataset.town=route;
@@ -43,14 +45,20 @@ export function townTrial(route:'straight'|'right'|'practice'){
    set('build','回帆線 R1 · 接送小巴');
    set('summary','天橋後靠右停進黃框，接 9 位小球員。\n沿金色護欄右轉，穿過住宅街去練球。');
    join.textContent='開小巴出發';
+   if(story){
+    document.documentElement.dataset.episode='uncle';
+    set('build','回帆線　／　少棒接送');
+    set('summary','九位小球員都上車了。\n從文具店街出發，沿中線直行。');
+   }
   }
  }
  function mount(pick:HTMLSelectElement){
   document.title=(bus?'回帆線 R1 ｜ ':'回帆線 R0 ｜ ')+title;
   if(bus){
+   if(story)pick.add(new Option('文具店街　隊員已上車',String(junction)));
    pick.add(new Option('全程　海風國小 → 球場',String(start)));
    pick.add(new Option('從天橋前接人','1370'));
-   pick.add(new Option('只練球場進站',String(junction)));
+   if(!story)pick.add(new Option('只練球場進站',String(junction)));
   }else{
    pick.add(new Option(title+'　1.10 km',String(start)));
    if(branch)pick.add(new Option('只練轉角　1.64 km','1640'));
@@ -110,11 +118,11 @@ export function townTrial(route:'straight'|'right'|'practice'){
     pick.value='1370';return ['錯過校門','從天橋前再來一次，靠右停進黃框，等孩子上車。'];
    }
    if(phase==='missed-park'){
-    pick.value=String(junction);return ['錯過球場站','從最後一彎前再試，停在右邊的黃框內。'];
+    pick.value=String(junction);return ['錯過球場站',story?'回到文具店街，再送大家一趟。':'從最後一彎前再試，停在右邊的黃框內。'];
    }
    const length=(branch.inspect().distance/1000).toFixed(2);
-   pick.value=String(start);
-   return [d.start===junction?'進站練習完成':'趕上練球了！','9 位小球員都下車了　·　行駛 '+length+' km'];
+   pick.value=String(story?junction:start);
+   return [d.start===junction&&!story?'進站練習完成':'趕上練球了！','9 位小球員都下車了　·　行駛 '+length+' km'];
   }
   const mark=d.start>stop?'轉角試駕':branch.parked?'校外已試停':'略過校外試停';
   const outcome=d.m.speed>0?'駛入街區':branch.atKerb?'街口靠停':'停在黃框外';
@@ -131,7 +139,9 @@ export function townTrial(route:'straight'|'right'|'practice'){
    return ballTeam(scene,branch.trip,bus);
   }
  }
- return {branch,start,title,touring,carName,intro,mount,hud,result,bus,prepare,install,
+ return {branch,start:story?junction:start,title,touring,carName,intro,mount,hud,result,bus,prepare,install,
+  episode:(scene:Parameters<typeof uncleStage>[0],signal:AbortSignal)=>
+   bus&&branch?.residents?.chase?uncleStage(scene,bus.coach,branch.residents.chase,signal):undefined,
   vehicles:(traffic:Parameters<typeof streetVehicles>[1])=>branch?.residents&&streetVehicles(branch.residents,traffic),
   frameStop:(d:Drive,eye:Vector3,aim:Vector3)=>{
    if(branch?.trip)stopView(d,branch,eye,aim);

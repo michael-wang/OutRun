@@ -52,3 +52,26 @@ html[data-town] .result #menu{gap:8px}
  html[data-town] .result #menu{display:flex;flex-wrap:wrap}
  html[data-town] #trial-actions{flex:1}
 }
+html[data-episode] h1{font-size:clamp(23px,3vw,34px);letter-spacing:.01em;text-wrap:balance}
+html[data-episode] #coach-mirror{
+ position:absolute;pointer-events:none;box-sizing:content-box;
+ border:clamp(4px,.48vw,8px) solid #1a2227;border-radius:clamp(13px,1.9vw,32px);
+ transform:translate(calc(-1 * clamp(4px,.48vw,8px)),calc(-1 * clamp(4px,.48vw,8px)));
+ outline:1px solid #9cabaa;z-index:2
+}
+html[data-episode] #hud.watching #notice{display:none}
+html[data-episode] #hud.watching #town-cue{
+ top:max(48px,9vh);left:var(--edge);transform:none;font-size:clamp(11px,1.22vw,18px)
+}
+#coach-line{
+ position:absolute;pointer-events:none;bottom:max(5.2%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ max-width:62vw;display:flex;gap:.58em;align-items:center;justify-content:center;padding:.3em .95em;
+ background:#081b27df;border-radius:.5em;color:white;font-weight:800;font-size:clamp(15px,1.87vw,31px);
+ line-height:1.37;letter-spacing:.016em;box-shadow:0 3px 11px #0003;text-shadow:0 1px 2px #040d17;text-wrap:balance
+}
+#coach-line b{font-size:.74em;color:#ffca70;white-space:nowrap}
+#coach-line[data-who=小球員] b{color:#9befec}
+#coach-line[data-who=教練] b{color:#ebbaff}
+@media(pointer:coarse),(max-width:850px){
+ #coach-line{max-width:48vw;bottom:5%;font-size:clamp(14px,2.06vw,20px);width:max-content;padding:.4em .7em}
+}

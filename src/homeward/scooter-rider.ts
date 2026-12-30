@@ -20,7 +20,7 @@ function panels(p:Press,rows:Section[],sides=12,finish=0){
 const round=new T.SphereGeometry(1,8,6);
 const navy=0x233951,denim=0x304963,skin=0xc68961,trim=0xfff0c7;
 const shirts=[0xffb524,0x579db3,0xcf5645,0x269583,0xf3d29a];
-function riderShape(shirt:number,torsoOnly:boolean){
+function riderShape(shirt:number,torsoOnly:boolean|'jacket'){
  const p=new Press();
  const ball=(c:number,x:number,y:number,z:number,w:number,h:number,d:number)=>
   p.add(round,c,0,[x,y,z],[w,h,d]);
@@ -34,6 +34,7 @@ function riderShape(shirt:number,torsoOnly:boolean){
   [1.445,-.059,.101,.088,navy],[1.476,-.062,.105,.09,shirt],
   [1.484,-.065,.078,.078,navy]
  ]);
+ if(torsoOnly==='jacket')return p.finish();
  // Neck, ear pads, open-face helmet with a contrasting lower gasket and peak.
  ball(skin,0,1.496,-.079,.079,.096,.076);
  ball(0x30252a,0,1.577,-.102,.132,.145,.134);
@@ -76,6 +77,11 @@ function riderShape(shirt:number,torsoOnly:boolean){
   p.box(0xc7c5b6,side*.151,.397,-.164,.126,.022,.222);
  }
  return p.finish();
+}
+
+export function riderJacket(paint:number){
+ const shirt=shirts[paint%shirts.length];
+ return {shirt,geometry:riderShape(shirt,'jacket')};
 }
 
 function rainJacket(colour:number){
