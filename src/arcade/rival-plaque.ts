@@ -1,9 +1,10 @@
+import {drawTargetChevrons} from './target-chevrons';
+
 export function drawRivalPlaque(canvas:HTMLCanvasElement,name?:string,rank?:number){
  const c=canvas.getContext('2d')!;
  c.clearRect(0,0,canvas.width,canvas.height);
  c.save();
- // A compact plaque above the horizon. Its thin leader reaches DOWN toward
- // the car roof, so the readable block no longer masks the upcoming roadway.
+ // Keep the name and rank high enough to leave the road visible.
  c.shadowColor='rgba(0,8,17,.82)';c.shadowBlur=12;c.shadowOffsetY=5;
  c.beginPath();c.moveTo(27,21);c.lineTo(473,21);c.lineTo(500,48);
  c.lineTo(488,120);c.lineTo(24,120);c.lineTo(13,104);c.lineTo(18,41);
@@ -32,13 +33,6 @@ export function drawRivalPlaque(canvas:HTMLCanvasElement,name?:string,rank?:numb
  }else{
   c.fillStyle="#ffffff";c.textAlign="center";c.textBaseline="middle";c.font='italic 900 70px "Arial Black",Arial,sans-serif';c.fillText("RIVAL",256,77,404);
  }
- // A slender 42px screen-space leader ends just above the target's roof.
- // It is part of this same canvas and adds zero GPU draw calls.
- c.shadowBlur=0;c.strokeStyle='rgba(11,20,27,.93)';c.lineWidth=11;
- c.beginPath();c.moveTo(256,120);c.lineTo(256,302);c.stroke();
- c.strokeStyle='#ff9c95';c.lineWidth=5;
- c.beginPath();c.moveTo(256,120);c.lineTo(256,302);c.stroke();
- c.beginPath();c.moveTo(241,294);c.lineTo(256,323);c.lineTo(271,294);c.closePath();
- c.fillStyle='#ff7773';c.fill();c.strokeStyle='#4b1018';c.lineWidth=3;c.stroke();
+ drawTargetChevrons(c,256,131);
  c.restore();
 }

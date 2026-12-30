@@ -1,4 +1,5 @@
 import {schoolDrive} from './town-drive';
+import {chevronWidth,chevronHeight,drawTargetChevrons} from '../arcade/target-chevrons';
 import {Vector3,type Camera} from 'three';
 import {point} from './route';
 import {junction,mouth,parking,start,stop,turnStart,worldPoint} from './town-road';
@@ -83,6 +84,11 @@ export function townTrial(route:'straight'|'right'|'practice',fromMenu=false){
    plaque=document.createElement('div');
    plaque.id='pickup-flag';plaque.hidden=true;
    plaque.innerHTML='<b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff9de"/><path fill="none" stroke="#bd3125" stroke-width="2" stroke-dasharray="2 1" d="M5 4Q14 12 5 20M19 4Q10 12 19 20"/></svg>少棒上車</b>';
+   const pointer=document.createElement('canvas');
+   pointer.width=chevronWidth;pointer.height=chevronHeight;
+   pointer.setAttribute('aria-hidden','true');
+   drawTargetChevrons(pointer.getContext('2d')!,chevronWidth/2,0);
+   plaque.append(pointer);
    el('hud').append(plaque);
   }
  }
@@ -95,7 +101,12 @@ export function townTrial(route:'straight'|'right'|'practice',fromMenu=false){
   point(stop+pickupSpan,pickupX,.52+Math.max(0,18-left)*.075,target).project(camera);
   plaque.hidden=Math.abs(target.z)>1||Math.abs(target.x)>.95||Math.abs(target.y)>.96;
   if(plaque.hidden)return;
-  plaque.classList.toggle('inside',inside);
+  if(plaque.classList.contains('inside')!==inside){
+   plaque.classList.toggle('inside',inside);
+   const c=plaque.querySelector('canvas')!.getContext('2d')!;
+   c.clearRect(0,0,chevronWidth,chevronHeight);
+   drawTargetChevrons(c,chevronWidth/2,0,inside);
+  }
   plaque.style.left=((1+target.x)*50).toFixed(2)+'%';
   plaque.style.top=((1-target.y)*50).toFixed(2)+'%';
  }

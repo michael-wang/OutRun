@@ -1,8 +1,8 @@
 import {type MeshLambertMaterial,type Scene} from 'three';
-import {Kit,onRoad,type Label} from './kit';
+import {Kit,type Label} from './kit';
 import {streetAtlas} from './tiles';
 import {model,Surface,type loadWorldData} from './world';
-import {block,origin,stop,turnStart} from './town-road';
+import {block,origin,turnStart} from './town-road';
 import {corners,drop,dropX,halfRoad,level,plan,practicePoint,seam,streetLanes} from './practice-road';
 import {ballpark} from './practice-park';
 
@@ -255,10 +255,7 @@ function avenue(at:Site,begin:number,end:number){
   }
  }
 }
-function signs(k:Kit,at:Site){
- const stopSign=onRoad(k,stop+17,10.61,.13);
- stopSign.pole(black,0,2.51,0,.13,5.05);
- stopSign.sign('少棒上車',green,0,4.66,.114,3.69,1.36);
+function signs(at:Site){
  for(const [t,text] of [[194,'↰ 榕樹巷'],[399,'山腳路 ↱'],[604,'球場 ↱'],[861,'↑ 海風球場'],[1287,'↑ 球場 800m'],[1694,'球場入口 ↱'],[2034,'少棒下車 ↱']] as const){
   const a=at(t,halfRoad(t)+1.77,.15);
   a.pole(black,0,2.8,0,.169,5.57);
@@ -292,14 +289,14 @@ function signs(k:Kit,at:Site){
 export function installPractice(scene:Scene,asphalt:MeshLambertMaterial){
  paving(scene,asphalt);
  const labels:Label[]=[];
- function lot(draw:(at:Site,root:Kit)=>void){
+ const addLabel=(label:Label)=>labels.push(label);
+ function lot(draw:(at:Site)=>void){
   scene.add(model(k=>{
-   const root=new Kit(k.write,undefined,0,l=>labels.push(l));
-   const at:Site=(t,x,y=0,angle=0)=>new Kit(k.write,practicePoint(t,x).setY(level(t)+y),origin.h+plan(t).angle+angle,root.label);
-   draw(at,root);
+   const at:Site=(t,x,y=0,angle=0)=>new Kit(k.write,practicePoint(t,x).setY(level(t)+y),origin.h+plan(t).angle+angle,addLabel);
+   draw(at);
   }));
  }
- lot((at,k)=>signs(k,at));
+ lot(signs);
  for(const begin of [171,381,591])lot(at=>neighborhood(at,begin,begin+210));
  for(const begin of [800,1040,1280,1520])lot(at=>avenue(at,begin,begin+240));
  lot(at=>{

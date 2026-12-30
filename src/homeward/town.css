@@ -27,7 +27,7 @@ html[data-town] #town-cue{
 }
 #pickup-flag{
  --edge:#ffe57c;--cloth:linear-gradient(#d8382c,#9c1620);position:absolute;
- transform:translate(-50%,-100%);padding-bottom:clamp(25px,8.4dvh,85px);
+ transform:translate(-50%,-100%);
  font-size:clamp(13px,min(1.58vw,3.7dvh),26px);filter:drop-shadow(0 2px 2px #10121bc7);
  color:#fff;white-space:nowrap;pointer-events:none
 }
@@ -37,9 +37,7 @@ html[data-town] #town-cue{
  padding:.19em .54em .22em .36em;transform:skewX(-7deg);text-shadow:0 .09em #371815
 }
 #pickup-flag svg{width:1.24em;height:1.24em}
-#pickup-flag:before,#pickup-flag:after{content:"";position:absolute;background:var(--edge);left:50%;transform:translateX(-50%)}
-#pickup-flag:before{top:1.5em;bottom:.4em;width:max(2px,.14em);outline:1px solid #362522}
-#pickup-flag:after{bottom:0;width:.95em;height:.73em;clip-path:polygon(0 0,100% 0,50% 100%)}
+#pickup-flag canvas{display:block;margin:.12em auto 0;width:2.65em;height:auto}
 #pickup-flag.inside{--cloth:linear-gradient(#008968,#035049);--edge:#95ffda}
 html[data-town] #town-next{white-space:nowrap;font-size:clamp(12px,1.25vw,17px);padding:.55em .78em}
 html[data-town] #alternate{font-weight:700;color:#ffe0a4}
