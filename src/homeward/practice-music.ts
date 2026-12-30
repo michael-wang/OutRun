@@ -28,10 +28,10 @@ function closeGroove(buffer:AudioBuffer){
 
 type Clip={buffer?:AudioBuffer;request?:AbortController;failed?:boolean};
 type Part={source:AudioBufferSourceNode;gain:GainNode;start:number;target:number};
-function fade(part:Part,value:number){
+function fade(part:Part,value:number,duration=.032){
  if(value===part.target)return;
  part.target=value;
- ramp(part.gain.gain,part.gain.context.currentTime,value,.032);
+ ramp(part.gain.gain,part.gain.context.currentTime,value,duration);
 }
 function close(part?:Part){
  if(!part)return;
@@ -111,15 +111,12 @@ export function practiceMusic(trip:Trip,signal:AbortSignal,context:()=>AudioCont
    if(!arriving)prepare(drive);
    if(arriving||street>=1400)prepare(field);
   }
-  if(phase==='pickup')return;
+  // First throttle starts the drive. Keep the same loop through the school stop.
   if(!road&&drive.buffer&&(!arriving||position>0)){
    road=begin(drive.buffer,position,true);
+   if(!arriving)fade(road,1,.25);
   }
-  if(!arriving){
-   // The first child moves at .25 s. Follow the actual walk and door latch.
-   if(road)fade(road,phase==='boarding'?clamp((t-.25)/(trip.cues.board-.43)):1);
-   return;
-  }
+  if(!arriving)return;
   // Leave the last catches to the street. A long walk can outlast the
   // natural decay of the one-shot, especially at the edge of the bay.
   const end=Math.min((field.buffer?.duration??27.6)-.25,trip.cues.end-.55);

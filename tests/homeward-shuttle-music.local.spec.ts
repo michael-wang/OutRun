@@ -2,6 +2,19 @@ import {expect,test} from '@playwright/test';
 
 test.use({viewport:{width:844,height:390},isMobile:true,hasTouch:true,serviceWorkers:'block'});
 
+test('the empty shuttle starts its driving music on first throttle before school',async({page})=>{
+ await page.goto('/src/homeward/?town=practice');
+ await page.locator('#sight-enter').tap();
+ const gas=page.locator('[data-gas-ready]').first();
+ await expect(gas).toBeVisible({timeout:90000});
+ const music=()=>page.evaluate(()=>(window as any).homewardReview.audio().music);
+ expect(await music()).toMatchObject({playing:false,time:0});
+ await gas.tap();
+ await expect.poll(async()=>(await music()).level,{timeout:10000}).toBeCloseTo(.5,2);
+ expect(await page.evaluate(()=>(window as any).homewardReview.state().town.trip)).toMatchObject({phase:'pickup',riders:0});
+ expect(await music()).toMatchObject({roadPlaying:true,fieldPlaying:false});
+});
+
 test('one continuous shuttle mix follows speech, the player slider and a restart',async({page})=>{
  const cues:string[]=[];
  page.on('request',r=>{
