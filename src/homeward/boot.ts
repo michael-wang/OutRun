@@ -47,7 +47,7 @@ document.documentElement.dataset.loading='true';
 async function enter(){
  if(import.meta.env.DEV&&window.parent===window&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)){
   const route=new URLSearchParams(location.search).get('town');
-  if(route==='straight'||route==='right'){
+  if(route==='straight'||route==='right'||route==='practice'){
    trial=(await import('./town')).townTrial(route);
    initialStation=trial.start;
    // The trial waits for a tap before loading main and its HUD controls.

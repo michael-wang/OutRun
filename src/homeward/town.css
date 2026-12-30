@@ -4,7 +4,16 @@ html[data-loading][data-town-car=mandarin] #sheet{
   url('./town-mandarin.webp') right bottom/auto 100% no-repeat,#081f30;
 }
 html[data-town] #content header{letter-spacing:.035em}
+/* Chase camera at the school pickup, captured in the local R1 session. */
+html[data-loading][data-town-car=coach] #sheet{
+ background:linear-gradient(90deg,#081f30 14vw,transparent 49vw),
+  url('./town-coach.webp') 14vw center/auto 100% no-repeat,#081f30;
+}
 @media(orientation:portrait){
+ html[data-loading][data-town-car=coach] #sheet{
+  background:linear-gradient(#081f30,transparent 40%) bottom/100% 51vw no-repeat,
+   url('./town-coach.webp') center bottom/auto 51vw no-repeat,#081f30;
+ }
  html[data-loading][data-town-car=mandarin] #sheet{
   background:linear-gradient(#081f30 0%,transparent 40%) bottom/100% 58vw no-repeat,
    url('./town-mandarin.webp') center bottom/100% auto no-repeat,#081f30;

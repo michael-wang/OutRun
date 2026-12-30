@@ -124,10 +124,14 @@ async function enterSession(){
   const {s,m,elapsed}=drive;
   if(m.speed<3)return;
   const at=s+(face==='rear'?1.96:face==='behind'?-1.96:.35);
-  const {h}=sample(at);
+  const street=trial?.bus&&branch?.streetCar;
+  const h=street?sample(s).h+m.heading+m.rotation:sample(at).h;
   sparkRight.set(Math.cos(h),0,Math.sin(h));sparkAlong.set(Math.sin(h),0,-Math.cos(h));
   const offset=face==='rear'||face==='behind'?side*.88:Math.sign(side)*.97;
-  point(at,m.lateral+offset,.5,sparkOrigin);
+  if(street){
+   sparkOrigin.copy(car.position).addScaledVector(sparkRight,offset).addScaledVector(sparkAlong,at-s);
+   sparkOrigin.y+=.5;
+  }else point(at,m.lateral+offset,.5,sparkOrigin);
   sparks.burst(elapsed,sparkOrigin,sparkRight,sparkAlong,strength,'metal',m.speed,side*.45,scrape);
   nextScrape=elapsed+.065;
  }
@@ -139,9 +143,9 @@ async function enterSession(){
  }
  let phase:'ready'|'playing'|'paused'|'finished'|'celebrating'|'loading'='ready';
  fit();window.addEventListener('resize',()=>{fit();if(phase==='finished'||phase==='paused')renderer.render(scene,camera)});
- const car=createArcadePlayerCar();
+ const car=trial?.bus?.coach??createArcadePlayerCar();
  const views=mountDrivingViews(camera,car,orbit,()=>phase==='ready'||phase==='playing',heroSession.signal);
- document.title='回帆線 ｜ 朝潮・暮燈';
+ document.title=trial?.bus?'回帆線 R1 ｜ 少棒接送':'回帆線 ｜ 朝潮・暮燈';
  el('hud').classList.add('sunset');
  const ocean=environment(scene,renderer,look),celebrate=celebration(scene,true);
  let audio:AudioContext|undefined,finale=-1;
@@ -165,9 +169,9 @@ async function enterSession(){
   return progress(loaded,title);
  }
  const map=world(scene,weather.mat,lamps,data,look,trial?.opening);
- trial?.install?.(scene,weather.mat);
+ const passengers=trial?.install?.(scene,weather.mat);
  await Promise.all([advance(24,'正在準備沿途風景'),
-  preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look).then(()=>advance(12,'正在準備海岸公路'))]);
+  (trial?.bus?Promise.resolve():preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look)).then(()=>advance(12,'正在準備海岸公路'))]);
  look.enamel(car);map.shadeCar(car);weather.attachCar(car);
  const leaves=camphorWake(scene,map.shadeFoliage,heroSession.signal);
  const traffic=actors(scene,look,branch?.contact),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
@@ -179,6 +183,7 @@ async function enterSession(){
  for(const panel of scene.getObjectByName('approach-bend-guides')!.children)lamps.receive((panel as T.Mesh).material as T.Material,'panel');
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(touring?1.03:1.25,touring?2.14:2.63,1);scene.add(shadow);
+ if(trial?.bus)shadow.scale.set(1.23,3.52,1);
  const stance=roadStance(car,shadow,branch?.ground);
  const debris=shoulderFX(scene,compact,heroSession.signal);
  let wasLegacy=false;
@@ -247,7 +252,7 @@ async function enterSession(){
   for(const {at,name} of homewardPoints.slice(1))pick.add(new Option(name+'　'+km(Math.round(at/10)*10)+' km',String(at)));
  }
  function openSettings(){
-  if(trial)sheet(trial.title,'回帆線 R0　／　'+trial.carName);
+  if(trial)sheet(trial.title,(trial.bus?'回帆線 R1':'回帆線 R0')+'　／　'+trial.carName);
   else sheet('回帆線',touring?'小橘觀光　·　不限時間':'過檢查點最多保留 6 秒\n乾淨超越 RIVAL 加 '+overtakeSeconds+' 秒');
   (pick.getClientRects().length?pick:go).focus();
  }
@@ -403,7 +408,8 @@ async function enterSession(){
   const t=Math.max(0,finale),s=drive.s+59*(1-Math.exp(-t*m.speed/59));
   const p=sample(s),brake=input.pedal('brake',pad.braking);
   const lock=brakeSkid(m.speed,brake);
-  const grade=stance.set(s,m.lateral,m.heading+m.rotation,m.steering,m.speed,brake,dt,p);
+  const grade=stance.set(s,m.lateral,m.heading+m.rotation,m.steering,m.speed,brake,dt,p,branch?.localPosition());
+  passengers?.();
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
   const beam=lamps.update(car,s,rain,true);car.userData.beam=beam;
   car.userData.brakeLights?.set(brake>.22);
@@ -417,10 +423,12 @@ async function enterSession(){
   views.prepare();
   const local=branch?.chase(drive),viewRoad=local?.road??road;
   const rig=arcadeChase(m.speed,local?.lateral??m.lateral,local?.heading??m.heading,m.rotation,sight.camera);
+  if(trial?.bus){rig.behind+=5.45;rig.eyeHeight+=1.95;}
   camera.fov=phoneChase===sight.camera?followArcadeFov(camera.fov,rig.fov,dt):rig.fov;
   phoneChase=sight.camera;camera.updateProjectionMatrix();
   poseArcadeChase(rig,s,viewRoad,camera.position,aim,car.position,camera.fov,camera.aspect);
   views.adapt(dt,s,m.speed,brake,viewRoad,camera.position,aim,sight.camera);
+  trial?.frameStop(drive,camera.position,aim);
   if(playing())orbit.frame(camera.position,aim,car.position,camera.fov,camera.aspect);
   if(finale>=0){
    const lift=T.MathUtils.smoothstep(t,0,2.3);
@@ -493,7 +501,7 @@ async function enterSession(){
   if(playing()){
    if(from>=finish-2000)music.prepareFinish();
    orbit.update(pad.orbitAxis,pad.cameraResetHeld,dt);
-   input.update(dt,drive.m.speed,drive.m.lateral);
+   input.update(dt,drive.m.speed,trial?.bus&&branch?.streetCar?branch.streetCar.x:drive.m.lateral);
    if(selectedStart===0)playStats.frame(now,drive.s,document.documentElement.dataset.inputMode??'touch',input.usingTilt);
    const gas=input.pedal('gas',pad.throttle),brake=input.pedal('brake',pad.braking);
    for(let remain=dt;remain>.000001;){
@@ -555,7 +563,7 @@ async function enterSession(){
   }
   requestAnimationFrame(frame);
  }
- el('build').textContent=badge();
+ el('build').textContent=trial?.bus?trial.carName:badge();
  el('alternate').hidden=true;
  const coach=traffic.coachworkSample;
  // Roadside stops still use the original fleet material. Prime that as well

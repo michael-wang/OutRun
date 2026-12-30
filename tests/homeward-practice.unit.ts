@@ -1,0 +1,73 @@
+import {afterEach,beforeEach,describe,expect,it} from 'vitest';
+import {newDrive} from '../src/homeward/drive';
+import {schoolDrive} from '../src/homeward/town-drive';
+import {arcLength,junction,stop} from '../src/homeward/town-road';
+import {corners,drop,dropX,halfRoad,parkEnd,pickupX,plan,practicePoint,seam} from '../src/homeward/practice-road';
+import {practiceTrip,team} from '../src/homeward/practice-trip';
+import {selectTouring} from '../src/touring';
+import {axleSupport,playerHalf,selectCoach} from '../src/player-footprint';
+
+describe('R1 coach',()=>{
+ beforeEach(()=>{selectTouring(true);selectCoach(true);});
+ afterEach(()=>{selectCoach(false);selectTouring(false);});
+
+ it('preserves a continuous centre, tangent and room for the wheelbase through each junction',()=>{
+  for(const at of [arcLength,seam,...corners.flatMap(c=>[c.from,c.to])]){
+   const a=practicePoint(at-.001,0),b=practicePoint(at+.001,0);
+   expect(a.distanceTo(b)).toBeCloseTo(.002,5);
+   expect(Math.abs(plan(at+.001).angle-plan(at-.001).angle)).toBeLessThan(.0001);
+   expect(halfRoad(at)).toBeGreaterThan(playerHalf.x*2);
+  }
+  expect(axleSupport()).toBeGreaterThan(1.8);
+  selectCoach(false);
+  expect(playerHalf.z).toBe(1.86);
+ });
+
+ it('requires stopping beside the school, not just braking in a through lane',()=>{
+  const d=newDrive(stop),r=schoolDrive(true);
+  r.reset(d);
+  const step=()=>r.step(d,1/120,0,1,0);
+  r.step(d,.01,0,0,1);
+  expect(r.trip?.read().phase).toBe('pickup');
+  d.m.lateral=pickupX;d.m.speed=1;step();
+  expect(r.trip?.read().phase).toBe('pickup');
+  d.m.speed=0;r.step(d,.01,0,0,1);
+  for(let i=0;i<360;i++)step();
+  expect(r.trip?.read().riders).toBeGreaterThan(0);
+  expect(r.parked).toBe(false);
+  expect(d.m.speed).toBe(0);
+  for(let i=0;i<240;i++)step();
+  expect(r.trip?.read()).toMatchObject({phase:'aboard',riders:team});
+  expect(d.m.speed).toBeGreaterThan(0);
+  expect(r.finished).toBe(false);
+  r.reset(newDrive(1100));
+  expect(r.trip?.read()).toMatchObject({phase:'pickup',riders:0});
+ });
+
+ it('counts a safe arrival only after the team has alighted and distinguishes missed stops',()=>{
+  const trip=practiceTrip(),d=newDrive(stop+15);
+  trip.step(d,.01);expect(trip.read().phase).toBe('missed-school');
+  trip.reset(true);trip.step(d,.01,{t:drop,x:-1});
+  expect(trip.read().phase).toBe('aboard');
+  d.m.speed=.02;trip.step(d,.01,{t:drop,x:dropX});
+  expect(trip.read().phase).toBe('aboard');
+  trip.step(d,.01,{t:parkEnd+.1,x:dropX});
+  expect(trip.read().phase).toBe('missed-park');
+  trip.reset(true);d.m.speed=0;
+  trip.step(d,.01,{t:drop,x:dropX});trip.step(d,2);
+  expect(trip.finished).toBe(false);
+  trip.step(d,5);expect(trip.read()).toMatchObject({phase:'arrived',riders:0});
+ });
+
+ it('starts a park retry on the inland road, with the team, regardless of earlier failure',()=>{
+  const d=newDrive(junction),r=schoolDrive(true);
+  r.reset(d);
+  const p=r.localPosition()!;
+  expect(r.trip?.read().riders).toBe(team);
+  expect(r.ground(p.x,p.z,d.s)).toBeCloseTo(p.y,4);
+  const view=r.chase(d)!;
+  expect(view.road(d.s,0,p.clone()).distanceTo(p)).toBeLessThan(.001);
+  for(let i=0;i<300;i++)r.step(d,1/120,0,1,0);
+  expect(p.distanceTo(r.localPosition()!)).toBeCloseTo(r.inspect().distance,1);
+ });
+});

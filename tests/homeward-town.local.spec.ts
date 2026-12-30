@@ -57,3 +57,45 @@ test('R0 keeps the short restart local and leaves the comparison and main menu c
  expect(await snapshot()).toMatchObject({start:1100,s:1100,town:{distance:0,parked:false}});
  expect(errors).toEqual([]);
 });
+
+test('R1 switches between empty school pickup, loaded park practice and an ordinary R0 car',async({page})=>{
+ test.skip(!existsSync('content/homeward-d12/atlas.json'),'Homeward bake required');
+ const errors:string[]=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const state=()=>page.evaluate(()=>(window as any).homewardReview.state());
+ const gas=page.locator('[data-gas-ready]').first();
+ async function select(value:string){
+  await page.locator('#trial-toggle').tap();
+  await page.locator('#startAt').selectOption(value);
+  await page.locator('#go').tap();
+  await expect(gas).toBeVisible();
+ }
+ await page.goto('/src/homeward/?town=practice');
+ await page.locator('#sight-enter').tap();
+ await expect(gas).toBeVisible({timeout:90000});
+ await expect(page.locator('html')).toHaveAttribute('data-player-car','Seabreeze-Team-09');
+ await expect(page.locator('#homeward-timer')).toBeHidden();
+ expect(await state()).toMatchObject({start:1100,town:{trip:{phase:'pickup',riders:0}}});
+ await select('1752');
+ expect(await state()).toMatchObject({town:{parked:true,trip:{phase:'aboard',riders:9}}});
+ await gas.tap();
+ await page.keyboard.down('w');
+ await expect.poll(async()=>(await state()).town.distance).toBeGreaterThan(2);
+ await page.keyboard.up('w');
+ await page.locator('#pause').tap();
+ await page.locator('#tp-resume').tap();
+ await page.keyboard.press('r');
+ await page.locator('#tp-accept').tap();
+ await expect(gas).toBeVisible();
+ expect(await state()).toMatchObject({town:{distance:0,trip:{phase:'aboard',riders:9}}});
+ await select('1370');
+ expect(await state()).toMatchObject({start:1370,town:{parked:false,trip:{phase:'pickup',riders:0}}});
+ await page.locator('#trial-toggle').tap();
+ await page.locator('#town-next').tap();
+ await expect(page).toHaveURL(/\?town=right$/);
+ await page.locator('#sight-enter').tap();
+ await expect(gas).toBeVisible({timeout:90000});
+ await expect(page.locator('html')).toHaveAttribute('data-player-car','Mandarin-SUN-062-R7');
+ expect((await state()).town.trip).toBeUndefined();
+ expect(errors).toEqual([]);
+});

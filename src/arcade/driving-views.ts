@@ -85,8 +85,9 @@ export class DrivingViews {
   this.lead=cut?lead:ease(this.lead,lead,chase?10:7,dt);
   this.grade=cut?incline:ease(this.grade,incline,chase?16:22,dt);
   this.zoom=cut?travel:ease(this.zoom,travel,4,dt);
-  const forward=shot.z+(touring&&high ? .51 : 0);
-  const height=shot.y+(touring&&scenic ? -.065 : 0);
+  const anchor=car.userData.viewAnchors?.[index];
+  const forward=anchor?.z??(shot.z+(touring&&high ? .51 : 0));
+  const height=anchor?.y??(shot.y+(touring&&scenic ? -.065 : 0));
   const bias=seat?-.38:0;
   const pan=movement*motion.side;
   const bank=ray.set(1,0,0).applyQuaternion(car.quaternion).y;

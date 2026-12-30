@@ -1,6 +1,12 @@
 import {schoolDrive} from './town-drive';
+import type {Vector3} from 'three';
 import {junction,mouth,parking,start,stop,turnStart,worldPoint} from './town-road';
 import {clearStreet,installStreet} from './town-street';
+import {selectCoach} from '../player-footprint';
+import {teamCoach,ballTeam,stopView} from './practice-coach';
+import {clearPractice,installPractice} from './practice-street';
+import {corners,drop,practicePoint,pickupX,dropX} from './practice-road';
+import {team} from './practice-trip';
 import type {Drive} from './drive';
 import './town.css';
 
@@ -8,14 +14,17 @@ const el=(id:string)=>document.getElementById(id)!;
 const remaining=(x:number)=>Math.ceil(Math.max(0,x)/5)*5+' m';
 const set=(id:string,text:string)=>{const node=el(id);if(node.textContent!==text)node.textContent=text;};
 
-export function townTrial(route:'straight'|'right'){
- const touring=new URLSearchParams(location.search).get('car')!=='swallow';
- const carName=touring?'小橘 SUN-062':'海燕 62';
- const branch=route==='right'?schoolDrive():undefined;
- const other=branch?'主線直行':'主線右轉';
- const title=branch?'主線右轉':'主線直行';
+export function townTrial(route:'straight'|'right'|'practice'){
+ const practice=route==='practice';
+ const touring=practice||new URLSearchParams(location.search).get('car')!=='swallow';
+ selectCoach(practice);
+ const bus=practice?teamCoach():undefined;
+ const carName=bus?'海風少棒・接送小巴':touring?'小橘 SUN-062':'海燕 62';
+ const branch=route!=='straight'?schoolDrive(practice):undefined;
+ const other=bus?'小橘右轉':branch?'主線直行':'主線右轉';
+ const title=bus?'少棒接送':branch?'主線右轉':'主線直行';
  const end=2100;
- const otherUrl='?town='+(branch?'straight':'right')+(touring?'':'&car=swallow');
+ const otherUrl='?town='+(branch&&!bus?'straight':'right')+(touring?'':'&car=swallow');
  const switchTrip=()=>location.assign(otherUrl);
  function intro(join:HTMLButtonElement){
   document.documentElement.dataset.town=route;
@@ -27,11 +36,24 @@ export function townTrial(route:'straight'|'right'){
   join.textContent='進入試駕';
   const alt=el('alternate') as HTMLAnchorElement;
   alt.textContent=other;alt.href=otherUrl;
+  if(bus){
+   document.documentElement.dataset.townCar='coach';
+   document.title='回帆線 R1 ｜ '+title;
+   set('build','回帆線 R1 · 接送小巴');
+   set('summary','天橋後靠右停進黃框，接 9 位小球員。\n沿金色護欄右轉，穿過住宅街去練球。');
+   join.textContent='開小巴出發';
+  }
  }
  function mount(pick:HTMLSelectElement){
-  document.title='回帆線 R0 ｜ '+title;
-  pick.add(new Option(title+'　1.10 km',String(start)));
-  if(branch)pick.add(new Option('只練轉角　1.64 km','1640'));
+  document.title=(bus?'回帆線 R1 ｜ ':'回帆線 R0 ｜ ')+title;
+  if(bus){
+   pick.add(new Option('全程　海風國小 → 球場',String(start)));
+   pick.add(new Option('從天橋前接人','1370'));
+   pick.add(new Option('只練球場進站',String(junction)));
+  }else{
+   pick.add(new Option(title+'　1.10 km',String(start)));
+   if(branch)pick.add(new Option('只練轉角　1.64 km','1640'));
+  }
   el('homeward-timer').hidden=true;
   set('trial-toggle','試駕路線');
   const button=document.createElement('button');
@@ -41,9 +63,28 @@ export function townTrial(route:'straight'|'right'){
   const cue=document.createElement('output');
   cue.id='town-cue';el('hud').append(cue);
  }
- function hud({s}:Drive,place:string,notice:string){
+ function hud({s,m}:Drive,place:string,notice:string){
   let cue='',name=place;
-  if(!branch)cue='直行　'+remaining(end-s);
+  if(branch?.trip){
+   const {phase,riders}=branch.trip.read();
+   const q=branch.streetCar,t=q?.t??s-turnStart;
+   const brakeAt=m.speed*m.speed/34+.55*m.speed+4;
+   const corner=corners.find(c=>c.to>t);
+   name=t<50?'海風國小':t<280?'文具店街':t<788?'榕樹巷':t<1690?'山腳路':'海風球場';
+   if(phase==='pickup'){
+    const left=stop-s;
+    cue=left>Math.max(30,brakeAt)?'靠右接人　'+remaining(left):left>14?'準備煞車　'+remaining(left):m.lateral<pickupX-2.2?'靠右進黃框 →':'煞停接人';
+   }else if(phase==='boarding')cue='上車中　'+riders+' / '+team;
+   else if(phase==='unloading')cue=riders?'下車中　'+(team-riders)+' / '+team:'全員到齊　練球囉！';
+   else if(t< -160)cue='全員到齊　前方右轉';
+   else if(t<52)cue=t< -20?'減速右轉　'+remaining(-t):'右轉入街　↱';
+   else if(corner&&corner.from-t<(Math.abs(corner.k)>.01?160:95)){
+    const turn=corner.k>0?'右彎 ↱':'左彎 ↰';
+    cue=(corner.from>t&&Math.abs(corner.k)>.01?'減速':'')+turn+(corner.from>t?'　'+remaining(corner.from-t):'');
+   }else if(t<1932)cue='球場　'+remaining(drop-t);
+   else if(t<drop-16)cue=(drop-t>brakeAt?'靠右下車':'準備煞車')+'　'+remaining(drop-t);
+   else cue=(q?.x??0)<dropX-2.36?'靠右進黃框 →':'煞停下車';
+  }else if(!branch)cue='直行　'+remaining(end-s);
   else if(branch.inStreet){
    name='海風國小・內街';
    const to=parking-mouth-branch.intoStreet;
@@ -60,14 +101,40 @@ export function townTrial(route:'straight'|'right'){
  }
  function result(d:Drive){
   if(!branch)return ['直行完成','從同一個起點出發，試試在學校後右轉。'];
+  if(branch.trip){
+   const pick=el('startAt') as HTMLSelectElement;
+   const {phase}=branch.trip.read();
+   if(phase==='missed-school'){
+    pick.value='1370';return ['錯過校門','從天橋前再來一次，靠右停進黃框，等孩子上車。'];
+   }
+   if(phase==='missed-park'){
+    pick.value=String(junction);return ['錯過球場站','從最後一彎前再試，停在右邊的黃框內。'];
+   }
+   const length=(branch.inspect().distance/1000).toFixed(2);
+   pick.value=String(start);
+   return [d.start===junction?'進站練習完成':'趕上練球了！','9 位小球員都下車了　·　行駛 '+length+' km'];
+  }
   const mark=d.start>stop?'轉角試駕':branch.parked?'校外已試停':'略過校外試停';
   const outcome=d.m.speed>0?'駛入街區':branch.atKerb?'街口靠停':'停在黃框外';
   return [outcome,mark+'　·　入街 '+Math.round(branch.intoStreet)+' m'];
  }
- return {branch,start,title,touring,carName,intro,mount,hud,result,
-  prepare:branch?clearStreet:undefined,install:branch?installStreet:undefined,
+ function prepare(data:Parameters<typeof clearStreet>[0]){
+  if(branch)clearStreet(data);
+  if(bus)clearPractice(data);
+ }
+ function install(scene:Parameters<typeof installStreet>[0],mat:Parameters<typeof installStreet>[1]){
+  if(branch)installStreet(scene,mat,practice);
+  if(bus&&branch?.trip){
+   installPractice(scene,mat);
+   return ballTeam(scene,branch.trip,bus);
+  }
+ }
+ return {branch,start,title,touring,carName,intro,mount,hud,result,bus,prepare,install,
+  frameStop:(d:Drive,eye:Vector3,aim:Vector3)=>{
+   if(branch?.trip)stopView(d,branch,eye,aim);
+  },
   opening:branch?{from:turnStart-2,to:junction}:undefined,
-  required:branch?worldPoint(parking,0):undefined,
+  required:bus?practicePoint(1580,0):branch?worldPoint(parking,0):undefined,
   finished:(d:Drive)=>branch?branch.finished:d.s>=end,
  };
 }

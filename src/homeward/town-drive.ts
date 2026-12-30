@@ -5,6 +5,9 @@ import {hit,tick,type Drive} from './drive';
 import {meetVehicle} from './vehicle-contact';
 import type {Driver} from './road-users';
 import {point,sample} from './route';
+import {junction} from './town-road';
+import {curvature,halfRoad,plan,practicePoint,practiceGround,seam} from './practice-road';
+import {practiceTrip} from './practice-trip';
 import {approachLeft,arcLength,bend,block,boulevard,centre,ground,guideStart,height,limit,mouth,origin,parking,project,radius,routePoint,stop,stopLane,streetHalf,turnStart} from './town-road';
 
 const {sin,cos,abs,atan}=Math;
@@ -35,12 +38,16 @@ function rub(d:Drive,dt:number,side:number,relative:number,curving:boolean){
  return relative-side*Math.min(into,dt*2.8*smoothstep(m.speed,0,3));
 }
 
-export function schoolDrive(){
+export function schoolDrive(practice=false){
+ const trip=practice?practiceTrip():undefined,roadPoint=practice?practicePoint:routePoint;
  let car:Car|undefined,previous:Car|undefined;
  let previousRotation=0,distance=0,parked=false,done=false;
  function reset(d:Drive){
   previous=car=undefined;distance=0;parked=done=false;
-  if(d.s>=turnStart)car=locate(d);
+  const atPark=practice&&d.start===junction;
+  trip?.reset(atPark);
+  if(atPark){publish(d,1690,0,0);parked=true;}
+  else if(d.s>=turnStart)car=locate(d);
  }
  function locate(d:Drive){
   const p=point(d.s,d.m.lateral),q=block(p.x,p.z);
@@ -58,7 +65,10 @@ export function schoolDrive(){
   m.lateral=safe();m.sideSpeed=m.speed*sin(m.heading);
  }
  function publish(d:Drive,t:number,x:number,relative:number){
-  const q=bend(t,x),p=boulevard(q.u,q.v);
+  const q=practice?plan(t,x):bend(t,x);
+  // Inland the mainline station only anchors sky, weather and traffic.
+  // The car, wheel contacts, odometer and camera stay in the street frame.
+  const p=practice&&t>=seam?{s:junction,x:q.u,h:origin.h}:boulevard(q.u,q.v);
   car={...q,t,x,yaw:q.angle+relative};
   d.s=p.s;d.m.lateral=p.x;d.m.heading=origin.h+car.yaw-p.h;
   d.m.sideSpeed=d.m.speed*sin(d.m.heading);
@@ -71,16 +81,18 @@ export function schoolDrive(){
   // are relative to its tangent. No prescribed lane or steering input.
   const relative=q.yaw-q.angle,rotation=m.rotation;
   m.lateral=q.x;m.heading=relative;
-  const k=q.t<arcLength?1/radius:0;
-  const slope=height(q.u+.5*sin(q.yaw),q.v+.5*cos(q.yaw))-height(q.u-.5*sin(q.yaw),q.v-.5*cos(q.yaw));
-  const {advance}=stepEasyArcade(m,d.gear,axis,gas,brake,dt,k,q.t+m.speed*.22<arcLength?k:0,slope,0);
+  const k=practice?curvature(q.t):q.t<arcLength?1/radius:0;
+  const y=(u:number,v:number)=>practice?practiceGround(q,u,v):height(u,v);
+  const slope=y(q.u+.5*sin(q.yaw),q.v+.5*cos(q.yaw))-y(q.u-.5*sin(q.yaw),q.v-.5*cos(q.yaw));
+  const ahead=q.t+m.speed*.22;
+  const {advance}=stepEasyArcade(m,d.gear,axis,gas,brake,dt,k,practice?curvature(ahead):ahead<arcLength?k:0,slope,0);
   // The wheels can turn at a stop. The car's heading cannot.
   const rolling=smoothstep(m.speed,0,3);
   m.heading=lerp(relative,m.heading,rolling);
   m.rotation=lerp(rotation,m.rotation,rolling);
   const t=q.t+Math.max(0,advance*dt);
   // A step straddling the second tangent has only a partial arc.
-  const delta=k*Math.max(0,t-arcLength);
+  const delta=practice?k*(t-q.t)-(plan(t).angle-q.angle):k*Math.max(0,t-arcLength);
   publish(d,t,m.lateral,m.heading+delta);
   d.elapsed+=dt;d.max=Math.max(d.max,m.speed);
   if(abs(m.rotation)>.09)d.slide+=dt;
@@ -89,6 +101,14 @@ export function schoolDrive(){
   const length=bodyZ();
   const outer=q.t<arcLength+length?length*length/(2*(radius+streetHalf))+.02:0;
   const reach=span(relative+rotation)+.012;
+  if(practice&&q.t>=seam){
+   // Allow both the end of a long coach on a curve and the changing
+   // width of a taper. A negative bend has its outer kerb on the right.
+   const width=Math.min(halfRoad(q.t-length),halfRoad(q.t+length));
+   const k=curvature(q.t)||curvature(q.t-length)||curvature(q.t+length);
+   const corner=k*length*length/2;
+   return clamp(q.x,-width+reach+Math.max(0,corner),width-reach+Math.min(0,corner));
+  }
   return clamp(q.x,-streetHalf+reach+outer,streetHalf-reach);
  }
  function edges(d:Drive,q:Car,dt:number){
@@ -97,7 +117,7 @@ export function schoolDrive(){
   // Outer corners of the shell project a little farther on a circle.
   const side=Math.sign(q.x-edgeLimit(q,relative,m.rotation));
   if(!side){car=q;return;}
-  relative=rub(d,dt,side,relative,q.t<arcLength);
+  relative=rub(d,dt,side,relative,practice?!!curvature(q.t):q.t<arcLength);
   publish(d,q.t,edgeLimit(q,relative,m.rotation),relative);
  }
  // A side swipe on the bend cannot point the car back down the boulevard.
@@ -129,8 +149,21 @@ export function schoolDrive(){
   }
   return face;
  }
+ function localPosition(){
+  return practice&&car&&car.t>=seam?practicePoint(car.t,car.x):undefined;
+ }
+ function streetGround(x:number,z:number,s:number){
+  if(!car||car.t<seam-6)return ground(x,z,s);
+  const p=block(x,z);return practiceGround(car,p.u,p.v);
+ }
+ function position(d:Drive){
+  const p=localPosition()??point(d.s,d.m.lateral);
+  p.y=streetGround(p.x,p.z,d.s);
+  return p;
+ }
  function step(d:Drive,dt:number,axis:number,gas:number,brake:number,traffic?:(d:Drive,dt:number)=>void){
-  const before=point(d.s,d.m.lateral);
+  const before=position(d);
+  if(trip?.dwelling()){gas=0;brake=1;}
   previous=car;previousRotation=d.m.rotation;
   if(car){
    curve(d,car,dt,axis,gas,brake);
@@ -146,12 +179,12 @@ export function schoolDrive(){
   }else{
    if(!car||car!==previous&&(s!==d.s||lateral!==m.lateral||heading!==m.heading))edges(d,locate(d),dt);
    const q=car!;
-   if(q.u>=limit||q.u>=parking-10&&m.speed===0)done=true;
+   if(!trip&&(q.u>=limit||q.u>=parking-10&&m.speed===0))done=true;
   }
-  const pos=point(d.s,m.lateral);
-  before.y=ground(before.x,before.z,d.previous.s);
-  pos.y=ground(pos.x,pos.z,d.s);
-  const travel=before.distanceTo(pos);distance+=travel;
+  if(trip){
+   trip.step(d,dt,car);parked=trip.pickedUp;done=trip.finished;
+  }
+  const travel=before.distanceTo(position(d));distance+=travel;
   return travel;
  }
 
@@ -167,9 +200,9 @@ export function schoolDrive(){
   const heading=car?car.yaw-car.angle:m.heading;
   const road=(at:number,x:number,out:Vector3)=>{
    const delta=at-s,shift=x-centre*(1-blend);
-   const target=routePoint(t+(delta<0?delta*(1+.18*turn):delta),shift,out);
-   if(delta>0&&t<arcLength){
-    const look=.28,near=routePoint(t+delta*look,shift),here=routePoint(t,shift);
+   const target=roadPoint(t+(delta<0?delta*(1+.18*turn):delta),shift,out);
+   if(delta>0&&(t<arcLength||practice)){
+    const look=practice?.35:.28,near=roadPoint(t+delta*look,shift),here=roadPoint(t,shift);
     target.x=here.x+(near.x-here.x)/look;
     target.z=here.z+(near.z-here.z)/look;
    }
@@ -179,12 +212,13 @@ export function schoolDrive(){
   };
   return {road,heading,lateral};
  }
- return {step,reset,chase,ground,contact,
+ return {step,reset,chase,ground:practice?streetGround:ground,contact,localPosition,trip,
+  get streetCar(){return car;},
   get finished(){return done;},
   get inStreet(){return !!car&&car.t>=arcLength;},
   get atKerb(){return done&&!!car&&car.u<=parking+10&&car.x>=1;},
   get parked(){return parked;},
   get intoStreet(){return car?Math.max(0,car.u-mouth):0;},
-  inspect:()=>({distance,parked,done,car:car&&{...car}}),
+  inspect:()=>({distance,parked,done,car:car&&{...car},trip:trip?.read()}),
  };
 }

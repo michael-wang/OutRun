@@ -24,10 +24,11 @@ export function roadStance(car:T.Group,shadow:T.Mesh,heightAt?:(x:number,z:numbe
  shadow.parent!.add(shade);
  const footprint=new T.Matrix4(),size=new T.Vector3(.34,1,.54);
  let roll=0,dive=0;
- function set(s:number,d:number,yaw:number,steering:number,speed:number,brake:number,dt:number,p:ReturnType<typeof sample>){
+ function set(s:number,d:number,yaw:number,steering:number,speed:number,brake:number,dt:number,p:ReturnType<typeof sample>,local?:T.Vector3){
   const sn=Math.sin(p.h),cs=Math.cos(p.h);
   let grade=roadGrade(s,d,p),bank=p.bank;
-  point(s,d,0,origin);
+  if(local)origin.copy(local);
+  else point(s,d,0,origin);
   if(heightAt){
    const {x,z}=origin;
    origin.y=heightAt(x,z,s);

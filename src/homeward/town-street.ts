@@ -4,6 +4,7 @@ import {arcade} from '../../scripts/homeward/street-art';
 import {streetAtlas} from './tiles';
 import {model,Surface,type loadWorldData} from './world';
 import {laneWidth} from './route';
+import {pickupX} from './practice-road';
 import {approachLeft,arcLength,block,centre,deck,exitU,guideStart,height,origin,parking,radius,routePoint,stop,stopLane,streetHalf,turnStart,worldPoint} from './town-road';
 
 // The D12 links bake contains a stationary red scooter, rider included,
@@ -103,7 +104,7 @@ function guides(scene:Scene){
  draw(glass,.23);draw(ink,.92);
 }
 
-export function installStreet(scene:Scene,asphalt:MeshLambertMaterial){
+export function installStreet(scene:Scene,asphalt:MeshLambertMaterial,practice=false){
  const wet=new Surface(),pavement=new Surface(),uv:number[]=[];
  const p=(u:number,v:number,rise=0)=>worldPoint(u,v,height(u,v)+rise);
  const road=(t:number,x:number,rise=0)=>{
@@ -127,12 +128,12 @@ export function installStreet(scene:Scene,asphalt:MeshLambertMaterial){
    for(const [l,r,c] of [[-streetHalf,-laneWidth,0x666868],[-laneWidth,0,0x535960],[0,laneWidth,0x535960],[laneWidth,streetHalf,0x666868]])
     strip(l,r,.012,c,true);
   }
-  if(t>8&&u<143&&t%12<4)strip(-.087,.087,.049,0xfff8db);
-  if(t>6&&u<146)strip(-laneWidth-.087,-laneWidth+.087,.046,0xffb740);
+  if(t>8&&(practice||u<143)&&t%12<4)strip(-.087,.087,.049,0xfff8db);
+  if(t>6&&(practice||u<146))strip(-laneWidth-.087,-laneWidth+.087,.046,0xffb740);
   const a=rightMark(t),b=rightMark(t+1);
-  if(u<146)pavement.strip(road(t,a-.087,.046),road(t,a+.087,.046),road(t+1,b-.087,.046),road(t+1,b+.087,.046),0xfffce2);
+  if(practice||u<146)pavement.strip(road(t,a-.087,.046),road(t,a+.087,.046),road(t+1,b-.087,.046),road(t+1,b+.087,.046),0xfffce2);
   // Return the inner kerb to grade where it crosses the cycle path.
-  if(t<25||u>=147)continue;
+  if(t<25||!practice&&u>=147)continue;
   const end=streetHalf+2.36,h=.026+.124*apron(t),j=.026+.124*apron(t+1);
   const slab=(x:number,y:number,lift:number,c:number)=>pavement.strip(
    road(t,x,h+lift),road(t,y,h+lift),road(t+1,x,j+lift),road(t+1,y,j+lift),c);
@@ -141,7 +142,7 @@ export function installStreet(scene:Scene,asphalt:MeshLambertMaterial){
   if(t<arcLength+9)pavement.strip(road(t,end,h-.06),road(t,end+5,-1.38),road(t+1,end,j-.06),road(t+1,end+5,-1.38),0x88955b);
  }
  // The upper lip meets the original street before the car straightens.
- for(let u=20;u<147;u++){
+ for(let u=20;u<(practice?exitU+Math.ceil(at(155))-arcLength:147);u++){
   if(u<exitU){
    const lip=(a:number)=>Math.sqrt((radius+streetHalf)**2-(exitU-a)**2)-radius;
    const b=Math.min(exitU,u+1);
@@ -159,8 +160,10 @@ export function installStreet(scene:Scene,asphalt:MeshLambertMaterial){
    pavement.strip(p(u,v,.16),p(u+1,v,.16),p(u,v,-1.25),p(u+1,v,-1.25),0x918d7d);
  }
  for(let i=-5;i<=5;i++)ribbon(142,145,i-.26,i+.26,.045,cream);
- for(let u=parking-12;u<parking+10;u+=4)ribbon(u,u+2,-1,-.87,.048,gold);
- for(const u of [parking-12,parking+10])ribbon(u,u+.16,-5.5,-.87,.049,gold);
+ if(!practice){
+  for(let u=parking-12;u<parking+10;u+=4)ribbon(u,u+2,-1,-.87,.048,gold);
+  for(const u of [parking-12,parking+10])ribbon(u,u+.16,-5.5,-.87,.049,gold);
+ }
  scene.add(wet.build(asphalt,uv),pavement.build());
  guides(scene);
  const labels:Label[]=[];
@@ -170,10 +173,11 @@ export function installStreet(scene:Scene,asphalt:MeshLambertMaterial){
   frontage(k,labels,80,-1,['米行','','','麵店'],11);
   frontage(k,labels,112,-1,['','文具',''],18);
   frontage(k,labels,102,1,['茶行',''],22);
-  for(const x of [stopLane-1.92,stopLane+1.92]){
-   for(let s=stop-11;s<=stop+11;s+=3)onRoad(k,s,x,.054).box(gold,0,0,0,.15,.022,1.9);
+  const bay=practice?pickupX:stopLane,w=practice?2.2:1.92,span=practice?14:12;
+  for(const x of [bay-w,bay+w]){
+   for(let s=stop-span+1;s<=stop+span-1;s+=3)onRoad(k,s,x,.054).box(gold,0,0,0,practice?.24:.15,.022,1.9);
   }
-  for(const s of [stop-12,stop+12])onRoad(k,s,stopLane,.055).box(gold,0,0,0,3.92,.022,.18);
+  for(const s of [stop-span,stop+span])onRoad(k,s,bay,.055).box(gold,0,0,0,2*w+.08,.022,practice?.32:.18);
   for(const side of [-1,1]){
    for(const u of side>0?[25,61,92,135]:[45,74,128]){
     const pole=new Kit(k.write,p(u,side*7.52,.15),origin.h+Math.PI/2);
