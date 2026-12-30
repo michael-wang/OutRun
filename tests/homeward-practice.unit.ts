@@ -3,7 +3,7 @@ import {newDrive} from '../src/homeward/drive';
 import {schoolDrive} from '../src/homeward/town-drive';
 import {arcLength,junction,stop} from '../src/homeward/town-road';
 import {corners,drop,dropX,halfRoad,parkEnd,pickupX,plan,practicePoint,seam} from '../src/homeward/practice-road';
-import {duration,interval,practiceTrip,seats,team} from '../src/homeward/practice-trip';
+import {duration,interval,practiceTrip,schedule,seats,team} from '../src/homeward/practice-trip';
 import {selectTouring} from '../src/touring';
 import {axleSupport,playerHalf,selectCoach} from '../src/player-footprint';
 
@@ -51,7 +51,7 @@ describe('R1 coach',()=>{
   expect(r.trip?.read().riders).toBeGreaterThan(0);
   expect(r.parked).toBe(false);
   expect(d.m.speed).toBe(0);
-  for(let i=0;i<240;i++)step();
+  for(let i=0;i<Math.ceil((duration-3)*120)+3;i++)step();
   expect(r.trip?.read()).toMatchObject({phase:'aboard',riders:team});
   expect(d.m.speed).toBeGreaterThan(0);
   expect(r.finished).toBe(false);
@@ -71,7 +71,26 @@ describe('R1 coach',()=>{
   trip.reset(true);d.m.speed=0;
   trip.step(d,.01,{t:drop,x:dropX});trip.step(d,2);
   expect(trip.finished).toBe(false);
-  trip.step(d,5);expect(trip.read()).toMatchObject({phase:'arrived',riders:0});
+  trip.step(d,schedule().salute-2+.1);
+  expect(trip.read()).toMatchObject({phase:'unloading',riders:0,beat:'salute'});
+  expect(trip.finished).toBe(false);
+  trip.step(d,schedule().practice-schedule().salute);
+  expect(trip.read().beat).toBe('catch');
+  trip.step(d,schedule().end-schedule().practice);
+  expect(trip.read()).toMatchObject({phase:'arrived',riders:0});
+ });
+
+ it('holds the door at the actual parking angle until the last rider is seated',()=>{
+  const d=newDrive(stop-4),r=schoolDrive(true);
+  r.reset(d);d.m.lateral=7.2;d.m.speed=12;
+  for(let j=0;j<240&&!r.trip!.dwelling();j++)r.step(d,1/120,1,0,1);
+  expect(r.trip!.filming).toBe(true);
+  const {heading,lateral,rotation}=d.m;
+  expect(Math.abs(heading)).toBeGreaterThan(.05);
+  for(let j=0;j<120;j++)r.step(d,1/120,-1,1,0);
+  expect(d.m).toMatchObject({heading,lateral,rotation,speed:0});
+  r.reset(newDrive(1100));
+  expect(r.trip!.filming).toBe(false);
  });
 
  it('starts a park retry on the inland road, with the team, regardless of earlier failure',()=>{

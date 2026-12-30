@@ -25,6 +25,17 @@ export function clearPractice(data:Awaited<ReturnType<typeof loadWorldData>>){
    const x=parts[i+2],z=parts[i+4];
    if(x<180||x>940||z< -2250||z> -350)continue;
    const w=parts[i+5],d=parts[i+7];
+   // district.ts emits a wall, its one/two roof panels, then the
+   // optional rooftop room. Use the lot's footprint for the whole set.
+   if(parts===data.far&&parts[i]===0&&parts[i+6]>=8&&i+23<parts.length){
+    const roof=i+12,twin=parts[roof+1]===0x418286;
+    if(Math.abs(parts[roof+6]-(twin?.64:.68))<.001){
+     const loft=roof+(twin?24:12);
+     const end=parts[loft+1]===0xf0e4c7&&Math.abs(parts[loft+6]-2.1)<.001?loft+12:loft;
+     if(reserved(x,z,.5*Math.hypot(w,d)+.4))for(let j=i;j<end;j+=12)parts[j+3]=-5-parts[j+6];
+     i=end-12;continue;
+    }
+   }
    if(reserved(x,z,.5*Math.hypot(w,d)))parts[i+3]=-5-parts[i+6];
   }
  }
@@ -102,6 +113,48 @@ function tree(a:Kit,i:number,scale=1){
  a.pole(0x735940,0,1.85*scale,0,.4,4.8*scale);
  a.orb(shade,0,4.35*scale,0,4.55*scale,4.58*scale,4.34*scale);
  a.orb(0x81994f,1.2,4.7*scale,.54,3.51*scale,2.9*scale,3.4*scale);
+ for(const s of [-1,1]){
+  a.beam(0x574732,a.at(0,1.38*scale,0),a.at(s*1.14*scale,3.48*scale,s*.6),.214*scale);
+  a.orb(s>0?shade:0x497746,-1.08*scale,3.861*scale,.93*s*scale,2.81*scale,3.1*scale,2.989*scale);
+ }
+ a.orb(0x8caa4d,.15,5.7*scale,-.46,3.68*scale,2.42*scale,3.24*scale);
+}
+// A shop is a place to work. Put the stock behind the pedestrian strip,
+// with the counter, striped canvas and projecting blade on the same bay.
+function shopfront(a:Kit,i:number,w:number){
+ const type=Math.floor(i/5)%5;
+ const [title,c]=[['阿春水果',0xc44728],['海味冰菓室',0x137387],['朝日早點',0xd07726],['阿嬤豆花',0x9a3731],['榕樹花坊',0x15715f]][type] as [string,number];
+ const light=0xffdd8e;
+ a.box(0x18363f,-.79,1.5,.16,5.02,2.7,.18);
+ a.box(0x733f2a,-.87,.59,.59,4.89,.93,.98);
+ a.box(light,-.87,.941,.593,4.94,.122,1.09);
+ for(const x of [-3.22,1.52])a.box(0xb76c42,x,1.86,.51,.16,1.87,.18);
+ for(let n=0;n<13;n++){
+  const x=(n-6)*(w-.26)/13,b=n%2?cream:c;
+  a.box(b,x,2.91,1.02,(w-.26)/13+.004,.111,2.08,0,.193);
+  a.box(b,x,2.597,2.017,(w-.26)/13+.004,.27,.104);
+ }
+ a.box(c,0,3.62,.87,w-.18,1.16,.38);
+ a.sign(title,c,0,3.62,1.081,w-.29,1.11);
+ const blade=a.child(3.09,4.76,1.69,Math.PI/2);
+ blade.box(black,0,0,0,1.06,3.35,.306);
+ for(const s of [-1,1])blade.sign(title,c,0,0,s*.162,1.01,3.29,s>0?0:Math.PI);
+ for(const x of [-2.9,-1.52,-.14,1.24]){
+  a.pole(black,x,2.56,1.24,.047,.61);
+  a.orb(type===3?0xfb492b:light,x,2.21,1.24,.333,.439,.333);
+ }
+ for(let j=0;j<3;j++){
+  const x=-2.54+j*1.41;
+  a.box(0xdaa063,x,1.09,.787,1.32,.26,.767);
+  if(type===0||type===4){
+   for(let n=0;n<5;n++)a.orb(type===0?[0xf1a12b,0x94b438,0xda432c][j]:0x4d843f,x-.5+.24*n,1.247,.834,.288,.33,.336);
+   if(type===4)for(let n=0;n<4;n++)a.orb(j%2?0xe64851:gold,x-.43+.28*n,1.451,.782,.271,.221,.21);
+  }else{
+   a.pole(0x93a6a6,x,1.336,.797,.693,.405);
+   a.pole(cream,x,1.567,.797,.721,.055);
+   a.pole(black,x,1.638,.797,.113,.107);
+  }
+ }
 }
 function house(a:Kit,i:number){
  const paint=[0xc7b89d,0xe9cbb3,0xb4c6b8,0xbb7663,0xe9dfcc,0xb8b7aa][i%6];
@@ -123,9 +176,37 @@ function house(a:Kit,i:number){
  a.box(cream,0,h,-2.66,w+.37,.37,8.34);
  if(i%2)a.pole(0xa5adab,1.9,h+1.2,-2.6,1.6,2.18);
  if(i%4===2)a.box(accent,-1.24,h+.95,-2.24,w*.54,1.95,4.4);
- if(i%5===1){
-  const shop=['理髮','豆花','早餐','花店'][Math.floor(i/5)%4];
-  a.sign(shop,accent,0,3.18,1.59,w-.65,1.06);
+ a.box(0xbcbab1,0,-.14,.91,w,.58,2.06);
+ // Glazed kick tiles, a gated entrance, roll-up shutters, drain pipes,
+ // window cages, and the occasional family's drying rack.
+ for(const x of [-1,1]){
+  a.box(0x637a6b,x*(w*.5-.192),1.41,.132,.288,2.85,.285);
+  a.box(0xa4b09e,x*(w*.5-.192),.48,.161,.365,.83,.325);
+ }
+ a.box(0x829291,w*.5-.16,h*.49,.257,.117,h,.136);
+ if(i%5===1)shopfront(a,i,w);
+ else{
+  for(let j=0;j<7;j++)a.box(0x71827f,-1,.39+j*.331,.106,4.39,.029,.037);
+  for(const x of [-.46,0,.46])a.box(0x889b99,2.42+x,1.4,.134,.052,2.482,.079);
+  a.box(0xd8a82f,2.04,1.21,.221,.069,.28,.085);
+  a.box(0x235853,3.459,1.82,.17,.405,.312,.09);
+  if(i%3===0){
+   const canopy=a.child(-1,2.94,.56);
+   canopy.box(accent,0,0,.46,4.84,.112,1.41,0,.11);
+   for(let j=-2;j<=2;j++)canopy.box(cream,.943*j,-.077,1.12,.207,.219,.111);
+  }
+ }
+ for(const x of [-2.42,0,2.42])a.box(black,x,4.16,1.15,.066,.726,.101);
+ if(i%4===1){
+  a.box(black,0,5.64,1.18,w-.87,.044,.051);
+  for(let j=-1;j<3;j++){
+   const c=[cream,0x287584,0xe27b46,0x9f4536][j+1],x=j*1.18-.45;
+   a.box(c,x,5.19,1.219,.671,.857,.091);
+   a.box(c,x,5.42,1.24,1.019,.328,.108);
+  }
+ }else if(i%3!==0){
+  a.box(0x944634,-1.19,4.432,1.139,2.57,.244,.353);
+  for(let j=0;j<4;j++)a.orb(j%2?0x678946:0x327356,-2.09+j*.62,4.7,1.18,.804,.633,.454);
  }
  for(let n=0;n<i%4;n++){
   a.pole(0x97543e,-3.44+n*.48,.16,.58,.38,.46);
@@ -137,6 +218,11 @@ function neighborhood(at:Site,begin:number,end:number){
  for(const side of [-1,1]){
   for(let t=begin+6+side*2;t<end;t+=10){
    const i=Math.floor(t/10)+(side>0?6:1),edge=halfRoad(t);
+   if(t>=185&&t<=760){
+    const walk=at(t,side*(edge+1.34),.15);
+    walk.box(0xa39888,0,.004,0,2.14,.01,.058);
+    if(i%3===2)walk.box(0x5d6960,-side*.9,.025,0,.204,.013,.766);
+   }
    if(i%7===0||i%11===0||t>760||t<185){
     tree(at(t,side*(edge+4.5)),i,1+i%3*.15);
     continue;
@@ -170,7 +256,7 @@ function avenue(at:Site,begin:number,end:number){
  }
 }
 function signs(k:Kit,at:Site){
- const stopSign=onRoad(k,stop+9,10.61,.13);
+ const stopSign=onRoad(k,stop+17,10.61,.13);
  stopSign.pole(black,0,2.51,0,.13,5.05);
  stopSign.sign('少棒上車',green,0,4.66,.114,3.69,1.36);
  for(const [t,text] of [[194,'↰ 榕樹巷'],[399,'山腳路 ↱'],[604,'球場 ↱'],[861,'↑ 海風球場'],[1287,'↑ 球場 800m'],[1694,'球場入口 ↱'],[2034,'少棒下車 ↱']] as const){
@@ -221,6 +307,15 @@ export function installPractice(scene:Scene,asphalt:MeshLambertMaterial){
    const dir=(t-seam-8)%72?1:-1;
    const a=at(t,dir*(halfRoad(t)+1.72),.15);
    a.pole(0x566b68,0,3.46,0,.143,6.93);
+   if(t>175&&t<728){
+    const other=at(t+72,dir*(halfRoad(t+72)+1.72),.15);
+    for(const j of [0,1]){
+     const y=6.18+.34*j;
+     const middle=at(t+36,dir*(halfRoad(t+36)+1.72),.15).at(0,y-.79,0);
+     a.beam(black,a.at(0,y,0),middle,.033);
+     a.beam(black,middle,other.at(0,y,0),.033);
+    }
+   }
    a.box(0x566b68,-dir*1.06,6.92,0,2.29,.117,.14);
    a.box(cream,-dir*2,6.82,0,.81,.14,.34);
    for(let i=0;i<4;i++)a.pole(i%2?black:gold,0,.155+i*.26,0,.156,.26);

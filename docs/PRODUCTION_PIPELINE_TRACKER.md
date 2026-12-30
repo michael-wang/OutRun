@@ -1,5 +1,9 @@
 # 製作紀錄索引
 
+## v0.13.9 · 少棒隊的敬禮 · 本機候選
+
+[R1 接送演出](route/Homeward-Town-R1.md#v0139-少棒隊的敬禮)涵蓋上下車、街坊、球場集合與傳接球，另備[球場進站](http://127.0.0.1:4430/src/homeward/?town=practice&stop=park)及[試駕紀錄](http://127.0.0.1:4430/test-results/evidence/town-salute/)。待 Michael 看構圖與實際體驗，未發布。
+
 ## v0.13.8 · 海風號與機車追逐 · 本機候選
 
 Michael 肯定阿北事件的喜劇效果。[R1 海風號](route/Homeward-Town-R1.md#v0138-海風號)改用橘白復古九人座。接送沿途的機車騎士均可追車，一次一位。第二次碰撞保留原摔車，不打斷對話。未發布。

@@ -9,6 +9,7 @@ import {clearPractice,installPractice} from './practice-street';
 import {corners,drop,practicePoint,pickupX,dropX} from './practice-road';
 import {team} from './practice-trip';
 import {streetVehicles} from './practice-traffic';
+import {practiceFoley} from './practice-foley';
 import {uncleStage} from './uncle-stage';
 import type {Drive} from './drive';
 import './town.css';
@@ -20,6 +21,7 @@ const set=(id:string,text:string)=>{const node=el(id);if(node.textContent!==text
 export function townTrial(route:'straight'|'right'|'practice'){
  const practice=route==='practice';
  const story=practice&&new URLSearchParams(location.search).get('event')==='uncle';
+ const park=practice&&!story&&new URLSearchParams(location.search).get('stop')==='park';
  const touring=practice||new URLSearchParams(location.search).get('car')!=='swallow';
  selectCoach(practice);
  const bus=practice?teamCoach():undefined;
@@ -47,6 +49,7 @@ export function townTrial(route:'straight'|'right'|'practice'){
    set('build','回帆線 R1 · 復古九人座');
    set('summary','天橋後靠右停進黃框，接 '+team+' 位小球員。\n沿金色護欄右轉，穿過住宅街去練球。');
    join.textContent='開海風號出發';
+   if(park)set('summary','八位小球員都在車上。\n過彎後靠右停進黃框，送孩子到球場。');
    if(story){
     set('build','少棒接送　／　復古九人座');
     set('summary',team+' 位小球員都上車了。\n從文具店街出發，沿中線直行。');
@@ -76,7 +79,9 @@ export function townTrial(route:'straight'|'right'|'practice'){
  function hud({s,m}:Drive,place:string,notice:string){
   let cue='',name=place;
   if(branch?.trip){
-   const {phase,riders}=branch.trip.read();
+   const {phase,riders,beat}=branch.trip.read();
+   const mode=phase==='boarding'?'board':phase==='unloading'||phase==='arrived'?riders?'door':'team':'';
+   const hud=el('hud');if(hud.dataset.stop!==mode)hud.dataset.stop=mode;
    const q=branch.streetCar,t=q?.t??s-turnStart;
    const brakeAt=m.speed*m.speed/34+.55*m.speed+4;
    const corner=corners.find(c=>c.to>t&&c.from<drop);
@@ -85,7 +90,7 @@ export function townTrial(route:'straight'|'right'|'practice'){
     const left=stop-s;
     cue=left>Math.max(30,brakeAt)?'靠右接人　'+remaining(left):left>14?'準備煞車　'+remaining(left):m.lateral<pickupX-2.2?'靠右進黃框 →':'煞停接人';
    }else if(phase==='boarding')cue='上車中　'+riders+' / '+team;
-   else if(phase==='unloading')cue=riders?'下車中　'+(team-riders)+' / '+team:'全員到齊　練球囉！';
+   else if(phase==='unloading')cue=riders?'下車中　'+(team-riders)+' / '+team:beat==='alight'?'全員到齊':'';
    else if(t< -160)cue='全員到齊　前方右轉';
    else if(t<52)cue=t< -20?'減速右轉　'+remaining(-t):'右轉入街　↱';
    else if(t>=1610&&t<1760&&q&&q.x< -4)cue='前方縮減車道　靠右 →';
@@ -122,7 +127,7 @@ export function townTrial(route:'straight'|'right'|'practice'){
     pick.value=String(junction);return ['錯過球場站',story?'回到文具店街，再送大家一趟。':'從最後一彎前再試，停在右邊的黃框內。'];
    }
    const length=(branch.inspect().distance/1000).toFixed(2);
-   pick.value=String(story?junction:start);
+   pick.value=String(story||park?junction:start);
    return [d.start===junction&&!story?'進站練習完成':'趕上練球了！',team+' 位小球員都下車了　·　行駛 '+length+' km'];
   }
   const mark=d.start>stop?'轉角試駕':branch.parked?'校外已試停':'略過校外試停';
@@ -137,15 +142,32 @@ export function townTrial(route:'straight'|'right'|'practice'){
   if(branch)installStreet(scene,mat,practice);
   if(bus&&branch?.trip){
    installPractice(scene,mat);
-   return ballTeam(scene,branch.trip,bus);
+   return ballTeam(scene,branch,bus);
   }
  }
- return {branch,start:story?junction:start,title,touring,carName,intro,mount,hud,result,bus,prepare,install,
-  episode:(scene:Parameters<typeof uncleStage>[0],signal:AbortSignal)=>
-   bus&&branch?.residents?.chase?uncleStage(scene,bus.coach,branch.residents.chase,signal):undefined,
+ return {branch,start:story||park?junction:start,title,touring,carName,intro,mount,hud,result,bus,prepare,install,
+  episode(scene:Parameters<typeof uncleStage>[0],signal:AbortSignal){
+   const trip=branch?.trip;
+   if(!bus||!branch?.residents||!trip)return;
+   const street=uncleStage(scene,bus.coach,branch.residents.chase,signal);
+   let foley:ReturnType<typeof practiceFoley>|undefined;
+   return {...street,
+    attach(ctx:AudioContext,output:AudioNode){
+     street.attach(ctx,output);foley??=practiceFoley(ctx,output,signal);
+    },
+    update(playing:boolean){
+     // A late rider still belongs to the traffic simulation. When the
+     // team takes the stage, release the mirror, voice and caption.
+     street.update(playing&&!trip.filming);
+     foley?.update(trip);
+    },
+    pause(){foley?.stop();street.pause();},
+    cut(){foley?.stop();street.cut();},
+   };
+  },
   vehicles:(traffic:Parameters<typeof streetVehicles>[1])=>branch?.residents&&streetVehicles(branch.residents,traffic),
-  frameStop:(d:Drive,eye:Vector3,aim:Vector3)=>{
-   if(branch?.trip)stopView(d,branch,eye,aim);
+  frameStop:(d:Drive,eye:Vector3,aim:Vector3,aspect:number)=>{
+   if(branch?.trip)stopView(d,branch,eye,aim,aspect);
   },
   opening:branch?{from:turnStart-2,to:junction}:undefined,
   required:bus?practicePoint(1580,0):branch?worldPoint(parking,0):undefined,

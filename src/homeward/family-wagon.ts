@@ -2,7 +2,7 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {shuttle,playerHalf} from '../player-footprint';
-import {seats} from './practice-trip';
+import {interval,seats,team,type practiceTrip} from './practice-trip';
 import {streetAtlas} from './tiles';
 
 const paint=0xfb6322,deep=0x963416,milk=0xffedd0,ink=0x1c2935,amber=0xffab28,chrome=0xd2dcda;
@@ -153,6 +153,37 @@ function nose(p:Panel){
  }
 }
 
+// Trim only triangles intersecting the doorway. Split polygons along the
+// aperture planes, preserving normals and paint across rounded panels.
+function doorOpening(g:T.BufferGeometry){
+ const planes=[[0,1,-.47],[2,1,doorZ+.48],[2,-1,-doorZ+.48],[1,1,1.87],[1,-1,-.337]];
+ const names=['position','normal',...(g.hasAttribute('color')?['color']:[])];
+ const values=names.map(()=>[] as number[]);
+ const attrs=names.map(n=>g.getAttribute(n));
+ function emit(v:number[]){
+  for(let i=0;i<names.length;i++)values[i].push(v[i*3],v[i*3+1],v[i*3+2]);
+ }
+ for(let i=0;i<attrs[0].count;i+=3){
+  let poly=[i,i+1,i+2].map(j=>attrs.flatMap(a=>[a.getX(j),a.getY(j),a.getZ(j)]));
+  if(planes.some(([axis,k,b])=>poly.every(v=>v[axis]*k>=b))){poly.forEach(emit);continue;}
+  for(const [axis,k,b] of planes){
+   const keep:number[][]=[],inside:number[][]=[];
+   for(let n=0;n<poly.length;n++){
+    const a=poly[n],v=poly[(n+1)%poly.length],left=a[axis]*k-b,right=v[axis]*k-b;
+    (left>=0?keep:inside).push(a);
+    if((left>=0)!==(right>=0)){
+     const edge=a.map((x,j)=>x+(v[j]-x)*left/(left-right));
+     keep.push(edge);inside.push(edge);
+    }
+   }
+   for(let n=2;n<keep.length;n++){emit(keep[0]);emit(keep[n-1]);emit(keep[n]);}
+   poly=inside;if(poly.length<3)break;
+  }
+ }
+ g.deleteAttribute('uv');
+ names.forEach((n,i)=>g.setAttribute(n,new T.Float32BufferAttribute(values[i],3)));
+}
+
 function cabin(p:Panel){
  // A slim centre mullion, a shallow two-pane windscreen and a ring
  // of individual windows below the high, rounded clerestory roof.
@@ -162,7 +193,7 @@ function cabin(p:Panel){
   const u=a.getY(i)/.654+.5,z=a.getZ(i);
   a.setXYZ(i,a.getX(i)*(1-.064*u),1.626+a.getY(i),z+u*(z>0?-.245:.101));
  }
- window.computeVertexNormals();
+ window.computeVertexNormals();doorOpening(window);
  const glass=new T.Mesh(window,new T.MeshStandardMaterial({color:0x28566c,roughness:.18,
   transparent:true,opacity:.48,depthWrite:false}));
  // The lower frame bridges the corner radii and ties into the front V.
@@ -292,9 +323,18 @@ export function teamCoach(){
  const shell=new Panel(),door=slidingDoor();
  bodywork(shell);
  body.add(cabin(shell),door);
- shell.box(ink,-.989,.78,doorZ,.016,.87,1.055);
- shell.box(0x88a89d,-.995,.391,doorZ,.022,.054,.988);
- shell.box(ink,0,1.196,.01,1.773,.084,4.695,.042);
+ const panels=shell.mesh();doorOpening(panels.geometry);body.add(panels);
+ const well=new Panel();
+ well.box(ink,-.46,.814,doorZ,.05,.987,.973);
+ well.box(0x42575a,-.737,.354,doorZ,.574,.07,1.031);
+ well.box(chrome,-1.005,.39,doorZ,.092,.047,.97);
+ well.box(0xdda249,-.97,.413,doorZ,.038,.015,.896);
+ for(const s of [-1,1]){
+  well.box(ink,-.72,.813,doorZ+s*.485,.531,.932,.045);
+  well.box(chrome,-.888,.978,doorZ+s*.439,.042,.65,.042,.021);
+ }
+ body.add(well.mesh());
+ shell.box(ink,.206,1.196,.01,1.329,.084,4.695,.042);
  for(const [x,z] of seats){
   shell.box(0x295761,x,1.217,z-.176,.498,.328,.134,.065);
   shell.box(0x254552,x,1.383,z-.188,.303,.169,.135,.065);
@@ -360,8 +400,20 @@ export function teamCoach(){
   },
  });
  document.documentElement.dataset.playerCar='Seabreeze-Classic-09';
- return {coach,show(count:number,leaving:number,slide:number){
-  riders.forEach((r,i)=>r.visible=i>=leaving&&i<count);
+ return {coach,show(trip:ReturnType<typeof practiceTrip>,slide:number,nod:number,clock:number){
+  const {phase,seconds}=trip.read();
+  const boarding=phase==='boarding',leaving=phase==='unloading',seated=phase==='aboard'||phase==='missed-park';
+  riders.forEach((r,i)=>{
+   const age=boarding?seconds-trip.cues.first-i*interval:trip.cues.stepOff+(team-1-i)*interval-seconds;
+   r.visible=seated||(boarding||leaving)&&age>=0;
+   const moving=boarding||leaving?1-T.MathUtils.smoothstep(age,0,.63):0;
+   const [x,z]=seats[i];
+   r.position.set(T.MathUtils.lerp(x,-.69,moving),1.502+.029*(i%3)+.013*Math.sin(clock*3+i)-.071*moving,
+                  T.MathUtils.lerp(z,doorZ,moving));
+   r.rotation.y=(i%3-1)*-.23+Math.sin(clock*1.85+i*3)*.16-moving*1.34;
+   r.rotation.x=.045*Math.sin(clock*3.2+i*5)+moving*.31;
+  });
+  driver.rotation.y=-.92*nod;driver.rotation.x=.21*nod;
   door.position.set(-.062*Math.min(1,slide*6),0,-1.11*slide);
  }};
 }

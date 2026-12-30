@@ -75,3 +75,8 @@ html[data-episode] #hud.watching #town-cue{
 @media(pointer:coarse),(max-width:850px){
  #coach-line{max-width:48vw;bottom:5%;font-size:clamp(14px,2.06vw,20px);width:max-content;padding:.4em .7em}
 }
+/* Keep pause and full screen accessible throughout the stop. */
+html[data-town-car=classic] #app #hud:is([data-stop=board],[data-stop=door],[data-stop=team]) :is(#dial,#touch),
+html[data-town-car=classic] #hud[data-stop=team] :is(#town-cue,.stage-segment-hud,#notice) {
+ opacity:0!important;transition:opacity .23s
+}

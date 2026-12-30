@@ -184,6 +184,12 @@ export function schoolDrive(practice=false,story=false){
   if(car){
    curve(d,car,dt,axis,gas,brake);
    edges(d,car,dt);
+  }else if(trip?.dwelling()){
+   // The school's main-road steering normally recentres as speed decays.
+   // Keep a parked door still while the coastal traffic clock advances.
+   const {lateral,heading,rotation}=d.m;
+   tick(d,dt,0,0,1);
+   Object.assign(d.m,{lateral,heading,rotation,sideSpeed:0,speed:0});
   }else tick(d,dt,axis,gas,brake);
   const {s,m}=d,{lateral,heading}=m;
   // A real vehicle can still clip us while we are leaving the boulevard.

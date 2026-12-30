@@ -144,7 +144,8 @@ async function enterSession(){
  let phase:'ready'|'playing'|'paused'|'finished'|'celebrating'|'loading'='ready';
  fit();window.addEventListener('resize',()=>{fit();if(phase==='finished'||phase==='paused')renderer.render(scene,camera)});
  const car=trial?.bus?.coach??createArcadePlayerCar();
- const views=mountDrivingViews(camera,car,orbit,()=>phase==='ready'||phase==='playing',heroSession.signal);
+ const atTeamStop=()=>branch?.trip?.filming??false;
+ const views=mountDrivingViews(camera,car,orbit,()=>!atTeamStop()&&(phase==='ready'||phase==='playing'),heroSession.signal);
  document.title=trial?.bus?'回帆線 R1 ｜ 少棒接送':'回帆線 ｜ 朝潮・暮燈';
  el('hud').classList.add('sunset');
  const ocean=environment(scene,renderer,look),celebrate=celebration(scene,true);
@@ -416,11 +417,11 @@ async function enterSession(){
   const p=sample(s),brake=input.pedal('brake',pad.braking);
   const lock=brakeSkid(m.speed,brake);
   const grade=stance.set(s,m.lateral,m.heading+m.rotation,m.steering,m.speed,brake,dt,p,branch?.localPosition());
-  passengers?.();
+  passengers?.(drive);
   localVehicles?.(elapsed);
   if(episode){
    episode.update(playing());
-   music.dialogue(!!branch?.residents?.chase?.mirror&&pauseMenu.volume()>0);
+   music.dialogue(!atTeamStop()&&!!branch?.residents?.chase?.mirror&&pauseMenu.volume()>0);
   }
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
   const beam=lamps.update(car,s,rain,true);car.userData.beam=beam;
@@ -440,8 +441,9 @@ async function enterSession(){
   phoneChase=sight.camera;camera.updateProjectionMatrix();
   poseArcadeChase(rig,s,viewRoad,camera.position,aim,car.position,camera.fov,camera.aspect);
   views.adapt(dt,s,m.speed,brake,viewRoad,camera.position,aim,sight.camera);
-  trial?.frameStop(drive,camera.position,aim);
-  if(playing())orbit.frame(camera.position,aim,car.position,camera.fov,camera.aspect);
+  trial?.frameStop(drive,camera.position,aim,camera.aspect);
+  const filming=atTeamStop();
+  if(playing()&&!filming)orbit.frame(camera.position,aim,car.position,camera.fov,camera.aspect);
   if(finale>=0){
    const lift=T.MathUtils.smoothstep(t,0,2.3);
    // Pull back along the quay until the wheel and beacon frame the liner.
@@ -455,14 +457,14 @@ async function enterSession(){
    camera.updateProjectionMatrix();
   }
   camera.lookAt(aim);
-  if(playing()){
+  if(playing()&&!filming){
    const h=p.h+(local?m.heading-local.heading:0)-orbit.angle;
    chase.apply(camera,aim,null,new T.Vector3(Math.cos(h),0,Math.sin(h)));
    camera.rotateZ(.20*Math.atan(p.bank)*Math.cos(orbit.angle));
   }
-  views.frame(dt,m.speed,body,sight.camera,true,
+  views.frame(dt,m.speed,body,sight.camera,!filming,
    11.6-Math.abs(m.lateral)+Math.max(0,12945-s,s-13245)*.09);
-  levelChaseCamera(camera,car,playing()?input.cameraRoll:0,views.protectTail);
+  if(!filming)levelChaseCamera(camera,car,playing()?input.cameraRoll:0,views.protectTail);
   rival?.update(pursuit.active,s,camera,finale);
   paintTraffic?.update(drive,pursuit.active,dt,camera.position,finale>=0);
   const trail=driftTrailIntensity(m.rotation);
@@ -513,7 +515,7 @@ async function enterSession(){
   let travel=0;
   if(playing()){
    if(from>=finish-2000)music.prepareFinish();
-   orbit.update(pad.orbitAxis,pad.cameraResetHeld,dt);
+   if(atTeamStop())orbit.reset();else orbit.update(pad.orbitAxis,pad.cameraResetHeld,dt);
    input.update(dt,drive.m.speed,trial?.bus&&branch?.streetCar?branch.streetCar.x:drive.m.lateral);
    if(selectedStart===0)playStats.frame(now,drive.s,document.documentElement.dataset.inputMode??'touch',input.usingTilt);
    const gas=input.pedal('gas',pad.throttle),brake=input.pedal('brake',pad.braking);

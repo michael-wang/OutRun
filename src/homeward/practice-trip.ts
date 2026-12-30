@@ -9,14 +9,33 @@ export const seats=[
  [-.55,-1],[0,-1],[.55,-1],
  [-.44,-.12],[.44,-.12],
 ] as const;
-export const team=seats.length,interval=.38,walk=1.35;
-// Allow one more interval to close up after the last player gets in.
-export const duration=team*interval+walk;
+export const team=seats.length,interval=.61;
+export const schoolRow=(i:number)=>(i-3.5)*.83;
+export const lineZ=(i:number)=>(3.5-i)*.92;
+export const schoolX=12.76,lineX=10.1;
+export const fileGap=.342;
+const last=(team-1)*interval;
+// Times are on the driving clock. The extreme ends of either yellow bay
+// need extra running room, but the same cadence through the sliding door.
+export function schedule(s=stop,x=pickupX,t=drop,parkX=dropX){
+ const path=Math.hypot(schoolX-x-1.72,schoolRow(0)+s-stop+.27);
+ const first=1.64+path/3.15;
+ const board=first+last+.99,stepOff=.97,lastStep=last+stepOff;
+ const line=lastStep+.52+Math.hypot(10.1-parkX-1.8,lineZ(0))/2.94;
+ const salute=line+.65,leave=salute+2.33;
+ const gate=leave+.61+Math.hypot(3.44,Math.abs(drop-t)+3.22)/4.46;
+ const field=gate+2.23;
+ const practice=field+6.48;
+ return {first,board,stepOff,lastStep,line,salute,leave,gate,field,practice,end:practice+5.25};
+}
+export const duration=schedule().board;
 export type RunPhase='pickup'|'boarding'|'aboard'|'unloading'|'arrived'|'missed-school'|'missed-park';
 
 export function practiceTrip(){
+ let cues=schedule();
  let phase:RunPhase='pickup',seconds=0;
  function reset(atPark=false){
+  cues=schedule();
   phase=atPark?'aboard':'pickup';
   seconds=0;
  }
@@ -24,31 +43,40 @@ export function practiceTrip(){
  function step(d:Drive,dt:number,street?:{t:number;x:number}){
   if(dwelling()){
    seconds+=dt;
-   if(phase==='boarding'&&seconds>=duration)phase='aboard';
-   if(phase==='unloading'&&seconds>=duration+1.8)phase='arrived';
+   if(phase==='boarding'&&seconds>=cues.board)phase='aboard';
+   if(phase==='unloading'&&seconds>=cues.end)phase='arrived';
    return;
   }
   const still=d.m.speed===0;
   if(phase==='pickup'){
    if(d.s>stop+14)phase='missed-school';
-   else if(still&&d.s>=stop-14&&Math.abs(d.m.lateral-pickupX)<=2.2)phase='boarding';
+   else if(still&&d.s>=stop-14&&Math.abs(d.m.lateral-pickupX)<=2.2){
+    cues=schedule(d.s,d.m.lateral);phase='boarding';
+   }
   }else if(phase==='aboard'&&street){
    if(street.t>parkEnd)phase='missed-park';
    else if(still&&street.t>=drop-16&&Math.abs(street.x-dropX)<=2.36){
+    cues=schedule(stop,pickupX,street.t,street.x);
     phase='unloading';seconds=0;
    }
   }
  }
- const walkingTime=()=>phase==='unloading'?seconds-interval:seconds;
+ const walkingTime=()=>phase==='unloading'?seconds-cues.stepOff:seconds-cues.first;
  function riders(){
-  const moved=Math.min(team,Math.max(0,Math.floor((walkingTime()-walk)/interval)+1));
+  const moved=Math.min(team,Math.max(0,Math.floor(walkingTime()/interval)+1));
   if(phase==='boarding')return moved;
   if(phase==='unloading')return team-moved;
   return phase==='aboard'||phase==='missed-park'?team:0;
  }
- return {reset,step,dwelling,walkingTime,
+ function beat(){
+  if(phase!=='unloading')return phase;
+  return seconds<cues.line?'alight':seconds<cues.salute?'line':seconds<cues.leave?'salute':
+   seconds<cues.field?'enter':seconds<cues.practice?'warmup':'catch';
+ }
+ return {reset,step,dwelling,walkingTime,get cues(){return cues;},
+  get filming(){return dwelling()||phase==='arrived';},
   get pickedUp(){return phase!=='pickup'&&phase!=='boarding'&&phase!=='missed-school';},
   get finished(){return phase==='arrived'||phase==='missed-school'||phase==='missed-park';},
-  read:()=>({phase,seconds,riders:riders()}),
+  read:()=>({phase,seconds,riders:riders(),beat:beat()}),
  };
 }

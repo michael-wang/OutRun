@@ -1,94 +1,113 @@
 import * as T from 'three';
-import {shuttle} from '../player-footprint';
-import {Kit} from './kit';
 import type {teamCoach} from './family-wagon';
-import {duration,interval,team,walk,type practiceTrip} from './practice-trip';
+import {fileGap,team} from './practice-trip';
 import type {schoolDrive} from './town-drive';
 import type {Drive} from './drive';
-import {practicePoint,drop} from './practice-road';
+import {practicePoint,drop,plan} from './practice-road';
 import {point,sample} from './route';
 import {origin,stop} from './town-road';
+import {cast} from './practice-cast';
+import {boardPlayer,parkPlayer,toss} from './practice-players';
+import {streetLife} from './practice-life';
 
-const orange=0xf6832f,cream=0xffedc6,teal=0x164c54;
-type Trip=ReturnType<typeof practiceTrip>;
-
-// Share a single instance batch between the school and the dugout.
-export function ballTeam(scene:T.Scene,trip:Trip,bus:ReturnType<typeof teamCoach>){
- const parts:number[][]=[];
- for(let i=0;i<team;i++){
-  const k=new Kit(v=>parts.push(v)),cap=i===2?orange:teal;
-  k.box(cream,0,.812,0,.42,.596,.33);
-  k.box(teal,0,.629,0,.441,.08,.343);
-  k.orb(0xc48b67,0,1.247,0,.34,.366,.345);
-  k.orb(cap,0,1.383,0,.403,.239,.403);k.box(cap,0,1.325,.17,.38,.048,.274);
-  k.box(0xb06432,0,.876,-.186,.346,.376,.184);
-  for(const side of [-1,1]){
-   k.box(cream,side*.102,.478,0,.167,.289,.199);
-   k.box(teal,side*.102,.221,0,.119,.262,.134);
-   k.box(0xfdecd0,side*.102,.078,.036,.161,.151,.272);
-   k.box(cap,side*.227,.955,0,.133,.233,.224);
-   k.box(0xd99d74,side*.231,.758,.049,.113,.213,.139);
-  }
- }
- const material=new T.MeshLambertMaterial();
- const meshes=[new T.InstancedMesh(new T.BoxGeometry(),material,parts.length),
-  new T.InstancedMesh(new T.IcosahedronGeometry(.53,1),material,2*team)];
- const n=parts.length/team,matrices=parts.map(p=>{
-  return new T.Matrix4().makeScale(p[5],p[6],p[7]).setPosition(p[2],p[3],p[4]);
- });
- for(const mesh of meshes){
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;scene.add(mesh);
- }
- const tint=parts.map(p=>new T.Color(p[1]));
- const door=new T.Vector3(),pos=new T.Vector3(),matrix=new T.Matrix4(),out=new T.Matrix4();
- return ()=>{
-  const {phase,riders,seconds}=trip.read(),time=trip.walkingTime();
-  const slide=trip.dwelling()?T.MathUtils.smoothstep(Math.min(seconds,duration-seconds),0,interval):0;
-  const leaving=phase==='unloading'?Math.max(0,Math.ceil(time/interval)):0;
-  bus.show(leaving?team:riders,leaving,slide);
-  const school=phase==='pickup'||phase==='boarding';
-  for(const mesh of meshes){mesh.count=0;mesh.visible=school||phase==='unloading'||phase==='arrived';}
-  if(!meshes[0].visible)return;
-  door.set(-shuttle.halfX-.02,.02,shuttle.doorZ).applyQuaternion(bus.coach.quaternion).add(bus.coach.position);
-  for(let i=0;i<team;i++){
-   const f=T.MathUtils.clamp((time-i*interval)/walk,0,1);
-   if(school?f>=1:f<=0)continue;
-   const at=school?point(stop-3+i*1.16,11.25,.09):practicePoint(drop-3+i*1.25,9.4+i%2*1.4);
-   if(!school)at.y+=.16;
-   pos.lerpVectors(at,door,school?f:1-f);
-   if(f>0&&f<1)pos.y+=.084*Math.abs(Math.sin(f*14));
-   const h=school?sample(stop).h:origin.h-Math.PI/2;
-   matrix.makeRotationY(-h+(school?-1.2:1.05)).setPosition(pos);
-   for(let j=0;j<n;j++){
-    const index=i*n+j,mesh=meshes[parts[index][0]===2?1:0],slot=mesh.count++;
-    mesh.setColorAt(slot,tint[index]);mesh.setMatrixAt(slot,out.multiplyMatrices(matrix,matrices[index]));
+type Branch=ReturnType<typeof schoolDrive>;
+const {smoothstep:s,lerp}=T.MathUtils;
+const school=point(stop,0),park=practicePoint(drop,0);
+const schoolH=sample(stop).h,parkH=origin.h+plan(drop).angle;
+function frame(d:Drive,branch:Branch){
+ const q=branch.streetCar;
+ return q?{x:q.x,z:drop-q.t,angle:q.yaw-q.angle+d.m.rotation}:
+  {x:d.m.lateral,z:stop-d.s,angle:sample(d.s).h-schoolH+d.m.heading+d.m.rotation};
+}
+export function ballTeam(scene:T.Scene,branch:Branch,bus:ReturnType<typeof teamCoach>){
+ const figures=cast(scene),trip=branch.trip!;
+ return (d:Drive)=>{
+  const {phase,seconds:t}=trip.read(),c=trip.cues;
+  const atSchool=phase==='pickup'||phase==='boarding';
+  const atPark=phase==='unloading'||phase==='arrived';
+  const slide=phase==='boarding'?s(t,.05,.67)*(1-s(t,c.board-.8,c.board-.17)):
+   atPark?s(t,0,.6)*(1-s(t,c.lastStep+.76,c.lastStep+1.4)):0;
+  const nod=atPark?s(t,c.line,c.salute+.62)-s(t,c.leave-.47,c.leave+.58):0;
+  bus.show(trip,slide,nod,d.elapsed);
+  figures.begin();
+  if(atSchool&&d.s>stop-200||atPark){
+   const car=frame(d,branch);
+   figures.place(atSchool?school:park,atSchool?schoolH:parkH);
+   for(let i=0;i<team;i++){
+    const a=atSchool?boardPlayer(i,t,c,car):parkPlayer(i,t,c,car);
+    if(!a)continue;
+    const action=toss(i%4,t-c.practice);
+    const throwing=action.forward===(i<4);
+    const id=atSchool?i:team-1-i;
+    const handoff=t-c.gate-i*fileGap-1.31;
+    const pack=!atPark||handoff<0;
+    figures.person(id,a.x,a.y,a.z,a.yaw,d.elapsed,{...a,glove:atPark,pack,
+     pitch:throwing?action.pitch:0,catchBall:throwing?0:action.catchBall});
+    if(!pack){
+     const place=s(handoff,0,.46);
+     const x=lerp(21.04,20.9+(id%4)*.428,place),z=lerp(1.43,.28-(id>>2)*.42,place);
+     figures.pose(x,.78+1.05*place*(1-place)-.19*place,z,lerp(1.29,Math.PI,place));
+     figures.backpack(id);
+    }
+    if(i<4&&atPark&&action.air){
+     figures.pose(action.x,.18,action.z,0);figures.shade(0,0,.34,.29);
+     figures.oval(0xfffdf1,0,action.y,0,.179,.179);
+     figures.oval(0xd84929,0,action.y+.003,.001,.181,.032,.181,t*9);
+    }
    }
   }
-  for(const mesh of meshes){
-   mesh.instanceMatrix.needsUpdate=true;
-   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-  }
+  if(branch.streetCar&&!atPark)streetLife(figures,branch.streetCar.t,d.elapsed);
+  figures.end();
  };
 }
 
-// Only move the chase camera while the doors are open at a standstill.
-// Ease back before departure. At the last stop look across the coach to
-// the infield, keeping the door and the children in the same shot.
-export function stopView(d:Drive,branch:ReturnType<typeof schoolDrive>,eye:T.Vector3,aim:T.Vector3){
+// The driver retains the normal chase camera until the wheels stop.
+// Frame the door, then take the driver's view of the line, follow the file
+// under the gate, and pick up the catch from inside the backstop.
+export function stopView(d:Drive,branch:Branch,eye:T.Vector3,aim:T.Vector3,aspect:number){
  const trip=branch.trip!;
  if(!trip.dwelling()&&!trip.finished)return;
- const {phase,seconds}=trip.read();
- if(phase==='boarding'){
-  const f=T.MathUtils.smoothstep(Math.min(seconds,duration-seconds),0,1.48);
-  eye.lerp(point(d.s-7.6,d.m.lateral+5.8,2.55),f);
-  aim.lerp(point(d.s+.95,d.m.lateral+.55,1.01),f);
- }else if(phase==='unloading'||phase==='arrived'){
-  const {t,x}=branch.streetCar!;
-  const f=T.MathUtils.smoothstep(seconds,0,5.4),angle=f*2.17,range=12+8*f;
-  const from=practicePoint(t-range*Math.cos(angle),x-range*Math.sin(angle));
-  const to=practicePoint(t+10*Math.cos(angle),x+10*Math.sin(angle));
-  from.y+=4.4+12*f;to.y+=1.1;
-  const blend=T.MathUtils.smoothstep(seconds,0,1.53);
-  eye.lerp(from,blend);aim.lerp(to,blend);
+ const {phase,seconds:t}=trip.read(),c=trip.cues,car=frame(d,branch);
+ const narrow=1-s(aspect,.68,1.65);
+ const boarding=phase==='boarding';
+ if(!boarding&&phase!=='unloading'&&phase!=='arrived')return;
+ const h=boarding?schoolH:parkH,base=boarding?school:park;
+ function shot(x:number,y:number,z:number,u:number,v:number,w:number,f=1){
+  const local=(a:number,b:number,k:number)=>new T.Vector3(base.x+a*Math.cos(h)-k*Math.sin(h),base.y+b,base.z+a*Math.sin(h)+k*Math.cos(h));
+  eye.lerp(local(x,y,z),f);aim.lerp(local(u,v,w),f);
+ }
+ const {x,z}=car,near=s(t,0,1.18);
+ if(boarding){
+  const roll=s(t,.8,c.board-.65);
+  shot(x+7.23+.82*roll+2*narrow,2.41-.95*roll,z+5.3-3.51*roll+narrow,
+       x+1.6,1.05,z-.25,near*(1-s(t,c.board-1.31,c.board)));
+ }else if(t<c.line+.12){
+  const roll=s(t,.5,c.line);
+  shot(x+6.7+2*narrow-.42*roll,2.06+roll*.86,z+3.83+2*roll+narrow,
+   x+1.2+(8.2-x-1.2)*roll,1,z,near);
+ }else if(t<c.leave+.12){
+  const dolly=s(t,c.line+.12,c.leave);
+  shot(Math.min(x+1.51,4.94)-2.65*narrow+.21*dolly,1.59,z-1.39,10.1,1.31,z);
+ }else if(t<c.field+.24){
+  // Track the two middle runners. Stay on the plaza side of either
+  // gatepost until the lens is aligned with the opening.
+  const a=parkPlayer(3,t,c,car)!,b=parkPlayer(4,t,c,car)!;
+  const u=(a.x+b.x)/2,w=(a.z+b.z)/2;
+  const follow=s(u,10.1,21),side=z< -4?-1:1;
+  const height=s(Math.abs(z),3,9)*1.18*(1-follow);
+  shot(u-3.4-follow*1.1-2*narrow,1.93+height+.42*follow,w+side*(3.72-2.6*follow),
+   u+1.28,1.35,w);
+ }else if(t<c.field+2.61){
+  const pan=s(t,c.field,c.field+2.61);
+  shot(32.4+1.53*pan,1.61+.44*pan,7.79+.4*pan,27.82+2*pan,1.04,3.45+1.25*pan);
+ }else if(t<c.practice+.03){
+  const pan=s(t,c.field+2.61,c.practice);
+  shot(30.4-.9*pan,4.2+1.31*pan,25.4+3*narrow,35.81+4.1*pan,1,10.4+4*pan);
+ }else if(t<c.practice+1.75){
+  const pan=s(t,c.practice,c.practice+1.75);
+  shot(32.57+.49*pan,1.49,23.08+.67*pan,36.58,1.34,19.21-3.23*pan);
+ }else{
+  const pan=s(t,c.practice+1.75,c.end);
+  shot(28.28+.68*pan-4*narrow,2.2+2.72*pan,15.93-2.12*pan,39.8,1.13,16.38);
  }
 }
