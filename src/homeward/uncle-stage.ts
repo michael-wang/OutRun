@@ -1,5 +1,6 @@
 import {MathUtils,PerspectiveCamera,Vector3,Vector4,type WebGLRenderer,type Scene,type Object3D} from 'three';
 import {practicePoint} from './practice-road';
+import {shuttle} from '../player-footprint';
 import {uncleRig} from './uncle-rig';
 import {getUp,lookBack,winded,uncle,type UncleChase} from './uncle-chase';
 import {streetVoices,subtitle} from './uncle-lines';
@@ -60,12 +61,15 @@ export function uncleStage(scene:Scene,coach:Object3D,c:UncleChase,signal:AbortS
   const end=step(t,winded-.2,lookBack+.1);
   const far=step(c.gap,27,190)*(1-end);
   const reach=lerp(5.55,4.24,door)+6*far;
-  const side=lerp(.1,-1.65,door);
+  // On a short stop the rider may round the nose from the passenger
+  // side. Follow that arc without looking through the cabin.
+  const flank=2*step(c.dx,-1.45,1.45)-1;
+  const side=lerp(.1,1.65*flank,door);
   const eyeX=c.x+side;
   const station=warm?235:c.s;
   practicePoint(station+reach,eyeX,camera.position);
   camera.position.y+=2.27+.58*(1-up)+.75*far;
-  practicePoint(station,c.x+.34*door,focus);
+  practicePoint(station,c.x-.34*door*flank,focus);
   focus.y+=lerp(1.77,.52,grounded)+.52*up;
   camera.lookAt(focus);
   const w=Math.round(Math.min(innerWidth*.375,innerHeight*.71,630));
@@ -82,7 +86,7 @@ export function uncleStage(scene:Scene,coach:Object3D,c:UncleChase,signal:AbortS
   const test=renderer.getScissorTest(),visible=coach.visible;
   renderer.getViewport(viewport);renderer.getScissor(scissor);
   // Omit the bus when the sight line is still inside its bodywork.
-  coach.visible=visible&&c.dx< -1.55&&c.gap<8;
+  coach.visible=visible&&(c.gap< -shuttle.halfZ-.15||Math.abs(c.dx)>1.55&&c.gap<8);
   const y=innerHeight-h-top;
   try{
    renderer.setViewport(x,y,w,h);renderer.setScissor(x,y,w,h);

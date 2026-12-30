@@ -163,6 +163,8 @@ function ride(s:number,x=0,y=0,out?:Vector3){
 // baskets on slow bicycles. Only their route and traffic clock differ.
 export function streetVehicles(fleet:StreetFleet,traffic:ReturnType<typeof actors>){
  const views=fleet.pool.map(a=>traffic.createVehicle([a.at,a.d,a.v,a.type,a.paint]));
+ // The camera, airborne body and runner all follow the same landing.
+ const landing=(_s:number,_x=0,y=0,out?:Vector3)=>ride(fleet.chase.s,fleet.chase.x,y,out);
  return (time:number)=>{
   for(const [i,a] of fleet.pool.entries()){
    const {obj,rider,frame,airborne}=views[i],fall=a.fall;
@@ -189,7 +191,7 @@ export function streetVehicles(fleet:StreetFleet,traffic:ReturnType<typeof actor
    const grade=(ride(s+1,x).y-ride(s-1,x).y)/2/(1-curvature(s)*x);
    const yaw=fall?0:Math.atan2(a.vx,Math.max(12,a.speed));
    obj.rotation.set(Math.atan(grade),-origin.h-plan(s).angle-yaw,0,'YXZ');
-   if(fall&&rider&&flight)flight.pose(rider,obj,time-fall.time,fall.s,fall.x,fall.side,fall.speed,fall.launch-fall.speed,ride);
+   if(fall&&rider&&flight)flight.pose(rider,obj,time-fall.time,fall.s,fall.x,fall.side,fall.speed,fall.launch-fall.speed,star?landing:ride);
   }
  };
 }

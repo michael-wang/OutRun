@@ -81,6 +81,33 @@ describe('R1 scooter encounters',()=>{
   c.begin({...f,time:f.time+curtain},{at:347,paint:0x427ea9});
   expect(c.read()).toMatchObject({age:0,phase:'fall',rider:{at:347},mirror:true});
  });
+ it.each([0,.15,-.15])('rounds the nose from a right-side landing after a hard stop at yaw %f',yaw=>{
+  const c=new UncleChase(),bus=370.363,x=2.834,dt=1/120;
+  c.begin({s:362.4375,x:3.2134,time:0,side:1,speed:9.5,launch:20.64367},{at:195,paint:0xd35434});
+  let crossedFront=false;
+  for(let n=0;n<34*120;n++){
+   c.step(n*dt,dt,bus,x,yaw,0);
+   if(!c.walk)continue;
+   const z=-c.gap*Math.cos(yaw)+c.dx*Math.sin(yaw);
+   const right=c.dx*Math.cos(yaw)+c.gap*Math.sin(yaw);
+   if(Math.abs(right)<shuttle.halfX+.24){
+    expect(Math.abs(z)).toBeGreaterThan(shuttle.halfZ+.24);
+    if(z>0&&n<7*120)crossedFront=true;
+   }
+   if(n===7*120)expect(c.phase).toBe('window');
+  }
+  expect(crossedFront).toBe(true);
+  expect(c.phase).toBe('home');
+ });
+ it('gets around a diagonal rear corner without getting stuck on the way to the window',()=>{
+  const c=new UncleChase(),dt=1/60;
+  c.begin({s:335,x:.3,time:0,side:1,speed:10,launch:25});
+  for(let n=0;n<9*60;n++){
+   const speed=Math.max(0,25-18*n*dt);
+   c.step(n*dt,dt,335-3.48+(625-speed*speed)/36,0,.16,speed);
+  }
+  expect(c.phase).toBe('window');
+ });
  it('leaves a stopped bus on the driver side and returns around its back bumper',()=>{
   const r=schoolDrive(true,true),d=newDrive(junction),c=r.residents!.chase!;
   r.reset(d);let crossing=false,down=0;
