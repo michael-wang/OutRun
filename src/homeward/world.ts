@@ -614,6 +614,7 @@ export function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamp
  let last=-1000;
  const lastPosition=new T.Vector3();
  return {
+  farmModel,
   async warmTimber(renderer:T.WebGLRenderer,camera:T.Camera){
    if(!trees)return;
    // Starts above the camphor grove first see this instanced shader beyond

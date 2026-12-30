@@ -171,7 +171,7 @@ async function enterSession(){
   return progress(loaded,title);
  }
  const map=world(scene,weather.mat,lamps,data,look,trial?.opening);
- const passengers=trial?.install?.(scene,weather.mat);
+ const passengers=trial?.install?.(scene,weather.mat,map.farmModel);
  await Promise.all([advance(24,'正在準備沿途風景'),
   (trial?.bus?Promise.resolve():preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look)).then(()=>advance(12,'正在準備海岸公路'))]);
  look.enamel(car);map.shadeCar(car);weather.attachCar(car);

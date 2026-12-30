@@ -1,8 +1,11 @@
 import {afterEach,beforeEach,describe,expect,it} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {fitBlocks} from '../src/homeward/practice-blocks';
 import {newDrive} from '../src/homeward/drive';
 import {schoolDrive} from '../src/homeward/town-drive';
 import {arcLength,junction,stop} from '../src/homeward/town-road';
-import {corners,drop,dropX,halfRoad,parkEnd,pickupX,plan,practicePoint,seam} from '../src/homeward/practice-road';
+import {atDrop,corners,drop,dropHalf,dropSpan,dropX,halfRoad,parkEnd,pickupX,plan,practicePoint,seam} from '../src/homeward/practice-road';
 import {duration,interval,practiceTrip,schedule,seats,team} from '../src/homeward/practice-trip';
 import {selectTouring} from '../src/touring';
 import {axleSupport,playerHalf,selectCoach} from '../src/player-footprint';
@@ -57,6 +60,31 @@ describe('R1 coach',()=>{
   expect(r.finished).toBe(false);
   r.reset(newDrive(1100));
   expect(r.trip?.read()).toMatchObject({phase:'pickup',riders:0});
+ });
+
+ it('keeps the marker and the stopped-car test in agreement at the ballpark edges',()=>{
+  const d=newDrive(stop),trip=practiceTrip();
+  for(const s of [-1,1])for(const u of [-1,1])for(const delta of [-.001,.001]){
+   const t=drop+s*(dropSpan-.001),x=dropX+u*(dropHalf+delta);
+   trip.reset(true);trip.step(d,.01,{t,x});
+   expect(atDrop(t,x)).toBe(delta<0);
+   expect(trip.read().phase==='unloading').toBe(atDrop(t,x));
+  }
+ });
+
+ it('keeps surviving towers grounded at the old footing without moving their roofs',()=>{
+  const bytes=gunzipSync(readFileSync('content/homeward-d12/far.bin.gz'));
+  const before=new Float32Array(bytes.buffer,bytes.byteOffset,bytes.length/4),far=before.slice();
+  const avenue=Array.from({length:200},(_,j)=>practicePoint(810+5*j,0));
+  const {lots}=fitBlocks(far,(x,z,r)=>avenue.some(p=>(x-p.x)**2+(z-p.z)**2<=(r+44)**2),()=>false);
+  const towers=lots.filter(b=>b.kind==='tower');
+  expect(towers.length).toBeGreaterThan(0);
+  for(const b of towers){
+   const i=before.findIndex((v,j)=>j%12===0&&v===0&&before[j+2]===b.x&&before[j+4]===b.z);
+   expect(i).toBeGreaterThan(0);
+   expect(far[i+3]-far[i+6]/2).toBeLessThan(b.y);
+   expect(far[i+3]+far[i+6]/2).toBeCloseTo(before[i+3]+before[i+6]/2,4);
+  }
  });
 
  it('counts a safe arrival only after the team has alighted and distinguishes missed stops',()=>{

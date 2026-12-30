@@ -27,6 +27,31 @@ export function clearStreet(data:Awaited<ReturnType<typeof loadWorldData>>){
 }
 
 const cream=0xfff2cb,gold=0xffbd43,kerb=0xbcb5a6;
+export function paintStop(at:(d:number,x:number,h:number)=>Kit,center:number,half:number,span:number){
+ // The strong outer keyline remains legible across both sun and shade.
+ // Short strips follow the bank at the same limits as the stop test.
+ const yellow=0xffd328,dark=0x392b19;
+ for(const side of [-1,1]){
+  const x=center+side*half;
+  for(let d=-span+1;d<span;d+=2){
+   const paint=at(d,x,.042);
+   paint.box(dark,0,0,0,.54,.018,2.02);
+   paint.box(yellow,0,.016,0,.38,.018,2.02);
+   if(Math.abs(d)>span-3)paint.box(cream,-side*.07,.031,0,.55,.016,2);
+  }
+  const line=at(side*span,center,.043);
+  line.box(dark,0,0,0,half*2+.54,.02,.86);
+  line.box(yellow,0,.018,0,half*2+.38,.02,.64);
+  for(const sign of [-1,1])line.box(cream,sign*(half-.41),.034,0,1.22,.018,.65);
+  // Angled arrows at the approach point along the parking lane.
+  for(const d of [5,9,17,21]){
+   const mark=at(-d,center,.044);
+   mark.box(dark,side*.71,0,0,1.98,.019,.62,side*.56);
+   mark.box(yellow,side*.71,.016,0,1.81,.019,.47,side*.56);
+  }
+ }
+}
+
 // Reuse the boulevard's arcades as scale markers. Shallow fronts occupy
 // only the gaps between the existing blocks and the new pavement.
 function frontage(k:Kit,labels:Label[],u:number,side:number,uses:string[],index:number){
@@ -177,28 +202,7 @@ export function installStreet(scene:Scene,asphalt:MeshLambertMaterial,practice=f
   frontage(k,labels,112,-1,['','文具',''],18);
   frontage(k,labels,102,1,['茶行',''],22);
   if(practice){
-   // The strong outer keyline remains legible across both sun and shade.
-   // Short strips follow the bank at the same limits as the stop test.
-   const yellow=0xffd328,dark=0x392b19;
-   for(const side of [-1,1]){
-    const x=pickupX+side*pickupHalf;
-    for(let d=-pickupSpan+1;d<pickupSpan;d+=2){
-     const paint=onRoad(k,stop+d,x,.042);
-     paint.box(dark,0,0,0,.54,.018,2.02);
-     paint.box(yellow,0,.016,0,.38,.018,2.02);
-     if(Math.abs(d)>pickupSpan-3)paint.box(cream,-side*.07,.031,0,.55,.016,2);
-    }
-    const line=onRoad(k,stop+side*pickupSpan,pickupX,.043);
-    line.box(dark,0,0,0,pickupHalf*2+.54,.02,.86);
-    line.box(yellow,0,.018,0,pickupHalf*2+.38,.02,.64);
-    for(const sign of [-1,1])line.box(cream,sign*(pickupHalf-.41),.034,0,1.22,.018,.65);
-    // Angled arrows at the approach point along the parking lane.
-    for(const d of [5,9,17,21]){
-     const mark=onRoad(k,stop-d,pickupX,.044);
-     mark.box(dark,side*.71,0,0,1.98,.019,.62,side*.56);
-     mark.box(yellow,side*.71,.016,0,1.81,.019,.47,side*.56);
-    }
-   }
+   paintStop((d,x,h)=>onRoad(k,stop+d,x,h),pickupX,pickupHalf,pickupSpan);
   }else{
    for(const x of [stopLane-1.92,stopLane+1.92]){
     for(let s=stop-11;s<=stop+11;s+=3)onRoad(k,s,x,.054).box(gold,0,0,0,.15,.022,1.9);

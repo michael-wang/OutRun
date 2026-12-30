@@ -3,8 +3,11 @@ import {Kit,type Label} from './kit';
 import {streetAtlas} from './tiles';
 import {model,Surface,type loadWorldData} from './world';
 import {block,origin,turnStart} from './town-road';
-import {corners,drop,dropX,halfRoad,level,plan,practicePoint,seam,streetLanes} from './practice-road';
+import {paintStop} from './town-street';
+import {corners,drop,dropHalf,dropSpan,dropX,halfRoad,level,parkEnd,plan,practicePoint,seam,streetLanes} from './practice-road';
 import {ballpark} from './practice-park';
+import {dressBlock,fitBlocks,type Block} from './practice-blocks';
+import {courtyard,paddy} from './twin-creeks';
 
 const cream=0xfff2cf,gold=0xffbd36,black=0x283d42,green=0x116762,stone=0xbcb7a8;
 const tail=drop+194;
@@ -12,36 +15,27 @@ const tail=drop+194;
 // Replace only this session's overlapping distant block proxies and grid
 // slabs. Preserve the original tile offsets and the school and its grounds.
 export function clearPractice(data:Awaited<ReturnType<typeof loadWorldData>>){
- const line:{u:number;v:number;w:number}[]=[];
- for(let t=seam;t<=tail;t+=5)line.push({...plan(t),w:t<810?24:t<1920?44:26});
+ const line:{u:number;v:number;w:number;t:number}[]=[];
+ for(let t=seam;t<=tail;t+=5)line.push({...plan(t),t,w:t<810?24:t<1920?44:26});
  function reserved(x:number,z:number,r:number){
   const {u,v}=block(x,z);
   if(u+r<146||u-r>611||v+r< -1090||v-r>291)return false;
   if(u+r>212&&u-r<455&&v+r> -920&&v-r< -738)return true;
   return line.some(q=>(u-q.u)**2+(v-q.v)**2<=(q.w+r)**2);
  }
- function clear(parts:Float32Array){
+ const avenue=line.filter(({t})=>t>=780&&t<parkEnd+65);
+ const {lots,orphan}=fitBlocks(data.far,reserved,(x,z,r)=>{
+  const {u,v}=block(x,z);
+  return avenue.some(q=>(u-q.u)**2+(v-q.v)**2<=(144+r)**2);
+ });
+ if(!data.packed)throw Error('請載入回帆線 D12 街區資料');
+ for(const parts of data.packed.values()){
   for(let i=0;i<parts.length;i+=12){
    const x=parts[i+2],z=parts[i+4];
    if(x<180||x>940||z< -2250||z> -350)continue;
-   const w=parts[i+5],d=parts[i+7];
-   // district.ts emits a wall, its one/two roof panels, then the
-   // optional rooftop room. Use the lot's footprint for the whole set.
-   if(parts===data.far&&parts[i]===0&&parts[i+6]>=8&&i+23<parts.length){
-    const roof=i+12,twin=parts[roof+1]===0x418286;
-    if(Math.abs(parts[roof+6]-(twin?.64:.68))<.001){
-     const loft=roof+(twin?24:12);
-     const end=parts[loft+1]===0xf0e4c7&&Math.abs(parts[loft+6]-2.1)<.001?loft+12:loft;
-     if(reserved(x,z,.5*Math.hypot(w,d)+.4))for(let j=i;j<end;j+=12)parts[j+3]=-5-parts[j+6];
-     i=end-12;continue;
-    }
-   }
-   if(reserved(x,z,.5*Math.hypot(w,d)))parts[i+3]=-5-parts[i+6];
+   if(reserved(x,z,.5*Math.hypot(parts[i+5],parts[i+7]))||orphan(x,z))parts[i+3]=-5-parts[i+6];
   }
  }
- clear(data.far);
- if(!data.packed)throw Error('請載入回帆線 D12 街區資料');
- for(const v of data.packed.values())clear(v);
  const keep=(a:Label)=>!reserved(a.x,a.z,a.w/2);
  data.atlas.labels=data.atlas.labels.filter(keep);
  if(data.atlas.lettering)data.atlas.lettering=data.atlas.lettering.filter(keep);
@@ -57,9 +51,37 @@ export function clearPractice(data:Awaited<ReturnType<typeof loadWorldData>>){
   }
   i+=ni;
  }
+ return lots;
 }
 
-function paving(scene:Scene,asphalt:MeshLambertMaterial){
+// Distance from the kerb, shared by the embankment and plant roots.
+function bankHeight(t:number,d:number){
+ const width=t>807&&t<1780?20:7;
+ if(d>=width)return 10.38-.05*(d-width)/(44-width);
+ const y=level(t)+.15;
+ return y+(10.38-y)*(d-2.4)/(width-2.4);
+}
+type Shade={t:number;side:number;d:number;radius:number};
+// Tint the actual embankment vertices. No flat shadow cards to stick out
+// over a crest, no extra textures or shadow passes on the phone.
+function bank(slab:Surface,shade:Shade[],a:number,b:number,side:number){
+ const offsets=[2.4,3.4,4.9,6,7,8.6,10,12,14,16,18,20,23,26,30,34,38,41,44];
+ const base=slab.p.length/3,n=offsets.length,near=shade.filter(s=>s.side===side&&Math.abs(a-s.t)<12);
+ for(const t of [a,b]){
+  const edge=halfRoad(t);
+  for(const d of offsets){
+   let light=1;
+   for(const s of near){
+    const r=((s.t-t)**2+(s.d-d)**2)/(s.radius*s.radius);
+    if(r<1)light=Math.min(light,.31+.69*r*(2-r));
+   }
+   const grain=.94+.085*Math.sin(d*1.6+t*.17)+.06*Math.cos(t*.83+side*d*.64+Math.sin(t*d));
+   slab.v(practicePoint(t,side*(edge+d)).setY(bankHeight(t,d)),d<3?0x5b7342:d<20?0x829d50:0x95aa57,light*grain);
+  }
+ }
+ for(let i=base;i<base+n-1;i++)slab.t.push(i,i+1,i+n,i+n,i+1,i+n+1);
+}
+function paving(scene:Scene,asphalt:MeshLambertMaterial,shade:Shade[]){
  for(let begin=seam;begin<tail;begin+=256){
   const wet=new Surface(),slab=new Surface(),uv:number[]=[];
   const end=Math.min(tail,begin+256);
@@ -89,35 +111,30 @@ function paving(scene:Scene,asphalt:MeshLambertMaterial){
     stripe(x,x+side*2.4,y,y+side*2.4,.15,lip);
     stripe(x,x+side*.22,y,y+side*.22,.17,cream);
     slab.strip(p(a,x,.16),p(a,x,-1),p(b,y,.16),p(b,y,-1),0x888981);
-    const spread=open?20:7,garden=a>766&&(a<1932||side<0);
-    const color=garden?0x78934e:0xa4a086;
-    const toe=garden?10.38:9.62;
-    slab.strip(p(a,x+side*2.4,.15),p(a,x+side*spread,toe-level(a)),
-               p(b,y+side*2.4,.15),p(b,y+side*spread,toe-level(b)),color);
-    if(garden){
-     slab.strip(p(a,x+side*spread,toe-level(a)),p(a,x+side*44,10.33-level(a)),
-                p(b,y+side*spread,toe-level(b)),p(b,y+side*44,10.33-level(b)),0x89a552);
-    }
-    if(a>=drop-16&&a<drop+16&&a%4===1){
-     const line=dropX+side*2.36;
-     stripe(line-.108,line+.108,line-.108,line+.108,.057,gold);
-    }
+    if(a>766&&(a<1932||side<0))bank(slab,shade,a,b,side);
+    else slab.strip(p(a,x+side*2.4,.15),p(a,x+side*7,9.62-level(a)),
+                    p(b,y+side*2.4,.15),p(b,y+side*7,9.62-level(b)),0xa4a086);
    }
   }
   scene.add(wet.build(asphalt,uv),slab.build());
  }
 }
 
-function tree(a:Kit,i:number,scale=1){
- const shade=[0x477555,0x698849,0x5a804a,0x345e48][i%4];
- a.pole(0x735940,0,1.85*scale,0,.4,4.8*scale);
- a.orb(shade,0,4.35*scale,0,4.55*scale,4.58*scale,4.34*scale);
- a.orb(0x81994f,1.2,4.7*scale,.54,3.51*scale,2.9*scale,3.4*scale);
- for(const s of [-1,1]){
-  a.beam(0x574732,a.at(0,1.38*scale,0),a.at(s*1.14*scale,3.48*scale,s*.6),.214*scale);
-  a.orb(s>0?shade:0x497746,-1.08*scale,3.861*scale,.93*s*scale,2.81*scale,3.1*scale,2.989*scale);
+// The valley's instanced camphor sprays have depth from every angle.
+// Rotate the forks as well as the crown so a row has no repeating profile.
+function tree(root:Kit,i:number,scale=1){
+ const a=root.child(0,0,0,i*2.4),wide=i%3===0;
+ const h=(wide?3.15:3.85+.53*Math.sin(i*4))*scale;
+ const r=(wide?2.38:1.8+.28*Math.cos(i*9))*scale;
+ const bark=0x614630,shade=[0x285845,0x48754f,0x366045,0x46734a][i%4];
+ a.pole(bark,0,(h-1.1)/2,0,.43*scale,h+1.1);
+ for(let n=0;n<4;n++){
+  const angle=n*2.4,reach=r*(.87+.19*Math.sin(5*i+n));
+  const x=reach*Math.sin(angle),z=reach*Math.cos(angle),y=h+.62*scale*Math.sin(3*i+5*n);
+  a.beam(bark,a.at(0,h*(.43+.095*n),0),a.at(x,y,z),.19*scale);
+  a.orb(n===1&&i%2?0x6c953d:shade,x,y+.36*scale,z,1.92*r,scale*(wide?2.67:3.41),1.76*r);
  }
- a.orb(0x8caa4d,.15,5.7*scale,-.46,3.68*scale,2.42*scale,3.24*scale);
+ a.orb(i%3===2?0x7c9937:0x507737,.23*scale,h+1.58*scale,-.34*scale,2.43*r,(wide?2.73:3.44)*scale,2.16*r);
 }
 // A shop is a place to work. Put the stock behind the pedestrian strip,
 // with the counter, striped canvas and projecting blade on the same bay.
@@ -233,30 +250,116 @@ function neighborhood(at:Site,begin:number,end:number){
   }
  }
 }
-function avenue(at:Site,begin:number,end:number){
+// A 60 m plot on each side, from the end of the alley to the park.
+// Keep the foot of each bend open to the distant ridge.
+const leftBank =['homes','rice','green','rice','yard','green','homes','homes','ripe','rice','green','yard','green','rice','homes','green'];
+const rightBank=['green','ripe','homes','yard','rice','homes','green','ripe','homes','yard','homes','rice','green','homes','ripe','green'];
+
+function farmhouse(p:Kit){
+ courtyard(p);
+ // Along this road the driver can see into the drying yard. Bring the
+ // recessed hall and the side windows up to the scale of the nearby homes.
+ const timber=0x703823,red=0xcb341c;
+ p.box(timber,0,4.41,-1.44,18.8,.28,1.63);
+ p.box(0xb34f2b,0,4.66,-1.52,19,.27,2.34,0,.14);
+ p.box(0x391f18,0,2.19,-1.885,.07,3.51,.12);
+ p.box(0x6e2518,0,4.13,-1.25,2.74,.6,.22);
+ for(const s of [-1,1]){
+  for(const x of [2.34,8.23]){
+   p.pole(timber,s*x,2.36,-.86,.33,4.42);
+   p.pole(0xaaa492,s*x,.53,-.86,.54,.66);
+  }
+  const window=p.child(5.21*s,2.57,-2.03);
+  window.box(cream,0,0,0,3.89,2.18,.23);
+  window.box(0x26484b,0,0,.14,3.57,1.88,.19);
+  for(let j=-2;j<=2;j++)window.box(timber,j*.62,0,.27,.106,2,.1);
+  window.box(timber,0,.34,.27,3.62,.12,.11);
+  p.pole(timber,2.97*s,4,-.69,.06,.68);
+  p.orb(red,2.97*s,3.64,-.69,.78,.89,.78);
+  p.pole(gold,2.97*s,3.21,-.69,.35,.15);
+  const wing=p.child(12.2*s,0,12.24);
+  wing.box(timber,0,3.65,0,4.7,.22,.97,0,.11);
+  wing.box(cream,0,1.12,0,4.04,.21,.71);
+  wing.box(0x9d522d,0,1.47,.2,3.46,.48,.45);
+  for(let j=-2;j<=2;j++)wing.orb(j%2?0x417634:0x7e933f,j*.66,1.83,.23,.84,.58,.63);
+ }
+}
+
+function homes(a:Kit,i:number){
+ const count=i%2?2:3,w=count*9;
+ a.box(0xb5a68a,0,-1.48,-.49,w+3,3,12.8);
+ for(let j=0;j<count;j++){
+  const door=a.child((j-(count-1)/2)*9,.03,-.18+(j%2)*.61);
+  const n=i+j+2;
+  house(door,n);
+  if(j>0&&j<count-1)continue;
+  const wall=door.child((j===0?-1:1)*(4+n%2*.5),0,-3.69);
+  for(let f=0;f<2+n%3;f++){
+   wall.box(cream,0,1.83+f*3.3,0,.21,1.68,3.34);
+   wall.box(0x416068,0,1.83+f*3.3,0,.28,1.44,3.1);
+   wall.box(0x687b74,0,1.83+f*3.3,0,.36,1.45,.125);
+  }
+ }
  for(const side of [-1,1]){
+  a.box(0x955c46,side*(w*.25+1.6),.52,5,w/2-2.3,1.04,.34);
+  a.box(cream,side*(w*.25+1.6),1.08,5,w/2-2.23,.12,.5);
+  a.box(0xbb9375,side*2.63,.76,5,.65,1.61,.65);
+  a.orb(0x44744a,side*(w/2-.95),1.24,4.44,4.45,2.81,2.84);
+ }
+}
+function avenue(at:Site,begin:number,end:number,shade:Shade[]){
+ for(const side of [-1,1]){
+  // Follow both the grade and the lane taper. Neighbours must share an
+  // endpoint even where the fourth lane is still opening on the climb.
+  const railEnd=(t:number)=>practicePoint(t,side*(halfRoad(t)+.62));
   for(let t=begin;t<end;t+=5){
    const x=side*(halfRoad(t)+.62),a=at(t,x);
    a.pole(0x65685e,0,.42,0,.124,1);
-   a.box(0xd0d5c6,0,.684,0,.16,.266,5.08);
+   const p=railEnd(t-2.5),q=railEnd(t+2.5),v=q.clone().sub(p);
+   const rail=new Kit(a.write,p.lerp(q,.5),Math.atan2(v.x,-v.z));
+   rail.box(0xd0d5c6,0,.684,0,.16,.266,v.length()+.02,0,Math.atan2(v.y,Math.hypot(v.x,v.z)));
    if(t%20===0)a.box(0xffbc4b,0,.973,0,.181,.21,.15);
   }
-  for(let t=begin+7;t<end;t+=24){
-   const i=Math.floor(t/24)+(side>0?3:0);
-   if(t<1730||side<0){
-    tree(at(t,side*(14+i%4),-.98),i,1+i%3*.24);
-    if(i%3!==0)tree(at(t+8,side*(21+i%5),9.7-level(t)),i+1,1.5);
-    if(i%3===0){
-     const plot=at(t,side*35,10.31-level(t));
-     plot.box(i%2?0x93a64c:0xb8af53,0,0,0,33,.36,52);
-     for(let j=-2;j<=2;j++)plot.box(0x877b41,j*6.4,.209,0,.36,.13,52);
+  for(let t=begin+30;t<end;t+=60){
+   const j=(t-830)/60,kind=(side<0?leftBank:rightBank)[j],i=j+(side>0?23:0);
+   const plot=(u:number,x:number,h:number,heading=0)=>at(u,x*side,h-level(u),heading);
+   const front=side*Math.PI/2;
+   if(kind==='yard')farmhouse(plot(t,31.5,10.64,front));
+   if(kind==='homes')homes(plot(t,34,10.68,front),i);
+   if(kind==='rice'||kind==='ripe')paddy(plot(t,35.5,10.39),15.8,41,kind==='ripe'?1:2);
+   // Low field boundaries frame openings between the groups of houses.
+   for(const d of [-24,24]){
+    const row=plot(t+d,37,10.4);
+    for(let n=-1;n<2;n++)row.orb(n?0x457444:0x285738,n*3.74,.57,0,5.42,2.16+.62*Math.cos(i+n),4.16);
+    shade.push({t:t+d,side,d:37-halfRoad(t+d),radius:8});
+    if(d>0)tree(row.child(side*3,0,1),i+17,1.16+.3*Math.sin(i*7));
+   }
+   if(kind==='green')for(let n=0;n<5;n++){
+    const u=t-16+n*8,x=32+Math.sin(n*4)*5;
+    tree(plot(u,x,10.34),i+n,1.32+.37*Math.sin(n*9+i));
+    shade.push({t:u,side,d:x-halfRoad(u),radius:7.6});
+   }
+   for(const d of [-17,8,22]){
+    const u=t+d+4.1*Math.sin(i*3+d),n=Math.round(u)+(side>0?9:0);
+    // Leave clear sight lines to the three route signs.
+    if(side>0&&[861,1287,1694].some(s=>u>s-19&&u<s+10))continue;
+    const offset=5.47+3.6*(1+Math.sin(n*7));
+    const lift=bankHeight(u,offset)-level(u);
+    const verge=at(u,side*(halfRoad(u)+offset),lift);
+    shade.push({t:u,side,d:offset,radius:d===22?4.5:7.4});
+    if(d!==22||n%4===1)tree(verge,n,.9+.24*(1+Math.sin(11*n)));
+    if(d===22||i%3)for(let m=-1;m<=1;m++){
+     const x=offset+1.4+m*.43,v=u-m*2.3;
+     const bush=at(v,side*(halfRoad(v)+x),bankHeight(v,x)-level(v));
+     bush.orb(m?0x497a41:0x406839,0,.36,0,3.46,1.8+.51*Math.cos(n+6*m),3.52);
+     shade.push({t:v,side,d:x,radius:3.5});
     }
    }
   }
  }
 }
 function signs(at:Site){
- for(const [t,text] of [[194,'↰ 榕樹巷'],[399,'山腳路 ↱'],[604,'球場 ↱'],[861,'↑ 海風球場'],[1287,'↑ 球場 800m'],[1694,'球場入口 ↱'],[2034,'少棒下車 ↱']] as const){
+ for(const [t,text] of [[194,'↰ 榕樹巷'],[399,'山腳路 ↱'],[604,'球場 ↱'],[861,'↑ 海風球場'],[1287,'↑ 球場 800m'],[1694,'球場入口 ↱']] as const){
   const a=at(t,halfRoad(t)+1.77,.15);
   a.pole(black,0,2.8,0,.169,5.57);
   a.box(black,0,5.1,0,5.04,1.68,.14);
@@ -271,7 +374,7 @@ function signs(at:Site){
    for(const dir of [-1,1])a.box(gold,0,1.67+dir*.244,.089,.783,.218,.077,0,0,dir*side*.79);
   }
  }
- for(const t of [drop-16,drop+16])at(t,dropX,.057).box(gold,0,0,0,4.92,.013,.29);
+ paintStop((d,x,h)=>at(drop+d,x,h+.024),dropX,dropHalf,dropSpan);
  for(const t of [222,433,639,817,1966,2080]){
   const n=Math.floor((streetLanes(t).stripe-.3)/.87);
   for(let i=-n;i<=n;i++)at(t,i*.87,.057).box(cream,0,0,0,.43,.013,2.67);
@@ -286,19 +389,20 @@ function signs(at:Site){
   }
  }
 }
-export function installPractice(scene:Scene,asphalt:MeshLambertMaterial){
- paving(scene,asphalt);
+export function installPractice(scene:Scene,asphalt:MeshLambertMaterial,farmModel:typeof model,lots:Block[]){
+ const shade:Shade[]=[];
  const labels:Label[]=[];
  const addLabel=(label:Label)=>labels.push(label);
  function lot(draw:(at:Site)=>void){
-  scene.add(model(k=>{
+  scene.add(farmModel(k=>{
    const at:Site=(t,x,y=0,angle=0)=>new Kit(k.write,practicePoint(t,x).setY(level(t)+y),origin.h+plan(t).angle+angle,addLabel);
    draw(at);
   }));
  }
+ scene.add(model(k=>{for(const b of lots)dressBlock(k,b);}));
  lot(signs);
  for(const begin of [171,381,591])lot(at=>neighborhood(at,begin,begin+210));
- for(const begin of [800,1040,1280,1520])lot(at=>avenue(at,begin,begin+240));
+ for(const begin of [800,1040,1280,1520])lot(at=>avenue(at,begin,begin+240,shade));
  lot(at=>{
   for(let t=seam+8;t<2110;t+=36){
    const dir=(t-seam-8)%72?1:-1;
@@ -318,10 +422,15 @@ export function installPractice(scene:Scene,asphalt:MeshLambertMaterial){
    for(let i=0;i<4;i++)a.pole(i%2?black:gold,0,.155+i*.26,0,.156,.26);
   }
   for(let t=1765;t<tail;t+=12){
-   tree(at(t,-halfRoad(t)-4.8,-.18),Math.floor(t/12),1.36);
-   if(t<1800||t>2144)tree(at(t,halfRoad(t)+6,-.25),Math.floor(t/12),1.22);
+   tree(at(t,-halfRoad(t)-4.8,bankHeight(t,4.8)-level(t)),Math.floor(t/12),1.36);
+   shade.push({t,side:-1,d:4.8,radius:6.74});
+   if(t<1800||t>2144){
+    tree(at(t,halfRoad(t)+6,bankHeight(t,6)-level(t)),Math.floor(t/12),1.22);
+    shade.push({t,side:1,d:6,radius:6.1});
+   }
   }
-  ballpark(at(drop,0),at);
+  ballpark(at(drop,0));
  });
+ paving(scene,asphalt,shade);
  scene.add(streetAtlas(labels,matchMedia('(pointer: coarse)').matches)(labels));
 }

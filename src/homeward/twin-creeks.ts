@@ -34,7 +34,7 @@ function roof(p:Kit,w:number,d:number,h:number){
  p.box(0xff9650,0,h+d*.073+.14,0,w+.28,.37,.45);
 }
 // A red tile courtyard with two low wings, a drying yard and shaded doors.
-function courtyard(p:Kit){
+export function courtyard(p:Kit){
  p.box(0x827661,0,-8.88,2,34,18,24);
  // Grass slope, rough stone toe, a break for the concrete steps.
  for(const side of [-1,1]){
@@ -73,7 +73,7 @@ function courtyard(p:Kit){
  palms(p.child(-15,0,-10),4);
 }
 
-function paddy(k:Kit,w:number,l:number,kind:number){
+export function paddy(k:Kit,w:number,l:number,kind:number){
  const water=kind===0,ripe=kind===1;
  k.box(0x83883a,0,-3.83,0,w,7.63,l);
  for(const t of [-1,1]){

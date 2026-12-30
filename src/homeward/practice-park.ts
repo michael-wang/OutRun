@@ -1,10 +1,9 @@
 import {Kit} from './kit';
-import {drop} from './practice-road';
 
 const teal=0x126458,white=0xfff8dc,clay=0xc87647,iron=0x446d66;
 // In the last straight's frame +X is the right-hand sidewalk, +Z goes
 // back towards the bend. The diamond opens away from the passenger door.
-export function ballpark(park:Kit,at:(t:number,x:number,y?:number,angle?:number)=>Kit){
+export function ballpark(park:Kit){
  park.box(0x54854d,82,-.54,43,139,1.09,166);
  park.box(0xdecfae,11,-.36,11,8,1.018,76);
  park.box(0xc5bda6,19,-.37,0,11,1.026,16);
@@ -135,12 +134,6 @@ export function ballpark(park:Kit,at:(t:number,x:number,y?:number,angle?:number)
  for(let j=0;j<56;j++){
   const x=(j*5.73%28)-2,z=(j*11.243%28)-2;
   if(x<3||x>21||z<3||z>21)plate.box(j%2?0xb5643d:0xda8b56,x,.064,z,.22+j%4*.07,.007,.044,j);
- }
- for(const t of [drop-22,drop+22]){
-  const a=at(t,8.85,.15);
-  a.pole(iron,0,2.16,0,.15,4.38);a.box(0xb6612e,0,4,0,2.96,1.37,.17);
-  a.sign('下車站',0xbd622b,0,4,.11,2.96,1.37);
-  a.sign('下車站',0xbd622b,0,4,-.11,2.96,1.37,Math.PI);
  }
 }
 

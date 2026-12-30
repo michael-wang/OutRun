@@ -8,7 +8,7 @@ import {selectCoach} from '../player-footprint';
 import {teamCoach} from './family-wagon';
 import {ballTeam,stopView} from './practice-coach';
 import {clearPractice,installPractice} from './practice-street';
-import {corners,drop,practicePoint,pickupHalf,pickupSpan,pickupX,dropX} from './practice-road';
+import {atDrop,corners,drop,dropSpan,dropX,parkApproach,parkEnd,practicePoint,pickupHalf,pickupSpan,pickupX} from './practice-road';
 import {team} from './practice-trip';
 import {streetVehicles} from './practice-traffic';
 import {practiceFoley} from './practice-foley';
@@ -84,7 +84,7 @@ export function townTrial(route:'straight'|'right'|'practice',fromMenu=false){
   if(bus){
    plaque=document.createElement('div');
    plaque.id='pickup-flag';plaque.hidden=true;
-   plaque.innerHTML='<b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff9de"/><path fill="none" stroke="#bd3125" stroke-width="2" stroke-dasharray="2 1" d="M5 4Q14 12 5 20M19 4Q10 12 19 20"/></svg>少棒上車</b>';
+   plaque.innerHTML='<b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff9de"/><path fill="none" stroke="#bd3125" stroke-width="2" stroke-dasharray="2 1" d="M5 4Q14 12 5 20M19 4Q10 12 19 20"/></svg><span>少棒上車</span></b>';
    const pointer=document.createElement('canvas');
    pointer.width=chevronWidth;pointer.height=chevronHeight;
    pointer.setAttribute('aria-hidden','true');
@@ -93,15 +93,20 @@ export function townTrial(route:'straight'|'right'|'practice',fromMenu=false){
    el('hud').append(plaque);
   }
  }
- function markPickup(camera:Camera,left:number,inside:boolean){
+ function markStop(camera:Camera,left:number,inside:boolean,field=false){
   if(!plaque)return;
-  if(left>240||left< -pickupSpan){plaque.hidden=true;return;}
+  if(left>240||left< -(field?dropSpan:pickupSpan)){plaque.hidden=true;return;}
   // Aim at the far edge as the nose enters. Looking behind the car
   // must never project the label onto the other side of the street.
   camera.updateMatrixWorld();
-  point(stop+pickupSpan,pickupX,.52+Math.max(0,18-left)*.075,target).project(camera);
+  const lift=.52+Math.max(0,18-left)*.075;
+  if(field)practicePoint(parkEnd,dropX,target).y+=lift;
+  else point(stop+pickupSpan,pickupX,lift,target);
+  target.project(camera);
   plaque.hidden=Math.abs(target.z)>1||Math.abs(target.x)>.95||Math.abs(target.y)>.96;
   if(plaque.hidden)return;
+  const label=plaque.querySelector('span')!,text=field?'少棒下車':'少棒上車';
+  if(label.textContent!==text)label.textContent=text;
   if(plaque.classList.contains('inside')!==inside){
    plaque.classList.toggle('inside',inside);
    const c=plaque.querySelector('canvas')!.getContext('2d')!;
@@ -115,17 +120,18 @@ export function townTrial(route:'straight'|'right'|'practice',fromMenu=false){
   let cue='',name=place;
   if(branch?.trip){
    const {phase,riders,beat}=branch.trip.read();
-   if(phase!=='pickup'&&plaque)plaque.hidden=true;
    const mode=phase==='boarding'?'board':phase==='unloading'||phase==='arrived'?riders?'door':'team':'';
    const hud=el('hud');if(hud.dataset.stop!==mode)hud.dataset.stop=mode;
    const q=branch.streetCar,t=q?.t??s-turnStart;
+   if(phase==='aboard'&&q&&t>=parkApproach)markStop(camera,drop-t,atDrop(t,q.x),true);
+   else if(phase!=='pickup'&&plaque)plaque.hidden=true;
    const brakeAt=m.speed*m.speed/34+.55*m.speed+4;
    const corner=corners.find(c=>c.to>t&&c.from<drop);
    name=t<50?'海風國小':t<280?'文具店街':t<788?'榕樹巷':t<1690?'山腳路':'海風球場';
    if(phase==='pickup'){
     const left=stop-s;
     const aligned=Math.abs(m.lateral-pickupX)<=pickupHalf;
-    markPickup(camera,left,left<=pickupSpan&&aligned);
+    markStop(camera,left,left<=pickupSpan&&aligned);
     cue=left>Math.max(30,brakeAt)?'靠右接人　'+remaining(left):left>pickupSpan?'準備煞車　'+remaining(left):
      aligned?'煞停接人':m.lateral<pickupX?'靠右進黃框 →':'← 靠左進黃框';
    }else if(phase==='boarding')cue='上車中　'+riders+' / '+team;
@@ -136,9 +142,9 @@ export function townTrial(route:'straight'|'right'|'practice',fromMenu=false){
    else if(corner&&corner.from-t<(Math.abs(corner.k)>.01?160:95)){
     const turn=corner.k>0?'右彎 ↱':'左彎 ↰';
     cue=(corner.from>t&&Math.abs(corner.k)>.01?'減速':'')+turn+(corner.from>t?'　'+remaining(corner.from-t):'');
-   }else if(t<1932)cue='球場　'+remaining(drop-t);
-   else if(t<drop-16)cue=(drop-t>brakeAt?'靠右下車':'準備煞車')+'　'+remaining(drop-t);
-   else cue=(q?.x??0)<dropX-2.36?'靠右進黃框 →':'煞停下車';
+   }else if(t<parkApproach)cue='球場　'+remaining(drop-t);
+   else if(t<drop-dropSpan)cue=(drop-t>brakeAt?'靠右下車':'準備煞車')+'　'+remaining(drop-t);
+   else if(q)cue=atDrop(t,q.x)?'煞停下車':q.x<dropX?'靠右進黃框 →':'← 靠左進黃框';
   }else if(!branch)cue='直行　'+remaining(end-s);
   else if(branch.inStreet){
    name='海風國小・內街';
@@ -173,14 +179,15 @@ export function townTrial(route:'straight'|'right'|'practice',fromMenu=false){
   const outcome=d.m.speed>0?'駛入街區':branch.atKerb?'街口靠停':'停在黃框外';
   return [outcome,mark+'　·　入街 '+Math.round(branch.intoStreet)+' m'];
  }
+ let lots:ReturnType<typeof clearPractice>=[];
  function prepare(data:Parameters<typeof clearStreet>[0]){
   if(branch)clearStreet(data);
-  if(bus)clearPractice(data);
+  if(bus)lots=clearPractice(data);
  }
- function install(scene:Parameters<typeof installStreet>[0],mat:Parameters<typeof installStreet>[1]){
+ function install(scene:Parameters<typeof installStreet>[0],mat:Parameters<typeof installStreet>[1],farmModel:Parameters<typeof installPractice>[2]){
   if(branch)installStreet(scene,mat,practice);
   if(bus&&branch?.trip){
-   installPractice(scene,mat);
+   installPractice(scene,mat,farmModel,lots);
    return ballTeam(scene,branch,bus);
   }
  }

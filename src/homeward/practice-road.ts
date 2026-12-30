@@ -5,7 +5,8 @@ import {arcLength,bend,exitU,height,radius,routePoint,streetHalf,worldPoint} fro
 
 const {PI,cos,sin}=Math,quarter=PI/2;
 export const seam=Math.ceil(arcLength+155-exitU);
-export const pickupX=7.7,pickupHalf=2.2,pickupSpan=14,drop=2118,dropX=3.15,parkEnd=drop+16;
+export const pickupX=7.7,pickupHalf=2.2,pickupSpan=14,drop=2118,dropX=3.15,dropHalf=2.36,dropSpan=16,parkEnd=drop+dropSpan;
+export const atDrop=(t:number,x:number)=>Math.abs(t-drop)<=dropSpan&&Math.abs(x-dropX)<=dropHalf;
 const arcs=[
  [280,346,-quarter],[488,568,quarter],[690,788,quarter],
  [940,1030,.465],[1130,1220,-.465],[1330,1450,-.38],[1520,1640,.38],
@@ -23,6 +24,7 @@ export const corners=arcs.map(([from,to,yaw])=>{
  last=extend(entry,to-from,k);end=to;
  return {from,to,k,entry,exit:last};
 });
+export const parkApproach=corners.filter(c=>c.to<drop).at(-1)!.to;
 export function plan(t:number,x=0){
  if(t<corners[0].from)return bend(t,x);
  let c=corners[0];
