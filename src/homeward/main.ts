@@ -185,7 +185,7 @@ async function enterSession(){
  for(const panel of scene.getObjectByName('approach-bend-guides')!.children)lamps.receive((panel as T.Mesh).material as T.Material,'panel');
  const shadow=new T.Mesh(new T.CircleGeometry(1,40),new T.MeshBasicMaterial({color:0x1a1821,transparent:true,opacity:.52,depthWrite:false}));
  shadow.scale.set(touring?1.03:1.25,touring?2.14:2.63,1);scene.add(shadow);
- if(trial?.bus)shadow.scale.set(1.23,3.52,1);
+ if(trial?.bus)shadow.scale.set(1.08,2.79,1);
  const stance=roadStance(car,shadow,branch?.ground);
  const debris=shoulderFX(scene,compact,heroSession.signal);
  let wasLegacy=false;
@@ -435,7 +435,7 @@ async function enterSession(){
   views.prepare();
   const local=branch?.chase(drive),viewRoad=local?.road??road;
   const rig=arcadeChase(m.speed,local?.lateral??m.lateral,local?.heading??m.heading,m.rotation,sight.camera);
-  if(trial?.bus){rig.behind+=5.45;rig.eyeHeight+=1.95;}
+  if(trial?.bus){rig.behind+=3.25;rig.eyeHeight+=.98;}
   camera.fov=phoneChase===sight.camera?followArcadeFov(camera.fov,rig.fov,dt):rig.fov;
   phoneChase=sight.camera;camera.updateProjectionMatrix();
   poseArcadeChase(rig,s,viewRoad,camera.position,aim,car.position,camera.fov,camera.aspect);

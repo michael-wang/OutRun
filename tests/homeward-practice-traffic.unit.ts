@@ -1,6 +1,6 @@
 import {afterEach,beforeEach,describe,it,expect} from 'vitest';
 import {overlaps} from '../src/civilian-driving';
-import {selectCoach} from '../src/player-footprint';
+import {selectCoach,playerHalf} from '../src/player-footprint';
 import {selectTouring} from '../src/touring';
 import {newDrive} from '../src/homeward/drive';
 import {practiceTraffic} from '../src/homeward/practice-traffic';
@@ -50,7 +50,7 @@ describe('R1 mixed traffic',()=>{
   r.reset(d);
   const a=r.residents!.pool.find(a=>a.active&&a.type==='bike')!;
   const t=r.streetCar!.t;
-  a.s=t+4.25;a.x=0;a.offset=-a.path.centre(a.s);d.m.speed=22;
+  a.s=t+playerHalf.z+1;a.x=0;a.offset=-a.path.centre(a.s);d.m.speed=22;
   r.step(d,1/120,0,0,0);
   expect(d.impact?.kind).toBe('light');
   expect(a.active).toBe(false);expect(a.fall).not.toBeNull();

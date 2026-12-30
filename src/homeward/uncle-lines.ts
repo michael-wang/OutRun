@@ -1,4 +1,5 @@
 import {MathUtils} from 'three';
+import {mint} from '../player-footprint';
 import {shout,type UncleChase} from './uncle-chase';
 
 export const replyAt=18.24,beepEnd=20.66,coachAt=beepEnd+2;
@@ -35,8 +36,8 @@ const score:Cue[]=[
 ];
 
 export function voicePosition(gap:number,dx:number){
- const distance=Math.hypot(gap+2.35,dx+.65);
- return {pan:MathUtils.clamp((dx+.65)/Math.max(2.2,distance*.3),-.8,.8),
+ const distance=Math.hypot(gap+mint.driverZ,dx+mint.driverX);
+ return {pan:MathUtils.clamp((dx+mint.driverX)/Math.max(2.2,distance*.3),-.8,.8),
   gain:.97/Math.sqrt(1+(distance/32)**1.55),
   cutoff:1800+13600/(1+distance/19)};
 }

@@ -2,8 +2,16 @@ import {drop,dropX,parkEnd,pickupX} from './practice-road';
 import {stop} from './town-road';
 import type {Drive} from './drive';
 
-export const team=9,interval=.38,walk=1.35;
-export const duration=(team-1)*interval+walk;
+// One driver, then two individual seats and two three-seat benches.
+// Load the back row first. Coordinates are (x,z) in the sprung cabin.
+export const seats=[
+ [-.55,-1.86],[0,-1.86],[.55,-1.86],
+ [-.55,-1],[0,-1],[.55,-1],
+ [-.44,-.12],[.44,-.12],
+] as const;
+export const team=seats.length,interval=.38,walk=1.35;
+// Allow one more interval to close up after the last player gets in.
+export const duration=team*interval+walk;
 export type RunPhase='pickup'|'boarding'|'aboard'|'unloading'|'arrived'|'missed-school'|'missed-park';
 
 export function practiceTrip(){
@@ -31,13 +39,14 @@ export function practiceTrip(){
    }
   }
  }
+ const walkingTime=()=>phase==='unloading'?seconds-interval:seconds;
  function riders(){
-  const moved=Math.min(team,Math.max(0,Math.floor((seconds-walk)/interval)+1));
+  const moved=Math.min(team,Math.max(0,Math.floor((walkingTime()-walk)/interval)+1));
   if(phase==='boarding')return moved;
   if(phase==='unloading')return team-moved;
   return phase==='aboard'||phase==='missed-park'?team:0;
  }
- return {reset,step,dwelling,
+ return {reset,step,dwelling,walkingTime,
   get pickedUp(){return phase!=='pickup'&&phase!=='boarding'&&phase!=='missed-school';},
   get finished(){return phase==='arrived'||phase==='missed-school'||phase==='missed-park';},
   read:()=>({phase,seconds,riders:riders()}),

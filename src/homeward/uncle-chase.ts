@@ -1,6 +1,7 @@
 import {MathUtils} from 'three';
 import {cyclistCrashFlight} from '../arcade/cyclist';
 import {halfRoad} from './practice-road';
+import {mint} from '../player-footprint';
 
 export type Spill={s:number;x:number;side:number;speed:number;launch:number;time:number};
 const {clamp,smoothstep}=MathUtils;
@@ -39,13 +40,14 @@ export class UncleChase{
    const stop=smoothstep(t,winded-.85,winded);
    // First get outside the rear bumper. Then match the driver's window
    // on the left, including the bus yaw at the time it actually stops.
-   const side=streetX(bus,x+2.35*Math.sin(heading)-1.91*Math.cos(heading));
-   const blocked=Math.abs(x-this.x)<1.46&&bus-this.s>3.32;
+   const windowX=mint.halfX+.77;
+   const side=streetX(bus,x+mint.driverZ*Math.sin(heading)-windowX*Math.cos(heading));
+   const blocked=Math.abs(x-this.x)<mint.halfX+.39&&bus-this.s>mint.halfZ+.07;
    const bike=scooterAt(f,t);
-   const outside=bus-this.s<3.86&&this.s-bus<3.86;
+   const outside=Math.abs(bus-this.s)<mint.halfZ+.61;
    // Walk past the back corner before crossing to the fallen scooter.
    // If it stopped next to the van, stay on the pavement side of it.
-   const goal=returning?bike.s+.64:bus+(blocked?-3.76:2.35*Math.cos(heading)+1.91*Math.sin(heading));
+   const goal=returning?bike.s+.64:bus+(blocked?-mint.halfZ-.51:mint.driverZ*Math.cos(heading)+windowX*Math.sin(heading));
    const diff=goal-this.s;
    const across=(returning&&!outside?bike.x:side)-this.x;
    const target=returning?clamp(diff*2,-2.4,2.4):
@@ -56,7 +58,7 @@ export class UncleChase{
    this.x=streetX(this.s,this.x+clamp(across,-lateral*dt,lateral*dt));
    this.stride+=dt*Math.min(3.15,Math.abs(this.speed)*.19+Math.min(1,Math.abs(across))+.42)*(returning?1:1-stop);
    const close=Math.abs(diff)<1.3&&Math.abs(across)<.6&&!blocked;
-   const angle=returning?Math.PI:Math.atan2(x-this.x,Math.max(.24,bus+2.4-this.s));
+   const angle=returning?Math.PI:Math.atan2(x-this.x,Math.max(.24,bus+mint.driverZ-this.s));
    this.turn+=(angle-this.turn)*(1-Math.exp(-dt*8));
    this.phase=returning?'return':t>=lookBack?'look':t>=winded?'rest':close?'window':'run';
    if(returning&&Math.hypot(diff,across)<.09&&!outside)this.phase='home';

@@ -4,7 +4,7 @@ import {schoolDrive} from '../src/homeward/town-drive';
 import {junction} from '../src/homeward/town-road';
 import {coachAt,beepEnd,replyAt,subtitle,voicePosition} from '../src/homeward/uncle-lines';
 import {curtain,getUp,scooterAt,UncleChase,uncle} from '../src/homeward/uncle-chase';
-import {selectCoach} from '../src/player-footprint';
+import {mint,selectCoach} from '../src/player-footprint';
 import {selectTouring} from '../src/touring';
 
 describe('R1 optional scooter encounter',()=>{
@@ -16,7 +16,7 @@ describe('R1 optional scooter encounter',()=>{
   for(let i=0;i<2;i++){
    const d=newDrive(junction);route.reset(d);
    expect(c.fall).toBeUndefined();expect(c.mirror).toBe(false);
-   expect(route.trip!.read().riders).toBe(9);
+   expect(route.trip!.read().riders).toBe(8);
    const rider=fleet.pool.find(a=>a.at===uncle.at)!;
    expect(rider.active).toBe(true);expect(rider.fall).toBeNull();
    for(let n=0;n<1800&&!c.fall;n++)route.step(d,1/120,0,1,0);
@@ -24,6 +24,8 @@ describe('R1 optional scooter encounter',()=>{
    expect(c.fall).toBe(rider.fall);expect(d.impact?.kind).toBe('light');
    for(let n=0;n<600;n++)route.step(d,1/120,0,0,1);
    expect(c.phase).toBe('window');expect(d.impacts).toBe(1);
+   expect(Math.abs(-c.gap-mint.driverZ)).toBeLessThan(.12);
+   expect(c.dx).toBeLessThan(-mint.halfX);
   }
  });
  it('leaves a stopped bus on the driver side and returns around its back bumper',()=>{
@@ -32,7 +34,7 @@ describe('R1 optional scooter encounter',()=>{
   for(let i=0;i<46*120;i++){
    r.step(d,1/120,0,+!c.fall,+!!c.fall);
    if(c.phase==='down')down+=1/120;
-   if(c.walk&&Math.abs(c.gap)<3.52&&Math.abs(c.dx)<1.28)crossing=true;
+   if(c.walk&&Math.abs(c.gap)<mint.halfZ+.27&&Math.abs(c.dx)<mint.halfX+.205)crossing=true;
   }
   expect(down).toBeGreaterThan(.5);expect(down).toBeLessThan(1);
   expect(crossing).toBe(false);expect(c.phase).toBe('home');expect(c.mirror).toBe(false);

@@ -3,7 +3,7 @@ import {newDrive} from '../src/homeward/drive';
 import {schoolDrive} from '../src/homeward/town-drive';
 import {arcLength,junction,stop} from '../src/homeward/town-road';
 import {corners,drop,dropX,halfRoad,parkEnd,pickupX,plan,practicePoint,seam} from '../src/homeward/practice-road';
-import {practiceTrip,team} from '../src/homeward/practice-trip';
+import {duration,interval,practiceTrip,seats,team} from '../src/homeward/practice-trip';
 import {selectTouring} from '../src/touring';
 import {axleSupport,playerHalf,selectCoach} from '../src/player-footprint';
 
@@ -18,9 +18,24 @@ describe('R1 coach',()=>{
    expect(Math.abs(plan(at+.001).angle-plan(at-.001).angle)).toBeLessThan(.0001);
    expect(halfRoad(at)).toBeGreaterThan(playerHalf.x*2);
   }
-  expect(axleSupport()).toBeGreaterThan(1.8);
+  expect(axleSupport()*2).toBeCloseTo(3.12);
+  expect([2*playerHalf.x,2*playerHalf.z]).toEqual([1.96,5.16]);
   selectCoach(false);
   expect(playerHalf.z).toBe(1.86);
+ });
+
+ it('carries eight players plus the driver and allows time for the sliding door',()=>{
+  expect(team+1).toBe(9);
+  expect(new Set(seats.map(p=>p.join())).size).toBe(8);
+  const d=newDrive(stop),trip=practiceTrip();
+  d.m.speed=0;d.m.lateral=pickupX;
+  trip.step(d,0);trip.step(d,duration-interval/2);
+  expect(trip.read()).toMatchObject({phase:'boarding',riders:8});
+  trip.step(d,interval);expect(trip.read().phase).toBe('aboard');
+  trip.step(d,0,{t:drop,x:dropX});trip.step(d,interval/2);
+  expect(trip.walkingTime()).toBeLessThan(0);
+  expect(trip.read()).toMatchObject({phase:'unloading',riders:8});
+  trip.step(d,duration);expect(trip.read().riders).toBe(0);
  });
 
  it('requires stopping beside the school, not just braking in a through lane',()=>{
