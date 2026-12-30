@@ -1,16 +1,16 @@
 {
-  "version": "0.13.17",
+  "version": "0.13.18",
   "channel": "open",
-  "sourceDigest": "bc4115e372f1250c6d92c0b91cce7ca02cb311f3d5f1f2da74ae80c8969d667d",
-  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/83699573bbb434959e691738986293281204fba0/docs/releases/baseball-0.13.17.md#L3",
-  "rights": "https://github.com/michael-wang/OutRun/blob/83699573bbb434959e691738986293281204fba0/docs/releases/baseball-0.13.17.md#L5",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/f1dfcd12da049e9da9cddcc26003455f8a50aa60",
+  "sourceDigest": "3536ded6092b829ee5f2629a3dad04140d183a7ca8caa7e66447b85d7994f280",
+  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/0763eccaa25e32beaee61e48feb66f7603c02639/docs/releases/baseball-0.13.18.md#L3",
+  "rights": "https://github.com/michael-wang/OutRun/blob/0763eccaa25e32beaee61e48feb66f7603c02639/docs/releases/baseball-0.13.18.md#L5",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/e649c02721c489be22fbe06281148329a8cf83c5",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "The owner reported that testing passed and explicitly requested a beta release of v0.13.17 (bdbddd9cfd573e1df1a4d0dbc5ecd4edba532bb8). The only subsequent changes are release documentation and this receipt. The owner did not specify the device, frame rate or offline scenarios in that approval."
+    "notes": "Michael accepted the local v0.13.18 baseball shuttle candidate (55fbfda56ad8f987be6d19f87183592c5a065156) and explicitly requested the existing beta be updated. Only release documentation and this receipt follow that candidate. His acceptance did not specify a device, frame rate or offline test."
   },
-  "candidate": "83699573bbb434959e691738986293281204fba0",
-  "publication": "Update the existing publicly accessible friends-and-family Pages beta. Add the Homeward baseball shuttle, school and ballpark stops, local traffic and rider event, approved team mixes, synthetic rider voice and two packaged game cues. Include the nine Wild Ridge verge transitions and retain the four racing and touring routes. Exclude private sources and unrelated experiments.",
-  "technicalChecks": "Clean Node 22 install, version, verify:dev (859 unit tests), test types, P0 (47), P1 (52), asset validation, 36 asset tests, local source audit and seven custody tests passed. 54 selected Chrome tests passed on the project-site build, including school entry and return to touring. The game build audit matched the crew, vehicle, five voice and two shuttle cue checksums. These checks do not establish performance on all phones.",
-  "rollbackPlan": "Restore the approved v0.12.112 content in a new patch, verify and redeploy without moving an existing tag."
+  "candidate": "0763eccaa25e32beaee61e48feb66f7603c02639",
+  "publication": "Update the existing publicly accessible friends-and-family Pages beta. Keep the sliding door clear of the right rear wheel, open up the cabin with eight passenger seats, align boarding and alighting, use the approved driver and refresh the boarding image. Retain the four routes and existing audio. Exclude the separate audio experiment and all private sources.",
+  "technicalChecks": "Clean Node 22 install, version check, verify:dev (859 unit tests), test types, P0 (47), P1 (52), asset validation, 36 asset tests, source audit and seven custody tests passed. The project-site build passed the artifact checks for vehicles, crew, loading artwork, five voice files and seven packaged music files. These checks do not establish device-wide performance.",
+  "rollbackPlan": "Restore the approved v0.13.17 content in a new patch, verify and redeploy after approval without moving an existing tag."
 }
