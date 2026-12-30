@@ -12,6 +12,7 @@ import {corners,drop,practicePoint,pickupHalf,pickupSpan,pickupX,dropX} from './
 import {team} from './practice-trip';
 import {streetVehicles} from './practice-traffic';
 import {practiceFoley} from './practice-foley';
+import {practiceMusic} from './practice-music';
 import {uncleStage} from './uncle-stage';
 import type {Drive} from './drive';
 import './town.css';
@@ -184,24 +185,26 @@ export function townTrial(route:'straight'|'right'|'practice',fromMenu=false){
   }
  }
  return {branch,start:story||park?junction:start,title,touring,carName,intro,mount,hud,result,bus,prepare,install,
-  episode(scene:Parameters<typeof uncleStage>[0],signal:AbortSignal){
+  episode(scene:Parameters<typeof uncleStage>[0],signal:AbortSignal,context:()=>AudioContext|undefined){
    const trip=branch?.trip;
    if(!bus||!branch?.residents||!trip)return;
    const street=uncleStage(scene,bus.coach,branch.residents.chase,signal);
+   const music=practiceMusic(trip,signal,context);
    let foley:ReturnType<typeof practiceFoley>|undefined;
-   return {...street,
+   return {...street,music,
     attach(ctx:AudioContext,output:AudioNode){
      street.attach(ctx,output);foley??=practiceFoley(ctx,output,signal);
     },
-    update(playing:boolean){
+    update(playing:boolean,audible:boolean,riderYell:boolean){
      // A late rider still belongs to the traffic simulation. When the
      // team takes the stage, release the mirror, voice and caption.
      const {phase,seconds}=trip.read();
      const gate=playing&&phase==='unloading'?seconds-trip.cues.salute:undefined;
      if(playing)foley?.update(trip);
-     return street.update(playing&&!trip.filming,gate);
+     const speaking=street.update(playing&&!trip.filming,gate);
+     if(playing)music.update(audible&&(speaking||riderYell),branch.streetCar?.t??0);
     },
-    pause(){foley?.stop();street.pause();},
+    pause(){foley?.stop();street.pause();music.pauseScene();},
     cut(){foley?.stop();street.cut();},
    };
   },

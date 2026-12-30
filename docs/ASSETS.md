@@ -1,5 +1,9 @@
 # 素材來源與使用範圍
 
+## 棒球小巴配樂
+
+v0.13.13 採用 Michael 提供的 Anonyment〈Good Jobs〉及〈Cheerleaders〉。原始下載檔留在本機，僅封裝遊戲用 HWM1。見[來源、授權依據、重建與 SHA-256](releases/baseball-music.md)及[遊戲署名](../public/music-credits.html)。
+
 ## 野脊線行車配樂
 
 2026-12-24，v0.12.99 本機開發版。Michael 自行下載並提供下列 OpenTracks 錄音。原始 MP3 由 Michael 本機保留，禁止放進公開庫、建置或試聽下載包。曲目與連結見[遊戲署名頁](../public/music-credits.html)。

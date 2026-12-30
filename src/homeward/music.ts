@@ -1,4 +1,4 @@
-import {PauseAudio,musicControls,ramp} from '../arcade/pause-audio';
+import {PauseAudio,ramp} from '../arcade/pause-audio';
 import {readStageMusicLevel,saveStageMusicLevel} from '../stage-music-setting';
 import rockUrl from '../assets/music/kibun-issin-1.mp3?url';
 import {loadMusicCue} from '../arcade/music-cue';
@@ -31,11 +31,8 @@ export function homewardMusic(touring:boolean,signal:AbortSignal,context:()=>Aud
  let arrival:{buffer?:AudioBuffer}|undefined;
  let source:MediaElementAudioSourceNode|undefined;
  let url:string|undefined;
- let started=false,finishing=false,quiet=false;
+ let started=false,finishing=false;
  let silentTimer:number|undefined;
- // Let dialogue ride over the song at the pause menu's default level.
- // The actual pause mixer handles its own attenuation and low-pass.
- const roadLevel=(level:number)=>quiet?level*musicControls.volume[1]/100:level;
  const setting={mix,level:readStageMusicLevel('outrun.homeward.musicLevel',.5),change(level:number){
   setting.level=level;saveStageMusicLevel(level);
   if(finishing){
@@ -44,7 +41,7 @@ export function homewardMusic(touring:boolean,signal:AbortSignal,context:()=>Aud
   }
   if(!started)return;
   if(!gain&&level)connect(context());
-  if(gain)ramp(gain.gain,gain.context.currentTime,roadLevel(level),.035);
+  if(gain)ramp(gain.gain,gain.context.currentTime,level,.035);
   play();
  }};
  function connect(ctx?:AudioContext){
@@ -92,18 +89,13 @@ export function homewardMusic(touring:boolean,signal:AbortSignal,context:()=>Aud
   player.pause();
   if(gain)ramp(gain.gain,gain.context.currentTime,0,0);
  }
- function reset(){stop();quiet=false;mix.reset();if(url)player.currentTime=0;}
+ function reset(){stop();mix.reset();if(url)player.currentTime=0;}
  signal.addEventListener('abort',()=>{
   stop();source?.disconnect();gain?.disconnect();harborGain?.disconnect();mix.dispose();
   player.removeAttribute('src');player.load();player.remove();
   if(url)URL.revokeObjectURL(url);
  },{once:true});
  return {setting,play,pause:()=>player.pause(),stop,reset,mix,prepareFinish,
-  dialogue(on:boolean){
-   if(quiet===on)return;
-   quiet=on;
-   if(gain&&started)ramp(gain.gain,gain.context.currentTime,roadLevel(setting.level),on?.38:1.2);
-  },
   start(ctx:AudioContext|undefined){
    if(signal.aborted||finishing)return;
    const fresh=!started;
@@ -112,7 +104,7 @@ export function homewardMusic(touring:boolean,signal:AbortSignal,context:()=>Aud
    if(!setting.level)return;
    const needsLevel=fresh||!gain;
    connect(ctx);
-   if(gain&&needsLevel)ramp(gain.gain,gain.context.currentTime,roadLevel(setting.level),fresh?.42:.035);
+   if(gain&&needsLevel)ramp(gain.gain,gain.context.currentTime,setting.level,fresh?.42:.035);
    play();
   },
   finish(){

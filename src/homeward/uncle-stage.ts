@@ -4,7 +4,6 @@ import {shuttle} from '../player-footprint';
 import {uncleRig} from './uncle-rig';
 import {getUp,lookBack,winded,uncle,type UncleChase} from './uncle-chase';
 import {streetVoices,subtitle} from './uncle-lines';
-import {teamLines} from './team-cheers';
 
 const {smoothstep:step,lerp}=MathUtils;
 
@@ -44,7 +43,7 @@ export function uncleStage(scene:Scene,coach:Object3D,c:UncleChase,signal:AbortS
    voices?.stop();
    return false;
   }
-  voices?.tick(c,saluteTime);
+  const speaking=voices?.tick(c,saluteTime)??false;
   const cue=subtitle(saluteTime??c.age,saluteTime!==undefined);
   if(cue){
    const [,,who,text]=cue;
@@ -54,8 +53,7 @@ export function uncleStage(scene:Scene,coach:Object3D,c:UncleChase,signal:AbortS
    }
    if(line.hidden)line.hidden=false;
   }else if(!line.hidden)line.hidden=true;
-  const {at,span}=teamLines.salute;
-  return active||saluteTime!==undefined&&saluteTime>at-.4&&saluteTime<at+span&&!!voices?.hasSalute();
+  return speaking;
  }
 
  // A second perspective on the same street. A tight rear lens follows

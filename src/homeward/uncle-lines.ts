@@ -82,7 +82,8 @@ export function streetVoices(ctx:AudioContext,output:AudioNode,signal:AbortSigna
   pan.pan.value=0;range.gain.value=1;filter.frequency.value=15400;
  }
  function tick(c:UncleChase,atPark?:number){
-  if(ctx.state!=='running'){stop();return;}
+  if(ctx.state!=='running'){stop();return false;}
+  let speaking=false;
   const now=ctx.currentTime;
   if(atPark===undefined){
    const pos=voicePosition(c.gap,c.dx);
@@ -93,7 +94,10 @@ export function streetVoices(ctx:AudioContext,output:AudioNode,signal:AbortSigna
    const [at,kind,offset,duration,volume]=cue,age=(atPark??c.age)-at;
    if(age>=duration){remove(cue);continue;}
    const buffer=buffers.get(kind);
-   if(!buffer||age<-.065||active.has(cue))continue;
+   if(!buffer)continue;
+   // Let one duck envelope lead all loaded dialogue and censor tones.
+   if(age>=-.135)speaking=true;
+   if(age<-.065||active.has(cue))continue;
    const when=now+Math.max(0,-age),remaining=duration-Math.max(0,age);
    if(remaining<.02)continue;
    const source=ctx.createBufferSource(),level=ctx.createGain();
@@ -106,10 +110,11 @@ export function streetVoices(ctx:AudioContext,output:AudioNode,signal:AbortSigna
    active.set(cue,{source,level});
    source.start(when,offset+Math.max(0,age),remaining);
   }
+  return speaking;
  }
  signal.addEventListener('abort',()=>{
   stop();buffers.clear();filter.disconnect();pan.disconnect();range.disconnect();
  },{once:true});
- return {tick,stop,reset,hasSalute:()=>buffers.has('salute'),
+ return {tick,stop,reset,
   inspect:()=>({playing:active.size,loaded:[...buffers.keys()],mixes,gain:range.gain.value,pan:pan.pan.value})};
 }

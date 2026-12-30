@@ -44,6 +44,7 @@ import {readSight,compareSight,mountSight} from './sight-trial';
 import {trafficSight} from './traffic-sight';
 import {mountPauseMenu} from './pause-menu';
 import {homewardMusic} from './music';
+import {RIDER_YELL_SECONDS} from '../arcade/bicycle-impact-voice';
 import {flocks} from './flocks';
 import {camphorWake} from './camphor-wake';
 import {arcadeGates} from './checkpoints';
@@ -177,7 +178,7 @@ async function enterSession(){
  const leaves=camphorWake(scene,map.shadeFoliage,heroSession.signal);
  const traffic=actors(scene,look,branch?.contact),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
  const localVehicles=trial?.vehicles(traffic);
- const episode=trial?.episode(scene,heroSession.signal);
+ const episode=trial?.episode(scene,heroSession.signal,trialAudio);
  const pursuit=new HomewardPursuit(traffic.pool,touring||trial?'off':'auto');
  pursuit.reset(initialStation);
  const rival=touring||trial?undefined:pursuitView(scene);
@@ -202,7 +203,8 @@ async function enterSession(){
  const playing=()=>phase==='playing';
  const input=new InputController(document.body,playing,heroSession.signal,true);
  let pausedAtGrid=false;
- const music=homewardMusic(touring,heroSession.signal,trialAudio);
+ const music=episode?.music??homewardMusic(touring,heroSession.signal,trialAudio);
+ const harbor='prepareFinish' in music?music:undefined;
  const pauseMenu=mountPauseMenu(pick,resume,restart,s=>start(s,true),()=>drive.checkpoint===drive.start?null:drive.checkpoint,input.tilt,()=>drive.s,music.setting);
  const paintTraffic=compact?trafficSight(traffic.pool,rival?.body,sight):undefined;
  if(paintTraffic)scene.add(paintTraffic.lamps);
@@ -320,7 +322,6 @@ async function enterSession(){
   if(pausedAtGrid){grid.hidden=true;showLaunch(false);}
   orbit.suspend();
   episode?.pause();
-  if(episode)music.dialogue(false);
   music.mix.menu(()=>sound?.pause());
   timerRoot.setAttribute('data-frozen','');
   phase='paused';pauseMenu.show(true);input.clear();pad.neutralize();
@@ -414,7 +415,7 @@ async function enterSession(){
  };
  music.mix.watch(heroSession.signal,()=>display.changingDisplay,()=>{
   if(playing())pause();else muteFinale();
- },{pause:music.pause,play(){music.play();resumeFinale();}});
+ },{pause(){harbor?.pause();},play(){harbor?.play();resumeFinale();}});
  function render(dt:number,ds:number){
   const {m,elapsed,split}=drive;
   sparks.update(elapsed,sparkOrigin,sparkRight,sparkAlong,0,m.speed);
@@ -425,8 +426,7 @@ async function enterSession(){
   passengers?.(drive);
   localVehicles?.(elapsed);
   if(episode){
-   const dialogue=episode.update(playing());
-   music.dialogue(dialogue&&pauseMenu.volume()>0);
+   episode.update(playing(),pauseMenu.volume()>0,drive.impact?.kind==='light'&&elapsed-drive.impactAt<RIDER_YELL_SECONDS);
   }
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
   const beam=lamps.update(car,s,rain,true);car.userData.beam=beam;
@@ -519,7 +519,7 @@ async function enterSession(){
   const from=drive.s;
   let travel=0;
   if(playing()){
-   if(from>=finish-2000)music.prepareFinish();
+   if(from>=finish-2000)harbor?.prepareFinish();
    if(atTeamStop())orbit.reset();else orbit.update(pad.orbitAxis,pad.cameraResetHeld,dt);
    input.update(dt,drive.m.speed,trial?.bus&&branch?.streetCar?branch.streetCar.x:drive.m.lateral);
    if(selectedStart===0)playStats.frame(now,drive.s,document.documentElement.dataset.inputMode??'touch',input.usingTilt);
@@ -565,7 +565,7 @@ async function enterSession(){
     if(bonus){timer.showOvertake(bonus,drive.elapsed);sound?.cue(true);}
     if(event?.kind==='finish'){
      playStats.end('finish');
-     music.finish();
+     harbor?.finish();
      rewardMessage=awardMandarin(drive.start,true);
      debris.clear();phase='celebrating';finale=0;orbit.reset();el('hud').hidden=true;
      sound?.arrive(true);
