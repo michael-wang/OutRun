@@ -1,9 +1,10 @@
-import {BufferGeometry,Color,DoubleSide,Float32BufferAttribute,Mesh,MeshLambertMaterial,type Scene,type Vector3} from 'three';
+import {DoubleSide,MathUtils,MeshBasicMaterial,type MeshLambertMaterial,type Scene} from 'three';
 import {Kit,onRoad,vehicle,type Label} from './kit';
 import {arcade} from '../../scripts/homeward/street-art';
 import {streetAtlas} from './tiles';
-import {model,type loadWorldData} from './world';
-import {bendOffset,block,cornerU,cornerV,deck,fillet,height,lane,origin,outer,parking,stop,streetHalf,worldPoint} from './town-road';
+import {model,Surface,type loadWorldData} from './world';
+import {laneWidth} from './route';
+import {approachLeft,arcLength,block,centre,deck,exitU,guideStart,height,origin,parking,radius,routePoint,stop,stopLane,streetHalf,turnStart,worldPoint} from './town-road';
 
 // The D12 links bake contains a stationary red scooter, rider included,
 // exactly in the outbound lane. Move that group to the raised apron in
@@ -18,7 +19,7 @@ export function clearStreet(data:Awaited<ReturnType<typeof loadWorldData>>){
   }
  }
  if(parts.length!==16||!parts.some(({v,i})=>v[i+1]===0xb24c46))throw Error('橫街機車位置有變，請重新核對 D12');
- const delta=worldPoint(34,-6.32,deck(34)+.145).sub(worldPoint(34,-2,7.061));
+ const delta=worldPoint(41,-7.22,deck(41)+.145).sub(worldPoint(34,-2,7.061));
  for(const {v,i} of parts){
   v[i+2]+=delta.x;v[i+3]+=delta.y;v[i+4]+=delta.z;
  }
@@ -58,67 +59,110 @@ function frontage(k:Kit,labels:Label[],u:number,side:number,uses:string[],index:
   // rear window bars beyond the back of these four-metre infill shells.
   const shallow=new Kit(part=>{if(Math.abs(block(part[2],part[4]).v)<15.6)k.write(part);});
   arcade(shallow,a,w,floors,i%3,i,!!use,false);
-  if(i%3===1&&at>79)vehicle(a.child(1.8,deck(at+side*1.8)-level+.13,5.24,.55),'scooter',0x987b65,false);
+  if(i%3===1&&at>79)vehicle(a.child(1.8,deck(at+side*1.8)-level+.13,4.64,.55),'scooter',0x987b65,false);
  }
 }
 
-export function installStreet(scene:Scene){
- const position:number[]=[],colors:number[]=[],tint=new Color();
- function quad(a:Vector3,b:Vector3,c:Vector3,d:Vector3,paint:number){
-  tint.setHex(paint);
-  for(const p of [a,b,c,b,d,c]){
-   position.push(p.x,p.y,p.z);colors.push(tint.r,tint.g,tint.b);
-  }
+// A translucent rail faces the player along the outside of the turn.
+// Its posts, chevrons and collision all sample the same narrowing edge.
+// No obstacle is registered with the civilian drivers.
+function guides(scene:Scene){
+ const glass=new Surface(),ink=new Surface();
+ const begin=guideStart-turnStart,end=arcLength+6;
+ function p(t:number,y:number){
+  const x=t<0?approachLeft(turnStart+t)-centre:-streetHalf;
+  const pos=routePoint(t,x);
+  pos.y+=y;return pos;
  }
- const p=(u:number,v:number,rise=0)=>worldPoint(u,v,height(u,v)+rise);
- function ribbon(a:number,b:number,l:number,r:number,y:number,paint:number){
-  quad(p(a,l,y),p(a,r,y),p(b,l,y),p(b,r,y),paint);
+ const band=(surface:Surface,a:number,b:number,y:number,z:number,c:number)=>
+  surface.strip(p(a,y),p(a,z),p(b,y),p(b,z),c);
+ for(let t=begin;t<end;t++){
+  const h=t< -30?.95:1.44;
+  band(glass,t,t+1,.09,h,0xf7a126);
+  band(ink,t,t+1,.07,.135,gold);
+  band(ink,t,t+1,h-.045,h,0xffdf85);
+  if(t%4===0)band(ink,t,t+.085,.16,h-.08,0xffdf85);
  }
- // One pitched surface, paired return kerbs and pavement skirts. The
- // north/south streets at x=228 and 312 remain readable over the crest.
- for(let u=15;u<155;u++){
-  ribbon(u,u+1,-streetHalf,streetHalf,.004,0x61666a);
-  if(u>24&&u<146&&u%7<3)ribbon(u,u+1,-.07,.07,.022,0xf3c35d);
-  for(const side of [-1,1]){
-   const edge=side*streetHalf,walk=side*8;
-   if(u<21||u>146)continue;
-   if(side>0&&u>=67&&u<77){
-    ribbon(u,u+1,edge,walk,0,0x737474);
-    for(let j=0;j<3;j++)quad(p(u,walk+j*2,-j*.12),p(u+1,walk+j*2,-j*.12),
-     p(u,walk+j*2+2,-(j+1)*.12),p(u+1,walk+j*2+2,-(j+1)*.12),0x737474);
-    continue;
-   }
-   ribbon(u,u+1,edge,walk,.13,kerb);
-   ribbon(u,u+1,edge,edge+side*.22,.145,cream);
-   ribbon(u,u+1,edge-side*.46,edge-side*.34,.022,cream);
-   for(const v of [edge,walk]){
-    quad(p(u,v,.14),p(u+1,v,.14),p(u,v,-1.25),p(u+1,v,-1.25),0x918d7d);
+ // Double arrows sit slightly above the silhouettes of the low delineators.
+ for(let t=-32;t<arcLength;t+=7){
+  for(const a of [t,t+1.18]){
+   for(const dir of [-1,1]){
+    const stroke=(z:number,w:number,c:number)=>ink.strip(
+     p(a+z,.8+dir*.52),p(a+z+w,.8+dir*.52),p(a+z+.62,.8),p(a+z+.62+w,.8),c);
+    stroke(0,.53,0x543d26);stroke(.08,.35,0xffec9f);
    }
   }
  }
- for(const side of [-1,1]){
-  const arc=(t:number,r=fillet,y=.01)=>{
-   const v=side*(cornerV-r*Math.sin(t));
-   return p(cornerU+bendOffset(v)-r*Math.cos(t),v,y);
-  };
-  for(let j=0;j<18;j++){
-   const a=j*Math.PI/36,b=(j+1)*Math.PI/36;
-   quad(arc(a),arc(b),p(outer,side*streetHalf,.01),p(outer,side*streetHalf,.01),0x61666a);
-   quad(arc(a,fillet+.26,.035),arc(b,fillet+.26,.035),arc(a,fillet+.11,.035),arc(b,fillet+.11,.035),cream);
-   if(j<9)continue; // flush crossing over the existing cycle path
-   quad(arc(a,fillet,.13),arc(b,fillet,.13),arc(a,fillet-3,.13),arc(b,fillet-3,.13),kerb);
-   for(const r of [fillet,fillet-3])quad(arc(a,r,.13),arc(b,r,.13),arc(a,r,-1),arc(b,r,-1),0x918d7d);
-  }
- }
- for(let i=-4;i<=4;i++)ribbon(142,145,i-.26,i+.26,.035,cream);
- for(let u=parking-12;u<parking+10;u+=4)ribbon(u,u+2,-1,-.87,.026,gold);
- for(const u of [parking-12,parking+10])ribbon(u,u+.16,-4.5,-.87,.035,gold);
- const geometry=new BufferGeometry();
- geometry.setAttribute('position',new Float32BufferAttribute(position,3));
- geometry.setAttribute('color',new Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
- scene.add(new Mesh(geometry,new MeshLambertMaterial({vertexColors:true,side:DoubleSide,flatShading:true})));
+ const draw=(surface:Surface,opacity:number)=>{
+  const mat=new MeshBasicMaterial({vertexColors:true,side:DoubleSide,transparent:true,opacity,depthWrite:false});
+  mat.forceSinglePass=true;
+  const mesh=surface.build(mat);
+  mesh.renderOrder=opacity<.5?1:2;
+  scene.add(mesh);
+ };
+ draw(glass,.23);draw(ink,.92);
+}
 
- // Temporary road markings and a few existing kit shapes for parallax.
+export function installStreet(scene:Scene,asphalt:MeshLambertMaterial){
+ const wet=new Surface(),pavement=new Surface(),uv:number[]=[];
+ const p=(u:number,v:number,rise=0)=>worldPoint(u,v,height(u,v)+rise);
+ const road=(t:number,x:number,rise=0)=>{
+  const pt=routePoint(t,x);pt.y+=rise;return pt;
+ };
+ function ribbon(a:number,b:number,l:number,r:number,y:number,paint:number){
+  pavement.strip(p(a,l,y),p(a,r,y),p(b,l,y),p(b,r,y),paint);
+ }
+ const at=(u:number)=>arcLength+u-exitU;
+ // Two 4 m travel lanes and two 2 m paved shoulders. Keep the mainline
+ // crossing visible to through traffic. Once clear, use its actual shader.
+ const rightMark=(t:number)=>MathUtils.lerp(1.88,laneWidth,MathUtils.smoothstep(t,-2,16));
+ const apron=(t:number)=>MathUtils.smoothstep(t,25,34);
+ for(let t=-2;t<at(155);t++){
+  const u=exitU+t-arcLength;
+  function strip(a:number,b:number,y:number,color:number,paved=false){
+   (paved?wet:pavement).strip(road(t,a,y),road(t,b,y),road(t+1,a,y),road(t+1,b,y),color);
+   if(paved)uv.push(turnStart+t,a,turnStart+t,b,turnStart+t+1,a,turnStart+t+1,b);
+  }
+  if(t>=0){
+   for(const [l,r,c] of [[-streetHalf,-laneWidth,0x666868],[-laneWidth,0,0x535960],[0,laneWidth,0x535960],[laneWidth,streetHalf,0x666868]])
+    strip(l,r,.012,c,true);
+  }
+  if(t>8&&u<143&&t%12<4)strip(-.087,.087,.049,0xfff8db);
+  if(t>6&&u<146)strip(-laneWidth-.087,-laneWidth+.087,.046,0xffb740);
+  const a=rightMark(t),b=rightMark(t+1);
+  if(u<146)pavement.strip(road(t,a-.087,.046),road(t,a+.087,.046),road(t+1,b-.087,.046),road(t+1,b+.087,.046),0xfffce2);
+  // Return the inner kerb to grade where it crosses the cycle path.
+  if(t<25||u>=147)continue;
+  const end=streetHalf+2.36,h=.026+.124*apron(t),j=.026+.124*apron(t+1);
+  const slab=(x:number,y:number,lift:number,c:number)=>pavement.strip(
+   road(t,x,h+lift),road(t,y,h+lift),road(t+1,x,j+lift),road(t+1,y,j+lift),c);
+  slab(streetHalf,end,0,kerb);slab(streetHalf,streetHalf+.23,.016,cream);
+  for(const x of [streetHalf,end])pavement.strip(road(t,x,h),road(t,x,-1.32),road(t+1,x,j),road(t+1,x,-1.32),0x928b80);
+  if(t<arcLength+9)pavement.strip(road(t,end,h-.06),road(t,end+5,-1.38),road(t+1,end,j-.06),road(t+1,end+5,-1.38),0x88955b);
+ }
+ // The upper lip meets the original street before the car straightens.
+ for(let u=20;u<147;u++){
+  if(u<exitU){
+   const lip=(a:number)=>Math.sqrt((radius+streetHalf)**2-(exitU-a)**2)-radius;
+   const b=Math.min(exitU,u+1);
+   pavement.strip(p(u,lip(u),.007),p(u,streetHalf,.007),p(b,lip(b),.007),p(b,streetHalf,.007),0x666868);
+  }
+  if(u>=67&&u<77){
+   ribbon(u,u+1,streetHalf,8,.01,0x737474);
+   for(let j=0;j<3;j++)pavement.strip(p(u,8+j*2,-j*.12),p(u+1,8+j*2,-j*.12),
+    p(u,10+j*2,-(j+1)*.12),p(u+1,10+j*2,-(j+1)*.12),0x737474);
+   continue;
+  }
+  ribbon(u,u+1,streetHalf,8.36,.15,kerb);
+  ribbon(u,u+1,streetHalf,streetHalf+.23,.17,cream);
+  for(const v of [streetHalf,8.36])
+   pavement.strip(p(u,v,.16),p(u+1,v,.16),p(u,v,-1.25),p(u+1,v,-1.25),0x918d7d);
+ }
+ for(let i=-5;i<=5;i++)ribbon(142,145,i-.26,i+.26,.045,cream);
+ for(let u=parking-12;u<parking+10;u+=4)ribbon(u,u+2,-1,-.87,.048,gold);
+ for(const u of [parking-12,parking+10])ribbon(u,u+.16,-5.5,-.87,.049,gold);
+ scene.add(wet.build(asphalt,uv),pavement.build());
+ guides(scene);
  const labels:Label[]=[];
  scene.add(model(k=>{
   frontage(k,labels,30,1,['早點','','洗衣'],1);
@@ -126,13 +170,13 @@ export function installStreet(scene:Scene){
   frontage(k,labels,80,-1,['米行','','','麵店'],11);
   frontage(k,labels,112,-1,['','文具',''],18);
   frontage(k,labels,102,1,['茶行',''],22);
-  for(const x of [lane-1.6,lane+1.84]){
+  for(const x of [stopLane-1.92,stopLane+1.92]){
    for(let s=stop-11;s<=stop+11;s+=3)onRoad(k,s,x,.054).box(gold,0,0,0,.15,.022,1.9);
   }
-  for(const s of [stop-12,stop+12])onRoad(k,s,lane+.12,.055).box(gold,0,0,0,3.6,.022,.18);
+  for(const s of [stop-12,stop+12])onRoad(k,s,stopLane,.055).box(gold,0,0,0,3.92,.022,.18);
   for(const side of [-1,1]){
-   for(const u of side>0?[25,61,92,135]:[42,74,128]){
-    const pole=new Kit(k.write,p(u,side*6.94,.12),origin.h+Math.PI/2);
+   for(const u of side>0?[25,61,92,135]:[45,74,128]){
+    const pole=new Kit(k.write,p(u,side*7.52,.15),origin.h+Math.PI/2);
     pole.pole(0x617272,0,3.18,0,.17,6.4);
     pole.box(0x617272,side*1.04,6.35,0,2.18,.13,.11);
     pole.box(0xefe0bb,side*2,6.24,0,.83,.17,.4);

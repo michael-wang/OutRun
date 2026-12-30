@@ -164,13 +164,13 @@ async function enterSession(){
   loaded+=weight;
   return progress(loaded,title);
  }
- const map=world(scene,weather.mat,lamps,data,look);
- trial?.install?.(scene);
+ const map=world(scene,weather.mat,lamps,data,look,trial?.opening);
+ trial?.install?.(scene,weather.mat);
  await Promise.all([advance(24,'正在準備沿途風景'),
   preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look).then(()=>advance(12,'正在準備海岸公路'))]);
  look.enamel(car);map.shadeCar(car);weather.attachCar(car);
  const leaves=camphorWake(scene,map.shadeFoliage,heroSession.signal);
- const traffic=actors(scene,look,!!branch),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
+ const traffic=actors(scene,look,branch?.contact),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
  const pursuit=new HomewardPursuit(traffic.pool,touring||trial?'off':'auto');
  pursuit.reset(initialStation);
  const rival=touring||trial?undefined:pursuitView(scene);
@@ -415,7 +415,7 @@ async function enterSession(){
   car.userData.applyChassisMotion(body.bodyY+tremor,body.bodyPitch+pitch);
   stance.settle(s,p);
   views.prepare();
-  const local=branch?.chase(drive,dt),viewRoad=local?.road??road;
+  const local=branch?.chase(drive),viewRoad=local?.road??road;
   const rig=arcadeChase(m.speed,local?.lateral??m.lateral,local?.heading??m.heading,m.rotation,sight.camera);
   camera.fov=phoneChase===sight.camera?followArcadeFov(camera.fov,rig.fov,dt):rig.fov;
   phoneChase=sight.camera;camera.updateProjectionMatrix();
@@ -501,9 +501,11 @@ async function enterSession(){
     const step=raceStep(clock,begin,remain,touring||!!trial);
     remain-=step;
     const hits=drive.impacts;
-    if(branch)travel+=branch.step(drive,step,input.arcadeAxis,gas,brake);
-    else tick(drive,step,input.arcadeAxis,gas,brake);
-    traffic.update(drive,step,pursuit.active);
+    if(branch)travel+=branch.step(drive,step,input.arcadeAxis,gas,brake,traffic.update);
+    else{
+     tick(drive,step,input.arcadeAxis,gas,brake);
+     traffic.update(drive,step,pursuit.active);
+    }
     const pass=trial?undefined:pursuit.step(drive,step,station);
     if(drive.impacts>hits&&drive.impact){
      const {force,side,glance}=drive.impact;

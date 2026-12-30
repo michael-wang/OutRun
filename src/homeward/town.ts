@@ -1,5 +1,5 @@
 import {schoolDrive} from './town-drive';
-import {junction,mouth,parking,start,stop,worldPoint} from './town-road';
+import {junction,mouth,parking,start,stop,turnStart,worldPoint} from './town-road';
 import {clearStreet,installStreet} from './town-street';
 import type {Drive} from './drive';
 import './town.css';
@@ -10,8 +10,8 @@ const set=(id:string,text:string)=>{const node=el(id);if(node.textContent!==text
 
 export function townTrial(route:'straight'|'right'){
  const branch=route==='right'?schoolDrive():undefined;
- const other=branch?'主線直行':'學區右轉';
- const title=branch?'學區右轉':'主線直行';
+ const other=branch?'主線直行':'主線右轉';
+ const title=branch?'主線右轉':'主線直行';
  const end=2100;
  const switchTrip=()=>location.assign('?town='+(branch?'straight':'right'));
  function intro(join:HTMLButtonElement){
@@ -19,7 +19,7 @@ export function townTrial(route:'straight'|'right'){
   document.title='回帆線 R0 ｜ '+title;
   set('build','回帆線　R0 ／ H1');
   set('title',title);
-  set('summary',branch?'從慢車道出發，在校門前的黃框試停。\n再起步，下一個號誌右轉，進街後靠邊停。':'海燕 62　／　1.10 – 2.10 km\n沿主線全速通過，再回來換一條路。');
+  set('summary',branch?'從主線出發，校門前可在右車道黃框試停。\n金色護欄出現時減速，沿箭頭右轉入街。':'海燕 62　／　1.10 – 2.10 km\n沿主線全速通過，再回來換一條路。');
   join.textContent='進入試駕';
   const alt=el('alternate') as HTMLAnchorElement;
   alt.textContent=other;alt.href=branch?'?town=straight':'?town=right';
@@ -40,28 +40,29 @@ export function townTrial(route:'straight'|'right'){
  function hud({s}:Drive,place:string,notice:string){
   let cue='',name=place;
   if(!branch)cue='直行　'+remaining(end-s);
-  else if(branch.intoStreet>0){
+  else if(branch.inStreet){
    name='海風國小・內街';
    const to=parking-mouth-branch.intoStreet;
    cue=to>10?'靠停　'+remaining(to):'靠邊停車';
   }else{
-   name='海風國小・慢車道';
+   name='海風國小・主線';
    if(s<stop-12)cue='校外試停　'+remaining(stop-s);
    else if(s<=stop+12)cue=branch.parked?'停穩了　再踩油門':'試停';
-   else if(s<junction-16)cue='路口右轉　'+remaining(junction-s);
-   else cue='右轉入街';
+   else if(s<turnStart-10)cue='右彎　'+remaining(turnStart-s);
+   else cue='右轉入街　↱';
   }
   set('place',name);set('notice',notice);
   set('town-cue',cue);
  }
  function result(d:Drive){
-  if(!branch)return ['直行完成','再從慢車道出發，試試另一條路。'];
-  if(branch.missed)return ['錯過路口','可選「只練轉角」，從上一段街屋重跑。'];
+  if(!branch)return ['直行完成','從同一個起點出發，試試在學校後右轉。'];
   const mark=d.start>stop?'轉角試駕':branch.parked?'校外已試停':'略過校外試停';
-  return [d.m.speed===0?'停在街口':'駛入街區',mark+'　·　入街 '+Math.round(branch.intoStreet)+' m'];
+  const outcome=d.m.speed>0?'駛入街區':branch.atKerb?'街口靠停':'停在黃框外';
+  return [outcome,mark+'　·　入街 '+Math.round(branch.intoStreet)+' m'];
  }
  return {branch,start,title,intro,mount,hud,result,
   prepare:branch?clearStreet:undefined,install:branch?installStreet:undefined,
+  opening:branch?{from:turnStart-2,to:junction}:undefined,
   required:branch?worldPoint(parking,0):undefined,
   finished:(d:Drive)=>branch?branch.finished:d.s>=end,
  };

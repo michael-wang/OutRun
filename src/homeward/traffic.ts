@@ -17,7 +17,7 @@ import {meetVehicle} from './vehicle-contact';
 import {playerHalf,playerProjectedHalfWidth} from '../player-footprint';
 import {overlaps,type Obstacle,type RoadProp} from '../civilian-driving';
 import {rivalHalf,type PursuitCar} from './rival';
-import {deflectDriver,driveCivilian,driverState,trafficLine} from './road-users';
+import {deflectDriver,driveCivilian,driverState,trafficLine,type Driver} from './road-users';
 export {trafficLine,scooterLine} from './road-users';
 
 type Kind=Parameters<typeof vehicle>[1]|'pickup';
@@ -59,7 +59,9 @@ function trafficHalf(type:Kind){
  const small=type==='scooter'||type==='bike';
  return {halfX:small ? .40 : type==='bus'?1.26:1,halfZ:small ? .73 : type==='bus'?5.20:2.33};
 }
-export function actors(scene:T.Scene,look?:Afterglow,schoolLane=false){
+type TurnContact=(d:Drive,a:Driver&{touchingPlayer:boolean},type:Kind)=>ReturnType<typeof meetVehicle>;
+export function actors(scene:T.Scene,look?:Afterglow,turnContact?:TurnContact){
+ const schoolTurn=!!turnContact;
  const fleet=dayFleet(look);
  const corners=dayStops(scene,fleet.mesh,fleet.panes);
  const wardrobe=scooterWardrobe(fleet.mesh);
@@ -218,7 +220,8 @@ export function actors(scene:T.Scene,look?:Afterglow,schoolLane=false){
    active.push(a);road.push(a);
   }
   const m=d.m;
-  if(!schoolLane)road.push({s:d.s,x:m.lateral,speed:m.speed,vx:m.sideSpeed,
+  const onMain=!schoolTurn||m.lateral<13;
+  if(onMain)road.push({s:d.s,x:m.lateral,speed:m.speed,vx:m.sideSpeed,
    halfX:playerProjectedHalfWidth(m.heading+m.rotation),halfZ:playerHalf.z});
   if(rival)road.push({s:rival.s,x:rival.x,speed:rival.speed,vx:rival.vx,halfX:rival.width,halfZ:rivalHalf.z});
   for(const b of props)if(b.avoid)road.push(b);
@@ -226,7 +229,8 @@ export function actors(scene:T.Scene,look?:Afterglow,schoolLane=false){
   for(let i=0;i<active.length&&dt>0;i++){
    const a=active[i];
    const speed=a.speed,launch=Math.max(speed,m.speed);
-   if(!schoolLane&&meetVehicle(d,a,a.type,a.halfX,a.halfZ,a.previousS,a.vx)&&a.frame){
+   const contact=onMain&&(turnContact?turnContact(d,a,a.type):meetVehicle(d,a,a.type,a.halfX,a.halfZ,a.previousS,a.vx));
+   if(contact&&a.frame){
     a.fall={s:a.s,x:a.x,time:d.elapsed,side:Math.sign(a.steer)||1,launch,speed,pose:a.airborne(true)!.pose};
     a.active=false;a.passed=true;continue;
    }
@@ -249,11 +253,21 @@ export function actors(scene:T.Scene,look?:Afterglow,schoolLane=false){
    a.obj.visible=a.s-d.s<835;
    if(a.roll&&Math.abs(a.s-d.s)<110)a.roll(a.s);
    place(a.obj,a.s,a.x);
-   if(a.steer)a.obj.rotateY(-Math.atan2(a.steer,Math.max(12,a.speed)));
+   if(a.steer){
+    let yaw=-Math.atan2(a.steer,Math.max(12,a.speed));
+    // The long overhang can swing through a car pinned to the turn rail.
+    // Blend the cosmetic steering angle back to the actual contact box.
+    if(schoolTurn&&a.type==='bus'){
+     const gap=Math.max(Math.abs(a.s-d.s)-a.halfZ-playerHalf.z,
+      Math.abs(a.x-m.lateral)-a.halfX-playerProjectedHalfWidth(m.heading+m.rotation));
+     yaw*=T.MathUtils.smoothstep(gap,.2,3);
+    }
+    a.obj.rotateY(yaw);
+   }
   }
   for(const {obj,at,v,offset} of bikes){
-   // Hold the cycle crossing clear while a car is turning off the local lane.
-   const s=schoolLane&&at<1752?Math.min(at+d.elapsed*v,1732-(1714-at)*.15):at+d.elapsed*v;
+   // Hold the cycle crossing clear while a car is leaving the boulevard.
+   const s=schoolTurn&&at<1752?Math.min(at+d.elapsed*v,1718-(1714-at)*.15):at+d.elapsed*v;
    obj.visible=s<2008&&Math.abs(d.s-s)<720;
    if(obj.visible)place(obj,s,cycleway(s)+offset);
   }
@@ -269,7 +283,7 @@ export function actors(scene:T.Scene,look?:Afterglow,schoolLane=false){
   }
   for(const a of service){
    const {obj,at,side}=a;
-   if(schoolLane&&at<2000){obj.visible=false;continue;}
+   if(schoolTurn&&at<2000){obj.visible=false;continue;}
    if(a.begin<0&&at-d.s<550)a.begin=d.elapsed;
    const s=at+(a.begin<0?0:d.elapsed-a.begin)*12;
    const x=access(s,side);

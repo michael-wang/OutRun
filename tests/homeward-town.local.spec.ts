@@ -31,7 +31,7 @@ test('R0 keeps the short restart local and leaves the comparison and main menu c
  await page.keyboard.press('r');
  await page.locator('#tp-accept').tap();
  await expect(gas).toBeVisible();
- expect(await snapshot()).toMatchObject({start:1640,s:1640,m:{speed:0},town:{distance:0,parked:false,missed:false}});
+ expect(await snapshot()).toMatchObject({start:1640,s:1640,m:{speed:0,lateral:0},town:{distance:0,parked:false,done:false}});
  await page.locator('#trial-toggle').tap();
  await page.locator('#town-next').tap();
  await expect(page).toHaveURL(/\?town=straight$/);

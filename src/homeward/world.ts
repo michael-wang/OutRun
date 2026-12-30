@@ -133,7 +133,7 @@ function label(a:Label){
  const mesh=new T.Mesh(panel,m);mesh.position.set(a.x,a.y,a.z);mesh.scale.set(a.w,a.h,1);mesh.rotation.y=-a.angle;mesh.layers.enable(reflectionLayer);
  return mesh;
 }
-class Surface{
+export class Surface{
  p:number[]=[];c:number[]=[];t:number[]=[];
  v(v:T.Vector3,col:number,m=1){
   this.p.push(v.x,v.y,v.z);color.setHex(col);this.c.push(color.r*m,color.g*m,color.b*m);
@@ -143,7 +143,7 @@ class Surface{
   this.v(a,col,m);this.v(b,col,m);this.v(c,col,m);this.v(d,col,m);
   this.t.push(i,i+1,i+2,i+2,i+1,i+3);
  }
- build(material=surfaces,uv?:number[]){
+ build(material:T.Material=surfaces,uv?:number[]){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
   g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
@@ -191,7 +191,8 @@ function stationFeeder(scene:T.Scene,root:Kit,asphalt:T.MeshLambertMaterial){
  }
  scene.add(slab.build(),wet.build(asphalt,uv));
 }
-function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art:Afterglow|undefined,trees?:Camphor,compact=false){
+type TurnOpening={from:number;to:number};
+function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art:Afterglow|undefined,trees?:Camphor,compact=false,turn?:TurnOpening){
  const hardware=surfaces.clone(),boards=clay.clone();
  trees?.shade(hardware);
  lamps.receive(hardware,'hardware');lamps.receive(boards,'signs');
@@ -216,6 +217,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
   for(let s=lo;s<Math.min(finish+120,lo+400);s+=4){
    const e=s+4;
    const deck=opening(s),town=urbano(s),node=crossingOpen(s);
+   const rightTurn=turn&&s>=turn.from&&s<turn.to;
    const from=lanes(s),to=lanes(e),r=from.edge,q=to.edge;
    const under=s>2524&&s<2552||s>=12960&&s<13230||s>=3896&&s<3920;
    const shade=under?.53:1;
@@ -248,7 +250,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
    }
    for(const d of [-laneWidth,0,laneWidth]){
     const outside=from.branch&&d*from.branch.side>0;
-    if(node||outside&&from.t>.99||d!==0&&taper(s)>.76)continue;
+    if(node||rightTurn&&d>=0||outside&&from.t>.99||d!==0&&taper(s)>.76)continue;
     if(s%12===0||outside&&from.t>.24)line(d+from.shift,d+to.shift,.087,taper(s)>.76?0xe6daba:0xfff8db);
    }
    for(const side of [-1,1]){
@@ -285,7 +287,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
      onRoad(small,s,a+2.11*start,y).pole(0x356a78,0,.66,0,.14,1.36);
     }
     v(shoulder,r,target,q,.005,0x666868);
-    if(!node&&(!mouth||from.t>.42)){
+    if(!node&&!(rightTurn&&side>0)&&(!mouth||from.t>.42)){
      line((shoulder-.12)*side,(target-.12)*side,.087,side<0?0xffb740:0xfffce2,.038);
     }
     v(r,r,q,q,-.44,0x989688,0);
@@ -305,7 +307,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
      v(ramp-w,ramp-w,next-w,next-w,-1.12,0x8c8376,.015);
      v(ramp+w,ramp+w,next+w,next+w,-1.12,0x8c8376,.015);
      v(ramp-w,ramp+w,next-w,next+w,.016,0x626970);
-     if(from.t>.54&&!node){
+     if(from.t>.54&&!node&&!rightTurn){
       line((ramp-w+.15)*side,(next-w+.15)*side,.071,0xe9e3cd);
       line((ramp+w-.15)*side,(next+w-.15)*side,.071,0xf3eace);
       if(from.branch?.drop===14744){
@@ -318,7 +320,7 @@ function roadway(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,art
        }
       }else if(s%16===0&&from.t<.995)v(shoulder+.32,ramp-w-.24,target+.32,next-w-.24,.046,0xeae5ce);
      }
-     if(from.t>.8&&!node&&s%20===0&&!guard(s,side)){
+     if(from.t>.8&&!node&&s%20===0&&!guard(s,side)&&!rightTurn){
       const a=onRoad(small,s,side*(r+.26));
       a.pole(0xe79544,0,.42,0,.135,.82);
       a.pole(0xfff5d4,0,.63,0,.142,.16);
@@ -514,7 +516,7 @@ export async function loadWorldData(atlas:Atlas,journey:boolean,signal:AbortSign
  ]);
  return {atlas,raw,far,packed:survey?tileIndex(atlas.tiles,survey):undefined};
 }
-export function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,data:Awaited<ReturnType<typeof loadWorldData>>,look?:Afterglow){
+export function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamps,data:Awaited<ReturnType<typeof loadWorldData>>,look?:Afterglow,turn?:TurnOpening){
  const {atlas,raw,far,packed}=data;
  const pier=look?.journey?nightPier(scene,model):undefined;
  const detail=look?strait(scene,model):undefined;
@@ -571,7 +573,7 @@ export function world(scene:T.Scene,asphalt:T.MeshLambertMaterial,lamps:Headlamp
  }
  const skyline=batches(quay?far.subarray(0,look?.journey?atlas.wheelStart:atlas.fleetStart):far,wild?grove:undefined,wild?trees:undefined,wild);skyline.traverse(m=>m.layers.disable(reflectionLayer));
  scene.add(skyline);
- const roadside=roadway(scene,asphalt,lamps,look,trees,compact&&!!look?.journey);
+ const roadside=roadway(scene,asphalt,lamps,look,trees,compact&&!!look?.journey,turn);
  const river=new Surface();
  for(let j=1;j<atlas.river.length;j++){
   const [x,y,z,w]=atlas.river[j-1],[u,v,k,r]=atlas.river[j];
