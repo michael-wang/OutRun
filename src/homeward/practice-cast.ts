@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {elbowAt,playerScale,type FieldPose} from './practice-catch';
+import {chestnut,ponytail,ponytailPlayer} from './practice-ponytail';
 
 const {sin,cos,max,sqrt,PI}=Math;
 const ink=0x192b38,navy=0x163b50,cream=0xfff6d6,orange=0xff7b25,teal=0x087e7a;
@@ -96,7 +97,8 @@ export function cast(scene:T.Scene){
  // the opposite heel lifts. The knee follows the ankle by two-link IK.
  function person(id:number,x:number,y:number,z:number,yaw:number,clock:number,a:Action={}){
   const child=a.shirt===undefined,shirt=a.shirt??cream,cap=child?(id===2?orange:teal):shirt;
-  const skin=skins[id%8],pants=a.pants??(child?cream:navy),locks=hair[id%4];
+  const girl=child&&id===ponytailPlayer;
+  const skin=skins[id%8],pants=a.pants??(child?cream:navy),locks=girl?chestnut:hair[id%4];
   const stride=a.stride??0,gait=a.gait??0,low=a.crouch??0,lean=a.lean??0;
   const height=a.scale??(child?playerScale(id):1.19);
   const dip=.012*sin(clock*3+id)+.041*stride*cos(gait*2)-.196*low;
@@ -164,7 +166,13 @@ export function cast(scene:T.Scene){
    oval(cream,0,.158,.188,.084,.089,.034);
    oval(orange,0,.158,.208,.048,.052,.018);
    oval(cream,0,.261,0,.055,.036);
-   if(id%4===1)oval(locks,0,-.075,-.184,.122,.22,.137,.4);
+   if(girl){
+    // As she plants her feet, let the tail settle clear of the throwing arm.
+    const settle=a.pack===false?1-stride:0;
+    const sway=.014*sin(clock*3)+.075*stride*sin(gait-.84)+.205*settle-.088*(field?.turn??0);
+    const lift=field ? field.lean*.24 : .069*low+stride*(.082+.058*sin(2*gait-.72));
+    ponytail(oval,sway,lift);
+   }else if(id%4===1)oval(locks,0,-.075,-.184,.122,.22,.137,.4);
   }else if(id%2)oval(locks,0,.104,-.153,.239,.241,.234);
   else oval(locks,0,.123,.014,.379,.192,.374);
   parent=body;

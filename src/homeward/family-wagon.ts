@@ -5,6 +5,7 @@ import {shuttle,playerHalf} from '../player-footprint';
 import {interval,seats,team,type practiceTrip} from './practice-trip';
 import {streetAtlas} from './tiles';
 import {calling,teamLines} from './team-cheers';
+import {chestnut,ponytail,ponytailPlayer} from './practice-ponytail';
 
 const paint=0xfb6322,deep=0x963416,milk=0xffedd0,ink=0x1c2935,amber=0xffab28,chrome=0xd2dcda;
 const {halfX,halfZ,axle,tyre,doorZ,driverX,driverZ}=shuttle;
@@ -26,8 +27,11 @@ class Panel {
   const b=r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d);
   this.add(c,b.rotateX(tilt).rotateZ(roll),x,y,z);
  }
- oval(c:number,x:number,y:number,z:number,w:number,h:number,d:number){
-  this.add(c,new T.SphereGeometry(.5,16,10).scale(w,h,d),x,y,z);
+ oval(c:number,x:number,y:number,z:number,w:number,h:number,d:number,tilt=0,roll=0){
+  const shape=new T.SphereGeometry(.5,16,10).scale(w,h,d);
+  if(roll)shape.rotateZ(roll);
+  if(tilt)shape.rotateX(tilt);
+  this.add(c,shape,x,y,z);
  }
  mesh(mat:T.Material=enamel){
   const geometry=mergeGeometries(this.parts);
@@ -308,11 +312,12 @@ function passenger(i:number){
  head.box(milk,0,-.277,0,.317,.37,.231,.1);
  for(const s of [-1,1])head.oval(cap,s*.154,-.251,0,.125,.224,.22);
  head.oval(0xffb97d,0,0,0,.322,.354,.33);
- head.oval(0x493127,0,-.007,-.049,.33,.322,.272);
+ head.oval(i===ponytailPlayer?chestnut:0x493127,0,-.007,-.049,.33,.322,.272);
  head.oval(cap,0,.117,0,.384,.24,.393);
  head.oval(cap,0,.055,.147,.355,.05,.285);
  head.oval(milk,0,.232,0,.058,.039,.061);
  head.box(milk,0,.081,-.194,.113,.045,.019,.009);
+ if(i===ponytailPlayer)ponytail(head.oval.bind(head),.054,0,true);
  for(const s of [-1,1])head.oval(ink,s*.065,.002,.153,.022,.035,.021);
  return head.mesh();
 }
