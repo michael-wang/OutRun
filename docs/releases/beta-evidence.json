@@ -1,16 +1,16 @@
 {
-  "version": "0.12.112",
+  "version": "0.13.17",
   "channel": "open",
-  "sourceDigest": "451304a638bca2af84ed4cc29f5be7d6114050f6e2048d95500f3f2316f745bd",
-  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/888786bbf289dbb20e59ea5d82930948816d8503/docs/releases/driving-0.12.112.md#L3",
-  "rights": "https://github.com/michael-wang/OutRun/blob/888786bbf289dbb20e59ea5d82930948816d8503/docs/releases/driving-0.12.112.md#L5",
-  "rollback": "https://github.com/michael-wang/OutRun/commit/fbecbe8c8be4a694c5ff38b61b649c6913250434",
+  "sourceDigest": "bc4115e372f1250c6d92c0b91cce7ca02cb311f3d5f1f2da74ae80c8969d667d",
+  "ownerApproval": "https://github.com/michael-wang/OutRun/blob/83699573bbb434959e691738986293281204fba0/docs/releases/baseball-0.13.17.md#L3",
+  "rights": "https://github.com/michael-wang/OutRun/blob/83699573bbb434959e691738986293281204fba0/docs/releases/baseball-0.13.17.md#L5",
+  "rollback": "https://github.com/michael-wang/OutRun/commit/f1dfcd12da049e9da9cddcc26003455f8a50aa60",
   "ownerPlaytest": {
     "decision": "accepted",
-    "notes": "The owner reported the distant dodge in v0.12.108. After the v0.12.111 comparison, the owner accepted the nine shoulders with terrain blending deferred, the headlamps and the reflex rule, requested the rear lamps, glazed traffic and previous loading work in the same release, and authorized a new beta after checks. This records scope acceptance and earlier play feedback. It does not claim a separate owner drive or a phone benchmark of the integrated v0.12.112."
+    "notes": "The owner reported that testing passed and explicitly requested a beta release of v0.13.17 (bdbddd9cfd573e1df1a4d0dbc5ecd4edba532bb8). The only subsequent changes are release documentation and this receipt. The owner did not specify the device, frame rate or offline scenarios in that approval."
   },
-  "candidate": "888786bbf289dbb20e59ea5d82930948816d8503",
-  "publication": "Update the existing publicly accessible friends-and-family Pages beta with standard races and touring. Preserve the v0.12.100 music and the regular RIVAL rules. Include the R8 grip, loading, cache, traffic and scenery changes. Exclude the story and duel experiments, nitro, alternative hair and private content.",
-  "technicalChecks": "Node 22 locked install, verify:dev with 813 unit cases, P0 47, P1 52, test types, 36 asset tests, asset validation and local source audit passed. The 53 selected Chrome release tests passed on the project-site build, including map and sky retry and offline recovery. The fog run used simulated gamepad inputs. No blanket resolution of historic stutters is claimed.",
-  "rollbackPlan": "Restore the approved v0.12.100 contents through a new patch release, preserving existing tags."
+  "candidate": "83699573bbb434959e691738986293281204fba0",
+  "publication": "Update the existing publicly accessible friends-and-family Pages beta. Add the Homeward baseball shuttle, school and ballpark stops, local traffic and rider event, approved team mixes, synthetic rider voice and two packaged game cues. Include the nine Wild Ridge verge transitions and retain the four racing and touring routes. Exclude private sources and unrelated experiments.",
+  "technicalChecks": "Clean Node 22 install, version, verify:dev (859 unit tests), test types, P0 (47), P1 (52), asset validation, 36 asset tests, local source audit and seven custody tests passed. 54 selected Chrome tests passed on the project-site build, including school entry and return to touring. The game build audit matched the crew, vehicle, five voice and two shuttle cue checksums. These checks do not establish performance on all phones.",
+  "rollbackPlan": "Restore the approved v0.12.112 content in a new patch, verify and redeploy without moving an existing tag."
 }
