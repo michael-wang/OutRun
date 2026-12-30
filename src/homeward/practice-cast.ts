@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {elbowAt,playerScale,type FieldPose} from './practice-catch';
 import {chestnut,ponytail,ponytailPlayer} from './practice-ponytail';
+import {bats,uniform} from './practice-kit';
 
 const {sin,cos,max,sqrt,PI}=Math;
 const ink=0x192b38,navy=0x163b50,cream=0xfff6d6,orange=0xff7b25,teal=0x087e7a;
@@ -82,23 +83,26 @@ export function cast(scene:T.Scene){
   box(color,0,.186,-.263,.281,.236,.105);
   box(cream,0,.257,-.321,.18,.055,.014);
   // Barrel down in a side sleeve, taped handle above the shoulder.
-  // Keep the knob clear of the cap and the elbow on the sliding step.
+  // Mirror the entire pocket, including the rim and grip tape.
+  const [slope,top]=bats[id],side=Math.sign(slope),roll=-Math.atan(slope);
+  // Sit just behind the elbow at full backswing.
+  const z=-.268,x=(y:number)=>side*.184+(y-.116)*slope;
   const tape=[navy,orange,teal,0x9f3035][id%4];
-  limb(0xe5a355,.184,.116,-.248,.235,.485,-.254,.091);
-  limb(0xffda8b,.225,.409,-.253,.255,.654,-.257,.066);
-  limb(tape,.249,.596,-.256,.277,.808,-.259,.05);
-  for(const y of [.646,.758])oval(cream,.249+.13*(y-.596),y,-.258,.055,.022,.055,0,-.13);
-  oval(0xffca73,.278,.814,-.26,.086,.044,.086,0,-.13);
-  oval(color,.18,.159,-.252,.151,.242,.152,0,-.13);
-  oval(ink,.204,.321,-.252,.14,.058,.132,0,-.13);
+  limb(0xe5a355,x(.116),.116,z,x(.485),.485,z,.091);
+  limb(0xffda8b,x(.409),.409,z,x(top-.16),top-.16,z,.066);
+  limb(tape,x(top-.218),top-.218,z,x(top-.006),top-.006,z,.05);
+  for(const y of [top-.168,top-.056])oval(cream,x(y),y,z,.055,.022,.055,0,roll);
+  oval(0xffca73,x(top),top,z,.086,.044,.086,0,roll);
+  oval(color,x(.159),.159,z,.151,.242,.152,0,roll);
+  oval(ink,x(.321),.321,z,.14,.058,.132,0,roll);
   return color;
  }
  // Local +Z is the direction of travel. A stance foot stays flat while
  // the opposite heel lifts. The knee follows the ankle by two-link IK.
  function person(id:number,x:number,y:number,z:number,yaw:number,clock:number,a:Action={}){
-  const child=a.shirt===undefined,shirt=a.shirt??cream,cap=child?(id===2?orange:teal):shirt;
+  const child=a.shirt===undefined,shirt=a.shirt??uniform.jersey,cap=child?uniform.cap:shirt;
   const girl=child&&id===ponytailPlayer;
-  const skin=skins[id%8],pants=a.pants??(child?cream:navy),locks=girl?chestnut:hair[id%4];
+  const skin=skins[id%8],pants=a.pants??(child?uniform.trim:navy),locks=girl?chestnut:hair[id%4];
   const stride=a.stride??0,gait=a.gait??0,low=a.crouch??0,lean=a.lean??0;
   const height=a.scale??(child?playerScale(id):1.19);
   const dip=.012*sin(clock*3+id)+.041*stride*cos(gait*2)-.196*low;
@@ -116,9 +120,9 @@ export function cast(scene:T.Scene){
    const kneeZ=(shift+ankleZ)/2+flex*h/r,kneeY=(hips+ankleY)/2+flex*reach/r;
    if(child)shade(ankleX,ankleZ,.32,.4);
    limb(pants,side*.098,hips,shift+.003,ankleX,kneeY,kneeZ,.169);
-   limb(child?navy:pants,ankleX,kneeY,kneeZ,ankleX,ankleY,ankleZ,.121);
-   if(child)limb(orange,ankleX,kneeY*.76+ankleY*.24,kneeZ*.76+ankleZ*.24,ankleX,kneeY*.72+ankleY*.28,kneeZ*.72+ankleZ*.28,.126);
-   oval(child?teal:ink,ankleX,ankleY-.006,ankleZ+.046,.169,.137,.265,toe);
+   limb(child?uniform.jersey:pants,ankleX,kneeY,kneeZ,ankleX,ankleY,ankleZ,.121);
+   if(child)limb(uniform.trim,ankleX,kneeY*.76+ankleY*.24,kneeZ*.76+ankleZ*.24,ankleX,kneeY*.72+ankleY*.28,kneeZ*.72+ankleZ*.28,.126);
+   oval(child?uniform.cap:ink,ankleX,ankleY-.006,ankleZ+.046,.169,.137,.265,toe);
    if(child)oval(cream,ankleX,ankleY-.042,ankleZ+.057,.174,.071,.277,toe);
   }
   if(field)local.makeRotationFromEuler(euler.set(field.lean,field.turn,0,'XYZ')).setPosition(0,hips,shift);
@@ -130,10 +134,10 @@ export function cast(scene:T.Scene){
   if(child){
    oval(navy,0,.05,0,.397,.093,.314);
    box(orange,0,.051,.165,.083,.043,.022);
-   box(teal,0,.268,.154,.019,.307,.012);
+   box(uniform.trim,0,.268,.154,.019,.307,.012);
    oval(orange,.086,.296,.151,.102,.104,.024);
    oval(cream,.086,.296,.165,.068,.071,.017);
-   for(const s of [-1,1])limb(teal,0,.327,.135,s*.097,.43,.09,.027);
+   for(const s of [-1,1])limb(uniform.trim,0,.327,.135,s*.097,.43,.09,.027);
    if(a.pack!==false){
     const pack=backpack(id);
     for(const s of [-1,1])limb(pack,s*.15,.404,.061,s*.143,.166,.11,.04);
@@ -210,7 +214,7 @@ export function cast(scene:T.Scene){
    }
    limb(cap,sx,sy,sz,ex,ey,ez,.151);
    limb(skin,ex,ey,ez,hx,hy,hz,.099);
-   if(child)oval(orange,ex,ey+.021,ez,.132,.056,.137);
+   if(child)oval(uniform.trim,ex,ey+.021,ez,.132,.056,.137);
    oval(skin,hx,hy,hz,.117,.136,.115);
    if(a.glove&&s===1){
     oval(0x87442b,hx,hy+.039,hz+.041,.235,.287,.167,0,-.38);

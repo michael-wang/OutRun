@@ -71,8 +71,8 @@ export async function mountMenu(enter: (stage:RacingStage, baseball:boolean) => 
         <button type="button" id="start-baseball" hidden>
           <svg aria-hidden="true" viewBox="0 0 96 40">
             <path fill="#ffedd0" d="M11 31V10Q11 3 20 3H70Q80 3 84 16L86 30Z"/>
-            <path fill="#ff6926" d="M11 17H72L80 24L84 16L87 20V31H11Z"/>
-            <path fill="#713421" d="M11 27H87V32H11Z"/>
+            <path fill="#e9222e" d="M11 17H72L80 24L84 16L87 20V31H11Z"/>
+            <path fill="#801825" d="M11 27H87V32H11Z"/>
             <path fill="#345765" d="M15 8H26V15H15ZM29 8H40V15H29ZM43 8H54V15H43ZM58 8H69V15H58ZM72 8H77L82 15H72Z"/>
             <path fill="#bdecee" d="M15 8H25L18 15H15ZM58 8H68L61 15H58ZM72 8H77L73 15H72Z"/>
             <path fill="#ffeacf" d="M8 28H88V31H8ZM10 6L15 2H72L78 6Z"/>

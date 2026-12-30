@@ -47,7 +47,9 @@ export function ballTeam(scene:T.Scene,branch:Branch,bus:ReturnType<typeof teamC
      field:atPark?fieldPose(i,t-c.practice):undefined});
     if(!pack){
      const place=s(handoff,0,.46);
-     const x=lerp(21.04,20.9+(id%4)*.428,place),z=lerp(1.43,.28-(id>>2)*.42,place);
+     // Stagger adjacent pockets so opposing bat handles clear each other.
+     const x=lerp(21.04,20.845+(id%4)*.47,place);
+     const z=lerp(1.43,.28-(id>>2)*.42+(id%2 ? -.084 : .084),place);
      figures.pose(x,.78+1.05*place*(1-place)-.19*place,z,lerp(1.29,Math.PI,place));
      figures.backpack(id);
     }

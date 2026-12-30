@@ -6,8 +6,9 @@ import {interval,seats,team,type practiceTrip} from './practice-trip';
 import {streetAtlas} from './tiles';
 import {calling,teamLines} from './team-cheers';
 import {chestnut,ponytail,ponytailPlayer} from './practice-ponytail';
+import {uniform} from './practice-kit';
 
-const paint=0xfb6322,deep=0x963416,milk=0xffedd0,ink=0x1c2935,amber=0xffab28,chrome=0xd2dcda;
+const paint=0xe9222e,deep=0x801825,milk=0xffedd0,ink=0x1c2935,amber=0xffab28,chrome=0xd2dcda;
 const {halfX,halfZ,axle,tyre,doorZ,driverX,driverZ}=shuttle;
 const pi=Math.PI;
 const enamel=new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.12});
@@ -60,8 +61,8 @@ function mascot(){
  }
  path('M108 170 Q119 182 128 164 Q140 183 149 170 M124 157 L132 157 L128 163 Z','transparent');
  path('M49 149 L13 141 M50 164 L16 175 M207 149 L243 141 M206 164 L240 175','transparent');
- path('M60 77 Q70 -3 150 25 Q183 36 182 78 Z','#057c7c');
- path('M55 82 Q87 57 174 69 Q239 83 190 93 L81 94Z','#194652');
+ path('M60 77 Q70 -3 150 25 Q183 36 182 78 Z','#'+uniform.cap.toString(16).padStart(6,'0'));
+ path('M55 82 Q87 57 174 69 Q239 83 190 93 L81 94Z','#143866');
  oval(125,46,14,14,'#ffefbd');
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const mat=new T.MeshBasicMaterial({map,alphaTest:.4});
@@ -82,10 +83,10 @@ function dashCat(){
   toy.oval(ink,s*.031,.096,-.05,.012,.017,.009);
   toy.oval(0xff8055,s*.046,.082,-.039,.021,.011,.009);
  }
- toy.oval(0x117778,0,.141,0,.106,.056,.116);
+ toy.oval(uniform.cap,0,.141,0,.106,.056,.116);
  toy.oval(ink,0,.13,-.037,.117,.012,.101);
  toy.oval(milk,0,.168,0,.015,.013,.015);
- toy.oval(0x117778,0,.024,0,.071,.062,.062);
+ toy.oval(uniform.jersey,0,.024,0,.071,.062,.062);
  const mesh=toy.mesh();
  mesh.position.set(-.052,1.368,driverZ+.62);mesh.rotation.y=-.44;
  return mesh;
@@ -275,7 +276,7 @@ function bodywork(p:Panel){
   if(s>0)p.box(chrome,.993,1.112,doorZ-.38,.045,.045,.185,.022);
   for(let i=0;i<6;i++){
    p.box(deep,s*.983,1.117-.044*i,-2.005,.014,.024,.39,.007);
-   p.box(0xff8440,s*.987,1.13-.044*i,-2.005,.016,.01,.392);
+   p.box(0xff646a,s*.987,1.13-.044*i,-2.005,.016,.01,.392);
   }
   // Wraparound bumpers, rubber inserts and chrome overriders.
   p.add(milk,new RoundedBoxGeometry(2.015,.491,.65,3,.243).scale(1,.287,1),0,.383,s*2.334);
@@ -308,8 +309,8 @@ function slidingDoor(){
 }
 
 function passenger(i:number){
- const head=new Panel(),cap=i===2?0xf88229:0x087e7a;
- head.box(milk,0,-.277,0,.317,.37,.231,.1);
+ const head=new Panel(),{cap}=uniform;
+ head.box(uniform.jersey,0,-.277,0,.317,.37,.231,.1);
  for(const s of [-1,1])head.oval(cap,s*.154,-.251,0,.125,.224,.22);
  head.oval(0xffb97d,0,0,0,.322,.354,.33);
  head.oval(i===ponytailPlayer?chestnut:0x493127,0,-.007,-.049,.33,.322,.272);
