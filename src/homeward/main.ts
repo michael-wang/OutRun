@@ -420,8 +420,8 @@ async function enterSession(){
   passengers?.(drive);
   localVehicles?.(elapsed);
   if(episode){
-   episode.update(playing());
-   music.dialogue(!atTeamStop()&&!!branch?.residents?.chase?.mirror&&pauseMenu.volume()>0);
+   const dialogue=episode.update(playing());
+   music.dialogue(dialogue&&pauseMenu.volume()>0);
   }
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
   const beam=lamps.update(car,s,rain,true);car.userData.beam=beam;

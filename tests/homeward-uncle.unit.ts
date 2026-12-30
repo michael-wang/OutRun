@@ -3,7 +3,9 @@ import {newDrive} from '../src/homeward/drive';
 import {schoolDrive} from '../src/homeward/town-drive';
 import {practiceTraffic} from '../src/homeward/practice-traffic';
 import {junction} from '../src/homeward/town-road';
-import {coachAt,beepEnd,replyAt,subtitle,voicePosition} from '../src/homeward/uncle-lines';
+import {subtitle,voicePosition} from '../src/homeward/uncle-lines';
+import {calling,parts,phraseLength,teamLines} from '../src/homeward/team-cheers';
+import {schedule,team} from '../src/homeward/practice-trip';
 import {curtain,getUp,scooterAt,UncleChase,uncle} from '../src/homeward/uncle-chase';
 import {shuttle,selectCoach} from '../src/player-footprint';
 import {selectTouring} from '../src/touring';
@@ -63,7 +65,7 @@ describe('R1 scooter encounters',()=>{
   contact(second,9);
   expect(c.fall).toBe(first.fall);expect(c.age).toBe(7);
   expect(second.fall).not.toBe(first.fall);
-  c.begin({...second.fall!,time:2+coachAt},second);
+  c.begin({...second.fall!,time:2+teamLines.invite.at},second);
   expect(c.rider?.at).toBe(first.at);
   c.step(2+curtain+.1,.01,d.s,0,0,25);
   expect(c.mirror).toBe(false);expect(c.fall).toBe(first.fall);
@@ -135,13 +137,35 @@ describe('R1 scooter encounters',()=>{
   expect(voicePosition(atSpeed,0).gain).toBeLessThan(voicePosition(whenSlow,0).gain);
   expect(voicePosition(-2.3,-2).pan).toBeLessThan(0);
  });
- it('separates the question and interjection and holds the reply for two seconds',()=>{
+ it('hands the chase from the runner to a child, the coach and a wave of thanks',()=>{
+  const {notice,invite,thanks}=teamLines;
   expect(subtitle(getUp)).toBeUndefined();
-  expect(subtitle(14)?.[3]).toBe('教練……');expect(subtitle(15)).toBeUndefined();
-  expect(subtitle(replyAt-.2)?.[3]).toBe('後面怎麼有一個阿伯一直在吹口哨？');
-  expect(subtitle(replyAt)?.[2]).toBe('阿北');
-  expect(coachAt-beepEnd).toBeCloseTo(2);
-  expect(subtitle(coachAt-.1)).toBeUndefined();expect(subtitle(coachAt)?.[2]).toBe('教練');
+  expect(subtitle(12)?.[2]).toBe('阿北');
+  expect(subtitle(notice.at)?.[3]).toBe('教練，那個阿北好像在幫我們加油。');
+  expect(notice.at+notice.span).toBeLessThan(invite.at);
+  expect(subtitle(invite.at)?.[3]).toBe('沒錯！大家一起謝謝阿北！');
+  expect(invite.at+invite.span).toBeLessThan(thanks.at);
+  expect(subtitle(thanks.at)?.[3]).toBe('謝謝阿北！');
+  expect(thanks.at+thanks.span).toBeLessThan(curtain);
   expect(subtitle(curtain)).toBeUndefined();
+ });
+ it('fits all eight parts into the correct shot, with a much tighter outdoor unison',()=>{
+  const c=schedule();
+  for(const key of ['salute','thanks'] as const){
+   const mix=parts(key),line=teamLines[key];
+   expect(mix).toHaveLength(team);
+   expect(new Set(mix.map(p=>p.delay)).size).toBe(team);
+   for(const [i,p] of mix.entries()){
+    expect(calling(key,i,line.at+p.delay-.01)).toBe(0);
+    expect(calling(key,i,line.at+p.delay+.13)).toBeGreaterThan(0);
+    expect(p.delay+phraseLength(key)/p.rate).toBeLessThan(line.span);
+   }
+   const spread=Math.max(...mix.map(p=>p.delay))-Math.min(...mix.map(p=>p.delay));
+   if(key==='salute')expect(spread).toBeLessThan(.2);
+   else expect(spread).toBeGreaterThan(2);
+  }
+  expect(subtitle(.5,true)?.[3]).toBe('謝謝教練！');
+  expect(subtitle(c.leave-c.salute,true)).toBeUndefined();
+  expect(subtitle(.5)).toBeUndefined();
  });
 });

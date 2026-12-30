@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>海風少棒隊 ｜ 本機配音</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f1e5;color:#142f39;font:16px/1.6 system-ui,"Microsoft JhengHei",sans-serif;margin:0}
+main{max-width:840px;margin:auto;padding:clamp(12px,3vw,28px)}
+header{padding:22px 24px;color:#fff5dc;background:linear-gradient(90deg,#103638 6%,#103638cf 38%,#1036380a 87%),url(./town-coach.webp) 70% 56%/cover;border-radius:17px}
+small{font-size:.81rem;font-weight:750;letter-spacing:.12em;color:#ffcf86}
+h1{font-size:clamp(1.7rem,5vw,2.15rem);margin:.18em 0 .13em;letter-spacing:.04em}
+p{margin:14px 4px;color:#38565b;font-size:.94rem}
+section{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0;padding:14px 16px;background:#fffef9;border-radius:13px;border:1px solid #d4ded7;box-shadow:0 2px 2px #102b2e07}
+section.active{border-color:#e7662d;background:#fff1db}
+b{display:block;font-size:.83rem;color:#13685c;letter-spacing:.045em}
+strong{font-size:1.15rem}
+nav,aside{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+nav{margin:10px 0}
+button,a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;background:#e7f1ea;border:0;border-radius:9px;font:bold .94rem/1.4 system-ui;color:#104d46;cursor:pointer;text-decoration:none}
+a{color:white;background:#15645d}
+.rec{background:#ffe4c6;color:#953607;gap:.4em}
+.rec::before{content:"";background:#d64713;width:.7em;height:.7em;border-radius:50%}
+.active .rec{background:#b6340a;color:white}
+.active .rec::before{background:white;border-radius:2px}
+:disabled{opacity:.48;cursor:auto}
+output{display:block;position:sticky;bottom:6px;padding:10px 14px;border-radius:9px;color:#fff9e8;background:#163c40;box-shadow:0 2px 6px #06252524}
+section:not(.saved) .clear{display:none}
+@media(max-width:720px){header{padding:12px 15px}section{padding:11px 12px;gap:7px}section div{width:100%}strong{font-size:1.04rem}button,a{padding:8px 11px}p{font-size:.88rem}}
+</style>
+</head>
+<body>
+<main>
+<header><small>回帆線　／　少棒接送</small><h1>海風少棒隊</h1>本機配音室</header>
+<p>一人就能錄完四句。按「錄音」說出一行，再按「停止」。兩句謝謝各喊一次，試聽就能聽到八個聲部。也可以選擇已有授權的錄音檔。</p>
+<div id="lines"></div>
+<template>
+<section>
+ <div><b></b><strong></strong></div>
+ <aside>
+ <button class="rec">錄音</button><button class="load">選檔</button><input hidden type="file" accept="audio/*">
+ <button class="play" disabled>試聽</button><button class="clear">清除</button>
+ </aside>
+</section>
+</template>
+<output aria-live="polite">讀取本機錄音中…</output>
+<nav><button id="rehearse" disabled>連聽車內三句</button><a href="./?town=practice&amp;event=uncle">試駕追車</a><a href="./?town=practice&amp;stop=park">試駕敬禮</a></nav>
+<p>只有按下錄音才會使用麥克風，每次最多 7 秒。錄音自動儲存在這個瀏覽器，僅供同一裝置、同一網址的試駕使用，不會上傳。重錄成功會取代舊檔。請從這裡重新進入試駕。</p>
+</main>
+<script type="module" src="./cheer-studio.ts"></script>
+</body>
+</html>

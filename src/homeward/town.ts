@@ -158,8 +158,10 @@ export function townTrial(route:'straight'|'right'|'practice'){
     update(playing:boolean){
      // A late rider still belongs to the traffic simulation. When the
      // team takes the stage, release the mirror, voice and caption.
-     street.update(playing&&!trip.filming);
-     foley?.update(trip);
+     const {phase,seconds}=trip.read();
+     const gate=playing&&phase==='unloading'?seconds-trip.cues.salute:undefined;
+     if(playing)foley?.update(trip);
+     return street.update(playing&&!trip.filming,gate);
     },
     pause(){foley?.stop();street.pause();},
     cut(){foley?.stop();street.cut();},

@@ -70,7 +70,7 @@ html[data-episode] #hud.watching #town-cue{
  line-height:1.37;letter-spacing:.016em;box-shadow:0 3px 11px #0003;text-shadow:0 1px 2px #040d17;text-wrap:balance
 }
 #coach-line b{font-size:.74em;color:#ffca70;white-space:nowrap}
-#coach-line[data-who=小球員] b{color:#9befec}
+#coach-line[data-who^=小球員] b{color:#9befec}
 #coach-line[data-who=教練] b{color:#ebbaff}
 @media(pointer:coarse),(max-width:850px){
  #coach-line{max-width:48vw;bottom:5%;font-size:clamp(14px,2.06vw,20px);width:max-content;padding:.4em .7em}

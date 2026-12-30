@@ -139,7 +139,7 @@ export function uncleRig(scene:Scene,paint:number){
   neck.rotation.set(.18*sprint-.36*check+.17*bow+.075*stomp,
    .77*check-.73*back*(1-leave)-c.turn*.57*sprint,-.08+.09*beat*sprint,'YXZ');
   hat.rotation.set(.08+.077*cos(2*pace)*sprint,.15,-.27+.11*beat*sprint+.22*check+.17*stomp);
-  jaw.scale.y=(t>2.61&&t<13.42||t>18.2&&t<20.7)?.64+.54*abs(sin(21*t)):rest?.63+.21*pant:.19;
+  jaw.scale.y=t>2.61&&t<13.54?.64+.54*abs(sin(21*t)):rest?.63+.21*pant:.19;
   for(const {thigh,shin,shoe,d} of legs){
    const kick=d*beat*sprint,knee=Math.max(0,-d*cos(pace))*sprint;
    const fold=.17+rest*.27+.69*pulse(getUp+.07,.51);

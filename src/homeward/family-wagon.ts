@@ -4,6 +4,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {shuttle,playerHalf} from '../player-footprint';
 import {interval,seats,team,type practiceTrip} from './practice-trip';
 import {streetAtlas} from './tiles';
+import {calling,teamLines} from './team-cheers';
 
 const paint=0xfb6322,deep=0x963416,milk=0xffedd0,ink=0x1c2935,amber=0xffab28,chrome=0xd2dcda;
 const {halfX,halfZ,axle,tyre,doorZ,driverX,driverZ}=shuttle;
@@ -400,7 +401,7 @@ export function teamCoach(){
   },
  });
  document.documentElement.dataset.playerCar='Seabreeze-Classic-09';
- return {coach,show(trip:ReturnType<typeof practiceTrip>,slide:number,nod:number,clock:number){
+ return {coach,show(trip:ReturnType<typeof practiceTrip>,slide:number,nod:number,clock:number,chase=0){
   const {phase,seconds}=trip.read();
   const boarding=phase==='boarding',leaving=phase==='unloading',seated=phase==='aboard'||phase==='missed-park';
   riders.forEach((r,i)=>{
@@ -411,9 +412,12 @@ export function teamCoach(){
    r.position.set(T.MathUtils.lerp(x,-.69,moving),1.502+.029*(i%3)+.013*Math.sin(clock*3+i)-.071*moving,
                   T.MathUtils.lerp(z,doorZ,moving));
    r.rotation.y=(i%3-1)*-.23+Math.sin(clock*1.85+i*3)*.16-moving*1.34;
-   r.rotation.x=.045*Math.sin(clock*3.2+i*5)+moving*.31;
+   const call=seated?calling('thanks',i,chase):0;
+   r.rotation.x=.045*Math.sin(clock*3.2+i*5)+moving*.31-.17*call;
+   r.position.y+=.048*call;
   });
-  driver.rotation.y=-.92*nod;driver.rotation.x=.21*nod;
+  const yes=Math.max(0,Math.min(1,(chase-teamLines.invite.at)/.56));
+  driver.rotation.y=-.92*nod;driver.rotation.x=.21*nod+.16*Math.sin(yes*pi);
   door.position.set(-.062*Math.min(1,slide*6),0,-1.11*slide);
  }};
 }

@@ -8,7 +8,7 @@ const up=new T.Vector3(0,1,0);
 type Batch=T.InstancedMesh<T.BufferGeometry,T.Material>;
 type Action={
  scale?:number; stride?:number; gait?:number; crouch?:number; lean?:number; turn?:number;
- salute?:number; wave?:number; pack?:boolean; catchBall?:number; pitch?:number; glove?:boolean;
+ salute?:number; call?:number; wave?:number; pack?:boolean; catchBall?:number; pitch?:number; glove?:boolean;
  shirt?:number; pants?:number; bag?:boolean; sweep?:number; apron?:boolean;
 };
 
@@ -135,7 +135,10 @@ export function cast(scene:T.Scene){
    oval(ink,.068*s,-.005,.162,.029,(clock+id*.47)%3.7<.11?.008:.053,.019);
    if(child)oval(0xf18a60,s*.104,-.047,.143,.068,.034,.021);
   }
-  if(!far)oval(0x842f2a,0,-.077,.16,.066,child?.03:.016,.019);
+  if(!far){
+   const open=a.call??0;
+   oval(0x842f2a,0,-.077,.16,.066+.025*open,child?.03+.055*open:.016,.019);
+  }
   if(child||id%3===0){
    oval(cap,0,.133,0,.411,.261,.417);
    oval(cap,0,.075,.178,.38,.051,.284,-.071);

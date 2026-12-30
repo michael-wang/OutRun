@@ -9,6 +9,7 @@ import {origin,stop} from './town-road';
 import {cast} from './practice-cast';
 import {boardPlayer,parkPlayer,toss} from './practice-players';
 import {streetLife} from './practice-life';
+import {calling} from './team-cheers';
 
 type Branch=ReturnType<typeof schoolDrive>;
 const {smoothstep:s,lerp}=T.MathUtils;
@@ -28,7 +29,8 @@ export function ballTeam(scene:T.Scene,branch:Branch,bus:ReturnType<typeof teamC
   const slide=phase==='boarding'?s(t,.05,.67)*(1-s(t,c.board-.8,c.board-.17)):
    atPark?s(t,0,.6)*(1-s(t,c.lastStep+.76,c.lastStep+1.4)):0;
   const nod=atPark?s(t,c.line,c.salute+.62)-s(t,c.leave-.47,c.leave+.58):0;
-  bus.show(trip,slide,nod,d.elapsed);
+  const chase=branch.residents?.chase;
+  bus.show(trip,slide,nod,d.elapsed,!atPark&&chase?.mirror?chase.age:0);
   figures.begin();
   if(atSchool&&d.s>stop-200||atPark){
    const car=frame(d,branch);
@@ -41,7 +43,8 @@ export function ballTeam(scene:T.Scene,branch:Branch,bus:ReturnType<typeof teamC
     const id=atSchool?i:team-1-i;
     const handoff=t-c.gate-i*fileGap-1.31;
     const pack=!atPark||handoff<0;
-    figures.person(id,a.x,a.y,a.z,a.yaw,d.elapsed,{...a,glove:atPark,pack,
+    const call=a.salute?calling('salute',id,t-c.salute):0;
+    figures.person(id,a.x,a.y,a.z,a.yaw,d.elapsed,{...a,glove:atPark,pack,call,
      pitch:throwing?action.pitch:0,catchBall:throwing?0:action.catchBall});
     if(!pack){
      const place=s(handoff,0,.46);

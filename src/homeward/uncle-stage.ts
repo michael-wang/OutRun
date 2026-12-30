@@ -4,6 +4,7 @@ import {shuttle} from '../player-footprint';
 import {uncleRig} from './uncle-rig';
 import {getUp,lookBack,winded,uncle,type UncleChase} from './uncle-chase';
 import {streetVoices,subtitle} from './uncle-lines';
+import {teamLines} from './team-cheers';
 
 const {smoothstep:step,lerp}=MathUtils;
 
@@ -30,24 +31,31 @@ export function uncleStage(scene:Scene,coach:Object3D,c:UncleChase,signal:AbortS
  }
  function cut(){
   display(false);actor.hide();voices?.reset();
-  label.textContent=words.textContent='';
+  line.hidden=true;label.textContent=words.textContent='';
  }
  signal.addEventListener('abort',()=>{cut();line.remove();frame.remove();},{once:true});
 
- function update(playing:boolean){
+ function update(playing:boolean,saluteTime?:number){
   if(c.fall!==current){cut();current=c.fall;}
   actor.pose(c);
   display(playing&&c.mirror&&c.age>.55);
-  if(!active)return;
-  voices?.tick(c);
-  const cue=subtitle(c.age);
+  if(!active&&saluteTime===undefined){
+   if(!line.hidden)line.hidden=true;
+   voices?.stop();
+   return false;
+  }
+  voices?.tick(c,saluteTime);
+  const cue=subtitle(saluteTime??c.age,saluteTime!==undefined);
   if(cue){
    const [,,who,text]=cue;
    if(words.textContent!==text){
     label.textContent=who;words.textContent=text;
-    line.dataset.who=who;line.hidden=false;
+    line.dataset.who=who;
    }
-  }else line.hidden=true;
+   if(line.hidden)line.hidden=false;
+  }else if(!line.hidden)line.hidden=true;
+  const {at,span}=teamLines.salute;
+  return active||saluteTime!==undefined&&saluteTime>at-.4&&saluteTime<at+span&&!!voices?.hasSalute();
  }
 
  // A second perspective on the same street. A tight rear lens follows
