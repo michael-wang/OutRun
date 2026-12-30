@@ -1,3 +1,15 @@
+/* Local R0 capture of the actual approach, kept out of the release build. */
+html[data-loading][data-town-car=mandarin] #sheet{
+ background:linear-gradient(90deg,#081f30 max(0px,100% - 177.77dvh),transparent 52%),
+  url('./town-mandarin.webp') right bottom/auto 100% no-repeat,#081f30;
+}
+html[data-town] #content header{letter-spacing:.035em}
+@media(orientation:portrait){
+ html[data-loading][data-town-car=mandarin] #sheet{
+  background:linear-gradient(#081f30 0%,transparent 40%) bottom/100% 58vw no-repeat,
+   url('./town-mandarin.webp') center bottom/100% auto no-repeat,#081f30;
+ }
+}
 html[data-town] #town-cue{
  position:absolute;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));
  font-weight:800;font-size:clamp(14px,1.35vw,21px);font-variant-numeric:tabular-nums;

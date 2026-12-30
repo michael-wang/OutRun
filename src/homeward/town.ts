@@ -9,20 +9,24 @@ const remaining=(x:number)=>Math.ceil(Math.max(0,x)/5)*5+' m';
 const set=(id:string,text:string)=>{const node=el(id);if(node.textContent!==text)node.textContent=text;};
 
 export function townTrial(route:'straight'|'right'){
+ const touring=new URLSearchParams(location.search).get('car')!=='swallow';
+ const carName=touring?'小橘 SUN-062':'海燕 62';
  const branch=route==='right'?schoolDrive():undefined;
  const other=branch?'主線直行':'主線右轉';
  const title=branch?'主線右轉':'主線直行';
  const end=2100;
- const switchTrip=()=>location.assign('?town='+(branch?'straight':'right'));
+ const otherUrl='?town='+(branch?'straight':'right')+(touring?'':'&car=swallow');
+ const switchTrip=()=>location.assign(otherUrl);
  function intro(join:HTMLButtonElement){
   document.documentElement.dataset.town=route;
+  document.documentElement.dataset.townCar=touring?'mandarin':'swallow';
   document.title='回帆線 R0 ｜ '+title;
-  set('build','回帆線　R0 ／ H1');
+  set('build',touring?'回帆線 R0 · 小橘':'回帆線 R0 · 海燕 62');
   set('title',title);
-  set('summary',branch?'從主線出發，校門前可在右車道黃框試停。\n金色護欄出現時減速，沿箭頭右轉入街。':'海燕 62　／　1.10 – 2.10 km\n沿主線全速通過，再回來換一條路。');
+  set('summary',branch?'從主線出發，校門前可在右車道黃框試停。\n金色護欄出現時減速，沿箭頭右轉入街。':'1.10 – 2.10 km\n沿主線全速通過，再回來換一條路。');
   join.textContent='進入試駕';
   const alt=el('alternate') as HTMLAnchorElement;
-  alt.textContent=other;alt.href=branch?'?town=straight':'?town=right';
+  alt.textContent=other;alt.href=otherUrl;
  }
  function mount(pick:HTMLSelectElement){
   document.title='回帆線 R0 ｜ '+title;
@@ -60,7 +64,7 @@ export function townTrial(route:'straight'|'right'){
   const outcome=d.m.speed>0?'駛入街區':branch.atKerb?'街口靠停':'停在黃框外';
   return [outcome,mark+'　·　入街 '+Math.round(branch.intoStreet)+' m'];
  }
- return {branch,start,title,intro,mount,hud,result,
+ return {branch,start,title,touring,carName,intro,mount,hud,result,
   prepare:branch?clearStreet:undefined,install:branch?installStreet:undefined,
   opening:branch?{from:turnStart-2,to:junction}:undefined,
   required:branch?worldPoint(parking,0):undefined,

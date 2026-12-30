@@ -9,8 +9,9 @@ import {approachLeft,arcLength,bend,block,boulevard,centre,ground,guideStart,hei
 
 const {sin,cos,abs,atan}=Math;
 const {clamp,smoothstep,lerp}=MathUtils;
-const bodyX=playerHalf.x+.11,bodyZ=playerHalf.z+.11;
-const span=(a:number)=>bodyX*abs(cos(a))+bodyZ*abs(sin(a));
+// The local route is imported before the player selects a chassis.
+const bodyZ=()=>playerHalf.z+.11;
+const span=(a:number)=>(playerHalf.x+.11)*abs(cos(a))+bodyZ()*abs(sin(a));
 type Car={t:number;x:number;u:number;v:number;angle:number;yaw:number};
 
 function rub(d:Drive,dt:number,side:number,relative:number,curving:boolean){
@@ -85,7 +86,8 @@ export function schoolDrive(){
   if(abs(m.rotation)>.09)d.slide+=dt;
  }
  function edgeLimit(q:Car,relative:number,rotation:number){
-  const outer=q.t<arcLength+bodyZ?bodyZ*bodyZ/(2*(radius+streetHalf))+.02:0;
+  const length=bodyZ();
+  const outer=q.t<arcLength+length?length*length/(2*(radius+streetHalf))+.02:0;
   const reach=span(relative+rotation)+.012;
   return clamp(q.x,-streetHalf+reach+outer,streetHalf-reach);
  }

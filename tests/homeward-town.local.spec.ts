@@ -8,10 +8,12 @@ test('R0 keeps the short restart local and leaves the comparison and main menu c
  page.on('pageerror',e=>errors.push(e.message));
  const snapshot=()=>page.evaluate(()=>(window as any).homewardReview.state());
  const gas=page.locator('[data-gas-ready]').first();
- async function enter(){
+ async function enter(model='Mandarin-SUN-062-R7'){
   await page.locator('#sight-enter').tap();
   await expect(gas).toBeVisible({timeout:90000});
   await expect(page.locator('#homeward-timer')).toBeHidden();
+  await expect(page.locator('html')).toHaveAttribute('data-player-car',model);
+  expect((await snapshot()).clock.remaining===null).toBe(model==='Mandarin-SUN-062-R7');
  }
  await page.goto('/src/homeward/?town=right');
  await enter();
@@ -45,8 +47,10 @@ test('R0 keeps the short restart local and leaves the comparison and main menu c
  await page.locator('#exit-accept').tap();
  await expect(page).toHaveURL(/\/#homeward$/);
  await expect(page.locator('#boot-enter')).toBeVisible();
- await page.goto('/src/homeward/?town=right');
- await enter();
+ await page.goto('/src/homeward/?town=straight&car=swallow');
+ await page.locator('#alternate').tap();
+ await expect(page).toHaveURL(/\?town=right&car=swallow$/);
+ await enter('Swallow62-R7');
  expect(await snapshot()).toMatchObject({start:1100,s:1100,town:{distance:0,parked:false}});
  expect(errors).toEqual([]);
 });

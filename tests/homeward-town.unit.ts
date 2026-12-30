@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {playerHalf,playerProjectedHalfWidth} from '../src/player-footprint';
+import {selectTouring} from '../src/touring';
 import {newDrive,tick} from '../src/homeward/drive';
 import {driveCivilian,driverState} from '../src/homeward/road-users';
 import {point,sample} from '../src/homeward/route';
@@ -20,6 +21,33 @@ function trial(at=turnStart-8,speed=100,x=3){
 }
 
 describe('R0 school turn from the boulevard',()=>{
+ it('uses the selected chassis for the virtual rail even when the route was loaded first',()=>{
+  const {d,step}=trial(turnStart,0,centre-streetHalf+1.2);
+  selectTouring(true);
+  try{
+   step();
+   expect(d.impacts).toBe(0);
+   expect(d.m.lateral).toBeCloseTo(centre-streetHalf+1.2,4);
+  }finally{selectTouring(false);}
+  const swallow=trial(turnStart,0,centre-streetHalf+1.2);
+  swallow.step();expect(swallow.d.impact?.kind).toBe('rail');
+ });
+
+ it('takes Mandarin through the bend and stops in town with its ordinary touring brakes',()=>{
+  selectTouring(true);
+  try{
+   const {d,r,step,t,verify}=trial(turnStart-8,85);
+   let turning=0,braking=false;
+   for(let i=0;i<2000&&!r.finished;i++){
+    const u=r.inspect().car?.u??0;
+    if(u>parking-d.m.speed**2/35)braking=true;
+    step(t()>=3&&turning++<240?1:0,!braking&&t()>55&&u<75?1:0,braking?1:0);
+   }
+   expect(d.impacts).toBe(0);expect(d.m.speed).toBe(0);
+   expect(r.finished).toBe(true);expect(r.intoStreet).toBeGreaterThan(90);verify();
+  }finally{selectTouring(false);}
+ });
+
  it('joins both tangents and keeps the car, road surface and traffic in one place',()=>{
   for(const x of [-streetHalf,0,streetHalf]){
    expect(routePoint(0,x).distanceTo(point(turnStart,centre+x))).toBeLessThan(.001);

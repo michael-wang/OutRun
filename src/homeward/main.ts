@@ -100,7 +100,7 @@ export async function main(){
  }
 }
 async function enterSession(){
- selectTouring(touringEntry);
+ selectTouring(trial?.touring??touringEntry);
  const branch=trial?.branch;
  await progress(14,'正在準備海灣與光線');
  document.documentElement.dataset.buildCommit=BUILD_COMMIT??'';
@@ -247,7 +247,7 @@ async function enterSession(){
   for(const {at,name} of homewardPoints.slice(1))pick.add(new Option(name+'　'+km(Math.round(at/10)*10)+' km',String(at)));
  }
  function openSettings(){
-  if(trial)sheet(trial.title,'回帆線 R0　／　海燕 62');
+  if(trial)sheet(trial.title,'回帆線 R0　／　'+trial.carName);
   else sheet('回帆線',touring?'小橘觀光　·　不限時間':'過檢查點最多保留 6 秒\n乾淨超越 RIVAL 加 '+overtakeSeconds+' 秒');
   (pick.getClientRects().length?pick:go).focus();
  }
