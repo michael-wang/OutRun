@@ -276,7 +276,12 @@ async function enterSession(){
   if(visible&&trial&&document.activeElement instanceof HTMLElement)document.activeElement.blur();
   if(visible&&(pauseMenu.volume()||music.setting.level))trialAudio(false);
   showLaunch(visible);
-  if(visible)pick.value=String(selectedStart);
+  if(visible){
+   pick.value=String(selectedStart);
+   // A restart can expose the grid before the next animation frame.
+   // Update the stop cue and flag with the new trip before accepting gas.
+   if(trial?.bus)trial.hud(drive,'','',camera);
+  }
   const fallback=document.getElementById('hero-fallback');
   if(fallback)el(visible?'grid-start':'content').append(fallback);
  }

@@ -73,5 +73,8 @@ for(const [label,width,height] of [['desktop',1440,810],['handset portrait',393,
     await expect(page.locator(selector)).toBeEnabled();
     await checkFrame(selector);
   }
+  const link=(await page.locator('.music-credits').boundingBox())!;
+  const car=(await page.locator('#start-race').boundingBox())!;
+  expect(link.y>=car.y+car.height||link.x+link.width<=car.x).toBe(true);
  });
 }

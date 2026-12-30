@@ -109,6 +109,10 @@ html,body{margin:0;width:100%;height:100%;background:#15191e}
 #start-baseball{--accent:#88f3d5;background:linear-gradient(110deg,#184856,#16334a)}
 #start-baseball[hidden]{display:none}
 [data-route=homeward] .drive-actions{grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,clamp(702px,74vw,1540px))}
+@media(orientation:landscape) and (min-width:601px){
+ /* Credit shares the footer at these widths. Leave room for it and the focus ring. */
+ [data-route=homeward] .drive-actions{max-width:calc(100% - 158px)}
+}
 @media(orientation:landscape) and (max-width:980px){
  [data-route=homeward] .drive-actions button{gap:.6em;padding-inline:3%;font-size:clamp(13px,2.1vw,17px)}
 }
