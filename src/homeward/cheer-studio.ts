@@ -1,24 +1,25 @@
 import {teamKeys,chaseLines,teamLines,type TeamLine} from './team-cheers';
-import {localTakes,mixTake,type Take} from './team-takes';
+import {loadTeam,localTakes,mixTake,type Take} from './team-takes';
 
 if(!import.meta.env.DEV||window.top!==window||!['127.0.0.1','localhost','[::1]'].includes(location.hostname)){
  throw Error('僅供本機配音');
 }
 const output=document.querySelector('output')!;
 const all=document.querySelector<HTMLButtonElement>('#rehearse')!;
-const clips=new Map<TeamLine,AudioBuffer>(),rows=new Map<TeamLine,HTMLElement>();
+let clips=new Map<TeamLine,AudioBuffer>(),edited=new Set<TeamLine>(),local=new Set<TeamLine>();
+const rows=new Map<TeamLine,HTMLElement>();
 const hints={notice:'認真地跟教練報告',invite:'先肯定，再招呼大家',thanks:'朝窗外喊，前後排接力',salute:'抬手敬禮，一起大聲喊'};
 let ctx:AudioContext|undefined,recording:MediaRecorder|undefined;
 let playing:AudioBufferSourceNode[]=[];
 function status(message=''){
  for(const [key,row] of rows){
   const line=teamLines[key],ok=clips.has(key);
-  row.classList.toggle('saved',ok);
-  row.querySelector('b')!.textContent=line.who+' · '+hints[key]+(ok?'　✓ 已存':'');
+  row.classList.toggle('saved',local.has(key));
+  row.querySelector('b')!.textContent=line.who+' · '+hints[key]+(edited.has(key)?'　✓ 專案版':ok?'　✓ 本機版':'');
   row.querySelector<HTMLButtonElement>('.play')!.disabled=!ok;
  }
  all.disabled=!chaseLines.every(key=>clips.has(key));
- output.value=message||('已錄好 '+clips.size+' / 4 句。'+(clips.size===4?'可以出發了！':'還沒錄的句子會先顯示字幕。'));
+ output.value=message||('已載入 '+clips.size+' / 4 句。'+(clips.size===4?'可以出發了！':'還沒錄的句子會先顯示字幕。'));
 }
 function silence(){
  for(const src of playing){src.onended=null;src.stop();src.disconnect();}
@@ -52,7 +53,7 @@ async function save(take:Take){
  let message='';
  try{
   const buffer=await mixTake(audio(),take);
-  await localTakes(take);clips.set(take.key,buffer);
+  await localTakes(take);clips.set(take.key,buffer);local.add(take.key);edited.delete(take.key);
  }catch(error){
   message=error instanceof Error&&!(error instanceof DOMException)?error.message:'這個檔案無法讀取或儲存，請檢查格式和瀏覽器空間。';
  }finally{lock(false);status(message);}
@@ -98,19 +99,16 @@ for(const key of teamKeys){
  file.onchange=()=>{const blob=file.files?.[0];file.value='';if(blob)void save({key,blob});};
  row.querySelector<HTMLButtonElement>('.clear')!.onclick=async()=>{
   silence();
-  if(!confirm('清除本機的「'+teamLines[key].words+'」錄音？'))return;
-  try{await localTakes(key);clips.delete(key);status();}
+  if(!confirm('清除此瀏覽器的「'+teamLines[key].words+'」錄音？專案版將會保留。'))return;
+  try{await localTakes(key);await init();}
   catch{status('清除失敗，錄音仍保留。');}
  };
 }
 async function init(){
  lock(true);let error='';
  try{
-  for(const take of await localTakes()){
-   ctx??=new AudioContext();
-   try{clips.set(take.key,await mixTake(ctx,take));}
-   catch{error='部分錄音無法讀取，請重錄。';}
-  }
+  ctx??=new AudioContext();
+  ({clips,edited,local}=await loadTeam(ctx));
  }catch{error='部分錄音無法讀取。請確認本機儲存權限或重錄。';}
  lock(false);status(error);
 }

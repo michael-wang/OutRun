@@ -2,7 +2,7 @@ import {MathUtils} from 'three';
 import {shuttle} from '../player-footprint';
 import {shout,type UncleChase} from './uncle-chase';
 import {chaseLines,teamLines,type TeamLine} from './team-cheers';
-import {localTakes,mixTake} from './team-takes';
+import {loadTeam} from './team-takes';
 
 type Caption=[number,number,string,string];
 function teamCaption(key:TeamLine):Caption{
@@ -66,14 +66,11 @@ export function streetVoices(ctx:AudioContext,output:AudioNode,signal:AbortSigna
    .then(data=>ctx.decodeAudioData(data))
    .then(data=>{if(!signal.aborted)buffers.set('uncle',data);})
    .catch(()=>{if(!signal.aborted)console.warn('少棒接送配音未就緒','阿北');});
- void localTakes().then(async takes=>{
-  for(const take of takes){
-   if(signal.aborted)return;
-   try{
-    const data=await mixTake(ctx,take);
-    if(!signal.aborted)buffers.set(take.key,data);
-   }catch{console.warn('接送錄音讀取失敗',take.key);}
-  }
+ let mixes:TeamLine[]=[];
+ void loadTeam(ctx,signal).then(({clips,edited})=>{
+  if(signal.aborted)return;
+  mixes=[...edited];
+  for(const [key,data] of clips)buffers.set(key,data);
  }).catch(()=>console.warn('無法讀取本機錄音'));
  function remove(cue:Cue){
   const node=active.get(cue);if(!node)return;
@@ -115,5 +112,5 @@ export function streetVoices(ctx:AudioContext,output:AudioNode,signal:AbortSigna
   stop();buffers.clear();filter.disconnect();pan.disconnect();range.disconnect();
  },{once:true});
  return {tick,stop,reset,hasSalute:()=>buffers.has('salute'),
-  inspect:()=>({playing:active.size,loaded:[...buffers.keys()],gain:range.gain.value,pan:pan.pan.value})};
+  inspect:()=>({playing:active.size,loaded:[...buffers.keys()],mixes,gain:range.gain.value,pan:pan.pan.value})};
 }

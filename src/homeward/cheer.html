@@ -42,7 +42,7 @@ section:not(.saved) .clear{display:none}
 <body>
 <main>
 <header><small>回帆線　／　少棒接送</small><h1>海風少棒隊</h1>本機配音室</header>
-<p>按「錄音」說出一行，再按「停止錄音」，或匯入已有授權的錄音檔。兩句謝謝各喊一次，試聽就能聽到八個聲部。</p>
+<p>按「試聽」聽八人版的謝謝，也能連聽車內對話。想換一句時按「錄音」或「選檔」，再從這裡進入試駕。</p>
 <div id="lines"></div>
 <template>
 <section>
@@ -55,7 +55,7 @@ section:not(.saved) .clear{display:none}
 </template>
 <output aria-live="polite">讀取本機錄音中…</output>
 <nav><button id="rehearse" disabled>連聽車內三句</button><a href="./?town=practice&amp;event=uncle">試駕追車</a><a href="./?town=practice&amp;stop=park">試駕敬禮</a></nav>
-<p>只有按下錄音才會使用麥克風，每次最多 7 秒。錄音自動儲存在這個瀏覽器，僅供同一裝置、同一網址的試駕使用，不會上傳。重錄成功會取代舊檔。請從這裡重新進入試駕。</p>
+<p>專案版使用這次提供的四段原音。只有按下錄音才會使用麥克風，每次最多 7 秒。新錄音僅存於這個瀏覽器，不會上傳。重錄成功會取代本機版，清除本機版可恢復專案版。</p>
 </main>
 <script type="module" src="./cheer-studio.ts"></script>
 </body>

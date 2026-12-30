@@ -141,7 +141,7 @@ describe('R1 scooter encounters',()=>{
   const {notice,invite,thanks}=teamLines;
   expect(subtitle(getUp)).toBeUndefined();
   expect(subtitle(12)?.[2]).toBe('阿北');
-  expect(subtitle(notice.at)?.[3]).toBe('教練，那個阿北好像在幫我們加油。');
+  expect(subtitle(notice.at)?.[3]).toBe('教練，那個阿北好像在幫我們加油耶！');
   expect(notice.at+notice.span).toBeLessThan(invite.at);
   expect(subtitle(invite.at)?.[3]).toBe('沒錯！大家一起謝謝阿北！');
   expect(invite.at+invite.span).toBeLessThan(thanks.at);

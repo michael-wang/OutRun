@@ -1,7 +1,7 @@
-import {parts,phraseLength,teamLines,type TeamLine} from './team-cheers';
+import {parts,phraseLength,teamKeys,teamLines,type TeamLine} from './team-cheers';
 
-// Private recordings stay on this device and origin. Only the separate,
-// local rehearsal page writes them. Game startup never opens the mic.
+// The game only reads this origin's overrides. Only the separate local
+// rehearsal page can record. There is no mic or upload in the game.
 export type Take={key:TeamLine;blob:Blob};
 export function localTakes(change?:Take|TeamLine):Promise<Take[]>{
  return new Promise((resolve,reject)=>{
@@ -18,6 +18,43 @@ export function localTakes(change?:Take|TeamLine):Promise<Take[]>{
    db.close();
   };
  });
+}
+
+// The director's mixes are local development assets. Use the same edit
+// on a clean phone and on the PC that recorded its source. A new take
+// overrides just its own line. Nothing from IndexedDB goes to the server.
+const archive='/.local/homeward-uncle/cheer/game/';
+async function matches(blob:Blob,hash:string){
+ const bytes=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+ return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')===hash;
+}
+export async function loadTeam(ctx:AudioContext,signal?:AbortSignal){
+ const clips=new Map<TeamLine,AudioBuffer>(),edited=new Set<TeamLine>();
+ const [takes,originals]=await Promise.all([
+  localTakes().catch(()=>[]),
+  fetch(archive+'takes.json',{signal,cache:'no-store'})
+   .then(r=>r.ok?r.json():null).catch(()=>null),
+ ]);
+ for(const key of teamKeys){
+  if(signal?.aborted)break;
+  const take=takes.find(t=>t.key===key);
+  if(originals?.[key]){
+   try{
+    if(!take||await matches(take.blob,originals[key])){
+     const res=await fetch(archive+key+'.mp3',{signal,cache:'no-store'});
+     if(res.ok){
+      clips.set(key,await ctx.decodeAudioData(await res.arrayBuffer()));
+      edited.add(key);continue;
+     }
+    }
+   }catch{if(signal?.aborted)break;}
+  }
+  if(take){
+   try{clips.set(key,await mixTake(ctx,take));}
+   catch{console.warn('接送錄音讀取失敗',key);}
+  }
+ }
+ return {clips,edited,local:new Set(takes.map(t=>t.key))};
 }
 
 // Keep the source recording untouched. Find speech boundaries in short
