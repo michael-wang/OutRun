@@ -16,6 +16,9 @@ test('R0 keeps the short restart local and leaves the comparison and main menu c
   expect((await snapshot()).clock.remaining===null).toBe(model==='Mandarin-SUN-062-R7');
  }
  await page.goto('/src/homeward/?town=right');
+ await expect(page.locator('#sight-enter')).toBeVisible();
+ await page.locator('#full').tap();
+ await expect.poll(()=>page.evaluate(()=>!!document.fullscreenElement)).toBe(true);
  await enter();
  expect(await snapshot()).toMatchObject({start:1100,town:{distance:0,parked:false}});
  await page.locator('#trial-toggle').tap();

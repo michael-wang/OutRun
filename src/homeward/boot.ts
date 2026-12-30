@@ -50,6 +50,8 @@ async function enter(){
   if(route==='straight'||route==='right'){
    trial=(await import('./town')).townTrial(route);
    initialStation=trial.start;
+   // The trial waits for a tap before loading main and its HUD controls.
+   document.getElementById('full')!.onclick=()=>display.toggle();
   }
  }
  if(!host&&initialStation){
