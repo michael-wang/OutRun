@@ -77,7 +77,7 @@ async function record(key:TeamLine,row:HTMLElement,button:HTMLButtonElement){
   };
   rec.start();recording=rec;
   const timeout=setTimeout(()=>{if(rec.state==='recording')rec.stop();},7000);
-  row.classList.add('active');button.disabled=false;button.textContent='停止';
+  row.classList.add('active');button.disabled=false;button.textContent='停止錄音';
   output.value='錄音中，說完請按停止。';
  }catch{
   close();lock(false);status('無法使用麥克風，請檢查瀏覽器權限，或按「選檔」。');

@@ -29,12 +29,20 @@ a{color:white;background:#15645d}
 output{display:block;position:sticky;bottom:6px;padding:10px 14px;border-radius:9px;color:#fff9e8;background:#163c40;box-shadow:0 2px 6px #06252524}
 section:not(.saved) .clear{display:none}
 @media(max-width:720px){header{padding:12px 15px}section{padding:11px 12px;gap:7px}section div{width:100%}strong{font-size:1.04rem}button,a{padding:8px 11px}p{font-size:.88rem}}
+@media(orientation:landscape) and (max-height:480px){
+ main{padding:8px max(14px,env(safe-area-inset-right),env(safe-area-inset-left))}
+ header{padding:8px 15px;font-size:.86rem}header small{display:none}
+ h1{display:inline;font-size:1.16rem;margin-right:.7em}p{margin:8px 3px}
+ section{padding:7px 10px;margin:6px 0}section div{width:auto;flex:1 1 245px}
+ button,a{padding:7px 10px}strong{font-size:1rem}b{font-size:.76rem}
+ output{position:static;padding:7px 12px}
+}
 </style>
 </head>
 <body>
 <main>
 <header><small>回帆線　／　少棒接送</small><h1>海風少棒隊</h1>本機配音室</header>
-<p>一人就能錄完四句。按「錄音」說出一行，再按「停止」。兩句謝謝各喊一次，試聽就能聽到八個聲部。也可以選擇已有授權的錄音檔。</p>
+<p>按「錄音」說出一行，再按「停止錄音」，或匯入已有授權的錄音檔。兩句謝謝各喊一次，試聽就能聽到八個聲部。</p>
 <div id="lines"></div>
 <template>
 <section>
