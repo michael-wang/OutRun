@@ -173,7 +173,7 @@ async function enterSession(){
  const map=world(scene,weather.mat,lamps,data,look,trial?.opening);
  const passengers=trial?.install?.(scene,weather.mat,map.farmModel);
  await Promise.all([advance(24,'正在準備沿途風景'),
-  (trial?.bus?Promise.resolve():preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look)).then(()=>advance(12,'正在準備海岸公路'))]);
+  (trial?.bus?trial.bus.prepareDriver(heroSession.signal):preparePlayerCarPresentation(car,heroSession.signal,weather.mat,look)).then(()=>advance(12,'正在準備海岸公路'))]);
  look.enamel(car);map.shadeCar(car);weather.attachCar(car);
  const leaves=camphorWake(scene,map.shadeFoliage,heroSession.signal);
  const traffic=actors(scene,look,branch?.contact),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
@@ -511,6 +511,7 @@ async function enterSession(){
     if(watch.textContent!==progress)watch.textContent=progress;
    }
   }
+  trial?.bus?.light(sun,look.uniforms,sky);
   if(car.userData.seaBreeze){car.userData.seaBreeze(dt,playing()||finale>=0,drive,p.k,sample(Math.min(21600,s+m.speed*.48)).k,finale<0?m.speed:m.speed*Math.exp(-t*m.speed/59));car.userData.swallowLights?.();car.userData.coastLight(sun,sky,camera,p,grade,brake);}renderer.render(scene,camera);
  }
  function frame(now:number){if(heroSession.signal.aborted)return;

@@ -1,15 +1,18 @@
 import {atDrop,drop,dropX,parkEnd,pickupHalf,pickupSpan,pickupX} from './practice-road';
 import {stop} from './town-road';
 import type {Drive} from './drive';
+import {shuttle} from '../player-footprint';
 
 // One driver, then two individual seats and two three-seat benches.
 // Load the back row first. Coordinates are (x,z) in the sprung cabin.
 export const seats=[
  [-.55,-1.86],[0,-1.86],[.55,-1.86],
  [-.55,-1],[0,-1],[.55,-1],
- [-.44,-.12],[.44,-.12],
+ [-.44,-.235],[.44,-.235],
 ] as const;
 export const team=seats.length,interval=.61;
+// Distance from the centreline at the walking/seated animation handoff.
+export const handoffX=.22;
 export const schoolRow=(i:number)=>(i-3.5)*.83;
 export const lineZ=(i:number)=>(3.5-i)*.92;
 export const schoolX=12.76,lineX=10.1;
@@ -18,7 +21,7 @@ const last=(team-1)*interval;
 // Times are on the driving clock. The extreme ends of either yellow bay
 // need extra running room, but the same cadence through the sliding door.
 export function schedule(s=stop,x=pickupX,t=drop,parkX=dropX){
- const path=Math.hypot(schoolX-x-1.72,schoolRow(0)+s-stop+.27);
+ const path=Math.hypot(schoolX-x-1.72,schoolRow(0)+s-stop+shuttle.doorZ);
  const first=1.64+path/3.15;
  const board=first+last+.99,stepOff=.97,lastStep=last+stepOff;
  const line=lastStep+.52+Math.hypot(10.1-parkX-1.8,lineZ(0))/2.94;

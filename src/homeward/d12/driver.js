@@ -5,9 +5,8 @@ import payload from './payload.js'
 import {fetchModel} from './load.js'
 const sm=T.MathUtils.smoothstep
 const cue=(t,a,b,c,d)=>sm(t,a,b)*(1-sm(t,c,d))
-async function portrait(signal){
+export function portraitFromBytes(data){
  const m=payload.driver,n=m.vertices
- const {data}=await fetchModel('driver',signal)
  const g=new T.BufferGeometry(),a=new T.InterleavedBuffer(new Uint8Array(data,0,n*8),8)
  for(const [name,size,start] of [['color',3,0],['_cabin',4,3]])g.setAttribute(name,new T.InterleavedBufferAttribute(a,size,start,true))
  g.setIndex(new T.BufferAttribute(new Uint16Array(data,n*8,m.triangles*3),1))
@@ -34,7 +33,7 @@ async function portrait(signal){
 }
 export async function attach(pair,live,state,level,signal,base){
  const existing=await summer(pair,live,state,level,signal,base)
- const {obj,lamp,m}=await portrait(signal)
+ const {obj,lamp,m}=portraitFromBytes((await fetchModel('driver',signal)).data)
  const head=live.b.D_head
  head.add(obj)
  const info=state.driver={...m,removed:0}

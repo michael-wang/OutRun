@@ -3,7 +3,7 @@ import {mandarin,touring} from './touring';
 let coach=false;
 export function selectCoach(on:boolean){coach=on;}
 // R1 only. The model faces +Z and +X is the driver's side.
-export const shuttle=Object.freeze({halfX:.98,halfZ:2.58,axle:1.56,tyre:.36,driverX:.43,driverZ:1.54,doorZ:.27});
+export const shuttle=Object.freeze({halfX:.98,halfZ:2.58,axle:1.56,tyre:.36,driverX:.35,driverZ:1.54,doorZ:.37});
 // Metres from the chassis origin. The Riviera road GLB's painted shell
 // reaches ±1.2235 m and -2.4328 / +2.4306 m. Allow 10 cm of arcade
 // contact give on each face, excluding the badge, plate and exhaust trim.

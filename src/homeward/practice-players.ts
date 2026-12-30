@@ -1,7 +1,7 @@
 import {MathUtils} from 'three';
 import {shuttle} from '../player-footprint';
 import {arrivalTime,fieldSpot,fieldHeight} from './practice-catch';
-import {fileGap,interval,lineX,lineZ,schoolRow,schoolX,team,type schedule} from './practice-trip';
+import {fileGap,handoffX,interval,lineX,lineZ,schoolRow,schoolX,team,type schedule} from './practice-trip';
 
 const {sin,cos,atan2,hypot,PI}=Math;
 const {lerp,smoothstep:s,clamp}=MathUtils;
@@ -21,10 +21,12 @@ function move(x:number,z:number,u:number,v:number,f:number){
 // the header. The cabin model takes over only once the cap is inside.
 function step(car:StopFrame,time:number,out:boolean){
  const f=clamp(time/.64,0,1);
- const {x,z}=door(car,lerp(.7,1.92,f));
- const crouch=1-s(f,.18,.69)+.3*(s(f,.5,.68)-s(f,.68,.91));
+ const {x,z}=door(car,lerp(handoffX,1.92,f));
+ // Keep the trailing bat under the header until both shoes clear the lip.
+ const crouch=1-s(f,.42,.85)+.36*(s(f,.13,.37)-s(f,.54,.82));
  const ground=out?.027+.133*s(x,5.68,6.33):.052+.054*s(x,10,10.9);
- return {x,z,y:lerp(.391,ground,s(f,.27,.81))+.076*sin(f*PI),yaw:(out?1:-1)*PI/2-car.angle,
+ const floor=lerp(.505,.405,s(f,.25,.46));
+ return {x,z,y:lerp(floor,ground,s(f,.57,.94))+.076*sin(f*PI),yaw:(out?1:-1)*PI/2-car.angle,
   stride:.61,gait:f*PI*2,crouch,turn:0,salute:0,wave:0};
 }
 export function boardPlayer(i:number,time:number,c:Times,car:StopFrame){

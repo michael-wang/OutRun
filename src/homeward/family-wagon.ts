@@ -2,15 +2,19 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {shuttle,playerHalf} from '../player-footprint';
-import {interval,seats,team,type practiceTrip} from './practice-trip';
+import {handoffX,interval,seats,team,type practiceTrip} from './practice-trip';
 import {streetAtlas} from './tiles';
 import {calling,teamLines} from './team-cheers';
 import {chestnut,ponytail,ponytailPlayer} from './practice-ponytail';
 import {uniform} from './practice-kit';
+import {coachDriver} from './d12/coach.js';
 
 const paint=0xe9222e,deep=0x801825,milk=0xffedd0,ink=0x1c2935,amber=0xffab28,chrome=0xd2dcda;
 const {halfX,halfZ,axle,tyre,doorZ,driverX,driverZ}=shuttle;
 const pi=Math.PI;
+// Keep the entire open door on the straight sill, clear of the arch trim.
+const arch=.464,opening=.43,doorHalf=opening+.04,travel=opening+doorHalf+.018;
+const jamb=opening+.056;
 const enamel=new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.12});
 
 // One draw per independently moving part, including all its different colours.
@@ -34,6 +38,7 @@ class Panel {
   if(tilt)shape.rotateX(tilt);
   this.add(c,shape,x,y,z);
  }
+ hollow(){for(const g of this.parts)cut(g,interior);}
  mesh(mat:T.Material=enamel){
   const geometry=mergeGeometries(this.parts);
   this.parts.length=0;
@@ -88,7 +93,7 @@ function dashCat(){
  toy.oval(milk,0,.168,0,.015,.013,.015);
  toy.oval(uniform.jersey,0,.024,0,.071,.062,.062);
  const mesh=toy.mesh();
- mesh.position.set(-.052,1.368,driverZ+.62);mesh.rotation.y=-.44;
+ mesh.position.set(-.052,1.368,2.274);mesh.rotation.y=-.44;
  return mesh;
 }
 
@@ -159,10 +164,11 @@ function nose(p:Panel){
  }
 }
 
-// Trim only triangles intersecting the doorway. Split polygons along the
-// aperture planes, preserving normals and paint across rounded panels.
-function doorOpening(g:T.BufferGeometry){
- const planes=[[0,1,-.47],[2,1,doorZ+.48],[2,-1,-doorZ+.48],[1,1,1.87],[1,-1,-.337]];
+// Split only triangles crossing a cut, preserving normals and paint on
+// the curved outer skin. Both the waist and the windows must be rings.
+const doorway=[[0,1,-.82],[2,1,doorZ+opening],[2,-1,-doorZ+opening],[1,1,1.87],[1,-1,-.337]];
+const interior=[[0,1,.873],[0,-1,.873],[2,1,2.348],[2,-1,2.348]];
+function cut(g:T.BufferGeometry,planes:number[][]){
  const names=['position','normal',...(g.hasAttribute('color')?['color']:[])];
  const values=names.map(()=>[] as number[]);
  const attrs=names.map(n=>g.getAttribute(n));
@@ -194,17 +200,15 @@ function cabin(p:Panel){
  // A slim centre mullion, a shallow two-pane windscreen and a ring
  // of individual windows below the high, rounded clerestory roof.
  const window=new RoundedBoxGeometry(1.895,.654,4.985,3,.195);
+ cut(window,interior);
  const a=window.attributes.position;
  for(let i=0;i<a.count;i++){
   const u=a.getY(i)/.654+.5,z=a.getZ(i);
   a.setXYZ(i,a.getX(i)*(1-.064*u),1.626+a.getY(i),z+u*(z>0?-.245:.101));
  }
- window.computeVertexNormals();doorOpening(window);
+ window.computeVertexNormals();cut(window,doorway);
  const glass=new T.Mesh(window,new T.MeshStandardMaterial({color:0x28566c,roughness:.18,
-  transparent:true,opacity:.48,depthWrite:false}));
- // The lower frame bridges the corner radii and ties into the front V.
- p.add(milk,new RoundedBoxGeometry(1.943,.496,5.018,3,.235).scale(1,.348,1),0,1.286,.014);
- p.add(ink,new RoundedBoxGeometry(1.905,.46,4.966,2,.218).scale(1,.113,1),0,1.368,0);
+  transparent:true,opacity:.235,depthWrite:false}));
  p.add(ink,new RoundedBoxGeometry(1.819,.478,4.732,2,.228).scale(1,.112,1),0,1.89,-.075);
  p.add(milk,new RoundedBoxGeometry(1.89,.571,4.802,3,.27).scale(1,.56,1),0,2.048,-.077);
  p.add(chrome,new RoundedBoxGeometry(1.914,.52,4.852,3,.25).scale(1,.07,1),0,1.94,-.075);
@@ -228,8 +232,8 @@ function cabin(p:Panel){
   // Twin wiper arms with black rubber blades.
   p.box(ink,s*.439,1.434,2.461,.403,.016,.022,.008,-.36,-s*.259);
   p.oval(chrome,s*.263,1.364,2.501,.046,.046,.041);
-  for(const z of [-2.23,-1.507,-.872,-.287,.827,1.75]){
-   const w=z===.827||z===-.287?.102:.068;
+  for(const z of [-2.23,-1.507,-.872,doorZ-jamb,doorZ+jamb,1.75]){
+   const w=Math.abs(z-doorZ)<.5?.102:.068;
    p.box(ink,s*.916,1.626,z,.079,.539,w+.043,.024,0,s*.092);
    p.box(milk,s*.945,1.626,z,.053,.552,w,.023,0,s*.092);
   }
@@ -238,42 +242,55 @@ function cabin(p:Panel){
    p.box(ink,s*.877,2.121,z,.059,.195,.665,.029,0,s*.889);
    p.box(0x3c5864,s*.886,2.134,z,.058,.154,.613,.028,0,s*.889);
   }
-  p.box(chrome,1.023*s,1.522,1.94,.292,.028,.035,.013,0,.73*s);
+  p.box(ink,.951*s,1.348,1.94,.079,.054,.108,.018);
+  p.box(chrome,1.04*s,1.458,1.94,.316,.028,.035,.013,0,.856*s);
+  p.add(ink,new T.CylinderGeometry(.101,.101,.027,24).rotateX(pi/2),1.147*s,1.642,1.91);
   p.oval(ink,1.147*s,1.642,1.938,.219,.219,.085);
   p.oval(chrome,1.147*s,1.642,1.954,.214,.214,.103);
-  p.oval(0x91b7bc,1.147*s,1.642,1.897,.185,.184,.015);
+  p.oval(0x91b7bc,1.147*s,1.642,1.898,.185,.184,.015);
  }
  return glass;
 }
 
 function bodywork(p:Panel){
+ // Hollow only the floor-to-window skin. The windscreen posts need their
+ // full section where they meet the dash, including their inboard feet.
+ p.box(paint,0,1.035,-.037,2*halfX,.412,4.922,.095);
+ p.box(paint,0,.775,-2.314,1.955,.948,.523,.207);
+ p.box(paint,0,.77,2.261,1.947,.948,.402,.177);
+ p.add(milk,new RoundedBoxGeometry(1.943,.496,5.018,3,.235).scale(1,.348,1),0,1.286,.014);
+ p.add(ink,new RoundedBoxGeometry(1.905,.46,4.966,2,.218).scale(1,.113,1),0,1.368,0);
+ p.hollow();
  const sill=new T.Shape();
  sill.moveTo(-2.351,.286);
  for(const z of [-axle,axle]){
-  sill.lineTo(z-.431,.286);
-  sill.absarc(z,tyre,.431,pi,0,true);
-  sill.lineTo(z+.431,.286);
+  sill.lineTo(z-arch,.286);
+  sill.absarc(z,tyre,arch,pi,0,true);
+  sill.lineTo(z+arch,.286);
  }
  sill.lineTo(2.334,.286);sill.lineTo(2.334,.9);sill.lineTo(-2.351,.9);sill.closePath();
- const panel=new T.ExtrudeGeometry(sill,{depth:1.844,curveSegments:12,bevelSize:.031,bevelThickness:.05,bevelSegments:3});
- p.add(paint,panel.rotateY(-pi/2),.922,0,0);
- p.box(ink,0,.429,0,1.216,.43,4.725,.121);
- p.box(paint,0,.987,-.037,2*halfX,.505,4.922,.132);
- p.box(paint,0,.775,-2.289,1.955,.948,.573,.222);
- p.box(paint,0,.77,2.174,1.947,.948,.503,.185);
+ const panel=new T.ExtrudeGeometry(sill,{depth:.054,curveSegments:12,bevelSize:.015,bevelThickness:.016,bevelSegments:2});
+ panel.rotateY(-pi/2);
+ p.add(paint,panel.clone(),.96,0,0);
+ p.add(paint,panel,-.906,0,0);
  nose(p);
  for(const s of [-1,1]){
   for(const z of [-axle,axle]){
-   p.add(deep,new T.TorusGeometry(.412,.029,8,22,pi).rotateY(pi/2),s*.969,tyre,z);
-   p.box(ink,s*.64,.507,z,.12,.59,.874,.055);
+   p.add(deep,new T.TorusGeometry(arch,.023,8,28,pi).rotateY(pi/2),s*.969,tyre,z);
+   p.box(ink,s*.554,.525,z,.09,.663,.966,.044);
+   // Return the lip into the wheel well. An inset semicircle keeps the
+   // tread free at full steering lock, including the inboard side.
+   const well=new T.CylinderGeometry(arch-.009,arch-.009,.309,28,1,true,0,pi);
+   well.scale(-1,1,1).rotateZ(-pi/2).computeVertexNormals();
+   p.add(0x101621,well,s*.746,tyre,z);
   }
-  p.box(deep,s*.949,.267,0,.091,.083,2.298,.04);
-  p.box(milk,s*.968,.297,0,.054,.032,2.214,.016);
+  p.box(deep,s*.949,.267,0,.091,.083,2.16,.04);
+  p.box(milk,s*.968,.297,0,.054,.032,2.11,.016);
   p.box(ink,s*.978,1.21,.012,.02,.054,4.59);
   p.box(chrome,s*.987,1.217,.012,.019,.027,4.59);
   p.box(chrome,s*.994,1.112,1.009,.045,.045,.196,.022);
-  for(const z of [doorZ-.554,doorZ+.554,2.106])p.box(deep,s*.98,.78,z,.01,.862,.015);
-  if(s>0)p.box(chrome,.993,1.112,doorZ-.38,.045,.045,.185,.022);
+  for(const z of [doorZ-jamb,doorZ+jamb,2.106])p.box(deep,s*.98,.814,z,.01,.76,.015);
+  if(s>0)p.box(chrome,.993,1.112,doorZ-.32,.045,.045,.185,.022);
   for(let i=0;i<6;i++){
    p.box(deep,s*.983,1.117-.044*i,-2.005,.014,.024,.39,.007);
    p.box(0xff646a,s*.987,1.13-.044*i,-2.005,.016,.01,.392);
@@ -296,22 +313,114 @@ function bodywork(p:Panel){
  p.box(chrome,0,1.312,-2.493,.24,.033,.063,.016);
 }
 
-function slidingDoor(){
+function slidingDoor(glass:T.Material){
  const door=new Panel();
- door.box(paint,-.979,.778,doorZ,.063,.901,1.073,.031);
- door.box(milk,-.972,1.281,doorZ,.065,.136,1.074,.025);
- for(const z of [doorZ-.506,doorZ+.506])door.box(milk,-.968,1.625,z,.055,.552,.063,.024,0,-.086);
- door.box(milk,-.938,1.893,doorZ,.06,.047,1.067,.015);
- door.box(ink,-1.011,1.207,doorZ,.015,.054,1.068);
- door.box(chrome,-1.018,1.216,doorZ,.017,.023,1.068);
- door.box(chrome,-1.023,1.112,doorZ-.38,.046,.045,.185,.022);
- return door.mesh();
+ const width=doorHalf*2;
+ door.box(paint,-.979,.778,doorZ,.063,.901,width,.031);
+ door.box(milk,-.972,1.281,doorZ,.065,.136,width,.025);
+ for(const s of [-1,1])door.box(milk,-.968,1.625,doorZ+s*(doorHalf-.032),.055,.552,.063,.024,0,-.086);
+ door.box(milk,-.938,1.893,doorZ,.06,.047,width,.015);
+ door.box(ink,-1.011,1.207,doorZ,.015,.054,width);
+ door.box(chrome,-1.018,1.216,doorZ,.017,.023,width);
+ door.box(chrome,-1.023,1.112,doorZ-.32,.046,.045,.185,.022);
+ const panel=door.mesh(),pane=new T.Mesh(new T.PlaneGeometry(width-.09,.544).rotateY(-pi/2),glass);
+ pane.position.set(-.955,1.622,doorZ);pane.rotation.z=-.086;
+ panel.add(pane);panel.name='Sliding door';
+ return panel;
+}
+
+// The wheel tubs are outboard. Leave the centre floor and the space
+// between the door and the pair of individual seats open to the eye.
+function interiorTrim(p:Panel){
+ const cloth=0x36717a,edge=0x244956,leather=0xc8844b,liner=0xcbad86;
+ p.box(ink,0,.325,0,1.13,.218,4.75,.065);
+ p.box(0x5e5550,0,.456,0,1.786,.093,2.151);
+ p.box(0x403e39,0,.509,0,.48,.014,2.15);
+ for(const s of [-1,1]){
+  p.box(ink,0,.53,s*1.72,1.157,.23,1.3);
+  p.box(0x635349,0,.635,s*1.72,1.186,.06,1.3);
+  p.box(edge,0,.947,s*2.338,1.796,.811,.061);
+  for(const side of [-1,1]){
+   p.box(ink,side*.742,.829,s*axle,.315,.024,.996,.011);
+   p.box(ink,side*.742,.604,s*2.209,.316,.441,.334);
+  }
+  for(const [from,to] of s<0?[[-2.35,doorZ-opening],[doorZ+opening,2.35]]:[[-2.35,2.35]]){
+   const z=(from+to)/2,d=to-from;
+   p.box(edge,s*.895,1.091,z,.058,.518,d);
+   const a=Math.max(-1.075,from),b=Math.min(1.075,to);
+   if(b>a)p.box(edge,s*.895,.591,(a+b)/2,.058,.486,b-a);
+   p.box(liner,s*.861,1.073,z,.023,.381,d);
+   p.box(ink,s*.864,1.327,z,.067,.111,d,.027);
+   p.box(leather,s*.851,1.26,z,.029,.033,d);
+  }
+  p.box(ink,-.916,.855,doorZ+s*opening,.118,1,.027);
+  p.box(chrome,-.829,1.02,doorZ+s*(opening-.005),.034,.573,.034,.016);
+  for(const y of [.75,1.29])p.box(amber,-.85,y,doorZ+s*(opening-.005),.078,.042,.047,.019);
+ }
+ p.box(ink,-.919,.36,doorZ,.147,.083,opening*2);
+ p.box(chrome,-.971,.389,doorZ,.055,.048,opening*2);
+ p.box(amber,-.953,.414,doorZ,.043,.01,opening*1.92);
+ p.box(0x978978,-.887,.455,doorZ,.041,.121,opening*2);
+ for(let i=0;i<5;i++)p.box(0xa29481,-.827+.108*i,.507,doorZ,.037,.012,opening*1.96);
+
+ function seat(x:number,z:number,front=false){
+  const raised=z<-1.4;
+  const width=front?.537:.493,y=front?.701:raised?.91:.869;
+  const back=z-(front?.181:.238),top=front?1.405:1.319;
+  for(const s of [-1,1]){
+   if(!raised||Math.abs(x+s*.163)<.55)p.box(edge,x+s*.163,front?.588:.678,z,.043,front?.152:.36,.309);
+   p.box(chrome,x+s*.091,top+.044,back,.024,.142,.024);
+  }
+  const pad=front?.439:width;
+  p.box(edge,x,y-.042,z+.034,pad,.059,.461,.029);
+  p.box(leather,x,y+.014,z+.047,pad-.027,.094,.449,.043);
+  p.box(edge,x,(top+y)/2,back+.022,width,top-y,.132,.06,-.093);
+  p.box(cloth,x,(top+y)/2,back+.062,width-.052,top-y-.039,.126,.059,-.093);
+  p.box(leather,x,top-.048,back-.062,width-.107,.026,.016,.007);
+  p.box(edge,x,top+.09,back,.302,.061,.13,.03);
+  p.box(0xe5b575,x,top+.157,back,.325,.123,.155,.056);
+ }
+ for(const [x,z] of seats)seat(x,z);
+ seat(driverX,1.24,true);
+ // The low equipment bag stays in front of the step, below the window.
+ p.box(0xf19335,-.461,1.015,1.464,.54,.357,.712,.11);
+ for(const z of [1.265,1.663])p.box(milk,-.461,1.022,z,.561,.369,.049,.022);
+ p.box(ink,-.461,1.215,1.464,.065,.052,.24,.023);
+ p.box(ink,0,1.278,2.326,1.74,.169,.32,.072);
+ p.oval(ink,driverX,1.364,2.258,.5,.199,.191);
+ p.box(ink,driverX,1.282,2.093,.083,.088,.345,.04,.34);
+}
+
+function steeringWheel(){
+ const rim=new T.Mesh(new T.TorusGeometry(.231,.018,8,32),new T.MeshStandardMaterial({color:ink}));
+ const spoke=new Panel();
+ spoke.box(ink,0,0,0,.453,.043,.027,.013);
+ spoke.oval(deep,0,0,-.011,.127,.127,.059);
+ spoke.oval(milk,0,0,-.043,.057,.057,.017);
+ rim.add(spoke.mesh());rim.rotation.x=.34;rim.position.set(driverX,1.375,driverZ+.45);
+ return rim;
 }
 
 function passenger(i:number){
  const head=new Panel(),{cap}=uniform;
  head.box(uniform.jersey,0,-.277,0,.317,.37,.231,.1);
- for(const s of [-1,1])head.oval(cap,s*.154,-.251,0,.125,.224,.22);
+ for(const s of [-1,1]){
+  head.oval(cap,s*.154,-.251,0,.125,.224,.22);
+  // Bend the knees over the rear wheel tubs. Shoes on that bench rest
+  // on the raised deck, while the other two rows have a deeper footwell.
+  const raised=seats[i][1]<-1.4;
+  head.box(uniform.trim,s*.089,raised?-.475:-.512,.097,.159,.17,.413,.078,raised?-.145:0);
+  if(raised){
+   head.box(cap,s*.095,-.518,.316,.132,.221,.13,.054,-.88);
+   head.box(uniform.trim,s*.095,-.563,.398,.143,.098,.173,.046,.13);
+  }else{
+   head.box(uniform.trim,s*.095,-.62,.26,.14,.213,.14,.062,.12);
+   head.box(cap,s*.095,-.768,.279,.14,.187,.14,.056,-.14);
+   head.box(uniform.trim,s*.095,-.845,.332,.153,.096,.228,.044);
+  }
+  head.oval(0xf8b27c,s*.157,-.389,.084,.093,.13,.242,.48);
+  head.oval(0xffbe86,s*.144,-.419,.182,.094,.093,.128);
+ }
  head.oval(0xffb97d,0,0,0,.322,.354,.33);
  head.oval(i===ponytailPlayer?chestnut:0x493127,0,-.007,-.049,.33,.322,.272);
  head.oval(cap,0,.117,0,.384,.24,.393);
@@ -327,59 +436,22 @@ export function teamCoach(){
  const coach=new T.Group(),body=new T.Group(),gear=runningGear();
  coach.name='海風少棒・海風號';
  coach.add(body,...gear.wheelPivots);
- const shell=new Panel(),door=slidingDoor();
+ const shell=new Panel();
  bodywork(shell);
- body.add(cabin(shell),door);
- const panels=shell.mesh();doorOpening(panels.geometry);body.add(panels);
- const well=new Panel();
- well.box(ink,-.46,.814,doorZ,.05,.987,.973);
- well.box(0x42575a,-.737,.354,doorZ,.574,.07,1.031);
- well.box(chrome,-1.005,.39,doorZ,.092,.047,.97);
- well.box(0xdda249,-.97,.413,doorZ,.038,.015,.896);
- for(const s of [-1,1]){
-  well.box(ink,-.72,.813,doorZ+s*.485,.531,.932,.045);
-  well.box(chrome,-.888,.978,doorZ+s*.439,.042,.65,.042,.021);
- }
- body.add(well.mesh());
- shell.box(ink,.206,1.196,.01,1.329,.084,4.695,.042);
- for(const [x,z] of seats){
-  shell.box(0x295761,x,1.217,z-.176,.498,.328,.134,.065);
-  shell.box(0x254552,x,1.383,z-.188,.303,.169,.135,.065);
- }
+ const glass=cabin(shell),door=slidingDoor(glass.material);
+ const panels=shell.mesh();
+ cut(panels.geometry,doorway);
+ body.add(glass,door,panels);
+ interiorTrim(shell);
+ body.add(shell.mesh());
  const riders=seats.map(([x,z],i)=>{
   const head=passenger(i);
   head.position.set(x,1.502+.029*(i%3),z);
   head.rotation.y=(i%3-1)*-.23;
   body.add(head);return head;
  });
- // The other front spot is a low equipment well, not a tenth seat.
- shell.box(0x294e52,driverX,1.319,driverZ-.24,.567,.49,.167,.08);
- shell.box(0xf19335,-.461,1.262,1.379,.54,.287,.736,.11);
- for(const z of [1.18,1.578])shell.box(milk,-.461,1.269,z,.561,.29,.049,.022);
- shell.box(ink,0,1.278,driverZ+.664,1.74,.169,.524,.072);
- shell.box(0x20697a,driverX,1.296,driverZ,.451,.332,.3,.108);
- shell.box(milk,driverX,1.39,driverZ+.102,.226,.118,.115,.055);
- shell.oval(ink,driverX,1.364,driverZ+.541,.5,.199,.255);
- for(const s of [-1,1]){
-  shell.oval(0x20697a,driverX+s*.214,1.364,driverZ+.067,.164,.186,.222);
-  shell.box(0xf1a473,driverX+s*.193,1.325,driverZ+.206,.102,.105,.29,.05,.225);
-  shell.oval(0xffba80,driverX+s*.177,1.361,driverZ+.336,.109,.119,.139);
- }
- const rim=new Panel();
- rim.add(ink,new T.TorusGeometry(.183,.019,8,32),0,0,0);
- rim.box(ink,0,0,0,.361,.043,.027,.013);
- rim.oval(deep,0,0,-.011,.127,.127,.059);
- rim.oval(milk,0,0,-.043,.057,.057,.017);
- const wheel=rim.mesh();wheel.rotation.x=-.44;wheel.position.set(driverX,1.365,driverZ+.347);
- const cat=dashCat();body.add(wheel,cat);
- const pilot=new Panel();
- pilot.oval(0xffba80,0,0,0,.346,.416,.357);
- pilot.oval(0x422b20,0,.034,-.052,.384,.405,.3);
- pilot.oval(ink,0,.151,0,.404,.23,.409);
- pilot.oval(ink,0,.094,.155,.413,.054,.317);
- for(const s of [-1,1])pilot.oval(ink,.077*s,.005,.156,.03,.047,.023);
- const driver=pilot.mesh();driver.name='driver-head';driver.position.set(driverX,1.563,driverZ);
- body.add(shell.mesh(),driver);
+ const wheel=steeringWheel(),cat=dashCat();body.add(wheel,cat);
+ let driver:Awaited<ReturnType<typeof coachDriver>>|undefined;
  const badge=mascot();
  badge(body,0,1.021,-2.602,.406,pi);
  badge(door,-1.016,.803,doorZ,.48,-pi/2);
@@ -402,28 +474,38 @@ export function teamCoach(){
   brakeLights:{set(on:boolean){rear.emissiveIntensity=on?2.45:.04;}},
   applyChassisMotion(y:number,pitch:number){
    body.position.y=y;body.rotation.x=pitch;
-   wheel.rotation.z=gear.wheelPivots[2].rotation.y*1.4;
-   cat.rotation.z=-wheel.rotation.z*.34;cat.rotation.x=6*pitch;
+   const axis=-gear.wheelPivots[2].rotation.y/.43;
+   driver?.steer(axis);
+   cat.rotation.z=axis*.205;cat.rotation.x=6*pitch;
   },
  });
  document.documentElement.dataset.playerCar='Seabreeze-Classic-09';
- return {coach,show(trip:ReturnType<typeof practiceTrip>,slide:number,nod:number,clock:number,chase=0){
-  const {phase,seconds}=trip.read();
-  const boarding=phase==='boarding',leaving=phase==='unloading',seated=phase==='aboard'||phase==='missed-park';
-  riders.forEach((r,i)=>{
-   const age=boarding?seconds-trip.cues.first-i*interval:trip.cues.stepOff+(team-1-i)*interval-seconds;
-   r.visible=seated||(boarding||leaving)&&age>=0;
-   const moving=boarding||leaving?1-T.MathUtils.smoothstep(age,0,.63):0;
-   const [x,z]=seats[i];
-   r.position.set(T.MathUtils.lerp(x,-.69,moving),1.502+.029*(i%3)+.013*Math.sin(clock*3+i)-.071*moving,
-                  T.MathUtils.lerp(z,doorZ,moving));
-   r.rotation.y=(i%3-1)*-.23+Math.sin(clock*1.85+i*3)*.16-moving*1.34;
-   const call=seated?calling('thanks',i,chase):0;
-   r.rotation.x=.045*Math.sin(clock*3.2+i*5)+moving*.31-.17*call;
-   r.position.y+=.048*call;
-  });
-  const yes=Math.max(0,Math.min(1,(chase-teamLines.invite.at)/.56));
-  driver.rotation.y=-.92*nod;driver.rotation.x=.21*nod+.16*Math.sin(yes*pi);
-  door.position.set(-.062*Math.min(1,slide*6),0,-1.11*slide);
- }};
+ return {coach,
+  async prepareDriver(signal:AbortSignal){driver=await coachDriver(body,wheel,signal);driver.steer(0);},
+  light(sun:T.Vector3,look:unknown,sky:unknown){driver?.light(sun,look,sky);},
+  show(trip:ReturnType<typeof practiceTrip>,slide:number,nod:number,clock:number,chase=0){
+   const {phase,seconds}=trip.read();
+   const boarding=phase==='boarding',leaving=phase==='unloading',seated=phase==='aboard'||phase==='missed-park';
+   riders.forEach((r,i)=>{
+    const age=boarding?seconds-trip.cues.first-i*interval:trip.cues.stepOff+(team-1-i)*interval-seconds;
+    r.visible=seated||(boarding||leaving)&&age>=0;
+    const moving=boarding||leaving?1-T.MathUtils.smoothstep(age,0,.63):0;
+    // Clear the step sideways first, then turn through the space between
+    // the front seats. Reverse the path, facing out, when getting off.
+    const [x,z]=seats[i],step=T.MathUtils.smoothstep(moving,.65,1);
+    const aisle=T.MathUtils.smoothstep(moving,0,.55);
+    r.position.set(x*(1-aisle)-handoffX*step,1.502+.029*(i%3)+.013*Math.sin(clock*3+i)-.029*step,
+                   T.MathUtils.lerp(z,doorZ,T.MathUtils.smoothstep(moving,0,.72)));
+    const idle=(i%3-1)*-.23+Math.sin(clock*1.85+i*3)*.16;
+    r.rotation.y=T.MathUtils.lerp(idle,boarding?pi/2:-pi/2,step);
+    const call=seated?calling('thanks',i,chase):0;
+    r.rotation.x=.045*Math.sin(clock*3.2+i*5)+step*.21-.17*call;
+    r.position.y+=.048*call;
+   });
+   const yes=Math.max(0,Math.min(1,(chase-teamLines.invite.at)/.56));
+   driver?.pose(clock,nod,Math.sin(yes*pi));
+   // Pop out before sliding parallel to the body, then seat the door last.
+   door.position.set(-.077*Math.min(1,slide/.14),0,-travel*Math.max(0,(slide-.14)/.86));
+  },
+ };
 }
