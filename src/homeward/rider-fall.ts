@@ -26,12 +26,12 @@ export function flyingRider(paint:number,bike:boolean,local:boolean,trim:boolean
  });
  const inverse=new Quaternion();
  const smooth=(x:number)=>MathUtils.smoothstep(x,0,1);
- function pose(rider:Group,root:Group,t:number,s:number,x:number,push:number,speed:number,closing:number){
+ function pose(rider:Group,root:Group,t:number,s:number,x:number,push:number,speed:number,closing:number,road=point){
   const flight=cyclistCrashFlight(t,speed,closing);
   // The frame slides independently. Locate the rider on the road under
   // their own trajectory before converting back to the bike's local axes.
   const land=smooth((t-.49)/.61);
-  point(Math.min(finish,s+flight.forward),x+.74*push*flight.side,flight.height,rider.position);
+  road(Math.min(finish,s+flight.forward),x+.74*push*flight.side,flight.height,rider.position);
   rider.position.sub(root.position).applyQuaternion(inverse.copy(root.quaternion).invert());
   rider.rotation.set(-1.85*smooth(t/.68),-push*1.07*smooth(t/.78),push*(-.30-1.15*smooth(t/.66)),'YXZ');
   limbs.forEach(({arm,leg,side},i)=>{

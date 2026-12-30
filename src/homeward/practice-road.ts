@@ -10,6 +10,8 @@ const arcs=[
  [280,346,-quarter],[488,568,quarter],[690,788,quarter],
  [940,1030,.465],[1130,1220,-.465],[1330,1450,-.38],[1520,1640,.38],
  [1830,1932,quarter],
+ // Through traffic continues out of sight beyond the dropping-off point.
+ [2164,2230,-quarter],
 ];
 function extend(p:ReturnType<typeof bend>,length:number,k:number){
  const {angle:a,u,v}=p,b=a+k*length;
@@ -33,9 +35,16 @@ export function curvature(t:number){
  return corners.find(c=>t>=c.from&&t<c.to)?.k??0;
 }
 const smooth=MathUtils.smoothstep;
-// A two-lane shopping street, a tighter residential section and a wider,
-// faster road past the foothills. No added approach lane on the main road.
-export const halfRoad=(t:number)=>streetHalf-1.65*smooth(t,184,248)+2.35*smooth(t,794,883)-1.2*smooth(t,1680,1800)+.9*smooth(t,1940,1990);
+// Hold the right three lanes through both tapers. The fourth opens on
+// the left after the last houses and returns before the ballpark turn.
+export function streetLanes(t:number){
+ const passing=smooth(t,792,902)-smooth(t,1660,1804);
+ const width=3.5+.25*passing,shift=width*.5*passing;
+ const stripe=width*1.5+shift;
+ const edge=stripe+(streetHalf-5.25)+.32*smooth(t,seam,245)+.14*smooth(t,1940,1990);
+ return {passing,width,shift,stripe,edge};
+}
+export const halfRoad=(t:number)=>streetLanes(t).edge;
 export const level=(t:number)=>10.08+.46*smooth(t,seam,252)
  +2.7*smooth(t,811,984)-2.7*smooth(t,1050,1250)
  +4.2*smooth(t,1300,1480)-4.2*smooth(t,1505,1720);

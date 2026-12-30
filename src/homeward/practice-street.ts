@@ -3,11 +3,11 @@ import {Kit,onRoad,type Label} from './kit';
 import {streetAtlas} from './tiles';
 import {model,Surface,type loadWorldData} from './world';
 import {block,origin,stop,turnStart} from './town-road';
-import {corners,drop,dropX,halfRoad,level,plan,practicePoint,seam} from './practice-road';
+import {corners,drop,dropX,halfRoad,level,plan,practicePoint,seam,streetLanes} from './practice-road';
 import {ballpark} from './practice-park';
 
 const cream=0xfff2cf,gold=0xffbd36,black=0x283d42,green=0x116762,stone=0xbcb7a8;
-const tail=drop+83;
+const tail=drop+194;
 
 // Replace only this session's overlapping distant block proxies and grid
 // slabs. Preserve the original tile offsets and the school and its grounds.
@@ -16,7 +16,7 @@ export function clearPractice(data:Awaited<ReturnType<typeof loadWorldData>>){
  for(let t=seam;t<=tail;t+=5)line.push({...plan(t),w:t<810?24:t<1920?44:26});
  function reserved(x:number,z:number,r:number){
   const {u,v}=block(x,z);
-  if(u+r<146||u-r>611||v+r< -980||v-r>291)return false;
+  if(u+r<146||u-r>611||v+r< -1090||v-r>291)return false;
   if(u+r>212&&u-r<455&&v+r> -920&&v-r< -738)return true;
   return line.some(q=>(u-q.u)**2+(v-q.v)**2<=(q.w+r)**2);
  }
@@ -54,16 +54,22 @@ function paving(scene:Scene,asphalt:MeshLambertMaterial){
   const end=Math.min(tail,begin+256);
   const p=(t:number,x:number,lift:number)=>practicePoint(t,x).setY(level(t)+lift);
   for(let a=begin;a<end;a+=2){
-   const b=Math.min(a+2,end),w=halfRoad(a),z=halfRoad(b);
+   const b=Math.min(a+2,end),from=streetLanes(a),to=streetLanes(b),w=from.edge,z=to.edge;
    const stripe=(x:number,y:number,u:number,v:number,h:number,c:number,road=false)=>{
     (road?wet:slab).strip(p(a,x,h),p(a,y,h),p(b,u,h),p(b,v,h),c);
     if(road)uv.push(turnStart+a,x,turnStart+a,y,turnStart+b,u,turnStart+b,v);
    };
-   const lane=Math.min(w-.63,4),next=Math.min(z-.63,4);
+   const lane=from.stripe,next=to.stripe;
    stripe(-w,-lane,-z,-next,.012,0x666868,true);
    stripe(-lane,lane,-next,next,.012,0x535960,true);
    stripe(lane,w,next,z,.012,0x666868,true);
-   if((a-seam)%12<4)stripe(-.084,.084,-.084,.084,.041,cream);
+   if(a%12<4){
+    for(const i of [-1.5,-.5,.5]){
+     if(i===-1.5&&from.passing<.13)continue;
+     const x=from.shift+i*from.width,y=to.shift+i*to.width;
+     stripe(x-.084,x+.084,y-.084,y+.084,.041,cream);
+    }
+   }
    for(const side of [-1,1]){
     const x=side*w,y=side*z,edge=side*lane,mark=side*next;
     stripe(edge-.085,edge+.085,mark-.085,mark+.085,.042,side<0?gold:cream);
@@ -184,7 +190,17 @@ function signs(k:Kit,at:Site){
  }
  for(const t of [drop-16,drop+16])at(t,dropX,.057).box(gold,0,0,0,4.92,.013,.29);
  for(const t of [222,433,639,817,1966,2080]){
-  for(let i=-4;i<=4;i++)at(t,i*.87,.057).box(cream,0,0,0,.43,.013,2.67);
+  const n=Math.floor((streetLanes(t).stripe-.3)/.87);
+  for(let i=-n;i<=n;i++)at(t,i*.87,.057).box(cream,0,0,0,.43,.013,2.67);
+ }
+ // Give the passing lane a visible return before the right-hand bend.
+ for(const t of [1632,1667,1700]){
+  const a=at(t,-5.38,.06),angle=.35;
+  a.box(cream,0,0,0,.22,.012,4.6,angle);
+  for(const side of [-1,1]){
+   const h=angle+side*.58;
+   a.box(cream,2.23*Math.sin(angle)-.85*Math.sin(h),0,-2.23*Math.cos(angle)+.85*Math.cos(h),.24,.012,1.7,h);
+  }
  }
 }
 export function installPractice(scene:Scene,asphalt:MeshLambertMaterial){

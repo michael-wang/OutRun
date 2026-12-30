@@ -4,7 +4,7 @@ import {arcade} from '../../scripts/homeward/street-art';
 import {streetAtlas} from './tiles';
 import {model,Surface,type loadWorldData} from './world';
 import {laneWidth} from './route';
-import {pickupX} from './practice-road';
+import {pickupX,streetLanes} from './practice-road';
 import {approachLeft,arcLength,block,centre,deck,exitU,guideStart,height,origin,parking,radius,routePoint,stop,stopLane,streetHalf,turnStart,worldPoint} from './town-road';
 
 // The D12 links bake contains a stationary red scooter, rider included,
@@ -114,9 +114,10 @@ export function installStreet(scene:Scene,asphalt:MeshLambertMaterial,practice=f
   pavement.strip(p(a,l,y),p(a,r,y),p(b,l,y),p(b,r,y),paint);
  }
  const at=(u:number)=>arcLength+u-exitU;
- // Two 4 m travel lanes and two 2 m paved shoulders. Keep the mainline
- // crossing visible to through traffic. Once clear, use its actual shader.
- const rightMark=(t:number)=>MathUtils.lerp(1.88,laneWidth,MathUtils.smoothstep(t,-2,16));
+ // R0 retains its original two lanes. R1 uses more of the same pavement
+ // for a third lane without moving the kerbs or the virtual guide.
+ const {stripe,width}=streetLanes(arcLength),line=practice?stripe:laneWidth;
+ const rightMark=(t:number)=>MathUtils.lerp(1.88,line,MathUtils.smoothstep(t,-2,16));
  const apron=(t:number)=>MathUtils.smoothstep(t,25,34);
  for(let t=-2;t<at(155);t++){
   const u=exitU+t-arcLength;
@@ -125,11 +126,13 @@ export function installStreet(scene:Scene,asphalt:MeshLambertMaterial,practice=f
    if(paved)uv.push(turnStart+t,a,turnStart+t,b,turnStart+t+1,a,turnStart+t+1,b);
   }
   if(t>=0){
-   for(const [l,r,c] of [[-streetHalf,-laneWidth,0x666868],[-laneWidth,0,0x535960],[0,laneWidth,0x535960],[laneWidth,streetHalf,0x666868]])
+   for(const [l,r,c] of [[-streetHalf,-line,0x666868],[-line,0,0x535960],[0,line,0x535960],[line,streetHalf,0x666868]])
     strip(l,r,.012,c,true);
   }
-  if(t>8&&(practice||u<143)&&t%12<4)strip(-.087,.087,.049,0xfff8db);
-  if(t>6&&(practice||u<146))strip(-laneWidth-.087,-laneWidth+.087,.046,0xffb740);
+  if(t>8&&(practice||u<143)&&t%12<4){
+   for(const x of practice?[-width/2,width/2]:[0])strip(x-.087,x+.087,.049,0xfff8db);
+  }
+  if(t>6&&(practice||u<146))strip(-line-.087,-line+.087,.046,0xffb740);
   const a=rightMark(t),b=rightMark(t+1);
   if(practice||u<146)pavement.strip(road(t,a-.087,.046),road(t,a+.087,.046),road(t+1,b-.087,.046),road(t+1,b+.087,.046),0xfffce2);
   // Return the inner kerb to grade where it crosses the cycle path.

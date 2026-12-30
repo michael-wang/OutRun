@@ -175,6 +175,7 @@ async function enterSession(){
  look.enamel(car);map.shadeCar(car);weather.attachCar(car);
  const leaves=camphorWake(scene,map.shadeFoliage,heroSession.signal);
  const traffic=actors(scene,look,branch?.contact),tires=tireWake(scene),dust=new TireEffects(scene,'dust');
+ const localVehicles=trial?.vehicles(traffic);
  const pursuit=new HomewardPursuit(traffic.pool,touring||trial?'off':'auto');
  pursuit.reset(initialStation);
  const rival=touring||trial?undefined:pursuitView(scene);
@@ -410,6 +411,7 @@ async function enterSession(){
   const lock=brakeSkid(m.speed,brake);
   const grade=stance.set(s,m.lateral,m.heading+m.rotation,m.steering,m.speed,brake,dt,p,branch?.localPosition());
   passengers?.();
+  localVehicles?.(elapsed);
   car.userData.motion.advance(ds,m.steering,dt,0,0,lock);car.userData.motion.render();
   const beam=lamps.update(car,s,rain,true);car.userData.beam=beam;
   car.userData.brakeLights?.set(brake>.22);
@@ -463,7 +465,8 @@ async function enterSession(){
   });
   pauseMenu.lab?.update(drive,contacts,playing());
   const lifted=leaves.step(drive,contacts,camera,dt,playing());
-  if(playing())sound?.drive(drive,m.previousGas,lock,contacts,pursuit.active,traffic.pool,rain,lifted,leaves.pan);
+  const street=branch?.residents&&branch.streetCar&&branch.streetCar.t>=35?branch.streetCar:undefined;
+  if(playing())sound?.drive(drive,m.previousGas,lock,contacts,pursuit.active,street?branch!.residents!.pool:traffic.pool,rain,lifted,leaves.pan,street);
   else if(finale>=0)sound?.finale(finale);
   const sky=liveSky(s,rain);
   tires.update(elapsed+t,m.speed,lock,trail*Math.sign(m.rotation),contacts,stance.normal,sky.wet);
@@ -610,6 +613,7 @@ async function enterSession(){
    audio:()=>({context:audio?.state,music:music.inspect(),...sound?.inspect()}),
    sparks:()=>sparks.inspect(),
    traffic:()=>traffic.pool.filter(a=>a.active).map(({at,type,s,x,speed,hornAt,crashedAt})=>({at,type,s,x,speed,hornAt,crashedAt})),
+   streetTraffic:()=>branch?.residents?.inspect()??[],
    cameraOrbit:()=>({angle:orbit.angle,eye:camera.position.toArray(),rotation:camera.quaternion.toArray(),car:car.position.toArray()}),
    state:()=>({phase,town:branch?.inspect(),particles:debris.stats(),tuning:setup,...drive,selectedStart,rival:pursuit.active,passes:pursuit.passes,leaves:leaves.stats(),
     clock:{...clock,won:[...clock.won],remaining:touring?null:Math.max(0,clock.deadline-drive.elapsed)},

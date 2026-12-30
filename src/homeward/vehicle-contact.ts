@@ -12,7 +12,7 @@ const unit=(x:number)=>Math.max(0,Math.min(1,x));
 
 // Normal is from the player towards the other body. Longitudinal and lateral
 // closures have different scales: passing a bus at speed isn't a side impact.
-export function meetVehicle(d:Drive,a:Body,type:Vehicle,halfX:number,halfZ:number,previousS:number,vx:number){
+export function meetVehicle(d:Drive,a:Body,type:Vehicle,halfX:number,halfZ:number,previousS:number,vx:number,streetEdge?:number){
  const m=d.m,gap=a.s-d.s,dx=a.x-m.lateral;
  const reach=playerHalf.z+halfZ;
  if(Math.abs(gap)>reach+.7){a.touchingPlayer=false;return;}
@@ -33,7 +33,7 @@ export function meetVehicle(d:Drive,a:Body,type:Vehicle,halfX:number,halfZ:numbe
  const previousGap=previousS-d.previous.s;
  const overlap=width-Math.abs(dx);
  const longitudinal=Math.abs(previousGap)>=reach&&Math.abs(previousGap-gap)<1.2;
- const lateralLimit=rim(d.s,-dir)-playerEdgeReach(m.heading+m.rotation);
+ const lateralLimit=(streetEdge??rim(d.s,-dir))-playerEdgeReach(m.heading+m.rotation);
  const room=width+.02-dir*a.x<=lateralLimit;
  const rear=longitudinal?overlap>.22||!room:reach-Math.abs(gap)<overlap;
  // A movable civilian can be deflected. A stopped queue or the GT must
@@ -99,7 +99,7 @@ export function meetVehicle(d:Drive,a:Body,type:Vehicle,halfX:number,halfZ:numbe
    // driven wheels slide along the bumper, only under throttle and steering.
    const slide=bumperSlide(m.steering,m.previousGas,a.speed,d.previous.dt);
    if(slide){
-    const sign=Math.sign(slide),limit=rim(d.s,sign)-playerEdgeReach(m.heading+m.rotation);
+    const sign=Math.sign(slide),limit=(streetEdge??rim(d.s,sign))-playerEdgeReach(m.heading+m.rotation);
     m.lateral=sign*Math.min(limit,sign*m.lateral+Math.abs(slide));
    }
   }
@@ -117,6 +117,6 @@ export function meetVehicle(d:Drive,a:Body,type:Vehicle,halfX:number,halfZ:numbe
   m.sideSpeed=m.speed*Math.sin(m.heading);
  }
  const clear=halfX+playerProjectedHalfWidth(m.heading+m.rotation)+.012;
- m.lateral=-dir*Math.min(rim(d.s,-dir)-playerEdgeReach(m.heading+m.rotation),Math.max(-dir*m.lateral,clear-dir*a.x));
+ m.lateral=-dir*Math.min((streetEdge??rim(d.s,-dir))-playerEdgeReach(m.heading+m.rotation),Math.max(-dir*m.lateral,clear-dir*a.x));
  return 'side';
 }

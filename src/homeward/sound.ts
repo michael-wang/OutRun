@@ -17,7 +17,8 @@ import type {Drive,Impact} from './drive';
 import type {PursuitCar} from './rival';
 import type {actors} from './traffic';
 
-type Traffic=ReturnType<typeof actors>['pool'];
+type Traffic=ReadonlyArray<Pick<ReturnType<typeof actors>['pool'][number],'halfX'|'type'|'s'|'x'|'active'|'hornAt'>>;
+type Street={t:number;x:number;yaw:number;angle:number};
 const clamp=(n:number)=>Math.min(1,Math.max(0,n));
 
 // One graph per embedded stage. Only the short calls and bursts use one-shot sources.
@@ -75,15 +76,15 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
  gt.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(9),new Float32Array([0,.45,.8,.28,.31,.15,.26,.11,.05])));
  gt.connect(gtPan).connect(gtGain);gt.start();loops.push(gt);
  let gtLevel=0;
- function vehicles(d:Drive,r:PursuitCar|undefined,traffic:Traffic){
-  const {m,s,elapsed}=d;
+ function vehicles(d:Drive,r:PursuitCar|undefined,traffic:Traffic,street?:Street){
+  const {m,elapsed}=d,s=street?.t??d.s,x=street?.x??m.lateral;
   nearby.length=0;
   for(let i=0;i<traffic.length;i++){
    const a=traffic[i];
    if(!a.active)continue;
-   horn.play(ctx,bus,elapsed,a.hornAt,a.s-s,a.x-m.lateral,a.type==='bus'||a.type==='van'||a.type==='pickup');
+   horn.play(ctx,bus,elapsed,a.hornAt,a.s-s,a.x-x,a.type==='bus'||a.type==='van'||a.type==='pickup');
    if(Math.abs(a.s-s)>52)continue;
-   nearby.push({id:i,type:a.type==='bus'?1:a.type==='van'?2:0,width:a.halfX*2,distance:a.s,lateral:a.x,visible:true});
+   nearby.push({id:street?1000+i:i,type:a.type==='bus'?1:a.type==='van'?2:0,width:a.halfX*2,distance:a.s,lateral:a.x,visible:true});
   }
   if(r){
    nearby.push({id:-1-r.index,type:0,rival:true,distance:r.s,lateral:r.x,visible:true});
@@ -97,7 +98,8 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
    }
   }else gtLevel=0;
   target(gtGain.gain,gtLevel,.04);
-  whoosh.render(passes.update(elapsed,s,m.lateral,playerProjectedHalfWidth(m.heading+m.rotation),nearby));
+  const heading=street?street.yaw-street.angle:m.heading;
+  whoosh.render(passes.update(elapsed,s,x,playerProjectedHalfWidth(heading+m.rotation),nearby));
  }
  const samples=new Map<string,AudioBuffer>(),shots=new Set<AudioBufferSourceNode>();
  function shot(key:string,make:()=>Float32Array,pan:number,volume:number,rate:number){
@@ -127,7 +129,7 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
   }
   return env;
  }
- function drive(d:Drive,gas:number,lock:number,contacts:readonly Contact[],rival:PursuitCar|undefined,traffic:Traffic,showers:boolean,lifted=0,pan=0){
+ function drive(d:Drive,gas:number,lock:number,contacts:readonly Contact[],rival:PursuitCar|undefined,traffic:Traffic,showers:boolean,lifted=0,pan=0,street?:Street){
   if(!active||ctx.state!=='running')return;
   const {s,m,gear,elapsed}=d,{speed}=m;
   const wheels=wheelMix(s,contacts);
@@ -170,7 +172,7 @@ export function homewardSound(ctx:AudioContext,level:number,touring:boolean,moto
    target(scrape.cutoff,d.rubKind==='rail'?4350:d.rubKind==='concrete'?1950:930);
    target(scrape.rate,.55+speed*.011);
   }
-  vehicles(d,rival,traffic);
+  vehicles(d,rival,traffic,street);
  }
  function clearRoad(arriving=false){
   playerBus.gain.cancelScheduledValues(ctx.currentTime);

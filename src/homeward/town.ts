@@ -7,6 +7,7 @@ import {teamCoach,ballTeam,stopView} from './practice-coach';
 import {clearPractice,installPractice} from './practice-street';
 import {corners,drop,practicePoint,pickupX,dropX} from './practice-road';
 import {team} from './practice-trip';
+import {streetVehicles} from './practice-traffic';
 import type {Drive} from './drive';
 import './town.css';
 
@@ -69,7 +70,7 @@ export function townTrial(route:'straight'|'right'|'practice'){
    const {phase,riders}=branch.trip.read();
    const q=branch.streetCar,t=q?.t??s-turnStart;
    const brakeAt=m.speed*m.speed/34+.55*m.speed+4;
-   const corner=corners.find(c=>c.to>t);
+   const corner=corners.find(c=>c.to>t&&c.from<drop);
    name=t<50?'海風國小':t<280?'文具店街':t<788?'榕樹巷':t<1690?'山腳路':'海風球場';
    if(phase==='pickup'){
     const left=stop-s;
@@ -78,6 +79,7 @@ export function townTrial(route:'straight'|'right'|'practice'){
    else if(phase==='unloading')cue=riders?'下車中　'+(team-riders)+' / '+team:'全員到齊　練球囉！';
    else if(t< -160)cue='全員到齊　前方右轉';
    else if(t<52)cue=t< -20?'減速右轉　'+remaining(-t):'右轉入街　↱';
+   else if(t>=1610&&t<1760&&q&&q.x< -4)cue='前方縮減車道　靠右 →';
    else if(corner&&corner.from-t<(Math.abs(corner.k)>.01?160:95)){
     const turn=corner.k>0?'右彎 ↱':'左彎 ↰';
     cue=(corner.from>t&&Math.abs(corner.k)>.01?'減速':'')+turn+(corner.from>t?'　'+remaining(corner.from-t):'');
@@ -130,6 +132,7 @@ export function townTrial(route:'straight'|'right'|'practice'){
   }
  }
  return {branch,start,title,touring,carName,intro,mount,hud,result,bus,prepare,install,
+  vehicles:(traffic:Parameters<typeof streetVehicles>[1])=>branch?.residents&&streetVehicles(branch.residents,traffic),
   frameStop:(d:Drive,eye:Vector3,aim:Vector3)=>{
    if(branch?.trip)stopView(d,branch,eye,aim);
   },

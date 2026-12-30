@@ -4,12 +4,16 @@ import {laneOffset,lanes} from './network';
 import {laneWidth} from './route';
 
 const {clamp}=MathUtils;
-type Line={type:string,d:number,at:number};
+// A branch can supply its own lane centres and usable widths, retaining
+// the same following, yielding, passing and horn decisions.
+type Path={centre:(s:number)=>number;edge:(s:number)=>number;canPass:(s:number,x:number)=>boolean};
+type Line={type:string,d:number,at:number,path?:Path};
 export function scooterLine(s:number,d:number,at:number){
  const bias=.17*Math.sin(s*.019+at)+.09*Math.sin(s*.047+at*.61);
  return laneOffset(s,d)+bias;
 }
 function centre(a:Line,s:number){
+ if(a.path)return a.path.centre(s);
  return a.type==='scooter'?scooterLine(s,a.d,a.at):laneOffset(s,a.d);
 }
 export function driverState(v:number){
@@ -42,7 +46,9 @@ function open(a:Driver,goal:number,others:readonly Obstacle[]){
  const xAt=(t:number)=>centre(a,a.s+a.speed*t)+approach(a.offset,goal,Math.max(0,t-.18)*changeRate(a));
  for(const t of [0,duration*.5,duration,horizon]){
   const s=a.s+a.speed*t;
-  if(Math.abs(centre(a,s)+goal)+a.halfX+.45>lanes(s).edge)return false;
+  const x=centre(a,s)+goal;
+  if(Math.abs(x)+a.halfX+.45>(a.path?.edge(s)??lanes(s).edge))return false;
+  if(goal!==0&&a.path&&!a.path.canPass(s,x))return false;
  }
  for(const b of others){
   if(b===a)continue;
@@ -108,7 +114,7 @@ export function driveCivilian(a:Driver,others:readonly Obstacle[],time:number,dt
  const rate=Math.min(changeRate(a),Math.sqrt(8*Math.abs(delta)));
  a.steer=approach(a.steer,Math.sign(delta)*rate,4.5*dt);
  a.offset+=Math.sign(delta)===Math.sign(a.steer)?clamp(a.steer*dt,-Math.abs(delta),Math.abs(delta)):a.steer*dt;
- const edge=lanes(a.s).edge-a.halfX-.14;
+ const edge=(a.path?.edge(a.s)??lanes(a.s).edge)-a.halfX-.14;
  a.x=clamp(centre(a,a.s)+a.offset,-edge,edge);
  a.vx=(a.x-a.previousX)/dt;
 }

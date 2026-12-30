@@ -8,6 +8,7 @@ import {point,sample} from './route';
 import {junction} from './town-road';
 import {curvature,halfRoad,plan,practicePoint,practiceGround,seam} from './practice-road';
 import {practiceTrip} from './practice-trip';
+import {practiceTraffic} from './practice-traffic';
 import {approachLeft,arcLength,bend,block,boulevard,centre,ground,guideStart,height,limit,mouth,origin,parking,project,radius,routePoint,stop,stopLane,streetHalf,turnStart} from './town-road';
 
 const {sin,cos,abs,atan}=Math;
@@ -40,12 +41,14 @@ function rub(d:Drive,dt:number,side:number,relative:number,curving:boolean){
 
 export function schoolDrive(practice=false){
  const trip=practice?practiceTrip():undefined,roadPoint=practice?practicePoint:routePoint;
+ const residents=practice?practiceTraffic():undefined;
  let car:Car|undefined,previous:Car|undefined;
  let previousRotation=0,distance=0,parked=false,done=false;
  function reset(d:Drive){
   previous=car=undefined;distance=0;parked=done=false;
   const atPark=practice&&d.start===junction;
   trip?.reset(atPark);
+  residents?.reset(atPark);
   if(atPark){publish(d,1690,0,0);parked=true;}
   else if(d.s>=turnStart)car=locate(d);
  }
@@ -161,6 +164,18 @@ export function schoolDrive(practice=false){
   p.y=streetGround(p.x,p.z,d.s);
   return p;
  }
+ function streetStep(d:Drive,q:Car,dt:number){
+  if(!residents)return;
+  const m=d.m,previousS=d.previous.s,heading=q.yaw-q.angle;
+  // Use continuous street distance for the shared traffic/impact rules.
+  // Never feed this distance to the coastal checkpoint or map systems.
+  d.previous.s=previous?.t??q.t;d.s=q.t;
+  m.lateral=q.x;m.heading=heading;m.sideSpeed=m.speed*sin(heading);
+  residents.step(d,dt);
+  d.previous.s=previousS;
+  publish(d,d.s,m.lateral,clamp(m.heading,heading-1.2*dt,heading+1.2*dt));
+  if(car!.x!==q.x||car!.yaw!==q.yaw)edges(d,car!,dt);
+ }
  function step(d:Drive,dt:number,axis:number,gas:number,brake:number,traffic?:(d:Drive,dt:number)=>void){
   const before=position(d);
   if(trip?.dwelling()){gas=0;brake=1;}
@@ -179,6 +194,7 @@ export function schoolDrive(practice=false){
   }else{
    if(!car||car!==previous&&(s!==d.s||lateral!==m.lateral||heading!==m.heading))edges(d,locate(d),dt);
    const q=car!;
+   if(residents)streetStep(d,q,dt);
    if(!trip&&(q.u>=limit||q.u>=parking-10&&m.speed===0))done=true;
   }
   if(trip){
@@ -212,7 +228,7 @@ export function schoolDrive(practice=false){
   };
   return {road,heading,lateral};
  }
- return {step,reset,chase,ground:practice?streetGround:ground,contact,localPosition,trip,
+ return {step,reset,chase,ground:practice?streetGround:ground,contact,localPosition,trip,residents,
   get streetCar(){return car;},
   get finished(){return done;},
   get inStreet(){return !!car&&car.t>=arcLength;},

@@ -74,7 +74,7 @@ export function actors(scene:T.Scene,look?:Afterglow,turnContact?:TurnContact){
    model(k=>vehicle(k,type,c,true,type==='bike'&&v<5,look?.journey));
   return {obj,roll:undefined};
  }
- const pool=traffic.map(([at,d,v,type,c])=>{
+ function createVehicle([at,d,v,type,c]:typeof traffic[number]){
   const bike=type==='bike',local=bike&&v<5,trim=!!look?.journey;
   const frame=type==='scooter'?fleet.vehicle('scooter',at,c):bike?model(k=>vehicle(k,type,c,false,local,trim)):null;
   const seated=type==='scooter'?wardrobe.rider(c):bike?model(k=>twoWheelRider(k,c,bike,local,trim)):null;
@@ -100,7 +100,8 @@ export function actors(scene:T.Scene,look?:Afterglow,turnContact?:TurnContact){
   if(cape&&rider){cape.position.y=-1.05;rider.add(cape);}
   const fall=null as null|{time:number,s:number,x:number,side:number,launch:number,speed:number,pose:ReturnType<typeof flyingRider>['pose']};
   return {at,d,v,type,obj,cape,roll,frame,rider,fall,airborne,s:0,x:0,...driverState(v),...trafficHalf(type),active:false,passed:false,touchingPlayer:false};
- });
+ }
+ const pool=traffic.map(createVehicle);
  const bikes=[496,523,608,629,645,720,747,773,812,884,912,948,996,1060,1087,1138,1201,1224,1289,1378,1399,1452,1491,1550,1623,1650,1714,1763].map((at,i)=>{
   const local=i%3===1||i%7===0;
   const obj=model(k=>vehicle(k,'bike',[0x217471,0xd98042,0x4388ad][i%3],true,local,look?.journey));
@@ -324,6 +325,6 @@ export function actors(scene:T.Scene,look?:Afterglow,turnContact?:TurnContact){
   }
  }
  // Prime the bus, courier and scooter paint together.
- return {reset,update,pool,roadsideSample:service[0].obj,truckSample:pool.find(a=>a.type==='pickup')?.obj,
+ return {reset,update,pool,createVehicle,roadsideSample:service[0].obj,truckSample:pool.find(a=>a.type==='pickup')?.obj,
   coachworkSample:look?.journey?pool.find(a=>a.type==='van')?.obj:undefined};
 }
