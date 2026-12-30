@@ -1,5 +1,6 @@
 import {MathUtils} from 'three';
 import {shuttle} from '../player-footprint';
+import {arrivalTime,fieldSpot,fieldHeight} from './practice-catch';
 import {fileGap,interval,lineX,lineZ,schoolRow,schoolX,team,type schedule} from './practice-trip';
 
 const {sin,cos,atan2,hypot,PI}=Math;
@@ -44,9 +45,6 @@ export function boardPlayer(i:number,time:number,c:Times,car:StopFrame){
  return {x,z,y:.052+.054*s(x,10,10.9),yaw,stride:s(waitTime,-.07,.08)*.86,gait:(queue.dist+corner.dist+last.dist)*4.8,
   crouch:0,turn:.38*(1-s(waitTime,-.25,0)),salute:0,wave:i===team-1?1-s(time,.89,1.65):0};
 }
-export function fieldSpot(i:number){
- return {x:47.5-(i%4)*4,z:i<4?21.5:11.4};
-}
 // The players leave the front row first. They approach their place from
 // the road side, leaving the far side clear for the single-file departure.
 export function parkPlayer(i:number,time:number,c:Times,car:StopFrame){
@@ -70,27 +68,13 @@ export function parkPlayer(i:number,time:number,c:Times,car:StopFrame){
  const file=move(lineX,z,12.56,z,(t-c.leave)/.61);
  const gate=move(12.56,z,16,0,(t-c.leave-.61)/(c.gate-c.leave-.61));
  const pass=move(16,0,25,2.6,(t-c.gate)/(c.field-c.gate));
- const target=fieldSpot(i),arrive=c.practice-1.74+i*.209;
+ const target=fieldSpot(i),arrive=c.practice+arrivalTime(i);
  const play=move(25,2.6,target.x,target.z,(time-(c.field+i*fileGap))/(arrive-(c.field+i*fileGap)));
  const m=t<c.leave+.61?file:t<c.gate?gate:t<c.field?pass:play;
  const round=turn(turn(file.yaw,gate.yaw,s(t,c.leave+.38,c.leave+.88)),pass.yaw,s(t,c.gate-.18,c.gate+.22));
  const end=s(time,arrive-.51,arrive);
  const yaw=turn(turn(round,play.yaw,s(t,c.field-.22,c.field+.27)),i<4?PI:0,end);
- const y=lerp(.16,.04,s(m.x,24.1,24.58))+.093*s(m.x,31.65,32.1)+.044*s(m.x,37.75,38.2)*s(m.z,14.75,15.1);
+ const y=lerp(.16,fieldHeight(m.x,m.z),s(m.x,24.1,24.58));
  return {x:m.x,z:m.z,y,yaw,stride:1-end,gait:(file.dist+gate.dist+pass.dist+play.dist)*3.77,
   turn:0,crouch:end*.35,salute:0,wave:0};
-}
-
-// Four pairs play catch. The two gloves and the ball use the same release
-// clock, with staggered wind-ups and a parabolic arc across the infield.
-export function toss(lane:number,age:number){
- const phase=Math.max(0,age-lane*.21)%3.4;
- const forward=phase<1.7,t=phase%1.7;
- const flight=clamp((t-.46)/.92,0,1);
- const pitch=-s(t,0,.26)+2*s(t,.26,.49)-s(t,.49,.82);
- const catchBall=s(t,.76,1.25)-s(t,1.42,1.69);
- const a=fieldSpot(lane),b=fieldSpot(lane+4);
- return {forward,pitch,catchBall,air:t>.46&&t<1.38,x:a.x+(forward?1:-1)*.17,
-  z:forward?lerp(a.z-.54,b.z+.5,flight):lerp(b.z+.54,a.z-.5,flight),
-  y:1.19+5.48*flight*(1-flight)-.22*flight};
 }

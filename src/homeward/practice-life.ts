@@ -41,11 +41,11 @@ export function streetLife(a:Cast,station:number,time:number){
   const opts={shirt,stride:active?stride:0,gait,scale:1.09+n%4*.045};
   if(job==='market'){
    a.person(n,side*.79,0,.81,road+.45*side,t,{...opts,apron:true,lean:.145*wave,
-    turn:side*.45,wave:1-wave*.82,catchBall:wave});
+    turn:side*.45,wave:1-wave*.82,reach:wave});
    a.person(n+1,-side*.54,0,-.04,-road+.21,t,{shirt:coats[(n+3)%8],bag:true,turn:wave*.22,lean:.16-.12*wave});
   }else if(job==='chat'){
    a.person(n,0,0,.44,PI-.23*side,t,{...opts,bag:true,turn:.43*wave});
-   a.person(n+3,.135*side,0,-.54,side*.38,t,{shirt:coats[(n+1)%8],catchBall:.49+wave*.5,lean:wave*.13});
+   a.person(n+3,.135*side,0,-.54,side*.38,t,{shirt:coats[(n+1)%8],reach:.49+wave*.5,lean:wave*.13});
   }else if(job==='sweep'){
    a.person(n,.31*side,0,0,road,t,{...opts,lean:.168+.074*wave,sweep:t*2,apron:true});
   }else{

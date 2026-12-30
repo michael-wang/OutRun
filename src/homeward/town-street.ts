@@ -4,7 +4,7 @@ import {arcade} from '../../scripts/homeward/street-art';
 import {streetAtlas} from './tiles';
 import {model,Surface,type loadWorldData} from './world';
 import {laneWidth} from './route';
-import {pickupX,streetLanes} from './practice-road';
+import {pickupHalf,pickupSpan,pickupX,streetLanes} from './practice-road';
 import {approachLeft,arcLength,block,centre,deck,exitU,guideStart,height,origin,parking,radius,routePoint,stop,stopLane,streetHalf,turnStart,worldPoint} from './town-road';
 
 // The D12 links bake contains a stationary red scooter, rider included,
@@ -176,11 +176,35 @@ export function installStreet(scene:Scene,asphalt:MeshLambertMaterial,practice=f
   frontage(k,labels,80,-1,['米行','','','麵店'],11);
   frontage(k,labels,112,-1,['','文具',''],18);
   frontage(k,labels,102,1,['茶行',''],22);
-  const bay=practice?pickupX:stopLane,w=practice?2.2:1.92,span=practice?14:12;
-  for(const x of [bay-w,bay+w]){
-   for(let s=stop-span+1;s<=stop+span-1;s+=3)onRoad(k,s,x,.054).box(gold,0,0,0,practice?.24:.15,.022,1.9);
+  if(practice){
+   // The strong outer keyline remains legible across both sun and shade.
+   // Short strips follow the bank at the same limits as the stop test.
+   const yellow=0xffd328,dark=0x392b19;
+   for(const side of [-1,1]){
+    const x=pickupX+side*pickupHalf;
+    for(let d=-pickupSpan+1;d<pickupSpan;d+=2){
+     const paint=onRoad(k,stop+d,x,.042);
+     paint.box(dark,0,0,0,.54,.018,2.02);
+     paint.box(yellow,0,.016,0,.38,.018,2.02);
+     if(Math.abs(d)>pickupSpan-3)paint.box(cream,-side*.07,.031,0,.55,.016,2);
+    }
+    const line=onRoad(k,stop+side*pickupSpan,pickupX,.043);
+    line.box(dark,0,0,0,pickupHalf*2+.54,.02,.86);
+    line.box(yellow,0,.018,0,pickupHalf*2+.38,.02,.64);
+    for(const sign of [-1,1])line.box(cream,sign*(pickupHalf-.41),.034,0,1.22,.018,.65);
+    // Angled arrows at the approach point along the parking lane.
+    for(const d of [5,9,17,21]){
+     const mark=onRoad(k,stop-d,pickupX,.044);
+     mark.box(dark,side*.71,0,0,1.98,.019,.62,side*.56);
+     mark.box(yellow,side*.71,.016,0,1.81,.019,.47,side*.56);
+    }
+   }
+  }else{
+   for(const x of [stopLane-1.92,stopLane+1.92]){
+    for(let s=stop-11;s<=stop+11;s+=3)onRoad(k,s,x,.054).box(gold,0,0,0,.15,.022,1.9);
+   }
+   for(const s of [stop-12,stop+12])onRoad(k,s,stopLane,.055).box(gold,0,0,0,3.92,.022,.18);
   }
-  for(const s of [stop-span,stop+span])onRoad(k,s,bay,.055).box(gold,0,0,0,2*w+.08,.022,practice?.32:.18);
   for(const side of [-1,1]){
    for(const u of side>0?[25,61,92,135]:[45,74,128]){
     const pole=new Kit(k.write,p(u,side*7.52,.15),origin.h+Math.PI/2);

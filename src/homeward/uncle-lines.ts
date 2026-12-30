@@ -59,9 +59,8 @@ export function streetVoices(ctx:AudioContext,output:AudioNode,signal:AbortSigna
  const samples=tone.getChannelData(0);
  for(let i=0;i<samples.length;i++)samples[i]=Math.sin(2*Math.PI*998*i/ctx.sampleRate);
  buffers.set('tone',tone);
- // Private local takes stay out of the production manifest. A missing
- // take still leaves the subtitle and the complete censor rhythm.
- void fetch('/.local/homeward-uncle/uncle.mp3',{signal})
+ // A missing clip still leaves the subtitle and the complete censor rhythm.
+ void fetch(new URL('../assets/baseball/uncle.mp3',import.meta.url),{signal})
    .then(response=>{if(!response.ok)throw Error();return response.arrayBuffer();})
    .then(data=>ctx.decodeAudioData(data))
    .then(data=>{if(!signal.aborted)buffers.set('uncle',data);})
@@ -71,7 +70,7 @@ export function streetVoices(ctx:AudioContext,output:AudioNode,signal:AbortSigna
   if(signal.aborted)return;
   mixes=[...edited];
   for(const [key,data] of clips)buffers.set(key,data);
- }).catch(()=>console.warn('無法讀取本機錄音'));
+ }).catch(()=>console.warn('無法讀取少棒配音'));
  function remove(cue:Cue){
   const node=active.get(cue);if(!node)return;
   node.source.onended=null;node.source.stop();node.source.disconnect();node.level.disconnect();active.delete(cue);

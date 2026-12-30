@@ -1,12 +1,13 @@
 import {schoolDrive} from './town-drive';
-import type {Vector3} from 'three';
+import {Vector3,type Camera} from 'three';
+import {point} from './route';
 import {junction,mouth,parking,start,stop,turnStart,worldPoint} from './town-road';
 import {clearStreet,installStreet} from './town-street';
 import {selectCoach} from '../player-footprint';
 import {teamCoach} from './family-wagon';
 import {ballTeam,stopView} from './practice-coach';
 import {clearPractice,installPractice} from './practice-street';
-import {corners,drop,practicePoint,pickupX,dropX} from './practice-road';
+import {corners,drop,practicePoint,pickupHalf,pickupSpan,pickupX,dropX} from './practice-road';
 import {team} from './practice-trip';
 import {streetVehicles} from './practice-traffic';
 import {practiceFoley} from './practice-foley';
@@ -18,10 +19,10 @@ const el=(id:string)=>document.getElementById(id)!;
 const remaining=(x:number)=>Math.ceil(Math.max(0,x)/5)*5+' m';
 const set=(id:string,text:string)=>{const node=el(id);if(node.textContent!==text)node.textContent=text;};
 
-export function townTrial(route:'straight'|'right'|'practice'){
+export function townTrial(route:'straight'|'right'|'practice',fromMenu=false){
  const practice=route==='practice';
- const story=practice&&new URLSearchParams(location.search).get('event')==='uncle';
- const park=practice&&!story&&new URLSearchParams(location.search).get('stop')==='park';
+ const story=import.meta.env.DEV&&!fromMenu&&practice&&new URLSearchParams(location.search).get('event')==='uncle';
+ const park=import.meta.env.DEV&&!fromMenu&&practice&&!story&&new URLSearchParams(location.search).get('stop')==='park';
  const touring=practice||new URLSearchParams(location.search).get('car')!=='swallow';
  selectCoach(practice);
  const bus=practice?teamCoach():undefined;
@@ -32,9 +33,10 @@ export function townTrial(route:'straight'|'right'|'practice'){
  const end=2100;
  const otherUrl=story?'?town=practice':'?town='+(branch&&!bus?'straight':'right')+(touring?'':'&car=swallow');
  const switchTrip=()=>location.assign(otherUrl);
+ document.documentElement.dataset.town=route;
+ document.documentElement.dataset.townCar=bus?'classic':touring?'mandarin':'swallow';
+ if(bus)document.documentElement.dataset.episode='uncle';
  function intro(join:HTMLButtonElement){
-  document.documentElement.dataset.town=route;
-  document.documentElement.dataset.townCar=touring?'mandarin':'swallow';
   document.title='回帆線 R0 ｜ '+title;
   set('build',touring?'回帆線 R0 · 小橘':'回帆線 R0 · 海燕 62');
   set('title',title);
@@ -43,8 +45,6 @@ export function townTrial(route:'straight'|'right'|'practice'){
   const alt=el('alternate') as HTMLAnchorElement;
   alt.textContent=other;alt.href=otherUrl;
   if(bus){
-   document.documentElement.dataset.townCar='classic';
-   document.documentElement.dataset.episode='uncle';
    document.title='回帆線 R1 ｜ '+title;
    set('build','回帆線 R1 · 復古九人座');
    set('summary','天橋後靠右停進黃框，接 '+team+' 位小球員。\n沿金色護欄右轉，穿過住宅街去練球。');
@@ -56,8 +56,10 @@ export function townTrial(route:'straight'|'right'|'practice'){
    }
   }
  }
+ const target=new Vector3();
+ let plaque:HTMLElement|undefined;
  function mount(pick:HTMLSelectElement){
-  document.title=(bus?'回帆線 R1 ｜ ':'回帆線 R0 ｜ ')+title;
+  document.title=(fromMenu?'回帆線 ｜ ':bus?'回帆線 R1 ｜ ':'回帆線 R0 ｜ ')+title;
   if(bus){
    if(story)pick.add(new Option('文具店街　隊員已上車',String(junction)));
    pick.add(new Option('全程　海風國小 → 球場',String(start)));
@@ -68,18 +70,40 @@ export function townTrial(route:'straight'|'right'|'practice'){
    if(branch)pick.add(new Option('只練轉角　1.64 km','1640'));
   }
   el('homeward-timer').hidden=true;
-  set('trial-toggle','試駕路線');
-  const button=document.createElement('button');
-  button.type='button';button.id='town-next';button.textContent=other;
-  button.onclick=switchTrip;
-  el('trial-actions').append(button);
+  set('trial-toggle',fromMenu?'接送路線':'試駕路線');
+  if(!fromMenu){
+   const button=document.createElement('button');
+   button.type='button';button.id='town-next';button.textContent=other;
+   button.onclick=switchTrip;
+   el('trial-actions').append(button);
+  }
   const cue=document.createElement('output');
   cue.id='town-cue';el('hud').append(cue);
+  if(bus){
+   plaque=document.createElement('div');
+   plaque.id='pickup-flag';plaque.hidden=true;
+   plaque.innerHTML='<b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff9de"/><path fill="none" stroke="#bd3125" stroke-width="2" stroke-dasharray="2 1" d="M5 4Q14 12 5 20M19 4Q10 12 19 20"/></svg>少棒上車</b>';
+   el('hud').append(plaque);
+  }
  }
- function hud({s,m}:Drive,place:string,notice:string){
+ function markPickup(camera:Camera,left:number,inside:boolean){
+  if(!plaque)return;
+  if(left>240||left< -pickupSpan){plaque.hidden=true;return;}
+  // Aim at the far edge as the nose enters. Looking behind the car
+  // must never project the label onto the other side of the street.
+  camera.updateMatrixWorld();
+  point(stop+pickupSpan,pickupX,.52+Math.max(0,18-left)*.075,target).project(camera);
+  plaque.hidden=Math.abs(target.z)>1||Math.abs(target.x)>.95||Math.abs(target.y)>.96;
+  if(plaque.hidden)return;
+  plaque.classList.toggle('inside',inside);
+  plaque.style.left=((1+target.x)*50).toFixed(2)+'%';
+  plaque.style.top=((1-target.y)*50).toFixed(2)+'%';
+ }
+ function hud({s,m}:Drive,place:string,notice:string,camera:Camera){
   let cue='',name=place;
   if(branch?.trip){
    const {phase,riders,beat}=branch.trip.read();
+   if(phase!=='pickup'&&plaque)plaque.hidden=true;
    const mode=phase==='boarding'?'board':phase==='unloading'||phase==='arrived'?riders?'door':'team':'';
    const hud=el('hud');if(hud.dataset.stop!==mode)hud.dataset.stop=mode;
    const q=branch.streetCar,t=q?.t??s-turnStart;
@@ -88,7 +112,10 @@ export function townTrial(route:'straight'|'right'|'practice'){
    name=t<50?'海風國小':t<280?'文具店街':t<788?'榕樹巷':t<1690?'山腳路':'海風球場';
    if(phase==='pickup'){
     const left=stop-s;
-    cue=left>Math.max(30,brakeAt)?'靠右接人　'+remaining(left):left>14?'準備煞車　'+remaining(left):m.lateral<pickupX-2.2?'靠右進黃框 →':'煞停接人';
+    const aligned=Math.abs(m.lateral-pickupX)<=pickupHalf;
+    markPickup(camera,left,left<=pickupSpan&&aligned);
+    cue=left>Math.max(30,brakeAt)?'靠右接人　'+remaining(left):left>pickupSpan?'準備煞車　'+remaining(left):
+     aligned?'煞停接人':m.lateral<pickupX?'靠右進黃框 →':'← 靠左進黃框';
    }else if(phase==='boarding')cue='上車中　'+riders+' / '+team;
    else if(phase==='unloading')cue=riders?'下車中　'+(team-riders)+' / '+team:beat==='alight'?'全員到齊':'';
    else if(t< -160)cue='全員到齊　前方右轉';

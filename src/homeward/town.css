@@ -1,4 +1,4 @@
-/* Local R0 capture of the actual approach, kept out of the release build. */
+/* R0 and R1 captures of the approach. */
 html[data-loading][data-town-car=mandarin] #sheet{
  background:linear-gradient(90deg,#081f30 max(0px,100% - 177.77dvh),transparent 52%),
   url('./town-mandarin.webp') right bottom/auto 100% no-repeat,#081f30;
@@ -25,6 +25,22 @@ html[data-town] #town-cue{
  color:#ffe5a0;white-space:nowrap;text-shadow:0 2px 2px #001926;
  background:#092739cf;padding:.28em .95em;border-radius:1.4em;border:1px solid #dff5f044
 }
+#pickup-flag{
+ --edge:#ffe57c;--cloth:linear-gradient(#d8382c,#9c1620);position:absolute;
+ transform:translate(-50%,-100%);padding-bottom:clamp(25px,8.4dvh,85px);
+ font-size:clamp(13px,min(1.58vw,3.7dvh),26px);filter:drop-shadow(0 2px 2px #10121bc7);
+ color:#fff;white-space:nowrap;pointer-events:none
+}
+#pickup-flag b{
+ display:flex;align-items:center;gap:.35em;line-height:1;letter-spacing:.045em;font-weight:950;
+ background:var(--cloth);border:2px solid var(--edge);border-radius:.22em;
+ padding:.19em .54em .22em .36em;transform:skewX(-7deg);text-shadow:0 .09em #371815
+}
+#pickup-flag svg{width:1.24em;height:1.24em}
+#pickup-flag:before,#pickup-flag:after{content:"";position:absolute;background:var(--edge);left:50%;transform:translateX(-50%)}
+#pickup-flag:before{top:1.5em;bottom:.4em;width:max(2px,.14em);outline:1px solid #362522}
+#pickup-flag:after{bottom:0;width:.95em;height:.73em;clip-path:polygon(0 0,100% 0,50% 100%)}
+#pickup-flag.inside{--cloth:linear-gradient(#008968,#035049);--edge:#95ffda}
 html[data-town] #town-next{white-space:nowrap;font-size:clamp(12px,1.25vw,17px);padding:.55em .78em}
 html[data-town] #alternate{font-weight:700;color:#ffe0a4}
 html[data-town=straight] #trial-options{display:none}

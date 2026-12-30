@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {elbowAt,playerScale,type FieldPose} from './practice-catch';
 
 const {sin,cos,max,sqrt,PI}=Math;
 const ink=0x192b38,navy=0x163b50,cream=0xfff6d6,orange=0xff7b25,teal=0x087e7a;
@@ -8,7 +9,7 @@ const up=new T.Vector3(0,1,0);
 type Batch=T.InstancedMesh<T.BufferGeometry,T.Material>;
 type Action={
  scale?:number; stride?:number; gait?:number; crouch?:number; lean?:number; turn?:number;
- salute?:number; call?:number; wave?:number; pack?:boolean; catchBall?:number; pitch?:number; glove?:boolean;
+ salute?:number; call?:number; wave?:number; reach?:number; pack?:boolean; field?:FieldPose; glove?:boolean;
  shirt?:number; pants?:number; bag?:boolean; sweep?:number; apron?:boolean;
 };
 
@@ -79,6 +80,16 @@ export function cast(scene:T.Scene){
   oval(color,0,.226,-.181,.399,.47,.247);
   box(color,0,.186,-.263,.281,.236,.105);
   box(cream,0,.257,-.321,.18,.055,.014);
+  // Barrel down in a side sleeve, taped handle above the shoulder.
+  // Keep the knob clear of the cap and the elbow on the sliding step.
+  const tape=[navy,orange,teal,0x9f3035][id%4];
+  limb(0xe5a355,.184,.116,-.248,.235,.485,-.254,.091);
+  limb(0xffda8b,.225,.409,-.253,.255,.654,-.257,.066);
+  limb(tape,.249,.596,-.256,.277,.808,-.259,.05);
+  for(const y of [.646,.758])oval(cream,.249+.13*(y-.596),y,-.258,.055,.022,.055,0,-.13);
+  oval(0xffca73,.278,.814,-.26,.086,.044,.086,0,-.13);
+  oval(color,.18,.159,-.252,.151,.242,.152,0,-.13);
+  oval(ink,.204,.321,-.252,.14,.058,.132,0,-.13);
   return color;
  }
  // Local +Z is the direction of travel. A stance foot stays flat while
@@ -87,26 +98,29 @@ export function cast(scene:T.Scene){
   const child=a.shirt===undefined,shirt=a.shirt??cream,cap=child?(id===2?orange:teal):shirt;
   const skin=skins[id%8],pants=a.pants??(child?cream:navy),locks=hair[id%4];
   const stride=a.stride??0,gait=a.gait??0,low=a.crouch??0,lean=a.lean??0;
-  const height=a.scale??(child?[1,.96,1.035,.99,.93,1.02,.975,1][id%8]:1.19);
+  const height=a.scale??(child?playerScale(id):1.19);
   const dip=.012*sin(clock*3+id)+.041*stride*cos(gait*2)-.196*low;
-  const hips=.607+dip;
+  const field=a.field,shift=field?.shift??0,hips=field?.hips??.607+dip;
   pose(x,y,z,yaw,height);
   shade(-.16,.023,1.49,1.041,.027);
   for(const side of [-1,1]){
    const step=gait+(side===1?0:PI),rise=max(0,sin(step));
-   const ankleX=side*(.103+.042*low),ankleZ=-cos(step)*stride*.259+side*low*.096;
-   const ankleY=.09+rise*stride*(.132-.062*cos(step));
-   const h=hips-ankleY,r=sqrt(h*h+ankleZ*ankleZ);
+   const ankleX=side*(.103+.042*low);
+   const ankleZ=field?(side>0?field.left:field.right):-cos(step)*stride*.259+side*low*.096;
+   const ankleY=.09+(field?(side>0?field.lift:field.heel):rise*stride*(.132-.062*cos(step)));
+   const toe=field?(side<0?field.heel*4:0):rise*.37;
+   const h=hips-ankleY,reach=ankleZ-shift,r=sqrt(h*h+reach*reach);
    const flex=sqrt(max(.002,.29*.29-.25*r*r));
-   const kneeZ=ankleZ/2+flex*h/r,kneeY=(hips+ankleY)/2+flex*ankleZ/r;
+   const kneeZ=(shift+ankleZ)/2+flex*h/r,kneeY=(hips+ankleY)/2+flex*reach/r;
    if(child)shade(ankleX,ankleZ,.32,.4);
-   limb(pants,side*.098,hips,.003,ankleX,kneeY,kneeZ,.169);
+   limb(pants,side*.098,hips,shift+.003,ankleX,kneeY,kneeZ,.169);
    limb(child?navy:pants,ankleX,kneeY,kneeZ,ankleX,ankleY,ankleZ,.121);
    if(child)limb(orange,ankleX,kneeY*.76+ankleY*.24,kneeZ*.76+ankleZ*.24,ankleX,kneeY*.72+ankleY*.28,kneeZ*.72+ankleZ*.28,.126);
-   oval(child?teal:ink,ankleX,ankleY-.006,ankleZ+.046,.169,.137,.265,rise*.37);
-   if(child)oval(cream,ankleX,ankleY-.042,ankleZ+.057,.174,.071,.277,rise*.37);
+   oval(child?teal:ink,ankleX,ankleY-.006,ankleZ+.046,.169,.137,.265,toe);
+   if(child)oval(cream,ankleX,ankleY-.042,ankleZ+.057,.174,.071,.277,toe);
   }
-  local.makeRotationX(lean+stride*.141+low*.285).setPosition(0,hips,0);
+  if(field)local.makeRotationFromEuler(euler.set(field.lean,field.turn,0,'XYZ')).setPosition(0,hips,shift);
+  else local.makeRotationX(lean+stride*.141+low*.285).setPosition(0,hips,0);
   parent=body.multiplyMatrices(base,local);
   oval(shirt,0,.208,0,.417,.537,.313);
   oval(shirt,0,.331,0,.449,.278,.294);
@@ -127,7 +141,12 @@ export function cast(scene:T.Scene){
    box(orange,0,.092,.181,.207,.123,.024);
   }
   local.makeRotationFromEuler(euler.set(-lean*.55-.065+low*.12,a.turn??0,.034*sin(id+clock*2),'YXZ')).setPosition(0,.598,.029);
-  parent=face.multiplyMatrices(body,local);
+  if(field){
+   // Keep eyes on the partner as the throwing shoulder rotates through.
+   p.set(0,.598,.029).applyMatrix4(body);
+   local.makeRotationX(-.071);
+   parent=face.multiplyMatrices(base,local).setPosition(p);
+  }else parent=face.multiplyMatrices(body,local);
   oval(skin,0,0,0,.351,.365,.354);
   oval(locks,0,.008,-.062,.372,.36,.302);
   if(!far)for(const s of [-1,1]){
@@ -151,7 +170,7 @@ export function cast(scene:T.Scene){
   parent=body;
   for(const s of [-1,1]){
    const swing=s*stride*cos(gait),salute=s<0?a.salute??0:0,wave=s<0?a.wave??0:0;
-   const wind=s<0?a.pitch??0:0,receive=s>0?a.catchBall??0:0;
+   let sx=s*.171,sy=.367,sz=0;
    let ex=s*.25,ey=.148+.086*Math.abs(swing),ez=.01+.155*swing;
    let hx=s*.264,hy=-.029+.176*stride+.138*swing,hz=.081+.197*swing+.133*stride;
    const raise=salute+wave;
@@ -160,11 +179,19 @@ export function cast(scene:T.Scene){
     hx+=(.102*salute+(-.177+.103*sin(clock*14+id))*wave);
     hy+=.722*salute+.74*wave;hz+=.168*salute+.055*wave;
    }
-   if(wind){
-    ex-=.126*Math.abs(wind);ey+=.305*Math.abs(wind);ez+=.21*wind;
-    hy+=wind<0?-.78*wind:.57*wind;hz+=.465*wind;
+   if(s>0&&a.reach){
+    ey+=.146*a.reach;ez+=.213*a.reach;hy+=.46*a.reach;hz+=.419*a.reach;hx-=.18*a.reach;
    }
-   if(receive){ey+=.146*receive;ez+=.213*receive;hy+=.46*receive;hz+=.419*receive;hx-=.18*receive;}
+   if(field){
+    // Render both arms in the same pelvis frame as the glove and ball.
+    parent=base;
+    const shoulder=p.set(sx,sy,sz).applyEuler(euler.set(field.lean,field.turn,0,'XYZ'));
+    const hand=s<0?field.arm:field.glove;
+    const elbow=elbowAt(shoulder,hand,s,s<0?field.elbow:0);
+    sx=shoulder.x;sy=hips+shoulder.y;sz=shift+shoulder.z;
+    ex=elbow.x;ey=hips+elbow.y;ez=shift+elbow.z;
+    hx=hand.x;hy=hips+hand.y;hz=shift+hand.z;
+   }
    if(a.sweep!==undefined){
     const dx=.38*sin(a.sweep);
     ex=s*.237;ey=.18;ez=.193;hx=.42*dx;hy=.218+.14*s;hz=.32;
@@ -173,7 +200,7 @@ export function cast(scene:T.Scene){
      box(0xe2b568,dx,-.544,.515,.33,.173,.116);
     }
    }
-   limb(cap,s*.171,.367,0,ex,ey,ez,.151);
+   limb(cap,sx,sy,sz,ex,ey,ez,.151);
    limb(skin,ex,ey,ez,hx,hy,hz,.099);
    if(child)oval(orange,ex,ey+.021,ez,.132,.056,.137);
    oval(skin,hx,hy,hz,.117,.136,.115);

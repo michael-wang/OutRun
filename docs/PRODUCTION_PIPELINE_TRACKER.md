@@ -1,5 +1,9 @@
 # 製作紀錄索引
 
+## v0.13.11 · 棒球小巴 · 封測候選
+
+[回帆線少棒接送](route/Homeward-Town-R1.md#v01311-棒球小巴)進入主選單。校門新增上車旗標，球員背包帶球棒，球場補上接球換手與跨步傳球。四段遊戲混音已獲准封測使用。待 Michael 驗收及放行，現有封測未變更。
+
 ## v0.13.9 · 少棒隊的敬禮 · 本機候選
 
 [R1 接送演出](route/Homeward-Town-R1.md#v0139-少棒隊的敬禮)涵蓋上下車、街坊、球場集合與傳接球，另備[球場進站](http://127.0.0.1:4430/src/homeward/?town=practice&stop=park)及[試駕紀錄](http://127.0.0.1:4430/test-results/evidence/town-salute/)。待 Michael 看構圖與實際體驗，未發布。

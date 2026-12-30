@@ -1,7 +1,7 @@
 import {mandarin,touring} from './touring';
-// The local school run owns its document, just like a touring session.
+// The school run owns its Homeward frame in both preview and production.
 let coach=false;
-export function selectCoach(on:boolean){coach=import.meta.env.DEV&&on;}
+export function selectCoach(on:boolean){coach=on;}
 // R1 only. The model faces +Z and +X is the driver's side.
 export const shuttle=Object.freeze({halfX:.98,halfZ:2.58,axle:1.56,tyre:.36,driverX:.43,driverZ:1.54,doorZ:.27});
 // Metres from the chassis origin. The Riviera road GLB's painted shell

@@ -146,7 +146,7 @@ async function enterSession(){
  const car=trial?.bus?.coach??createArcadePlayerCar();
  const atTeamStop=()=>branch?.trip?.filming??false;
  const views=mountDrivingViews(camera,car,orbit,()=>!atTeamStop()&&(phase==='ready'||phase==='playing'),heroSession.signal);
- document.title=trial?.bus?'回帆線 R1 ｜ 少棒接送':'回帆線 ｜ 朝潮・暮燈';
+ document.title=trial?.bus?'回帆線 ｜ 少棒接送':'回帆線 ｜ 朝潮・暮燈';
  el('hud').classList.add('sunset');
  const ocean=environment(scene,renderer,look),celebrate=celebration(scene,true);
  let audio:AudioContext|undefined,finale=-1;
@@ -255,7 +255,7 @@ async function enterSession(){
   for(const {at,name} of homewardPoints.slice(1))pick.add(new Option(name+'　'+km(Math.round(at/10)*10)+' km',String(at)));
  }
  function openSettings(){
-  if(trial)sheet(trial.title,(trial.bus?'回帆線 R1':'回帆線 R0')+'　／　'+trial.carName);
+  if(trial)sheet(trial.title,'回帆線　／　'+trial.carName);
   else sheet('回帆線',touring?'小橘觀光　·　不限時間':'過檢查點最多保留 6 秒\n乾淨超越 RIVAL 加 '+overtakeSeconds+' 秒');
   (pick.getClientRects().length?pick:go).focus();
  }
@@ -497,7 +497,7 @@ async function enterSession(){
    const name=places.find(a=>s>=a[0])![1];
    const message=elapsed-pursuit.deniedAt<1.1?'碰撞超車　不加秒':
     drive.cooldown>.3&&drive.impact?impactLabel(drive.impact):drive.gravel>.04?'路肩減速':'';
-   if(trial)trial.hud(drive,name,message);
+   if(trial)trial.hud(drive,name,message,camera);
    else{
     if(place.textContent!==name)place.textContent=name;
     timer.update(clock,elapsed,drive.s,drive.start);

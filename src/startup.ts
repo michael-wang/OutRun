@@ -30,7 +30,7 @@ window.addEventListener('popstate',()=>{
  armNavigationGuard();
  window.dispatchEvent(new Event('outrun:back-attempt'));
 });
-async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint,station?:number) {
+async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint,station?:number,baseball=false) {
  if(recovery)selectTouring(recovery.vehicle==='mandarin');
  activeRace=true;
  armNavigationGuard();
@@ -40,13 +40,14 @@ async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint,station?:numb
   document.getElementById('stage-rotate')!.replaceChildren(landscapeControl());
   surface.hidden = false;
   document.documentElement.dataset.loading = 'true';
-  document.getElementById('stage-loading-name')!.textContent = stage.name;
+  document.getElementById('stage-loading-name')!.textContent = baseball?'回帆線 · 少棒接送':stage.name;
   surface.dataset.stage = stage.id;
   const art = document.getElementById('stage-art')!;
-  art.querySelector('source')!.srcset = import.meta.env.BASE_URL + stage.loading.portrait;
-  art.querySelector('img')!.src = import.meta.env.BASE_URL + stage.loading.landscape;
+  const coach=baseball?new URL('./homeward/town-coach.webp',import.meta.url).href:undefined;
+  art.querySelector('source')!.srcset = coach??(import.meta.env.BASE_URL + stage.loading.portrait);
+  art.querySelector('img')!.src = coach??(import.meta.env.BASE_URL + stage.loading.landscape);
   document.getElementById('stage-retry')!.onclick = () => {
-    history.replaceState({...history.state, retryStage: stage.id,retryTour:touring,...(import.meta.env.DEV?{retryStation:station}:{})}, '');
+    history.replaceState({...history.state, retryStage: stage.id,retryTour:touring,retryBaseball:baseball,...(import.meta.env.DEV?{retryStation:station}:{})}, '');
     location.reload();
   };
   try {
@@ -69,7 +70,7 @@ async function enter(stage:RacingStage,recovery?:AnyRaceCheckpoint,station?:numb
       // stage selector (z-index 200) even though showMenu() re-mounted it.
       revealStageSelect(surface,document.documentElement);
       showMenu(false,stage.id);
-    },recovery,station); }
+    },recovery,station,baseball); }
     catch (error) {
       activeRace=false;
       loading.loadingFailed('關卡資源無法載入，請檢查連線後再試一次。');
@@ -103,12 +104,14 @@ async function bootMenu(firstEntry: boolean,selectedStage?:string) {
   const recovery=firstEntry ? readAnyRaceCheckpoint(GAME_VERSION) : null;
   const retry = stages.find(stage => stage.enter && stage.id === history.state?.retryStage);
   const retryAt=import.meta.env.DEV?history.state?.retryStation:undefined;
+  const retryBaseball=retry?.id==='homeward'&&history.state?.retryBaseball===true;
   if (history.state?.retryStage) {
     selectTouring(history.state.retryTour===true);
-    const {retryStage: _, retryTour: _tour, retryStation: _station, ...rest} = history.state;
+    const {retryStage: _, retryTour: _tour, retryStation: _station, retryBaseball: _baseball, ...rest} = history.state;
     history.replaceState(rest, '');
   }
   if (firstEntry && retry) {
+    if(retryBaseball){await enter(retry,undefined,undefined,true);return;}
     if(import.meta.env.DEV&&retryAt!==undefined){
       const {starts}=await import('./practice-menu');
       if(starts[retry.id].slice(1).some(p=>p.at===retryAt)){
@@ -141,11 +144,11 @@ async function bootMenu(firstEntry: boolean,selectedStage?:string) {
     });
     button.onclick=null;
   }
-  await mountMenu(async stage => {
+  await mountMenu(async (stage,baseball) => {
     if(stage.id==='city')prepareMenuHandoff();
     if(stage.id!=='homeward')armStageAudio();
     await prepareTiltPermission();
-    void enter(stage);
+    void enter(stage,undefined,undefined,baseball);
   }, waitForEntry,selectedStage);
   boot.hidden = true;
   delete document.documentElement.dataset.loading;

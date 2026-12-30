@@ -40,6 +40,38 @@ test.describe('phone mode selection',()=>{
   }
 });
 
+test('the baseball van starts at school and leaves no story UI in the next tour',async({page})=>{
+  test.setTimeout(210000);
+  const bad:string[]=[];
+  page.on('pageerror',error=>bad.push(error.message));
+  page.on('request',request=>{if(request.url().includes('/.local/'))bad.push(request.url());});
+  await page.goto(site.href);
+  const bus=page.locator('#start-baseball');
+  await page.locator('button[data-stage=coast]').click();
+  await expect(bus).toBeHidden();
+  await page.locator('button[data-stage=homeward]').click();
+  await expect(bus).toHaveAccessibleName(/棒球小巴.*故事模式/);
+  await bus.click();
+  const home=page.frameLocator('#homeward-stage');
+  const ready=home.locator('[data-gas-ready]').first();
+  await expect(ready).toBeVisible({timeout:90000});
+  await expect(home.locator('html')).toHaveAttribute('data-player-car','Seabreeze-Classic-09');
+  await expect(home.locator('#town-cue')).toContainText('靠右接人');
+  await expect(home.locator('#homeward-timer')).toBeHidden();
+  await expect(home.locator('#town-next,#sight-enter')).toHaveCount(0);
+  await expect(home.locator('#startAt')).toHaveValue('1100');
+  await page.keyboard.down('w');
+  await expect(ready).toBeHidden();
+  await page.keyboard.up('w');
+  for(const id of ['pause','tp-end','tp-exit','exit-accept'])await home.locator('#'+id).click();
+  await expect(bus).toBeVisible();
+  await page.locator('#start-tour').click();
+  await expect(ready).toBeVisible({timeout:90000});
+  await expect(home.locator('html')).toHaveAttribute('data-player-car','Mandarin-SUN-062-R7');
+  await expect(home.locator('#coach-mirror,#town-cue,#pickup-flag')).toHaveCount(0);
+  expect(bad).toEqual([]);
+});
+
 for(const earned of [false,true]){
   test('one press starts a tour on the selected route, earned='+earned,async({page})=>{
     test.setTimeout(120000);
@@ -54,9 +86,11 @@ for(const earned of [false,true]){
     const race=page.locator('#start-race'),tour=page.locator('#start-tour');
     await expect(race).toHaveAccessibleName(/海燕 62.*計時賽/);
     await expect(tour).toHaveAccessibleName(/小橘.*漫遊模式/);
-    await expect(page.locator('.drive-actions button')).toHaveCount(2);
+    await expect(page.locator('.drive-actions button:visible')).toHaveCount(3);
     await page.keyboard.press('c');
     await expect(tour).toBeFocused();
+    await page.keyboard.press('c');
+    await expect(page.locator('#start-baseball')).toBeFocused();
     await page.keyboard.press('c');
     await expect(race).toBeFocused();
     if(earned){

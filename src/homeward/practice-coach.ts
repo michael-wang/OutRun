@@ -7,7 +7,8 @@ import {practicePoint,drop,plan} from './practice-road';
 import {point,sample} from './route';
 import {origin,stop} from './town-road';
 import {cast} from './practice-cast';
-import {boardPlayer,parkPlayer,toss} from './practice-players';
+import {boardPlayer,parkPlayer} from './practice-players';
+import {fieldPose,toss} from './practice-catch';
 import {streetLife} from './practice-life';
 import {calling} from './team-cheers';
 
@@ -38,24 +39,25 @@ export function ballTeam(scene:T.Scene,branch:Branch,bus:ReturnType<typeof teamC
    for(let i=0;i<team;i++){
     const a=atSchool?boardPlayer(i,t,c,car):parkPlayer(i,t,c,car);
     if(!a)continue;
-    const action=toss(i%4,t-c.practice);
-    const throwing=action.forward===(i<4);
     const id=atSchool?i:team-1-i;
     const handoff=t-c.gate-i*fileGap-1.31;
     const pack=!atPark||handoff<0;
     const call=a.salute?calling('salute',id,t-c.salute):0;
     figures.person(id,a.x,a.y,a.z,a.yaw,d.elapsed,{...a,glove:atPark,pack,call,
-     pitch:throwing?action.pitch:0,catchBall:throwing?0:action.catchBall});
+     field:atPark?fieldPose(i,t-c.practice):undefined});
     if(!pack){
      const place=s(handoff,0,.46);
      const x=lerp(21.04,20.9+(id%4)*.428,place),z=lerp(1.43,.28-(id>>2)*.42,place);
      figures.pose(x,.78+1.05*place*(1-place)-.19*place,z,lerp(1.29,Math.PI,place));
      figures.backpack(id);
     }
-    if(i<4&&atPark&&action.air){
-     figures.pose(action.x,.18,action.z,0);figures.shade(0,0,.34,.29);
-     figures.oval(0xfffdf1,0,action.y,0,.179,.179);
-     figures.oval(0xd84929,0,action.y+.003,.001,.181,.032,.181,t*9);
+    if(i<4&&atPark&&t>=c.practice){
+     const ball=toss(i,t-c.practice);
+     figures.pose(ball.x,0,ball.z,0);
+     if(ball.air)figures.shade(0,0,.29,.24,.194);
+     const d=ball.air?.153:.12;
+     figures.oval(0xfffdf1,0,ball.y,0,d,d);
+     figures.oval(0xd84929,0,ball.y+.003,.001,d+.002,.02,d+.002,ball.air?t*16:0);
     }
    }
   }
@@ -106,11 +108,16 @@ export function stopView(d:Drive,branch:Branch,eye:T.Vector3,aim:T.Vector3,aspec
  }else if(t<c.practice+.03){
   const pan=s(t,c.field+2.61,c.practice);
   shot(30.4-.9*pan,4.2+1.31*pan,25.4+3*narrow,35.81+4.1*pan,1,10.4+4*pan);
- }else if(t<c.practice+1.75){
-  const pan=s(t,c.practice,c.practice+1.75);
-  shot(32.57+.49*pan,1.49,23.08+.67*pan,36.58,1.34,19.21-3.23*pan);
+ }else if(t<c.practice+1.65){
+  const pan=s(t,c.practice,c.practice+1.65);
+  shot(32.38+.32*pan,1.49,23.08+.67*pan,36.58,1.25,19.21-2.57*pan);
+ }else if(t<c.practice+3.14){
+  // Cut on the flight to the near pair's receiver. Stay on the same
+  // side of the baseline through the catch, transfer and return throw.
+  const pan=s(t,c.practice+1.65,c.practice+3.14);
+  shot(32.89-.48*pan-narrow,1.38,13.83-.72*pan,35.53,1.074,11.81+.29*pan);
  }else{
-  const pan=s(t,c.practice+1.75,c.end);
+  const pan=s(t,c.practice+3.14,c.end);
   shot(28.28+.68*pan-4*narrow,2.2+2.72*pan,15.93-2.12*pan,39.8,1.13,16.38);
  }
 }

@@ -1,4 +1,4 @@
-import {PauseAudio,ramp} from '../arcade/pause-audio';
+import {PauseAudio,musicControls,ramp} from '../arcade/pause-audio';
 import {readStageMusicLevel,saveStageMusicLevel} from '../stage-music-setting';
 import rockUrl from '../assets/music/kibun-issin-1.mp3?url';
 import {loadMusicCue} from '../arcade/music-cue';
@@ -33,6 +33,9 @@ export function homewardMusic(touring:boolean,signal:AbortSignal,context:()=>Aud
  let url:string|undefined;
  let started=false,finishing=false,quiet=false;
  let silentTimer:number|undefined;
+ // Let dialogue ride over the song at the pause menu's default level.
+ // The actual pause mixer handles its own attenuation and low-pass.
+ const roadLevel=(level:number)=>quiet?level*musicControls.volume[1]/100:level;
  const setting={mix,level:readStageMusicLevel('outrun.homeward.musicLevel',.5),change(level:number){
   setting.level=level;saveStageMusicLevel(level);
   if(finishing){
@@ -41,7 +44,7 @@ export function homewardMusic(touring:boolean,signal:AbortSignal,context:()=>Aud
   }
   if(!started)return;
   if(!gain&&level)connect(context());
-  if(gain)ramp(gain.gain,gain.context.currentTime,quiet?0:level,.035);
+  if(gain)ramp(gain.gain,gain.context.currentTime,roadLevel(level),.035);
   play();
  }};
  function connect(ctx?:AudioContext){
@@ -99,7 +102,7 @@ export function homewardMusic(touring:boolean,signal:AbortSignal,context:()=>Aud
   dialogue(on:boolean){
    if(quiet===on)return;
    quiet=on;
-   if(gain&&started)ramp(gain.gain,gain.context.currentTime,on?0:setting.level,on?.38:1.2);
+   if(gain&&started)ramp(gain.gain,gain.context.currentTime,roadLevel(setting.level),on?.38:1.2);
   },
   start(ctx:AudioContext|undefined){
    if(signal.aborted||finishing)return;
@@ -109,7 +112,7 @@ export function homewardMusic(touring:boolean,signal:AbortSignal,context:()=>Aud
    if(!setting.level)return;
    const needsLevel=fresh||!gain;
    connect(ctx);
-   if(gain&&needsLevel)ramp(gain.gain,gain.context.currentTime,quiet?0:setting.level,fresh?.42:.035);
+   if(gain&&needsLevel)ramp(gain.gain,gain.context.currentTime,roadLevel(setting.level),fresh?.42:.035);
    play();
   },
   finish(){

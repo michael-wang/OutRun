@@ -5,7 +5,7 @@ import {arcLength,bend,exitU,height,radius,routePoint,streetHalf,worldPoint} fro
 
 const {PI,cos,sin}=Math,quarter=PI/2;
 export const seam=Math.ceil(arcLength+155-exitU);
-export const pickupX=7.7,drop=2118,dropX=3.15,parkEnd=drop+16;
+export const pickupX=7.7,pickupHalf=2.2,pickupSpan=14,drop=2118,dropX=3.15,parkEnd=drop+16;
 const arcs=[
  [280,346,-quarter],[488,568,quarter],[690,788,quarter],
  [940,1030,.465],[1130,1220,-.465],[1330,1450,-.38],[1520,1640,.38],

@@ -1,4 +1,4 @@
-import {drop,dropX,parkEnd,pickupX} from './practice-road';
+import {drop,dropX,parkEnd,pickupHalf,pickupSpan,pickupX} from './practice-road';
 import {stop} from './town-road';
 import type {Drive} from './drive';
 
@@ -49,8 +49,8 @@ export function practiceTrip(){
   }
   const still=d.m.speed===0;
   if(phase==='pickup'){
-   if(d.s>stop+14)phase='missed-school';
-   else if(still&&d.s>=stop-14&&Math.abs(d.m.lateral-pickupX)<=2.2){
+   if(d.s>stop+pickupSpan)phase='missed-school';
+   else if(still&&d.s>=stop-pickupSpan&&Math.abs(d.m.lateral-pickupX)<=pickupHalf){
     cues=schedule(d.s,d.m.lateral);phase='boarding';
    }
   }else if(phase==='aboard'&&street){

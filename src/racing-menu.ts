@@ -16,7 +16,7 @@ const roadworks=`
     <path fill="#ffcf45" d="M3 10h6l-5 8H3zm11 0h6l-5 8H9zm11 0h4v3l-3 5h-6z"/>
   </svg>`;
 
-export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry: () => Promise<void>, selectedStage?:string) {
+export async function mountMenu(enter: (stage:RacingStage, baseball:boolean) => void, waitForEntry: () => Promise<void>, selectedStage?:string) {
   const menu=document.createElement('main');
   menu.id='racing-menu';
   menu.innerHTML=`
@@ -68,6 +68,21 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
           </svg>
           <span><small>小橘</small><b></b></span>
         </button>
+        <button type="button" id="start-baseball" hidden>
+          <svg aria-hidden="true" viewBox="0 0 96 40">
+            <path fill="#ffedd0" d="M11 31V10Q11 3 20 3H70Q80 3 84 16L86 30Z"/>
+            <path fill="#ff6926" d="M11 17H72L80 24L84 16L87 20V31H11Z"/>
+            <path fill="#713421" d="M11 27H87V32H11Z"/>
+            <path fill="#345765" d="M15 8H26V15H15ZM29 8H40V15H29ZM43 8H54V15H43ZM58 8H69V15H58ZM72 8H77L82 15H72Z"/>
+            <path fill="#bdecee" d="M15 8H25L18 15H15ZM58 8H68L61 15H58ZM72 8H77L73 15H72Z"/>
+            <path fill="#ffeacf" d="M8 28H88V31H8ZM10 6L15 2H72L78 6Z"/>
+            <circle fill="#fff7ca" cx="84" cy="24" r="2.6"/>
+            <circle fill="#fff7ea" cx="47" cy="23" r="6.5"/>
+            <path stroke="#d6432c" stroke-width="1.3" fill="none" d="M43 18Q48 23 43 28M51 18Q46 23 51 28"/>
+            <g stroke="#10192b" stroke-width="5" fill="#ede7d0"><circle cx="24" cy="31" r="6"/><circle cx="72" cy="31" r="6"/></g>
+          </svg>
+          <span><small>棒球小巴</small><b>故事模式</b></span>
+        </button>
       </div>
       <a class="music-credits" lang="en" title="音樂製作與使用條款" href="${import.meta.env.BASE_URL}music-credits.html" target="_blank" rel="noopener">Credit</a>
     </footer>
@@ -79,14 +94,17 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
   menu.querySelector('.cabinet-footer')!.prepend(landscapeControl());
   const race=menu.querySelector<HTMLButtonElement>('#start-race')!;
   const tour=menu.querySelector<HTMLButtonElement>('#start-tour')!;
+  const baseball=menu.querySelector<HTMLButtonElement>('#start-baseball')!;
   const guide=menu.querySelector<HTMLElement>('.pad-guide')!;
   const status=menu.querySelector<HTMLElement>('.racing-sr')!;
   const [distance,racing,touringTime]=Array.from(menu.querySelectorAll<HTMLElement>('.stage-facts > *'));
   const available=canTour();
   tour.disabled=!available;
   if(!available)tour.querySelector('b')!.textContent='完賽解鎖';
-  function switchVehicle(){
-    (available&&document.activeElement!==tour?tour:race).focus({preventScroll:true});
+  function switchVehicle(delta=1){
+    const cars=[race,tour,baseball].filter(b=>!b.disabled&&!b.hidden);
+    const current=Math.max(0,cars.findIndex(b=>b===document.activeElement));
+    cars[(current+delta+cars.length)%cars.length].focus({preventScroll:true});
   }
   const events=new AbortController();
   let selected=0, closed=false, frame=0, discovery=0;
@@ -99,6 +117,8 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     });
     const stage=stages[selected];
     menu.dataset.route=stage.id;
+    baseball.hidden=stage.id!=='homeward';
+    baseball.setAttribute('aria-disabled',String(!stage.enter));
     menu.querySelector('.stage-kicker')!.textContent=stage.english;
     menu.querySelector('h1')!.textContent=stage.name;
     distance.textContent=(stage.metres/1000).toFixed(2)+' km';
@@ -111,20 +131,20 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     status.textContent=stage.name+(stage.underConstruction?'，待施工':'');
     if(focus)buttons[selected].focus({preventScroll:true});
   }
-  function confirm(asTour:boolean) {
-    if(closed||asTour&&!available)return;
+  function confirm(car:Element|null=race) {
+    if(closed||car===tour&&!available||car===baseball&&baseball.hidden)return;
     const stage=stages[selected];
     if(!stage.enter){
       status.textContent=stage.name+'，尚未開放';
       return;
     }
     closed=true;
-    selectTouring(asTour);
+    selectTouring(car===tour||car===baseball);
     events.abort();cancelAnimationFrame(frame);clearTimeout(discovery);pad.dispose();menu.remove();
-    enter(stage);
+    enter(stage,car===baseball);
   }
   function choosingCar(){
-    return document.activeElement===race||document.activeElement===tour;
+    return document.activeElement===race||document.activeElement===tour||document.activeElement===baseball;
   }
   function updateGuide(){
     const cars=choosingCar();
@@ -141,14 +161,14 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
   function navigate(action: PadAction) {
     const cars=choosingCar();
     if(action==='left'||action==='right'){
-      if(cars)switchVehicle();
+      if(cars)switchVehicle(action==='left'?-1:1);
       else select(selected+(action==='left'?-1:1),true);
     }
     if(action==='vehicle')switchVehicle();
     if(action==='back')select(cars?selected:0,true);
     if(action==='confirm'){
       if(!cars&&stages[selected].enter)race.focus({preventScroll:true});
-      else confirm(document.activeElement===tour);
+      else confirm(document.activeElement);
     }
     if(!closed)updateGuide();
   }
@@ -199,7 +219,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
     if(e.key==='Enter' && (e.target as HTMLElement)?.closest('.landscape-control, .music-credits, .drive-actions'))return;
     e.preventDefault();
     if(e.repeat)return;
-    if(e.key==='Enter')confirm(false);
+    if(e.key==='Enter')confirm();
     else if(e.key==='Escape')select(0,true);
     else select(selected+(e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1),true);
   },{signal:events.signal});
@@ -210,8 +230,7 @@ export async function mountMenu(enter: (stage:RacingStage) => void, waitForEntry
       race.focus({preventScroll:true});
     }
   });
-  race.onclick=()=>confirm(false);
-  tour.onclick=()=>confirm(true);
+  for(const car of [race,tour,baseball])car.onclick=()=>confirm(car);
   const initial=stages.findIndex(s=>selectedStage?s.id===selectedStage:location.hash==='#'+s.id);
   select(initial<0?0:initial);
   document.body.append(menu);

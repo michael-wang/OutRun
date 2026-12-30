@@ -45,6 +45,12 @@ rotate.append(landscapeControl(display));
 document.documentElement.dataset.loading='true';
 // A direct comparison link skips the menu gesture used to authorise tilt.
 async function enter(){
+ if(host?.baseball){
+  // Acknowledge the frame before its load event, even on a cold import.
+  await progress(2,'正在準備少棒接送');
+  trial=(await import('./town')).townTrial('practice',true);
+  initialStation=trial.start;
+ }
  if(import.meta.env.DEV&&window.parent===window&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)){
   const route=new URLSearchParams(location.search).get('town');
   if(route==='straight'||route==='right'||route==='practice'){

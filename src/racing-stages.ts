@@ -9,7 +9,7 @@ export interface RacingStage {
   minutes:{race:number;tour:number};
   underConstruction?: boolean;
   loading: { landscape: string; portrait: string };
-  enter?: (onExit: () => void, recovery: AnyRaceCheckpoint|undefined, station?:number) => Promise<void>;
+  enter?: (onExit: () => void, recovery: AnyRaceCheckpoint|undefined, station?:number, baseball?:boolean) => Promise<void>;
 }
 
 export const stages: readonly RacingStage[] = [
@@ -17,7 +17,7 @@ export const stages: readonly RacingStage[] = [
     loading: {landscape: 'ui/homeward-after-rain.webp', portrait: 'ui/homeward-after-rain.webp'},
     // Keep Homeward's isolated WebGL lifetime inside the fullscreen game document.
     enter: (import.meta.env.PROD || import.meta.env.HOMEWARD_BAKED)
-      ? async (onExit,_recovery,station) => (await import('./homeward/host')).enterHomeward(onExit,station) : undefined },
+      ? async (onExit,_recovery,station,baseball) => (await import('./homeward/host')).enterHomeward(onExit,station,baseball) : undefined },
   { id: 'coast', name: '暮潮線', english: 'Coast Highway', metres:9800, minutes:{race:3,tour:5}, underConstruction: true,
     loading: { landscape: 'ui/coast-loading-sailboats.jpg', portrait: 'ui/coast-loading-sailboats.jpg' },
     enter: async (onExit,recovery,station) => (await import('./main')).enterCoast(onExit,recovery?.stage==='coast'?recovery:undefined,station) },

@@ -56,7 +56,8 @@ for(const [label,width,height] of [['desktop',1440,810],['handset portrait',393,
     await page.keyboard.press('ArrowRight');
     const selector='[data-stage='+route+']';
     await expect(page.locator(selector)).toHaveAttribute('aria-pressed','true');
-    await expect(page.locator('.drive-actions b')).toHaveText(['計時賽','漫遊模式']);
+    const modes=route==='homeward'?['計時賽','漫遊模式','故事模式']:['計時賽','漫遊模式'];
+    await expect(page.locator('.drive-actions b:visible')).toHaveText(modes);
     if(route!=='homeward'){
       const badge=page.locator(selector+' .stage-badge');
       await expect(badge).toBeVisible();
@@ -67,7 +68,7 @@ for(const [label,width,height] of [['desktop',1440,810],['handset portrait',393,
     }
     await checkFrame(selector);
   }
-  for(const selector of ['#start-tour','#start-race']){
+  for(const selector of ['#start-tour','#start-baseball','#start-race']){
     await page.keyboard.press('c');
     await expect(page.locator(selector)).toBeEnabled();
     await checkFrame(selector);

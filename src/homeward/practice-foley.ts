@@ -1,3 +1,4 @@
+import {contact,exchange,stagger} from './practice-catch';
 import {fileGap,interval,team,type practiceTrip} from './practice-trip';
 
 // Short, dry effects on the existing SFX bus. Queue nothing across a
@@ -51,7 +52,7 @@ export function practiceFoley(ctx:AudioContext,out:AudioNode,signal:AbortSignal)
    }
   }
   if(!school)for(let j=0;j<3;j++)for(let i=0;i<4;i++){
-   hit(c.practice+i*.21+1.38+j*1.7,leather,j%2?.49:-.47,.87+i*.1);
+   hit(c.practice+i*stagger+contact+j*exchange,leather,j%2?.49:-.47,.87+i*.1);
   }
   previous=t;
  }

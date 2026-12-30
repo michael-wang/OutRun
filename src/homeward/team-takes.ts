@@ -20,34 +20,38 @@ export function localTakes(change?:Take|TeamLine):Promise<Take[]>{
  });
 }
 
-// The director's mixes are local development assets. Use the same edit
-// on a clean phone and on the PC that recorded its source. A new take
-// overrides just its own line. Nothing from IndexedDB goes to the server.
-const archive='/.local/homeward-uncle/cheer/game/';
+// Ship only the four approved game edits. A fresh local recording may
+// override one line during development. No studio or originals in the beta.
+const mixes={
+ notice:new URL('../assets/baseball/notice.mp3',import.meta.url),
+ invite:new URL('../assets/baseball/invite.mp3',import.meta.url),
+ thanks:new URL('../assets/baseball/thanks.mp3',import.meta.url),
+ salute:new URL('../assets/baseball/salute.mp3',import.meta.url),
+};
 async function matches(blob:Blob,hash:string){
  const bytes=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
  return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')===hash;
 }
 export async function loadTeam(ctx:AudioContext,signal?:AbortSignal){
  const clips=new Map<TeamLine,AudioBuffer>(),edited=new Set<TeamLine>();
- const [takes,originals]=await Promise.all([
-  localTakes().catch(()=>[]),
-  fetch(archive+'takes.json',{signal,cache:'no-store'})
-   .then(r=>r.ok?r.json():null).catch(()=>null),
- ]);
+ const takes:Take[]=import.meta.env.DEV?await localTakes().catch(()=>[]):[];
+ const originals=import.meta.env.DEV&&takes.length
+  ?await fetch('/.local/homeward-uncle/cheer/game/takes.json',{signal,cache:'no-store'})
+    .then(r=>r.ok?r.json():null).catch(()=>null)
+  :null;
  for(const key of teamKeys){
   if(signal?.aborted)break;
   const take=takes.find(t=>t.key===key);
-  if(originals?.[key]){
-   try{
-    if(!take||await matches(take.blob,originals[key])){
-     const res=await fetch(archive+key+'.mp3',{signal,cache:'no-store'});
-     if(res.ok){
-      clips.set(key,await ctx.decodeAudioData(await res.arrayBuffer()));
-      edited.add(key);continue;
-     }
-    }
-   }catch{if(signal?.aborted)break;}
+  try{
+   if(!take||originals?.[key]&&await matches(take.blob,originals[key])){
+    const res=await fetch(mixes[key],{signal});
+    if(!res.ok)throw Error('Missing mix');
+    clips.set(key,await ctx.decodeAudioData(await res.arrayBuffer()));
+    edited.add(key);continue;
+   }
+  }catch{
+   if(signal?.aborted)break;
+   if(!take)console.warn('接送配音讀取失敗',key);
   }
   if(take){
    try{clips.set(key,await mixTake(ctx,take));}

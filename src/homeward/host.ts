@@ -9,6 +9,7 @@ import {loadingStarted,loadingStep,loadingFailed,loadingFinished} from '../loadi
 export interface HomewardHost {
  stats:typeof playStats;
  touring:boolean;
+ baseball:boolean;
  station?:number;
  display:typeof immersive;
  progress:(value:number,title:string)=>Promise<void>;
@@ -20,10 +21,10 @@ export interface HomewardHost {
 }
 export type HomewardFrame=HTMLIFrameElement & {homewardHost?:HomewardHost};
 
-export async function enterHomeward(onExit:()=>void,station?:number){
+export async function enterHomeward(onExit:()=>void,station?:number,baseball=false){
  const frame:HomewardFrame=document.createElement('iframe');
  frame.id='homeward-stage';
- frame.title='回帆線';
+ frame.title=baseball?'回帆線 · 少棒接送':'回帆線';
  frame.src=import.meta.env.BASE_URL+'src/homeward/';
  frame.inert=true;
  const events=new AbortController();
@@ -48,7 +49,7 @@ export async function enterHomeward(onExit:()=>void,station?:number){
  }
  const host:HomewardHost={
   stats:playStats,
-  touring,station,display:immersive,
+  touring,station,baseball,display:immersive,
   async progress(value,title){
    started=true;
    if(!events.signal.aborted&&!failed)await loadingStep(value,title,'');
@@ -78,7 +79,7 @@ export async function enterHomeward(onExit:()=>void,station?:number){
  retry.onclick=()=>{
   dispose();
   loadingStarted('正在重新載入回帆線','');
-  void enterHomeward(onExit,station);
+  void enterHomeward(onExit,station,baseball);
  };
  document.body.append(frame);
 }

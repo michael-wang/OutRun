@@ -22,13 +22,17 @@ export function ballpark(park:Kit,at:(t:number,x:number,y?:number,angle?:number)
  plate.box(clay,12,0,12,30,.12,30);
  plate.box(0x719947,12,.067,12,18,.04,18);
  plate.pole(clay,12,.119,12,5,.12);
- for(const i of [0,1])for(const j of [0,1])plate.box(white,24*i,.117,24*j,.76,.111,.76);
+ for(const i of [0,1])for(const j of [0,1])if(i||j)plate.box(white,24*i,.117,24*j,.76,.111,.76);
+ // Home plate is flush with the clay. The corner at the origin points
+ // back to the catcher, the flat edge faces the mound.
+ plate.box(white,.19,.069,.19,.38,.02,.38);
+ plate.box(white,.285,.07,.285,.27,.02,.5374,.7854);
  for(const i of [0,24]){
-  plate.box(white,i,.092,12,.158,.035,24);
-  plate.box(white,12,.092,i,24,.035,.158);
+  plate.box(white,i,.065,12,.112,.014,24);
+  plate.box(white,12,.065,i,24,.014,.112);
  }
- plate.box(white,55,.09,0,68,.042,.16);
- plate.box(white,0,.09,60,.16,.042,77);
+ plate.box(white,55,.066,0,68,.014,.112);
+ plate.box(white,0,.066,60,.112,.014,77);
  plate.box(white,12,.198,12,.94,.068,.28,.79);
  for(const [x,z] of [[0,94],[91,0]]){
   plate.pole(0xffbd38,x,7.68,z,.25,15.6);
@@ -121,10 +125,10 @@ export function ballpark(park:Kit,at:(t:number,x:number,y?:number,angle?:number)
   tree.beam(0x684332,tree.at(0,1,0),tree.at(-1.72,4.56,1.63),.234);
  }
  // Chalk boxes around home and a pair of on-deck circles.
- const batter=plate.child(0,0,0,.7854);
+ const batter=plate.child(.19,0,.19,-.7854);
  for(const side of [-1,1]){
-  for(const x of [.38,1.44])batter.box(white,x*side,.133,0,.057,.017,1.98);
-  for(const z of [-1,1])batter.box(white,.91*side,.133,z,1.118,.017,.057);
+  for(const x of [.38,1.44])batter.box(white,x*side,.065,0,.057,.015,1.98);
+  for(const z of [-1,1])batter.box(white,.91*side,.065,z,1.118,.015,.057);
   plate.pole(white,side>0?-5.2:6.2,.083,side>0?6.2:-5.2,3.18,.071);
   plate.pole(clay,side>0?-5.2:6.2,.089,side>0?6.2:-5.2,2.94,.072);
  }
